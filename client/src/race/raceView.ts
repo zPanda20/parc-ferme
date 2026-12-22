@@ -1,12 +1,12 @@
 /** The race screen: takes the server's messages and shows the race about 1.5 s behind live. */
+import { blankSample, leaderLap, sampleCar, standingsAt, type CarSample } from 'race-manager-3d-engine';
 import type { RoomState, ServerMessage } from '../../../shared/protocol';
-import { F, FRAME_STRIDE, type CarResult, type CommandBody, type RaceSetup } from '../../../shared/race';
+import type { CarResult, CommandBody, RacePast, RaceSetup } from '../../../shared/race';
 import { Centreline, trackDef } from '../../../shared/track';
 import { h } from '../dom';
 import { Feed, lapTime } from './feed';
 import { MiniMap } from './miniMap';
 import { ModeControls } from './modeControls';
-import { runningOrder } from './order';
 import { Playback } from './playback';
 import './race.css';
 import { Stage, type Shot } from './stage';
@@ -14,6 +14,8 @@ import { Tower } from './tower';
 
 /** The text around the picture changes this often (ms). */
 const TEXT_EVERY = 100;
+
+type RaceStart = Extract<ServerMessage, { type: 'raceStart' }>;
 
 export interface RaceActions {
   /** False if there is no connection. */
@@ -24,8 +26,11 @@ export interface RaceActions {
 
 export class RaceView {
   readonly element: HTMLElement;
-  private readonly playback = new Playback();
-  private readonly frame: Float32Array;
+  readonly raceId: string;
+  private readonly setup: RaceSetup;
+  private readonly playback: Playback;
+  /** Where every car is in the picture, in entry order. */
+  private readonly cars: CarSample[];
   private readonly stage: Stage;
   private readonly map: MiniMap;
   private readonly tower: Tower;
@@ -38,7 +43,6 @@ export class RaceView {
   private readonly resultsPanel = h('section', { className: 'results', hidden: true });
   private readonly resizer: ResizeObserver;
   private readonly mine: ReadonlySet<number>;
-  private finishers: number[] = [];
   private results: CarResult[] | null = null;
   /** The car to follow; null means whoever leads. */
   private follow: number | null;
@@ -47,17 +51,19 @@ export class RaceView {
   private lastText = 0;
 
   constructor(
-    readonly raceId: string,
-    private readonly setup: RaceSetup,
+    { raceId, setup, info, past }: RaceStart,
     room: RoomState,
     private readonly me: string,
     actions: RaceActions,
   ) {
+    this.raceId = raceId;
+    this.setup = setup;
     const def = trackDef(setup.trackId);
     const line = new Centreline(def.paths.main.points);
     const teams = new Map(room.teams.map((t) => [t.id, t]));
     const colours = setup.entries.map((e) => teams.get(e.teamId)?.colours ?? (['#888888', '#222222'] as const));
-    this.frame = new Float32Array(setup.entries.length * FRAME_STRIDE);
+    this.playback = new Playback(info, past);
+    this.cars = setup.entries.map(() => blankSample());
 
     this.mine = carsOf(room, me, setup);
     this.follow = this.mine.values().next().value ?? null;
@@ -130,13 +136,14 @@ export class RaceView {
       case 'commandResult':
         return this.controls.answer(message);
       case 'raceEnd':
-        this.playback.end(message.tick);
+        this.playback.end(message.results);
         this.results = message.results;
     }
   }
 
   /** The connection was lost and is back. The server sends the last few seconds again. */
-  reconnected(): void {
+  reconnected(past: RacePast): void {
+    this.playback.addEvents(past.events);
     this.controls.forgetUnanswered();
   }
 
@@ -149,37 +156,35 @@ export class RaceView {
     this.animation = requestAnimationFrame(this.draw);
     const events = this.playback.advance(performance.now());
     if (this.playback.tick < 0) return; // Nothing has arrived yet.
-    for (const event of events) {
-      if (event.type === 'finish') this.finishers.push(event.cars[0]!);
-      this.feed.add(event);
-    }
-    this.playback.sample(this.frame);
-    const order = runningOrder(this.frame, this.finishers);
+    for (const event of events) this.feed.add(event);
+    const { buffer, time } = this.playback;
+    this.cars.forEach((sample, car) => sampleCar(buffer, time, car, sample));
+    const order = standingsAt(buffer, time).map((s) => s.car);
     const followed = this.follow ?? order[0]!;
-    this.stage.render(this.frame, followed, Math.min(0.1, (now - this.lastTime) / 1000));
+    this.stage.render(this.cars, followed, Math.min(0.1, (now - this.lastTime) / 1000));
     this.lastTime = now;
     this.placeLabels(order, followed);
 
     if (now - this.lastText < TEXT_EVERY) return;
     this.lastText = now;
-    this.map.draw(this.frame, order, followed);
-    this.tower.update(this.frame, order, this.finishers, followed);
-    this.controls.update(this.frame, this.playback.tick);
-    this.lap.textContent = this.lapText(order[0]!);
+    this.map.draw(this.cars, order, followed);
+    this.tower.update(buffer, time, followed);
+    this.controls.update(buffer, time);
+    this.lap.textContent = this.lapText();
     if (this.playback.ended && this.results && this.resultsPanel.hidden) this.showResults(this.results);
   };
 
-  private lapText(leader: number): string {
-    if (this.playback.ended) return 'Finished';
-    const lap = this.frame[leader * FRAME_STRIDE + F.lap]!;
-    return lap === 0 ? 'On the grid' : `Lap ${lap} of ${this.setup.laps}`;
+  private lapText(): string {
+    const { buffer, time, ended } = this.playback;
+    if (ended) return 'Finished';
+    return time < buffer.startTime ? 'On the grid' : `Lap ${leaderLap(buffer, time)} of ${this.setup.laps}`;
   }
 
   /** Every name when close; only the leader's and your own over the whole circuit. */
   private placeLabels(order: readonly number[], followed: number): void {
     this.labels.forEach((label, car) => {
       const wanted = this.stage.shot === 'follow' || car === order[0] || car === followed || this.mine.has(car);
-      const at = wanted ? this.stage.project(this.frame, car) : null;
+      const at = wanted ? this.stage.project(this.cars[car]!) : null;
       label.hidden = !at;
       if (at) label.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
     });
@@ -202,8 +207,8 @@ export class RaceView {
               { className: this.mine.has(r.car) ? 'mine' : '' },
               h('td', {}, String(r.position)),
               h('td', {}, this.setup.entries[r.car]!.name),
-              h('td', {}, r === winner ? lapTime(r.time) : `+${(r.time - winner.time).toFixed(3)}`),
-              h('td', {}, lapTime(r.bestLap)),
+              h('td', {}, timeText(r, winner)),
+              h('td', {}, r.bestLap === null ? '' : lapTime(r.bestLap)),
             ),
           ),
         ),
@@ -218,6 +223,13 @@ export class RaceView {
     this.resizer.disconnect();
     this.stage.dispose();
   }
+}
+
+function timeText(r: CarResult, winner: CarResult): string {
+  if (r.totalTime === null) return 'Out';
+  if (r === winner) return lapTime(r.totalTime);
+  if (r.lapsDown > 0) return `+${r.lapsDown} lap${r.lapsDown > 1 ? 's' : ''}`;
+  return `+${(r.totalTime - winner.totalTime!).toFixed(3)}`;
 }
 
 /** The cars this player may command (the server has the last word). */

@@ -1,13 +1,14 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { BASE_STRIDE } from 'race-manager-3d-engine';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { startServer, type RunningServer } from '../server/src/app';
 import { Database } from '../server/src/db/database';
 import { RaceStore } from '../server/src/db/raceStore';
 import { replay } from '../server/src/race/replay';
 import { sim } from '../server/src/sim';
-import { decodeFrame, encodeFrame, F, FRAME_STRIDE, MODES, SNAPSHOT_TICKS } from '../shared/race';
+import { decodeFrame, encodeFrame, MODE_CHANNEL, MODES, SNAPSHOT_TICKS } from '../shared/race';
 import type { ServerMessage } from '../shared/protocol';
 import { TestClient } from './helpers';
 
@@ -59,8 +60,9 @@ test('a command takes effect at its tick, the same for everyone, and the race ca
 
   for (const client of [luke, sam]) {
     const commands = picked(client, 'events').flatMap((m) => m.events.filter((e) => e.type === 'command'));
-    expect(commands).toEqual([{ tick, type: 'command', cars: [kofi], command: { type: 'mode', value: 'push' } }]);
-    const mode = (m: { cars: number[] }) => MODES[decodeFrame(m.cars)[kofi * FRAME_STRIDE + F.mode]!];
+    expect(commands).toEqual([{ t: tick / 60, tick, type: 'command', cars: [kofi], command: { type: 'mode', value: 'push' } }]);
+    const { stride, channels } = start.info;
+    const mode = (m: { cars: number[] }) => MODES[decodeFrame(m.cars, stride)[kofi * stride + BASE_STRIDE + channels.indexOf(MODE_CHANNEL)]!];
     const snapshots = picked(client, 'snapshot');
     expect(snapshots.filter((m) => m.tick < tick).every((m) => mode(m) === 'balanced')).toBe(true);
     expect(snapshots.filter((m) => m.tick >= tick).every((m) => mode(m) === 'push')).toBe(true);
@@ -73,12 +75,12 @@ test('a command takes effect at its tick, the same for everyone, and the race ca
   db.close();
   expect(record.commands).toHaveLength(1);
   expect(record.results).toEqual(end.results);
-  const frame = new Float32Array(start.setup.entries.length * FRAME_STRIDE);
+  const frame = new Float32Array(start.info.carCount * start.info.stride);
   const again: { tick: number; cars: number[] }[] = [];
   const rerun = await replay(sim, record, (r) => {
-    if (r.tick % SNAPSHOT_TICKS !== 0 && !r.finished) return;
+    if (r.tick % SNAPSHOT_TICKS !== 0) return;
     r.writeFrame(frame);
-    again.push({ tick: r.tick, cars: encodeFrame(frame) });
+    again.push({ tick: r.tick, cars: encodeFrame(frame, start.info.stride) });
   });
   expect(rerun.results()).toEqual(end.results);
   const live = picked(luke, 'snapshot').slice(1); // Without the grid, tick 0.
@@ -117,10 +119,17 @@ test('someone who joins during a race gets it, with the last few seconds', async
   const { tick } = await luke.next('snapshot', (m) => m.tick > 600);
   const kim = await TestClient.connect(server.port);
   kim.send({ type: 'joinRoom', code, name: 'Kim' });
-  expect((await kim.next('raceStart')).raceId).toBe(start.raceId);
+  const { raceId, past } = await kim.next('raceStart');
+  expect(raceId).toBe(start.raceId);
+  expect(past.events[0]).toMatchObject({ type: 'lights-out' });
+  // Everything up to the moment of joining comes with the start, everything after it as it happens.
+  const joinedAt = past.events.at(-1)!.tick;
   const first = await kim.next('snapshot');
   expect(first.tick).toBeGreaterThan(tick - 200);
   await kim.next('raceEnd');
+  await luke.next('raceEnd');
+  const seen = [...past.events, ...picked(kim, 'events').flatMap((m) => m.events.filter((e) => e.tick > joinedAt))];
+  expect(seen).toEqual(picked(luke, 'events').flatMap((m) => m.events));
   const ticks = picked(kim, 'snapshot').map((m) => m.tick);
   expect(ticks).toEqual([...new Set(ticks)].sort((a, b) => a - b));
 });

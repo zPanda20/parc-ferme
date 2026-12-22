@@ -1,7 +1,7 @@
 /** Every car on the track: a placeholder open-wheeler made of boxes, until the cars lane's models arrive. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { F, FRAME_STRIDE } from '../../../shared/race';
+import type { CarSample } from 'race-manager-3d-engine';
 
 /** x, y, z of the middle, then width, height, length. Metres, front faces +Z. */
 type Box = [number, number, number, number, number, number];
@@ -51,14 +51,13 @@ export class CarField {
   }
 
   /** `scale` makes the cars bigger than life, for cameras that are far away. */
-  update(frame: Float32Array, scale: number): void {
+  update(cars: readonly CarSample[], scale: number): void {
     const matrix = new THREE.Matrix4();
     const up = new THREE.Vector3(0, 1, 0);
     const [position, turn, size] = [new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3(scale, scale, scale)];
-    for (let car = 0; car < frame.length / FRAME_STRIDE; car++) {
-      const o = car * FRAME_STRIDE;
-      position.set(frame[o + F.x]!, frame[o + F.y]!, frame[o + F.z]!);
-      turn.setFromAxisAngle(up, frame[o + F.yaw]!);
+    for (const [car, { x, y, z, yaw }] of cars.entries()) {
+      position.set(x, y, z);
+      turn.setFromAxisAngle(up, yaw);
       matrix.compose(position, turn, size);
       for (const mesh of this.meshes) mesh.setMatrixAt(car, matrix);
     }

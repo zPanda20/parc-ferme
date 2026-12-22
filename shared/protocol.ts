@@ -2,11 +2,11 @@
  * Messages between the client and the server: JSON over one WebSocket at /ws.
  * The explanation is in docs/CONTRACTS.md. Keep the two in step.
  */
-import type { CarResult, CommandBody, RaceEvent, RaceSetup } from './race';
+import type { CarResult, CommandBody, RaceEvent, RacePast, RaceSetup, TimelineInfo } from './race';
 import type { Seat } from './roles';
 
 /** Raise this when an old client could no longer talk to the server. */
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 export const NAME_MAX = 20;
 export const ROOM_CODE_LENGTH = 4;
@@ -85,8 +85,8 @@ export type ServerMessage =
   | { type: 'joined'; code: string; playerId: string; token: string }
   /** The whole room, sent after every change. */
   | { type: 'room'; room: RoomState }
-  /** A race is on. Also sent when you join or rejoin during one. */
-  | { type: 'raceStart'; raceId: string; setup: RaceSetup }
+  /** A race is on. Also sent when you join or rejoin during one, with what has happened so far. */
+  | { type: 'raceStart'; raceId: string; setup: RaceSetup; info: TimelineInfo; past: RacePast }
   /** Every SNAPSHOT_TICKS ticks. `cars` is a frame in wire form (encodeFrame). */
   | { type: 'snapshot'; tick: number; cars: number[] }
   /** Show each event when playback reaches its tick, not when it arrives. */

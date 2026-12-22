@@ -22,7 +22,7 @@ export async function replay(
   while (race.tick < record.lastTick) {
     const from = next;
     while (record.commands[next]?.tick === race.tick + 1) next++;
-    const events = race.step(record.commands.slice(from, next));
+    const { events } = race.step(record.commands.slice(from, next));
     onTick?.(race, events);
   }
   return race;
