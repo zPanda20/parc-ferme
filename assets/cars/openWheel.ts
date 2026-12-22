@@ -1,10 +1,9 @@
 /**
  * What the engine's `loadCar()` needs to know about open-wheel.glb. Use it like this:
  *
- *   loadCar(url, { ...OPEN_WHEEL, layout: liveryLayout(LIVERY_BOX) })
+ *   loadCar(url, { ...OPEN_WHEEL, layout: LAYOUT })   // LAYOUT from liveries/layout.ts
  *
- * Until a team has a painted livery, give its cars `setColours(colour1, colour2)` and no image:
- * the model then shows its own two-colour design.
+ * and dress each car with `wearLivery()` from liveries/liveries.ts.
  *
  * Metres: +X the car's left, +Y up, +Z the front, origin on the ground under the middle of the car.
  */

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Open-wheel car viewer</title>
+    <meta
+      name="claude:search"
+      content="A livery preview for a low-poly 1990s-style open-wheel race car. Choose or drop a PNG painted on the template and see it projected onto the car in 3D, with race numbers, set views, a turntable and twelve team colour pairs. Also called a car model viewer or livery tester."
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="./preview.css" />
+  </head>
+  <body>
+    <div id="stage">
+      <canvas id="car" aria-label="The car in 3D"></canvas>
+      <p id="note" role="status">Loading the car…</p>
+      <div id="views"></div>
+    </div>
+    <aside>
+      <h1>Open-wheel car liveries</h1>
+      <label class="file">Try a painted PNG<input type="file" id="file" accept="image/png,image/webp,image/jpeg" /></label>
+      <label>Livery<select id="livery"></select></label>
+      <div class="row">
+        <label>Colour 1<input type="color" id="colour1" /></label>
+        <label>Colour 2<input type="color" id="colour2" /></label>
+        <label>Number<input type="text" id="number" value="7" maxlength="3" inputmode="numeric" /></label>
+        <label
+          >Plate<select id="plate">
+            <option value="none">None</option>
+            <option value="white">White</option>
+            <option value="black">Black</option>
+            <option value="yellow">Yellow</option>
+          </select></label
+        >
+      </div>
+      <div id="teams" aria-label="Team colours"></div>
+      <figure><img id="template" alt="The livery template: the car from the left, right, top, front and rear" /><figcaption>The template to paint over, 2048 × 1024</figcaption></figure>
+    </aside>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "liveries": [
+    {
+      "id": "test-arrows",
+      "image": "test-arrows.png",
+      "paint": "#f4f4f1",
+      "paint2": "#222428",
+      "number": { "plate": "white" }
+    }
+  ]
+}

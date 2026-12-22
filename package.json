@@ -10,8 +10,11 @@
     "dev": "tsx scripts/dev.ts",
     "build": "vite build",
     "start": "tsx server/src/main.ts",
-    "typecheck": "tsc -p shared && tsc -p server && tsc -p client",
-    "test": "vitest run"
+    "typecheck": "tsc -p shared && tsc -p server && tsc -p client && tsc -p liveries",
+    "test": "vitest run",
+    "template": "tsx liveries/build/template.ts",
+    "test-livery": "tsx liveries/build/testLivery.ts",
+    "liveries": "vite liveries/preview"
   },
   "dependencies": {
     "race-manager-3d-engine": "github:zPanda20/race-manager-3d-engine#v0.1.0",
@@ -20,6 +23,7 @@
     "ws": "^8.23.4"
   },
   "devDependencies": {
+    "@napi-rs/canvas": "^1.2.1",
     "@types/node": "^22.20.8",
     "@types/three": "^0.188.0",
     "@types/ws": "^8.18.2",
