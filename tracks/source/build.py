@@ -1,0 +1,379 @@
+"""Builds tracks/<id>.json in the engine's format. Usage: python3 build.py [id ...]"""
+import json
+import re
+import sys
+from pathlib import Path
+
+import numpy as np
+from scipy.ndimage import gaussian_filter1d, median_filter
+from scipy.sparse import coo_matrix, diags
+from scipy.sparse.linalg import spsolve
+from scipy.spatial import cKDTree
+
+import geo
+from circuits import CIRCUITS, NOT_THE_LAP, PIT_ROADS
+
+HERE = Path(__file__).parent
+STEP = 2  # metres between samples of a road while building
+CARS = 24
+EASE = 20  # metres over which banking changes from one value to the next
+STEEPEST_GUESS = 2.0  # degrees of banking given to corners where no survey shows it
+
+
+def smooth(line, vertex, closed):
+    """The smoothest curve that stays with the mapped points. The map's chords cut corners, so only its own points count there."""
+    keep = np.r_[True, np.hypot(*np.diff(line, axis=0).T) > 0.05]
+    line, vertex = line[keep], vertex[keep]
+    loop = np.r_[line, line[:1]] if closed else line
+    along = np.r_[0, np.cumsum(np.hypot(*np.diff(loop, axis=0).T))]
+    total = along[-1]
+    spans = round(total / STEP)
+    h, m = total / spans, spans if closed else spans + 1
+    marks = along[: len(line)][vertex]
+    weight = vertex.astype(float)
+    for i in np.nonzero(~vertex)[0]:
+        k = np.searchsorted(marks, along[i])
+        before = marks[k - 1] if k else marks[-1] - total
+        after = marks[k] if k < len(marks) else marks[0] + total
+        if after - before > 45 and min(along[i] - before, after - along[i]) > 12:
+            weight[i] = 0.35  # a long straight really is straight
+    used = np.nonzero(weight)[0]
+    cell = np.floor(along[used] / h).astype(int)
+    if not closed:
+        cell = np.minimum(cell, m - 2)
+    f = along[used] / h - cell
+    n = np.arange(len(used))
+    at = coo_matrix((np.r_[1 - f, f], (np.r_[n, n], np.r_[cell % m, (cell + 1) % m])), (len(used), m)).tocsr()
+    k = np.arange(m if closed else m - 3)
+    rows = np.repeat(k, 4)
+    jerk = coo_matrix((np.tile([-1.0, 3, -3, 1], len(k)), (rows, (rows + np.tile([0, 1, 2, 3], len(k))) % m)), (len(k), m)).tocsr()
+    pull = diags(weight[used])
+    ends = np.zeros(m)
+    if not closed:
+        ends[[0, -1]] = 1e4
+    lhs = (at.T @ pull @ at + 60 * jerk.T @ jerk + diags(ends)).tocsc()
+    rhs = at.T @ (weight[used, None] * line[used])
+    if not closed:
+        rhs[0] += 1e4 * line[0]
+        rhs[-1] += 1e4 * line[-1]
+    return np.column_stack([spsolve(lhs, rhs[:, c]) for c in (0, 1)])
+
+
+def resample(line, count, closed):
+    loop = np.r_[line, line[:1]] if closed else line
+    along = np.r_[0, np.cumsum(np.hypot(*np.diff(loop, axis=0).T))]
+    s = np.arange(count) * along[-1] / (count if closed else count - 1)
+    return np.column_stack([np.interp(s, along, loop[:, c]) for c in (0, 1)]), along[-1]
+
+
+def tangents(line, closed):
+    d = np.roll(line, -1, 0) - np.roll(line, 1, 0) if closed else np.gradient(line, axis=0)
+    return d / np.hypot(*d.T)[:, None]
+
+
+def curvature(line, closed):
+    """1 / radius, positive to the right. `line` is in track coordinates (x east, z south)."""
+    t = tangents(line, closed)
+    heading = np.unwrap(np.arctan2(t[:, 1], t[:, 0]))
+    if closed:
+        turn = np.roll(heading, -1) - np.roll(heading, 1)
+        turn = (turn + np.pi) % (2 * np.pi) - np.pi
+    else:
+        turn = np.gradient(heading) * 2
+    return turn / (2 * STEP)
+
+
+def bridged(values, bad):
+    """`values` with the marked stretches filled in from either side (closed)."""
+    if not bad.any():
+        return values
+    n, i = len(values), np.arange(len(values))
+    good = i[~bad]
+    return np.interp(i, np.r_[good - n, good, good + n], np.tile(values[~bad], 3))
+
+
+def measured(line, height, closed):
+    """Height and cross slope (m per m, up to the right) of a road, from the terrain under it."""
+    t = tangents(line, closed)
+    right = np.column_stack([-t[:, 1], t[:, 0]])
+    across = np.arange(-4, 4.1, 0.5)
+    h = height(line[:, None] + right[:, None] * across[None, :, None])
+    middle = h[:, len(across) // 2]
+    # A survey of the bare ground leaves out bridges: where the road crosses a tunnel, go straight over it.
+    pad = 'wrap' if closed else 'nearest'
+    usual = median_filter(middle, 41, mode=pad)
+    hole = middle < usual - np.maximum(0.8, 12 * np.abs(np.gradient(usual)))
+    hole = np.convolve(np.r_[hole[-6:], hole, hole[:6]].astype(float), np.ones(13), 'valid') > 0
+    slope = (h - h.mean(1)[:, None]) @ across / (across @ across)
+    mean = h.mean(1)
+    if closed:
+        slope, mean = bridged(slope, hole), bridged(mean, hole)
+    return gaussian_filter1d(mean, 3, mode=pad), gaussian_filter1d(slope, 4, mode=pad), int(hole.sum()) * STEP
+
+
+def guessed(k):
+    """Banking where no survey shows it: into every corner, up to STEEPEST_GUESS."""
+    return gaussian_filter1d(np.radians(STEEPEST_GUESS) * np.clip(-k * 150, -1, 1), 10, mode='wrap')
+
+
+def bank_rows(line, slope):
+    """The engine's banked corners: arcs of constant slope that ease into each other over EASE metres."""
+    n, ease = len(line), round(EASE / STEP)
+
+    def arc(a, b):
+        p = line[np.arange(a, b + 1) % n]
+        middle, t = p[len(p) // 2], p[-1] - p[0]
+        lhs = np.column_stack([2 * (p - middle), np.ones(len(p))])
+        c = np.linalg.lstsq(lhs, ((p - middle) ** 2).sum(1), rcond=None)[0]
+        r = np.sqrt(max(c[2] + c[0] ** 2 + c[1] ** 2, 0))
+        if not 0 < r < 4000:
+            side = np.array([-t[1], t[0]]) / np.hypot(*t)
+            c, r = side * 4000, 4000.0
+        centre = middle + c[:2]
+        return centre, r, np.abs(np.hypot(*(p - centre).T) - r).max()
+
+    cuts, a = [0], 0
+    while a < n:
+        b = a + ease
+        while b + ease < n:
+            part = slope[a : b + ease]
+            if np.ptp(part) > np.radians(0.5) or arc(a - ease // 2, b + ease + ease // 2)[2] > 0.5:
+                break
+            b += 1
+        if n - b < ease:
+            b = n
+        cuts.append(b)
+        a = b
+    rows = []
+    for a, b in zip(cuts, cuts[1:]):
+        k = slope[np.arange(a, b) % n].mean()
+        if abs(k) < np.radians(0.1):
+            continue
+        first, last = a - ease // 2, b + ease // 2
+        centre, r, _ = arc(first, last)
+        d = line[np.arange(first, last + 1) % n] - centre
+        angle = np.unwrap(np.arctan2(d[:, 1], d[:, 0]))
+        clockwise = angle[-1] > angle[0]  # on a map with z down, that is a right turn
+        a0, a1 = (angle[0], angle[-1]) if clockwise else (angle[-1], angle[0])
+        half = min(6.5, r * 0.6)
+        rows.append(
+            {
+                'x': round(float(centre[0]), 2),
+                'z': round(float(centre[1]), 2),
+                'r': round(float(r), 2),
+                'slope': round(float(-k if clockwise else k), 4),
+                'halfWidth': round(float(half), 1),
+                'edge': round(float(min(4, r * 0.35)), 1),
+                'a0': round(float(a0), 5),
+                'a1': round(float(a1), 5),
+                'fade': round(float(EASE / r), 5),
+            }
+        )
+    return rows
+
+
+def bank_height(rows, p):
+    """What the engine adds at each point p for these banked corners (its bankHeight)."""
+    ease = lambda t: np.clip(t, 0, 1) ** 2 * (3 - 2 * np.clip(t, 0, 1))
+    out = np.zeros(len(p))
+    for b in rows:
+        dx, dz = p[:, 0] - b['x'], p[:, 1] - b['z']
+        d = np.hypot(dx, dz) - b['r']
+        near = np.abs(d) < b['halfWidth'] + b['edge']
+        span = (b['a1'] - b['a0']) % (2 * np.pi)
+        u = (np.arctan2(dz, dx) - b['a0']) % (2 * np.pi)
+        on = near & (u <= span)
+        out[on] += (b['slope'] * d * (1 - ease((np.abs(d) - b['halfWidth']) / b['edge'])) * ease(u / b['fade']) * ease((span - u) / b['fade']))[on]
+    return out
+
+
+def hills(height, lines, base):
+    """The land around the track as a plane and smooth bumps, fitted to the real terrain."""
+    low, high = np.min([l.min(0) for l in lines], 0) - 300, np.max([l.max(0) for l in lines], 0) + 300
+    gap = max(120.0, np.sqrt(np.prod(high - low) / 260))
+    xs, zs = (np.arange(low[i], high[i] + gap, gap) for i in (0, 1))
+    middles = np.array([(x, z) for x in xs for z in zs])
+    fine = np.array([(x, z) for x in np.arange(low[0], high[0], gap / 4) for z in np.arange(low[1], high[1], gap / 4)])
+    h = height(fine) - base
+    fine, h = fine[~np.isnan(h)], h[~np.isnan(h)]
+    middles = middles[cKDTree(fine).query(middles)[0] < gap]
+    r = gap * 1.3
+    plane, *_ = np.linalg.lstsq(np.column_stack([np.ones(len(fine)), fine]), h, rcond=None)
+    left = h - plane[0] - fine @ plane[1:]
+    d2 = ((fine[:, None] - middles[None]) ** 2).sum(2) / r**2
+    shape = np.where(d2 < 9, np.exp(-d2), 0)
+    size = np.linalg.solve(shape.T @ shape + 0.05 * np.eye(len(middles)), shape.T @ left)
+    off = np.sqrt(np.mean((left - shape @ size) ** 2))
+    bumps = [{'x': round(float(x)), 'z': round(float(z)), 'r': round(float(r)), 'h': round(float(s), 1)} for (x, z), s in zip(middles, size) if abs(s) >= 0.1]
+    return {'h0': round(float(plane[0]), 2), 'dhdx': round(float(plane[1]), 5), 'dhdz': round(float(plane[2]), 5)}, bumps, off
+
+
+def points_of(line, closed):
+    """Control points: every 8 m, every 4 m in tight corners. The first is the start line."""
+    k = np.abs(curvature(line, closed))
+    out, last = [0], 0
+    for i in range(1, len(line)):
+        tight = k[max(0, i - 6) : i + 7].max() > 1 / 60
+        if (i - last) * STEP >= (4 if tight else 8):
+            out.append(i)
+            last = i
+    if closed and (len(line) - out[-1]) * STEP < 4:
+        out.pop()
+    if not closed:
+        if (len(line) - 1 - out[-1]) * STEP < 4:
+            out.pop()
+        out.append(len(line) - 1)
+    return [[round(float(x), 2), round(float(z), 2)] for x, z in line[out]]
+
+
+def straightest(line, need):
+    """Where the pit boxes go: the straightest stretch of pit lane, nearest its middle."""
+    k = np.abs(gaussian_filter1d(curvature(line, False), 4))
+    n, w = len(line), round(need / STEP)
+    margin = round(40 / STEP)
+    cost = [k[a : a + w].max() + 1e-5 * abs(a + w / 2 - n / 2) for a in range(margin, n - w - margin)]
+    return (margin + int(np.argmin(cost))) * STEP
+
+
+def build(track_id):
+    c = CIRCUITS[track_id]
+    net = geo.Network(c['data'], c['box'], ('raceway', 'primary', 'tertiary') if track_id == 'le-mans' else ('raceway',))
+    route = net.route([c['start'], *c['via']], lambda road: road not in NOT_THE_LAP)
+    lap = smooth(net.points[route], net.vertex[route], True)
+    first = cKDTree(lap).query(c['start'])[1]
+    lap = np.roll(lap, -first, 0)
+    way = net.route(c['pit'], lambda road: road in PIT_ROADS, closed=False)
+    pit = smooth(net.points[way], net.vertex[way], False)
+
+    # Track coordinates: x east, z south, from the start line.
+    origin = lap[0].copy()
+    to_track = lambda p: (p - origin) * [1, -1]
+    to_map = lambda p: p * [1, -1] + origin
+    length = np.hypot(*np.diff(np.r_[lap, lap[:1]], axis=0).T).sum()
+    lap, length = resample(to_track(lap), round(length / STEP), True)
+    ends = cKDTree(lap)
+    pit = to_track(pit)
+    pit[0], pit[-1] = lap[ends.query(pit[0])[1]], lap[ends.query(pit[-1])[1]]
+    pit_length = np.hypot(*np.diff(pit, axis=0).T).sum()
+    pit, pit_length = resample(pit, round(pit_length / STEP) + 1, False)
+
+    if c['data'] == 'glen':
+        land = geo.geotiff('glen', [geo.USGS + 'NY_FingerLakes_2020_A20/TIFF/USGS_1M_18_x34y469_NY_FingerLakes_2020_A20.tif'], c['box'])
+    elif track_id == 'kyalami':
+        names = [f'Copernicus_DSM_COG_10_S{s}_00_E028_00_DEM' for s in (26, 27)]
+        land = geo.geotiff('kyalami', [f'{geo.COPERNICUS}{n}/{n}.tif' for n in names], c['box'])
+    else:
+        land = geo.survey(c['data'], c['box'])
+    height = lambda p: land(*net.lonlat(to_map(p)))
+
+    k = gaussian_filter1d(curvature(lap, True), 4, mode='wrap')
+    if c['heights'] == 'survey':
+        road, slope, tunnels = measured(lap, height, True)
+        pit_road = measured(pit, height, False)[0]
+        newer = HERE / f'{track_id}-f1-heights.csv'
+        if newer.exists():  # a stretch rebuilt since the survey: heights from the cars, banking guessed
+            known = np.loadtxt(newer, delimiter=',')
+            d, j = cKDTree(to_track(known[:, :2])).query(lap)
+            new = gaussian_filter1d((d < 6).astype(float), 8, mode='wrap')
+            road = new * gaussian_filter1d(known[j, 2], 3, mode='wrap') + (1 - new) * road
+            slope = new * guessed(k) + (1 - new) * slope
+    else:
+        tunnels = 0
+        if c['heights'] == 'f1':
+            known = np.loadtxt(HERE / f'{track_id}-f1-heights.csv', delimiter=',')
+            d, j = cKDTree(to_track(known[:, :2])).query(lap, 2)
+            road = (known[j, 2] / (d + 0.1)).sum(1) / (1 / (d + 0.1)).sum(1)
+            road = gaussian_filter1d(road, 4, mode='wrap')
+        else:
+            # 30 m satellite cells, trees and buildings included: only the shape of the land is real.
+            road = gaussian_filter1d(height(lap), 25, mode='wrap')
+        slope = guessed(k)
+        pit_road = road[ends.query(pit)[1]]
+        pit_road = gaussian_filter1d(pit_road, 6, mode='nearest')
+    banks = bank_rows(lap, slope)
+    base = float(road[0])
+    road, pit_road = road - base, pit_road - base
+    # The pit lane starts and ends as part of the lap's road, so there it takes that road's height.
+    d, j = ends.query(pit)
+    t = tangents(lap, True)[j]
+    lateral = ((pit - lap[j]) * np.column_stack([-t[:, 1], t[:, 0]])).sum(1)
+    joined = np.clip((c['width'] / 2 + 5 - np.abs(lateral)) / 5, 0, 1)
+    pit_road = joined * (road[j] + slope[j] * lateral) + (1 - joined) * pit_road
+    plane, bumps, off = hills(height, [lap, pit], base)
+
+    def heights(line, h, closed, total):
+        h = h - bank_height(banks, line)
+        n = round(total / 6)
+        s = np.arange(n) * total / n if closed else np.linspace(0, total, n)
+        own = np.arange(len(h)) * (total / len(h) if closed else total / (len(h) - 1))
+        return [round(float(v), 2) for v in np.interp(s, np.r_[own, total] if closed else own, np.r_[h, h[0]] if closed else h)]
+
+    turns = []
+    for number, name, place in c['turns']:
+        at = int(ends.query(to_track(np.array(place, float)))[1])
+        turns.append({**({'number': number} if number else {}), **({'name': name} if name else {}), 's': at * STEP})
+    boxes = CARS // 2
+    spacing = min(15, (pit_length - 160) // (boxes + 1))
+    box_from = straightest(pit, spacing * (boxes - 1))
+    out_s, in_s = (int(ends.query(p)[1]) * STEP for p in (pit[0], pit[-1]))
+    middle = len(pit) // 2
+    side = 1 if lateral[middle] > 0 else -1
+    big = np.nonzero(np.abs(k[: len(k) // 3]) > 1 / 120)[0][0]
+    clear = track_id not in SHORT_GRID
+    track = {
+        'id': track_id,
+        'name': c['name'],
+        'notes': 'Built by tracks/source/build.py. See docs/tracks.md for where the shape, heights and banking come from.',
+        'paths': {
+            'main': {'closed': True, 'width': c['width'], 'points': points_of(lap, True)},
+            'pit': {'closed': False, 'width': 9, 'points': points_of(pit, False), 'from': {'path': 'main'}, 'to': {'path': 'main'}},
+        },
+        'surfaces': {},
+        'elevation': {
+            'plane': plane,
+            'bumps': bumps,
+            'profiles': {'main': heights(lap, road, True, length), 'pit': heights(pit, pit_road, False, pit_length)},
+            'banks': banks,
+        },
+        'grid': {
+            'path': 'main',
+            'frontRowGap': 6,
+            'rowSpacing': 16 if clear else 10,
+            'perRow': 2,
+            'lateralSpacing': 5,
+            'stagger': 8 if clear else 5,
+            'poleSide': 'right' if k[big] > 0 else 'left',
+            'slots': CARS,
+        },
+        'data': {
+            'country': c['country'],
+            'altitude': round(base),
+            'officialLength': c['length'],
+            'heights': c['heights'],
+            'banking': c['banking'],
+            'turns': turns,
+            'pitBoxes': {'from': box_from, 'spacing': spacing, 'side': 2.4 * side, 'count': boxes},
+            'safetyCarLines': [out_s, in_s],
+        },
+    }
+    lines = json.dumps(track, ensure_ascii=False, separators=(', ', ': '))
+    lines = re.sub(r'-0\.0(?=[,\]}])', '0.0', lines)
+    for key in ('"paths"', '"pit": {"closed"', '"surfaces"', '"elevation"', '"bumps"', '"profiles"', '"banks"', '"grid"', '"data"'):
+        lines = lines.replace(key, '\n' + key, 1)
+    (HERE.parent / f'{track_id}.json').write_text(lines + '\n')
+    # What the finished track should measure, for check.ts.
+    np.savetxt(geo.CACHE / f'{track_id}-target.csv', np.column_stack([np.arange(len(lap)) * length / len(lap), lap, road, np.degrees(np.arctan(slope)), k])[::3], fmt='%.4f', delimiter=',')
+    corner = np.abs(k) > 1 / 300
+    helps = np.degrees(np.arctan(-slope * np.sign(k)))[corner]
+    print(
+        f'{track_id}: {length:.0f} m (official {c["length"]}), climbs {np.ptp(road):.1f} m, corner banking {np.median(helps):.1f} deg (most {helps.max():.1f}, least {helps.min():.1f}),'
+        f' {len(banks)} banks, {len(bumps)} bumps (land off by {off:.1f} m), tunnels {tunnels} m, pit {pit_length:.0f} m from {out_s} to {in_s}, boxes from {box_from} every {spacing}'
+    )
+
+
+# Too little straight behind the start line for a normal grid.
+SHORT_GRID = {'le-mans'}
+
+if __name__ == '__main__':
+    for track in sys.argv[1:] or CIRCUITS:
+        build(track)

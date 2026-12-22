@@ -1,0 +1,74 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { describe, expect, test } from 'vitest';
+
+type Point = [number, number];
+interface TrackFile {
+  id: string;
+  paths: Record<'main' | 'pit', { closed: boolean; width: number; points: Point[] }>;
+  elevation: { profiles: Record<'main' | 'pit', number[]>; banks: Record<string, number>[] };
+  grid: { slots: number; frontRowGap: number; rowSpacing: number; perRow: number };
+  data: { officialLength: number; turns: { s: number }[]; pitBoxes: { from: number; spacing: number; count: number }; safetyCarLines: [number, number] };
+}
+
+const files = readdirSync('tracks').filter((f) => f.endsWith('.json') && f !== 'test-circuit.json');
+const gap = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const lengthOf = (points: Point[]) => points.slice(1).reduce((sum, p, i) => sum + gap(points[i]!, p), 0);
+
+test('all eight layouts are there', () => expect(files).toHaveLength(8));
+
+describe.each(files)('%s', (file) => {
+  const track = JSON.parse(readFileSync(`tracks/${file}`, 'utf8')) as TrackFile;
+  const { main, pit } = track.paths;
+  const lap = lengthOf([...main.points, main.points[0]!]);
+  const pitLength = lengthOf(pit.points);
+
+  test('is named after its file and starts at the start line', () => {
+    expect(`${track.id}.json`).toBe(file);
+    expect(main.closed).toBe(true);
+    expect(main.points[0]).toEqual([0, 0]);
+  });
+
+  test('has the real lap length, to half a percent', () => {
+    expect(Math.abs(lap / track.data.officialLength - 1)).toBeLessThan(0.005);
+  });
+
+  test('has no gaps or doubled points', () => {
+    for (const points of [[...main.points, main.points[0]!], pit.points]) {
+      for (let i = 1; i < points.length; i++) {
+        const d = gap(points[i - 1]!, points[i]!);
+        expect(d).toBeGreaterThan(1);
+        expect(d).toBeLessThan(13);
+      }
+    }
+  });
+
+  test('climbs smoothly, and ends the lap at the height it started', () => {
+    const h = track.elevation.profiles.main;
+    const step = lap / h.length;
+    h.forEach((y, i) => expect(Math.abs(h[(i + 1) % h.length]! - y) / step).toBeLessThan(0.25));
+  });
+
+  test('has only finite numbers for its banking, none steeper than 10 degrees', () => {
+    for (const bank of track.elevation.banks) {
+      for (const v of Object.values(bank)) expect(Number.isFinite(v)).toBe(true);
+      expect(Math.abs(bank.slope!)).toBeLessThan(Math.tan((10 * Math.PI) / 180));
+    }
+  });
+
+  test('has a pit lane that leaves and joins the lap, with a box for each of 12 teams', () => {
+    for (const end of [pit.points[0]!, pit.points.at(-1)!]) {
+      expect(Math.min(...main.points.map((p) => gap(p, end)))).toBeLessThan(main.width / 2);
+    }
+    const { from, spacing, count } = track.data.pitBoxes;
+    expect(count).toBe(12);
+    expect(from).toBeGreaterThan(0);
+    expect(from + spacing * (count - 1)).toBeLessThan(pitLength);
+  });
+
+  test('has a grid for 24 cars, and its corners in order', () => {
+    expect(track.grid.slots).toBe(24);
+    const s = track.data.turns.map((t) => t.s);
+    expect(s).toEqual([...s].sort((a, b) => a - b));
+    expect(s.at(-1)!).toBeLessThan(lap);
+  });
+});
