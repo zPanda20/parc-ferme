@@ -14,7 +14,7 @@ const files = readdirSync('tracks').filter((f) => f.endsWith('.json') && f !== '
 const gap = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const lengthOf = (points: Point[]) => points.slice(1).reduce((sum, p, i) => sum + gap(points[i]!, p), 0);
 
-test('all eight layouts are there', () => expect(files).toHaveLength(8));
+test('all twelve layouts are there', () => expect(files).toHaveLength(12));
 
 describe.each(files)('%s', (file) => {
   const track = JSON.parse(readFileSync(`tracks/${file}`, 'utf8')) as TrackFile;
