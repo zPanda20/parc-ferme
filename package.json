@@ -17,7 +17,7 @@
     "liveries": "vite liveries/preview"
   },
   "dependencies": {
-    "race-manager-3d-engine": "github:zPanda20/race-manager-3d-engine#v0.1.0",
+    "race-manager-3d-engine": "github:zPanda20/race-manager-3d-engine#v0.2.0",
     "three": "^0.188.0",
     "tsx": "^4.23.16",
     "ws": "^8.23.4"
