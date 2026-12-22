@@ -9,7 +9,7 @@ import { RaceStore } from '../server/src/db/raceStore';
 import { replay } from '../server/src/race/replay';
 import { sim } from '../server/src/sim';
 import { decodeFrame, encodeFrame, MODE_CHANNEL, MODES, SNAPSHOT_TICKS } from '../shared/race';
-import type { ServerMessage } from '../shared/protocol';
+import { LAPS, type ServerMessage } from '../shared/protocol';
 import { TestClient } from './helpers';
 
 let server: RunningServer;
@@ -22,8 +22,11 @@ beforeEach(async () => {
 });
 afterEach(() => server.close());
 
-/** Luke (host, principal of Solvane) and Sam (driving Kofi Aldane for Verdant) start a one-lap race. */
-async function race() {
+/** For tests that have to be done before the race is, however busy the computer. */
+const LONG = LAPS.max;
+
+/** Luke (host, principal of Solvane) and Sam (driving Kofi Aldane for Verdant) start a race. */
+async function race(laps: number) {
   const luke = await TestClient.connect(server.port);
   luke.send({ type: 'createRoom', name: 'Luke' });
   const { code } = await luke.next('joined');
@@ -36,7 +39,7 @@ async function race() {
 
   sam.send({ type: 'startRace', laps: 1 });
   expect((await sam.next('error')).code).toBe('host-only');
-  luke.send({ type: 'startRace', laps: 1 });
+  luke.send({ type: 'startRace', laps });
   const start = await luke.next('raceStart');
   const carOf = (driver: string) => start.setup.entries.findIndex((e) => e.driverId === driver);
   return { luke, sam, code, start, carOf };
@@ -46,7 +49,7 @@ const picked = <T extends ServerMessage['type']>(client: TestClient, type: T) =>
   client.log.filter((m): m is Extract<ServerMessage, { type: T }> => m.type === type);
 
 test('a command takes effect at its tick, the same for everyone, and the race can be run again', async () => {
-  const { luke, sam, start, carOf } = await race();
+  const { luke, sam, start, carOf } = await race(2);
   const kofi = carOf('kofi-aldane');
   await sam.next('snapshot', (m) => m.tick > 300);
   sam.send({ type: 'command', ref: 5, car: kofi, command: { type: 'mode', value: 'push' } });
@@ -92,7 +95,7 @@ test('a command takes effect at its tick, the same for everyone, and the race ca
 });
 
 test('only the right people command a car', async () => {
-  const { luke, sam, carOf } = await race();
+  const { luke, sam, carOf } = await race(LONG);
   const push = { type: 'mode', value: 'push' } as const;
   let ref = 0;
   const ask = async (client: TestClient, car: number) => {
@@ -115,7 +118,7 @@ test('only the right people command a car', async () => {
 });
 
 test('someone who joins during a race gets it, with the last few seconds', async () => {
-  const { luke, code, start } = await race();
+  const { luke, code, start } = await race(3);
   const { tick } = await luke.next('snapshot', (m) => m.tick > 600);
   const kim = await TestClient.connect(server.port);
   kim.send({ type: 'joinRoom', code, name: 'Kim' });
@@ -135,7 +138,7 @@ test('someone who joins during a race gets it, with the last few seconds', async
 });
 
 test('a race goes on when everyone has gone, and a restart puts the room back in the lobby', async () => {
-  const { luke, sam, code, start } = await race();
+  const { luke, sam, code, start } = await race(LONG);
   luke.close();
   sam.close();
   await new Promise((r) => setTimeout(r, 200));

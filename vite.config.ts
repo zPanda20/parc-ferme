@@ -10,5 +10,5 @@ export default defineConfig({
     proxy: { '/ws': { target: `ws://localhost:${serverPort}`, ws: true } },
   },
   // The first server in a test file works out the track's racing lines, which takes seconds.
-  test: { root: '.', include: ['tests/**/*.test.ts'], hookTimeout: 40_000, testTimeout: 20_000 },
+  test: { root: '.', include: ['tests/**/*.test.ts'], hookTimeout: 60_000, testTimeout: 60_000 },
 });
