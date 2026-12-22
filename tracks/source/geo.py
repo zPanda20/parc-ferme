@@ -1,7 +1,7 @@
 """Open map and height data for a circuit, downloaded once into cache/.
 
 - Roads: OpenStreetMap, as Protomaps vector tiles.
-- Heights: Mapterhorn terrain tiles (national laser surveys), USGS 1 m for the United States,
+- Heights: Mapterhorn terrain tiles (national laser surveys), USGS 1 m for Watkins Glen,
   Copernicus 30 m where nothing better is open.
 """
 import gzip
@@ -89,14 +89,15 @@ def roads(name, box):
 class Network:
     """The roads as a graph, in metres east and north of the middle of the box."""
 
-    def __init__(self, name, box, kinds):
+    def __init__(self, name, box, kinds, trace=()):
         lon, lat = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
         self.local = Transformer.from_crs(4326, CRS.from_proj4(f'+proj=tmerc +lat_0={lat} +lon_0={lon} +k=1 +ellps=WGS84'), always_xy=True)
         points, vertex, edges = [], [], []
-        for tags, ll in roads(name, box):
-            if tags.get('kind_detail') not in kinds:
+        lines = [(tags, np.array(self.local.transform(*np.array(ll).T)).T) for tags, ll in roads(name, box)] if kinds else []
+        lines += [({'kind_detail': 'trace', 'name': road}, np.array(line, float)) for road, line in trace]
+        for tags, line in lines:
+            if tags.get('kind_detail') not in (*kinds, 'trace'):
                 continue
-            line = np.array(self.local.transform(*np.array(ll).T)).T
             start = len(points)
             points.append(line[0])
             vertex.append(True)
@@ -104,7 +105,7 @@ class Network:
                 steps = max(1, math.ceil(np.hypot(*(b - a)) / 3))
                 points += [a + (b - a) * i / steps for i in range(1, steps + 1)]
                 vertex += [False] * (steps - 1) + [True]
-            edges += [(i, i + 1, tags.get('name'), 1 if tags['kind_detail'] == 'raceway' else 1.5) for i in range(start, len(points) - 1)]
+            edges += [(i, i + 1, tags.get('name'), 1 if tags['kind_detail'] in ('raceway', 'trace') else 1.5) for i in range(start, len(points) - 1)]
         self.points, self.vertex = np.array(points), np.array(vertex)
         self.tree = cKDTree(self.points)
         self.links = defaultdict(list)
@@ -217,3 +218,13 @@ def geotiff(name, urls, box):
         return out
 
     return at
+
+
+def copernicus(name, box):
+    """(lon, lat) -> metres, from the 30 m satellite tiles that cover the box."""
+    urls = []
+    for lat in range(math.floor(box[3]), math.floor(box[1]) - 1, -1):
+        for lon in range(math.floor(box[0]), math.floor(box[2]) + 1):
+            tile = f'Copernicus_DSM_COG_10_{"S" if lat < 0 else "N"}{abs(lat):02}_00_{"W" if lon < 0 else "E"}{abs(lon):03}_00_DEM'
+            urls.append(f'{COPERNICUS}{tile}/{tile}.tif')
+    return geotiff(name, urls, box)
