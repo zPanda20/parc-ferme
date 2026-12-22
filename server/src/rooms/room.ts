@@ -1,7 +1,12 @@
 /** One room while anyone is in it. The database holds everything that has to outlive the server. */
-import type { ErrorCode, RoomPhase, RoomState, ServerMessage } from '../../../shared/protocol';
+import type { RaceSim } from '../../../shared/liveRace';
+import type { ErrorCode, RejectReason, RoomPhase, RoomState, ServerMessage } from '../../../shared/protocol';
+import type { CarResult, CommandBody, RaceSetup } from '../../../shared/race';
 import type { Seat } from '../../../shared/roles';
+import type { RaceStore } from '../db/raceStore';
 import type { PlayerRow, RoomRow, RoomStore, SeasonData } from '../db/roomStore';
+import { RaceLoop } from '../race/raceLoop';
+import { newRaceSetup } from '../race/setup';
 import { cleanName, hashToken, newId, newToken } from './identity';
 import { seatsFor } from './seats';
 
@@ -28,6 +33,25 @@ export class Refusal extends Error {
   }
 }
 
+/** What every room works with. */
+export interface RoomServices {
+  store: RoomStore;
+  races: RaceStore;
+  sim: RaceSim;
+  /** 1 is real time. */
+  raceSpeed: number;
+  /** A race ended by itself, so the room may have nothing left to stay for. */
+  raceOver(room: Room): void;
+}
+
+interface CurrentRace {
+  id: string;
+  setup: RaceSetup;
+  loop: RaceLoop;
+  /** Once it has finished. */
+  end: { tick: number; results: CarResult[] } | null;
+}
+
 export class Room {
   readonly id: number;
   readonly code: string;
@@ -36,14 +60,22 @@ export class Room {
   private phase: RoomPhase;
   /** In the order they joined. */
   private readonly players = new Map<string, Player>();
+  /** The race that is on, or whose results are showing. */
+  private race: CurrentRace | null = null;
+  private starting = false;
+  private readonly store: RoomStore;
 
   constructor(
-    private readonly store: RoomStore,
+    private readonly services: RoomServices,
     row: RoomRow,
   ) {
+    const { store } = services;
+    this.store = store;
     this.id = row.id;
     this.code = row.code;
-    this.phase = row.phase;
+    // A race only exists in memory, so a room that was put away comes back in the lobby.
+    this.phase = 'lobby';
+    if (row.phase !== 'lobby') store.setPhase(row.id, 'lobby');
     this.season = store.currentSeason(row.id);
     this.seats = seatsFor(this.season);
     for (const p of store.players(row.id)) {
@@ -53,8 +85,9 @@ export class Room {
     }
   }
 
-  get empty(): boolean {
-    return ![...this.players.values()].some((p) => p.connections.size > 0);
+  /** Nobody is connected and no race is running. */
+  get idle(): boolean {
+    return this.phase !== 'racing' && !this.starting && ![...this.players.values()].some((p) => p.connections.size > 0);
   }
 
   /** The earliest to join of those connected. The room's creator, whenever they are here. */
@@ -119,6 +152,12 @@ export class Room {
     connection.send({ type: 'joined', code: this.code, playerId: player.id, token });
     player.connections.add(connection);
     this.broadcastState();
+    if (this.race) {
+      const { id, setup, loop, end } = this.race;
+      connection.send({ type: 'raceStart', raceId: id, setup });
+      for (const message of loop.recent) connection.send(message);
+      if (end) connection.send({ type: 'raceEnd', ...end });
+    }
   }
 
   disconnect(connection: Connection, player: Player): void {
@@ -152,7 +191,96 @@ export class Room {
     this.broadcastState();
   }
 
-  requireHost(player: Player): void {
+  async startRace(player: Player, laps: number): Promise<void> {
+    this.requireHost(player);
+    if (this.phase === 'racing' || this.starting) throw new Refusal('wrong-phase');
+    this.starting = true;
+    try {
+      const { sim, races, raceSpeed } = this.services;
+      const id = newId();
+      const setup = newRaceSetup(this.season, laps);
+      const race = await sim.create(setup);
+      const loop = new RaceLoop({
+        race,
+        cars: setup.entries.length,
+        speed: raceSpeed,
+        send: (message) => this.broadcast(message),
+        finished: (tick, results) => this.raceFinished(tick, results),
+        failed: (error) => {
+          console.error(error);
+          this.broadcast({ type: 'error', code: 'server-error' });
+          this.endRace();
+          this.services.raceOver(this);
+        },
+      });
+      races.begin(id, this.season.id, sim.id, setup);
+      this.race = { id, setup, loop, end: null };
+      this.setPhase('racing');
+      this.broadcast({ type: 'raceStart', raceId: id, setup });
+      loop.start();
+    } finally {
+      this.starting = false;
+    }
+    this.broadcastState();
+  }
+
+  private raceFinished(tick: number, results: CarResult[]): void {
+    const race = this.race!;
+    race.end = { tick, results };
+    this.services.races.finish(race.id, tick, results);
+    this.setPhase('results');
+    this.broadcast({ type: 'raceEnd', tick, results });
+    this.broadcastState();
+    this.services.raceOver(this);
+  }
+
+  backToLobby(player: Player): void {
+    this.requireHost(player);
+    if (!this.race) throw new Refusal('wrong-phase');
+    this.endRace();
+  }
+
+  /** Puts the race away, finished or not. */
+  private endRace(): void {
+    const { id, loop, end } = this.race!;
+    loop.stop();
+    if (!end) this.services.races.abandon(id, loop.tick);
+    this.race = null;
+    this.setPhase('lobby');
+    this.broadcastState();
+  }
+
+  /** The server is shutting down. */
+  stop(): void {
+    if (this.race && !this.race.end) this.endRace();
+  }
+
+  /** Gives the tick the command takes effect on, or why it won't. */
+  command(player: Player, car: number, body: CommandBody): { tick: number } | { reason: RejectReason } {
+    if (!this.race || this.race.end) return { reason: 'no-race' };
+    const { id, setup, loop } = this.race;
+    const entry = setup.entries[car];
+    if (!entry) return { reason: 'no-such-car' };
+    if (!this.mayCommand(player, entry)) return { reason: 'not-your-car' };
+    const command = loop.command(car, body);
+    this.services.races.log(id, player.id, command);
+    return { tick: command.tick };
+  }
+
+  /** Drivers command their own car. Principals cover for a team driver who is AI or away. */
+  private mayCommand(player: Player, entry: { driverId: string; teamId: string }): boolean {
+    const driving = this.seats.find((s) => s.driverId === entry.driverId)?.playerId;
+    if (driving === player.id) return true;
+    if (driving && this.players.get(driving)!.connections.size > 0) return false;
+    return this.seats.some((s) => s.role === 'principal' && s.teamId === entry.teamId && s.playerId === player.id);
+  }
+
+  private setPhase(phase: RoomPhase): void {
+    this.phase = phase;
+    this.store.setPhase(this.id, phase);
+  }
+
+  private requireHost(player: Player): void {
     if (player.id !== this.hostId) throw new Refusal('host-only');
   }
 }

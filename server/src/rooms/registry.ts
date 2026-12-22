@@ -1,18 +1,21 @@
 /** The rooms in use, loaded from the database when someone comes in and dropped when everyone has gone. */
-import type { RoomStore } from '../db/roomStore';
 import { newRoomCode } from './identity';
-import { Refusal, Room } from './room';
+import { Refusal, Room, type RoomServices } from './room';
 
 export class RoomRegistry {
   private readonly rooms = new Map<string, Room>();
 
-  constructor(private readonly store: RoomStore) {}
+  private readonly services: RoomServices;
+
+  constructor(services: Omit<RoomServices, 'raceOver'>) {
+    this.services = { ...services, raceOver: (room) => this.releaseIfIdle(room) };
+  }
 
   create(): Room {
     for (;;) {
-      const row = this.store.createRoom(newRoomCode());
+      const row = this.services.store.createRoom(newRoomCode());
       if (!row) continue;
-      const room = new Room(this.store, row);
+      const room = new Room(this.services, row);
       this.rooms.set(room.code, room);
       return room;
     }
@@ -22,16 +25,20 @@ export class RoomRegistry {
     const code = rawCode.trim().toUpperCase();
     let room = this.rooms.get(code);
     if (!room) {
-      const row = this.store.findRoom(code);
+      const row = this.services.store.findRoom(code);
       if (!row) throw new Refusal('no-such-room');
-      room = new Room(this.store, row);
+      room = new Room(this.services, row);
       this.rooms.set(code, room);
     }
     return room;
   }
 
   /** Call after someone leaves or fails to get in. */
-  releaseIfEmpty(room: Room): void {
-    if (room.empty) this.rooms.delete(room.code);
+  releaseIfIdle(room: Room): void {
+    if (room.idle) this.rooms.delete(room.code);
+  }
+
+  stop(): void {
+    for (const room of this.rooms.values()) room.stop();
   }
 }

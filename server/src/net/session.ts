@@ -21,19 +21,20 @@ export class Session implements Connection {
     this.write(message);
   }
 
-  receive(raw: string): void {
+  /** Never rejects. */
+  async receive(raw: string): Promise<void> {
     try {
       if (!this.limit.take()) throw new Refusal('too-fast');
       const message = parseClientMessage(raw);
       if (!message) throw new Refusal('bad-message');
-      this.handle(message);
+      await this.handle(message);
     } catch (error) {
       if (!(error instanceof Refusal)) console.error(error);
       this.send({ type: 'error', code: error instanceof Refusal ? error.code : 'server-error' });
     }
   }
 
-  private handle(m: ClientMessage): void {
+  private handle(m: ClientMessage): void | Promise<void> {
     switch (m.type) {
       case 'createRoom':
         this.requireOutside();
@@ -56,12 +57,19 @@ export class Session implements Connection {
         return;
       case 'leaveRoom':
         room.remove(player);
-        return this.rooms.releaseIfEmpty(room);
+        return this.rooms.releaseIfIdle(room);
       case 'startRace':
+        return room.startRace(player, m.laps);
       case 'backToLobby':
-      case 'command':
-        // The race loop comes in the next PR.
-        throw new Refusal('wrong-phase');
+        return room.backToLobby(player);
+      case 'command': {
+        const answer = room.command(player, m.car, m.command);
+        return this.send(
+          'tick' in answer
+            ? { type: 'commandResult', ref: m.ref, ok: true, tick: answer.tick }
+            : { type: 'commandResult', ref: m.ref, ok: false, reason: answer.reason },
+        );
+      }
     }
   }
 
@@ -73,7 +81,7 @@ export class Session implements Connection {
     try {
       this.place = { room, player: how(room) };
     } finally {
-      this.rooms.releaseIfEmpty(room);
+      this.rooms.releaseIfIdle(room);
     }
   }
 
@@ -82,6 +90,6 @@ export class Session implements Connection {
     const { room, player } = this.place;
     this.place = null;
     room.disconnect(this, player);
-    this.rooms.releaseIfEmpty(room);
+    this.rooms.releaseIfIdle(room);
   }
 }

@@ -64,4 +64,31 @@ export const MIGRATIONS: readonly string[] = [
     FOREIGN KEY (season_id, team_id) REFERENCES teams (season_id, id) ON DELETE CASCADE
   ) STRICT;
   `,
+
+  // 2: races and their command logs.
+  `
+  CREATE TABLE races (
+    id TEXT PRIMARY KEY,
+    season_id INTEGER NOT NULL REFERENCES seasons (id) ON DELETE CASCADE,
+    -- RaceSim.id, RaceSetup and CarResult[] (shared/), the last two as JSON.
+    sim TEXT NOT NULL,
+    setup TEXT NOT NULL,
+    results TEXT,
+    status TEXT NOT NULL CHECK (status IN ('running', 'finished', 'abandoned')),
+    last_tick INTEGER,
+    started_at INTEGER NOT NULL
+  ) STRICT;
+  CREATE INDEX races_by_season ON races (season_id);
+
+  -- In the order they were given. player_id has no foreign key: the log outlives the player.
+  CREATE TABLE race_commands (
+    id INTEGER PRIMARY KEY,
+    race_id TEXT NOT NULL REFERENCES races (id) ON DELETE CASCADE,
+    tick INTEGER NOT NULL,
+    car INTEGER NOT NULL,
+    command TEXT NOT NULL,
+    player_id TEXT NOT NULL
+  ) STRICT;
+  CREATE INDEX race_commands_by_race ON race_commands (race_id);
+  `,
 ];

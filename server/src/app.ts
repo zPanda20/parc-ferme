@@ -4,12 +4,16 @@ import type { AddressInfo } from 'node:net';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { PROTOCOL_VERSION } from '../../shared/protocol';
 import { Database } from './db/database';
+import { RaceStore } from './db/raceStore';
 import { RoomStore } from './db/roomStore';
 import { Session } from './net/session';
 import { RoomRegistry } from './rooms/registry';
+import { sim } from './sim';
 import { serveStatic } from './static';
 
 const HEARTBEAT_MS = 15_000;
+/** A client this far behind (bytes) is cut off. It reconnects and starts again from the present. */
+const MAX_BACKLOG = 1_000_000;
 
 export interface ServerOptions {
   port: number;
@@ -17,6 +21,8 @@ export interface ServerOptions {
   clientDir: string;
   /** SQLite file, or ':memory:'. */
   dbPath: string;
+  /** Runs races faster than real time, for tests and development. Default 1. */
+  raceSpeed?: number;
 }
 
 export interface RunningServer {
@@ -26,7 +32,9 @@ export interface RunningServer {
 
 export async function startServer(options: ServerOptions): Promise<RunningServer> {
   const db = new Database(options.dbPath);
-  const rooms = new RoomRegistry(new RoomStore(db));
+  const races = new RaceStore(db);
+  races.abandonUnfinished();
+  const rooms = new RoomRegistry({ store: new RoomStore(db), races, sim, raceSpeed: options.raceSpeed ?? 1 });
 
   const http = createServer((req, res) => {
     if (req.url === '/health') {
@@ -48,11 +56,14 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   }, HEARTBEAT_MS);
 
   wss.on('connection', (socket) => {
-    const session = new Session(rooms, (message) => socket.send(JSON.stringify(message)));
+    const session = new Session(rooms, (message) => {
+      if (socket.bufferedAmount > MAX_BACKLOG) socket.terminate();
+      else socket.send(JSON.stringify(message));
+    });
     alive.add(socket);
     socket.on('pong', () => alive.add(socket));
     socket.on('error', () => socket.terminate());
-    socket.on('message', (data, isBinary) => session.receive(isBinary ? '' : String(data)));
+    socket.on('message', (data, isBinary) => void session.receive(isBinary ? '' : String(data)));
     socket.on('close', () => session.close());
     session.send({ type: 'hello', protocol: PROTOCOL_VERSION });
   });
@@ -66,6 +77,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     port: (http.address() as AddressInfo).port,
     close: async () => {
       clearInterval(heartbeat);
+      rooms.stop();
       const closed = [...wss.clients].map((s) => new Promise((done) => s.once('close', done)));
       for (const socket of wss.clients) socket.terminate();
       await Promise.all(closed);

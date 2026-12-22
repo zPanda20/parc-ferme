@@ -50,6 +50,8 @@ export interface RaceEvent {
   /** Lap time in seconds, finishing position... depending on the type. */
   value?: number;
   note?: string;
+  /** On a 'command' event: what `cars[0]` was told to do. */
+  command?: CommandBody;
 }
 
 export interface CarResult {
@@ -88,7 +90,8 @@ const WIRE_SCALE = [100, 100, 100, 1000, 100, 1000, 100, 1, 1, 1] as const;
 
 /** Frame to wire: whole numbers (centimetres, milliradians), which keeps the JSON small. */
 export function encodeFrame(frame: Float32Array): number[] {
-  return Array.from(frame, (v, i) => Math.round(v * WIRE_SCALE[i % FRAME_STRIDE]!));
+  // + 0 turns -0 into 0, as JSON does.
+  return Array.from(frame, (v, i) => Math.round(v * WIRE_SCALE[i % FRAME_STRIDE]!) + 0);
 }
 
 export function decodeFrame(wire: readonly number[]): Float32Array {
