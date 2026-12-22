@@ -269,6 +269,8 @@ def build(track_id):
 
     if c['data'] == 'glen':
         land = geo.geotiff('glen', [geo.USGS + 'NY_FingerLakes_2020_A20/TIFF/USGS_1M_18_x34y469_NY_FingerLakes_2020_A20.tif'], c['box'])
+    elif track_id == 'mugello':
+        land = geo.tuscany('mugello', c['box'])
     elif c['heights'] == 'satellite':
         land = geo.copernicus(c['data'], c['box'])
     else:

@@ -16,7 +16,7 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 | `portimao` | 15 corners, with the extra bend at turn 2 | 4,682 m | 4,684 m | 28.7 m | laser survey, 0.5 m grid | laser survey |
 | `nurburgring` | Grand Prix, with the Mercedes-Arena | 5,137 m | 5,148 m | 55.8 m | laser survey, 1 m grid | laser survey |
 | `hockenheim` | Grand Prix | 4,574 m | 4,574 m | 4.2 m | laser survey, 0.25 to 1 m grid | laser survey |
-| `mugello` | 15 corners | 5,247 m | 5,245 m | 43.2 m | F1 car data, 2020 | **estimated** |
+| `mugello` | 15 corners | 5,247 m | 5,245 m | 42.7 m | laser survey, 1 m grid, 2006-07 | laser survey |
 | `red-bull-ring` | Grand Prix, without the motorcycle chicane | 4,310 m | 4,326 m | 63.3 m | laser survey, 1 m grid | laser survey |
 | `sachsenring` | 13 corners | 3,657 m | 3,671 m | 35.4 m | laser survey, 1 m grid | laser survey |
 | `norisring` | 8 corners | 2,284 m | 2,300 m | 4.3 m | laser survey, 1 m grid | laser survey |
@@ -33,7 +33,7 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 
 **Heights.** Formula 1 publishes a height range for three of them: 102.2 m at Spa, 29.6 m at Barcelona and 12.8 m at Monza. At Spa and Barcelona the survey and the height data of the F1 cars themselves, which are separate sources, agree to about 15 cm over the lap.
 
-The same check on the later tracks, against the 2025 cars (2020 for Portimão and the Nürburgring):
+The same check on the later tracks, against the 2025 cars (2020 for Portimão, the Nürburgring and Mugello):
 
 | Circuit | Survey against F1 cars, median | Largest gap | F1's published height range | Built |
 |---|---|---|---|---|
@@ -41,6 +41,7 @@ The same check on the later tracks, against the 2025 cars (2020 for Portimão an
 | Portimão | 0.14 m | 0.9 m |  | 28.7 m |
 | Nürburgring | 0.15 m | 0.6 m |  | 55.8 m |
 | Hockenheim | not checked |  | 4.3 m | 4.2 m |
+| Mugello | 0.12 m | 0.8 m |  | 42.7 m |
 | Red Bull Ring | 0.11 m | 1.4 m | 63.5 m | 63.3 m |
 
 The largest gaps are mostly on steep climbs and drops, where a 10 m error in a car's place along the lap already makes a metre of height.
@@ -58,6 +59,7 @@ The largest gaps are mostly on steep climbs and drops, where a 10 m error in a c
 | Autódromo Internacional do Algarve | Primeira 1.1, 2: 1.5, 3: 1.6, Lagos 1.6, 5: 1.1, Torre Vip 2.3, 7: 2.1, 8: 2.2, Samsung 1.8, Craig Jones 2.8, Portimão 2.1, 12: 2.2, 13: 1.8, Sagres 1.7, Galp 2.6 |
 | Nürburgring Grand Prix circuit | Yokohama-S 1.0, 2: 1.5, Mercedes-Arena 1.3, 4: 1.4, 5: 4.5, 6: 4.4, 7: 5.8, Michael-Schumacher-S 2.4, 9: 2.0, 10: 3.3, Warsteiner-Kurve 4.6, ADVAN-Bogen 2.4, NGK-Schikane 1.8, 14: 1.7, 15: 2.3 |
 | Hockenheimring | Nordkurve 0.9, 2: 2.4, 3: 1.0, 4: 1.3, Parabolika 1.4, Hairpin 1.4, 7: 1.3, Mercedes 1.3, 9: -0.6, 10: 1.4, Mobil 1: 1.4, Sachs 5.9, 13: 1.7, 14: 1.9, 15: 1.4, Südkurve 1.6 |
+| Autodromo Internazionale del Mugello | San Donato 4.0, Luco 1.9, Poggio Secco 2.1, Materassi 1.9, Borgo San Lorenzo 1.2, Casanova 1.4, Savelli 1.5, Arrabbiata 1: 5.3, Arrabbiata 2: 4.4, Scarperia 1.8, Palagio 2.0, Correntaio 5.0, Biondetti 1: 1.8, Biondetti 2: 1.6, Bucine 5.0 |
 | Red Bull Ring | Niki Lauda 2.7, 2: -1.2, Remus 3.6, Rauch 2.9, 5: 1.3, 6: 2.0, 7: 2.0, 8: 1.3, Rindt 1.9, 10: 2.8 |
 | Sachsenring | Coca-Cola Kurve 1.6, 2: 1.5, Castrol Omega 2.2, 4: 1.4, Sternquell 2.0, 6: 1.8, 7: 1.7, 8: 1.8, 9: 1.4, 10: 1.5, 11: 1.3, Sachsen Kurve 1.5, Queckenberg Kurve 1.3 |
 | Norisring | 1: -0.3, Grundig-Kehre -0.1, 3: 1.3, Schöller-S 0.9, 5: -0.4, 6: 1.1, Dutzendteich-Kehre 1.2, 8: -0.4 |
@@ -66,7 +68,7 @@ The largest gaps are mostly on steep climbs and drops, where a 10 m error in a c
 - *Monza banking:* the only open survey has a 5 m grid, too coarse to see across the road. Corners get up to 2 degrees, about what Spa and Barcelona have.
 - *Kyalami heights and banking:* no open survey was found. The satellite data includes trees and buildings, so it was smoothed: the climbs and drops are real, but any one spot may be a few metres out. Banking as at Monza.
 - *Barcelona, turns 10 and 11:* rebuilt in 2021, after the survey. Heights there are from the F1 cars and banking is estimated.
-- *Mugello banking:* the only open survey that could be reached has a 10 m grid. Banking as at Monza.
+- *Mugello's survey* is from 2006 and 2007, so newer resurfacing doesn't show in the banking. The heights still match the 2020 F1 cars.
 - *Short gaps in the survey:* where a ditch or stream runs under the road or a bridge stands beside it, height and tilt are carried straight across (60 m at Hockenheim, 50 m at Norisring).
 - *Road width* is one number for the whole lap (11 or 12 m; the pit lane 9 m), because the engine has one per route.
 - *The land* more than about 15 m from the road follows the real hills to within 1 to 3 m on average.
@@ -110,7 +112,8 @@ python3 build.py spa      # or no name, for all of them
 ## Credits (must be shown in the game)
 
 - Track shapes: **© OpenStreetMap contributors**, Open Database License, by way of Protomaps. The shapes in these files stay under that licence.
-- Heights, by way of Mapterhorn: Spa, Service public de Wallonie (CC BY 4.0). Barcelona and Valencia, scne.es / CNIG (CC BY 4.0). Le Mans, IGN (Licence Ouverte 2.0). Land around Monza, Regione Lombardia (CC BY 4.0). Silverstone, © Environment Agency (Open Government Licence). Portimão, Direção-Geral do Território (CC BY 4.0). Nürburgring, © GeoBasis-DE / LVermGeoRP 2025 (dl-de/by-2-0). Hockenheim, LGL, www.lgl-bw.de (dl-de/by-2-0). Red Bull Ring, BEV (CC BY 4.0). Sachsenring, GeoSN (dl-de/by-2-0). Norisring, Bayerische Vermessungsverwaltung (CC BY 4.0). Land around Mugello, TINITALY, INGV (CC BY 4.0).
+- Heights, by way of Mapterhorn: Spa, Service public de Wallonie (CC BY 4.0). Barcelona and Valencia, scne.es / CNIG (CC BY 4.0). Le Mans, IGN (Licence Ouverte 2.0). Land around Monza, Regione Lombardia (CC BY 4.0). Silverstone, © Environment Agency (Open Government Licence). Portimão, Direção-Geral do Território (CC BY 4.0). Nürburgring, © GeoBasis-DE / LVermGeoRP 2025 (dl-de/by-2-0). Hockenheim, LGL, www.lgl-bw.de (dl-de/by-2-0). Red Bull Ring, BEV (CC BY 4.0). Sachsenring, GeoSN (dl-de/by-2-0). Norisring, Bayerische Vermessungsverwaltung (CC BY 4.0).
 - Watkins Glen: U.S. Geological Survey (public domain).
 - Kyalami: Copernicus DEM, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA.
-- Road heights at Monza and at Barcelona's turns 10 and 11: TracingInsights-Archive/2025 (Apache 2.0). At Mugello: TracingInsights-Archive/2020 (MIT).
+- Road heights at Monza and at Barcelona's turns 10 and 11: TracingInsights-Archive/2025 (Apache 2.0).
+- Mugello: Regione Toscana, laser survey "Mugello - Sieve", 2006-07 (CC BY 4.0).
