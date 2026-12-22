@@ -1,0 +1,121 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import { startServer, type RunningServer } from '../server/src/app';
+import { cleanName } from '../server/src/rooms/identity';
+import { TestClient } from './helpers';
+
+let server: RunningServer;
+let options: Parameters<typeof startServer>[0];
+
+beforeEach(async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'parc-ferme-'));
+  options = { port: 0, clientDir: dir, dbPath: join(dir, 'test.sqlite') };
+  server = await startServer(options);
+});
+afterEach(() => server.close());
+
+async function create(name: string) {
+  const client = await TestClient.connect(server.port);
+  client.send({ type: 'createRoom', name });
+  return { client, ...(await client.next('joined')) };
+}
+
+async function join2(code: string, name: string) {
+  const client = await TestClient.connect(server.port);
+  client.send({ type: 'joinRoom', code, name });
+  return { client, ...(await client.next('joined')) };
+}
+
+test('everyone sees who is in and which role they picked; other seats stay AI', async () => {
+  const luke = await create('Luke');
+  const sam = await join2(luke.code.toLowerCase(), 'Sam');
+  sam.client.send({ type: 'pickSeat', seat: 'driver:tilda-voss' });
+
+  for (const { client } of [luke, sam]) {
+    const { room } = await client.next('room', (m) => m.room.seats.some((s) => s.playerId));
+    expect(room.players.map((p) => p.name)).toEqual(['Luke', 'Sam']);
+    expect(room.hostId).toBe(luke.playerId);
+    expect(room.seats.filter((s) => s.playerId).map((s) => [s.id, s.playerId])).toEqual([
+      ['driver:tilda-voss', sam.playerId],
+    ]);
+  }
+
+  luke.client.send({ type: 'pickSeat', seat: 'driver:tilda-voss' });
+  expect((await luke.client.next('error')).code).toBe('seat-taken');
+
+  // Moving to another seat frees the first.
+  sam.client.send({ type: 'pickSeat', seat: 'governing:1' });
+  const { room } = await luke.client.next('room', (m) => m.room.seats.some((s) => s.role === 'governing' && s.playerId));
+  expect(room.seats.find((s) => s.id === 'driver:tilda-voss')!.playerId).toBeNull();
+});
+
+test('a player comes back to the same seat with the token, even after the server restarts', async () => {
+  const luke = await create('Luke');
+  luke.client.send({ type: 'pickSeat', seat: 'principal:verdant' });
+  await luke.client.next('room', (m) => m.room.seats.some((s) => s.playerId));
+
+  await server.close();
+  server = await startServer(options);
+
+  const back = await TestClient.connect(server.port);
+  back.send({ type: 'rejoin', code: luke.code, token: 'not-the-token' });
+  expect((await back.next('error')).code).toBe('bad-token');
+  back.send({ type: 'rejoin', code: luke.code, token: luke.token });
+  expect((await back.next('joined')).playerId).toBe(luke.playerId);
+  const { room } = await back.next('room');
+  expect(room.seats.find((s) => s.playerId === luke.playerId)?.id).toBe('principal:verdant');
+});
+
+test('someone else is host while the host is away, and hands back on their return', async () => {
+  const luke = await create('Luke');
+  const sam = await join2(luke.code, 'Sam');
+  luke.client.close();
+  const away = await sam.client.next('room', (m) => !m.room.players[0]!.connected);
+  expect(away.room.hostId).toBe(sam.playerId);
+
+  const back = await TestClient.connect(server.port);
+  back.send({ type: 'rejoin', code: luke.code, token: luke.token });
+  expect((await back.next('room')).room.hostId).toBe(luke.playerId);
+});
+
+test('leaving is for good, and the host can remove others', async () => {
+  const luke = await create('Luke');
+  const sam = await join2(luke.code, 'Sam');
+  const kim = await join2(luke.code, 'Kim');
+
+  sam.client.send({ type: 'removePlayer', playerId: luke.playerId });
+  expect((await sam.client.next('error')).code).toBe('host-only');
+  luke.client.send({ type: 'removePlayer', playerId: sam.playerId });
+  await sam.client.next('left');
+  sam.client.send({ type: 'pickSeat', seat: null });
+  expect((await sam.client.next('error')).code).toBe('not-in-room');
+
+  kim.client.send({ type: 'leaveRoom' });
+  await kim.client.next('left');
+  kim.client.send({ type: 'rejoin', code: luke.code, token: kim.token });
+  expect((await kim.client.next('error')).code).toBe('bad-token');
+});
+
+test('bad requests get an answer and the connection survives', async () => {
+  const luke = await create('Luke');
+  const other = await TestClient.connect(server.port);
+  const refused = async (message: Parameters<TestClient['send']>[0]) => {
+    other.send(message);
+    return (await other.next('error')).code;
+  };
+  expect(await refused({ type: 'pickSeat', seat: null })).toBe('not-in-room');
+  expect(await refused({ type: 'joinRoom', code: '0000', name: 'Sam' })).toBe('no-such-room');
+  expect(await refused({ type: 'joinRoom', code: luke.code, name: 'LUKE' })).toBe('name-taken');
+  expect(await refused({ type: 'createRoom', name: '   ' })).toBe('bad-name');
+  other.send({ type: 'joinRoom', code: luke.code, name: 'Sam' });
+  await other.next('joined');
+  expect(await refused({ type: 'pickSeat', seat: 'driver:nobody' })).toBe('no-such-seat');
+});
+
+test('names are tidied', () => {
+  expect(cleanName('  Luke \n  R\u200b ')).toBe('Luke R');
+  expect(cleanName('\u200b')).toBeNull();
+  expect(cleanName('x'.repeat(21))).toBeNull();
+});

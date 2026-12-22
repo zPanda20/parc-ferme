@@ -12,7 +12,7 @@ beforeAll(async () => {
   await mkdir(join(dir, 'client'));
   await writeFile(join(dir, 'client/index.html'), 'the page');
   await writeFile(join(dir, 'secret.txt'), 'secret');
-  server = await startServer({ port: 0, clientDir: join(dir, 'client') });
+  server = await startServer({ port: 0, clientDir: join(dir, 'client'), dbPath: ':memory:' });
   base = `http://localhost:${server.port}`;
 });
 afterAll(() => server.close());

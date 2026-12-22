@@ -26,7 +26,9 @@ export type ClientMessage =
   | { type: 'backToLobby' }
   /** `ref` is the client's own number for this command, echoed in the answer. */
   | { type: 'command'; ref: number; car: number; command: CommandBody }
-  | { type: 'leaveRoom' };
+  | { type: 'leaveRoom' }
+  /** Host only: for someone who is gone and won't be back. */
+  | { type: 'removePlayer'; playerId: string };
 
 /**
  * lobby: people pick seats. racing: the sim is running. results: it has finished.
@@ -40,17 +42,27 @@ export interface PlayerInfo {
   connected: boolean;
 }
 
+export interface TeamInfo {
+  id: string;
+  name: string;
+  short: string;
+  colours: [string, string];
+}
+
 export interface RoomState {
   code: string;
   phase: RoomPhase;
+  /** The earliest to join of the players who are connected. */
   hostId: string;
   players: PlayerInfo[];
   seats: Seat[];
+  teams: TeamInfo[];
 }
 
 export type ErrorCode =
   | 'bad-message'
   | 'bad-name'
+  | 'name-taken'
   | 'no-such-room'
   | 'room-full'
   | 'bad-token'
@@ -83,6 +95,6 @@ export type ServerMessage =
   | { type: 'commandResult'; ref: number; ok: false; reason: RejectReason }
   /** `tick` is the last tick of the race. */
   | { type: 'raceEnd'; tick: number; results: CarResult[] }
-  /** You are out of the room (you left). */
+  /** You are out of the room: you left, or the host removed you. */
   | { type: 'left' }
   | { type: 'error'; code: ErrorCode };
