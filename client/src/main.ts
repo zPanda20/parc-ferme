@@ -1,7 +1,8 @@
 import type { RoomState, ServerMessage } from '../../shared/protocol';
 import { h } from './dom';
-import { homeScreen } from './lobby/home';
+import { homeScreen, waitingScreen } from './lobby/home';
 import { lobbyScreen } from './lobby/lobby';
+import { WATCHER, WatchStart } from './lobby/watch';
 import { Connection } from './net/connection';
 import { ERROR_TEXT } from './net/errors';
 import { forgetPlace, savedPlaces, savePlace, tabPlace, type Place } from './net/places';
@@ -21,6 +22,8 @@ let me = '';
 let myName = '';
 /** The place being rejoined, until the server answers. */
 let rejoining: Place | null = null;
+/** A race to watch alone that is on its way. */
+let watching: WatchStart | null = null;
 let noticeTimer = 0;
 let buildTimer = 0;
 
@@ -57,6 +60,7 @@ function closeRace(): void {
 function showHome(): void {
   closeRace();
   room = null;
+  watching = null;
   app.replaceChildren(
     homeScreen(savedPlaces(), location.hash.slice(1).toUpperCase(), {
       create(name) {
@@ -68,14 +72,28 @@ function showHome(): void {
         connection.send({ type: 'joinRoom', code, name });
       },
       rejoin,
+      watch(watch, name) {
+        myName = name.trim() || WATCHER;
+        watching = new WatchStart(watch);
+        connection.send({ type: 'createRoom', name: myName });
+      },
     }),
   );
 }
 
 function showRoom(): void {
   if (!room) return;
-  if (room.phase !== 'lobby') return race?.setRoom(room); // The race itself follows in 'raceStart'.
+  if (room.phase !== 'lobby') {
+    watching = null;
+    return race?.setRoom(room); // The race itself follows in 'raceStart'.
+  }
   closeRace();
+  if (watching) {
+    const next = watching.next(room);
+    if (next) connection.send(next);
+    app.replaceChildren(waitingScreen(watching.watch.trackId, () => connection.send({ type: 'leaveRoom' })));
+    return buildAhead(watching.watch.trackId);
+  }
   app.replaceChildren(
     lobbyScreen(room, me, {
       pickSeat: (seat) => connection.send({ type: 'pickSeat', seat }),
@@ -135,6 +153,11 @@ function receive(message: ServerMessage): void {
       break;
     }
     case 'error':
+      if (watching) {
+        // Into the lobby, where the race can still be started by hand.
+        watching = null;
+        showRoom();
+      }
       if (rejoining) {
         if (message.code === 'bad-token' || message.code === 'no-such-room') forgetPlace(rejoining.token);
         rejoining = null;

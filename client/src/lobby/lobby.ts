@@ -1,8 +1,9 @@
 /** Who is in the room, and which seat each of them has. */
 import { LAPS, type RoomState, type TeamInfo } from '../../../shared/protocol';
-import { TRACKS, trackDef } from '../../../shared/track';
+import { trackDef } from '../../../shared/track';
 import { ROLE_NAMES, type Role, type Seat } from '../../../shared/roles';
 import { h } from '../dom';
+import { lapsInput, trackSelect } from './raceChoice';
 import { teamColours, teamPicker } from './teamPicker';
 
 export interface LobbyActions {
@@ -146,22 +147,8 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
 const preparing = (room: RoomState) => `Preparing ${trackDef(room.trackId).name}. This can take a minute or two the first time.`;
 
 function startControls(room: RoomState, actions: LobbyActions): HTMLElement {
-  const input = h('input', {
-    id: 'laps',
-    type: 'number',
-    min: String(LAPS.min),
-    max: String(LAPS.max),
-    required: true,
-    value: String(laps),
-    oninput: () => {
-      if (input.checkValidity()) laps = input.valueAsNumber;
-    },
-  });
-  const track = h(
-    'select',
-    { id: 'track', onchange: () => actions.pickTrack(track.value) },
-    ...TRACKS.map(({ id, name }) => h('option', { value: id, selected: id === room.trackId }, name)),
-  );
+  const input = lapsInput(laps, (n) => (laps = n));
+  const track = trackSelect(room.trackId, actions.pickTrack);
   const form = h(
     'form',
     { className: 'start-race' },
