@@ -44,7 +44,7 @@ const knobs: RaceKnobs = {
 export const openWheel: RulesPlugin<OpenWheelCar> = {
   id: 'openwheel',
   // Change this whenever the same race would come out differently.
-  version: '1',
+  version: '2',
   vehicle: {
     length: 5.3,
     width: 1.9,
@@ -70,6 +70,8 @@ export const openWheel: RulesPlugin<OpenWheelCar> = {
       spinDrag: 9,
     },
   },
+  // Hills and banking change speed and grip, not just the picture.
+  slopes: true,
   knobs,
   lapSeconds: 65,
   channels: [MODE_CHANNEL],
