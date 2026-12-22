@@ -1,7 +1,7 @@
 /** One room while anyone is in it. The database holds everything that has to outlive the server. */
 import type { RaceSim } from '../../../shared/liveRace';
 import type { ErrorCode, RejectReason, RoomPhase, RoomState, ServerMessage } from '../../../shared/protocol';
-import type { CarResult, CommandBody, RaceSetup } from '../../../shared/race';
+import type { CarResult, CommandBody, RaceSetup, TimelineInfo } from '../../../shared/race';
 import type { Seat } from '../../../shared/roles';
 import type { RaceStore } from '../db/raceStore';
 import type { PlayerRow, RoomRow, RoomStore, SeasonData } from '../db/roomStore';
@@ -47,6 +47,7 @@ export interface RoomServices {
 interface CurrentRace {
   id: string;
   setup: RaceSetup;
+  info: TimelineInfo;
   loop: RaceLoop;
   /** Once it has finished. */
   end: { tick: number; results: CarResult[] } | null;
@@ -153,8 +154,8 @@ export class Room {
     player.connections.add(connection);
     this.broadcastState();
     if (this.race) {
-      const { id, setup, loop, end } = this.race;
-      connection.send({ type: 'raceStart', raceId: id, setup });
+      const { id, setup, info, loop, end } = this.race;
+      connection.send({ type: 'raceStart', raceId: id, setup, info, past: loop.past });
       for (const message of loop.recent) connection.send(message);
       if (end) connection.send({ type: 'raceEnd', ...end });
     }
@@ -202,7 +203,6 @@ export class Room {
       const race = await sim.create(setup);
       const loop = new RaceLoop({
         race,
-        cars: setup.entries.length,
         speed: raceSpeed,
         send: (message) => this.broadcast(message),
         finished: (tick, results) => this.raceFinished(tick, results),
@@ -214,9 +214,9 @@ export class Room {
         },
       });
       races.begin(id, this.season.id, sim.id, setup);
-      this.race = { id, setup, loop, end: null };
+      this.race = { id, setup, info: race.info, loop, end: null };
       this.setPhase('racing');
-      this.broadcast({ type: 'raceStart', raceId: id, setup });
+      this.broadcast({ type: 'raceStart', raceId: id, setup, info: race.info, past: loop.past });
       loop.start();
     } finally {
       this.starting = false;

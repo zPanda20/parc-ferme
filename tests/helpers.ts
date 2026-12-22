@@ -30,7 +30,7 @@ export class TestClient {
     type: T,
     fits: (message: Message<T>) => boolean = () => true,
   ): Promise<Message<T>> {
-    const deadline = Date.now() + 5000;
+    const deadline = Date.now() + 10_000;
     for (;;) {
       while (this.read < this.log.length) {
         const message = this.log[this.read++]!;

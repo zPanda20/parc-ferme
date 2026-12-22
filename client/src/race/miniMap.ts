@@ -1,5 +1,5 @@
 /** The whole circuit in a corner, with a dot per car. */
-import { F, FRAME_STRIDE } from '../../../shared/race';
+import type { CarSample } from 'race-manager-3d-engine';
 import type { Centreline } from '../../../shared/track';
 import { h } from '../dom';
 
@@ -32,7 +32,7 @@ export class MiniMap {
   }
 
   /** `order` is leader first; `marked` gets a ring. */
-  draw(frame: Float32Array, order: readonly number[], marked: number): void {
+  draw(cars: readonly CarSample[], order: readonly number[], marked: number): void {
     const { ctx } = this;
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     ctx.lineJoin = 'round';
@@ -40,8 +40,7 @@ export class MiniMap {
     ctx.strokeStyle = '#f1efe9';
     ctx.stroke(this.path);
     for (const car of [...order].reverse()) {
-      const o = car * FRAME_STRIDE;
-      const [x, y] = this.toMap(frame[o + F.x]!, frame[o + F.z]!);
+      const [x, y] = this.toMap(cars[car]!.x, cars[car]!.z);
       ctx.beginPath();
       ctx.arc(x, y, car === marked ? 6 : 4, 0, 7);
       ctx.fillStyle = this.colours[car]![0];
