@@ -6,6 +6,7 @@ import { Connection } from './net/connection';
 import { ERROR_TEXT } from './net/errors';
 import { forgetPlace, savedPlaces, savePlace, tabPlace, type Place } from './net/places';
 import { RaceView } from './race/raceView';
+import { worldFor } from './race/world';
 import './style.css';
 import './lobby/lobby.css';
 
@@ -21,6 +22,7 @@ let myName = '';
 /** The place being rejoined, until the server answers. */
 let rejoining: Place | null = null;
 let noticeTimer = 0;
+let buildTimer = 0;
 
 function say(text: string, stay = false): void {
   clearTimeout(noticeTimer);
@@ -77,12 +79,20 @@ function showRoom(): void {
   app.replaceChildren(
     lobbyScreen(room, me, {
       pickSeat: (seat) => connection.send({ type: 'pickSeat', seat }),
+      pickTrack: (trackId) => connection.send({ type: 'pickTrack', trackId }),
       pickTeams: (teams) => connection.send({ type: 'pickTeams', teams }),
       startRace: (laps) => connection.send({ type: 'startRace', laps }),
       removePlayer: (playerId) => connection.send({ type: 'removePlayer', playerId }),
       leave: () => connection.send({ type: 'leaveRoom' }),
     }),
   );
+  buildAhead(room.trackId);
+}
+
+/** Builds the track while people are still in the lobby, once the lobby is on screen. */
+function buildAhead(trackId: string): void {
+  clearTimeout(buildTimer);
+  buildTimer = window.setTimeout(() => worldFor(trackId), 300);
 }
 
 function showRace(start: Extract<ServerMessage, { type: 'raceStart' }>): void {

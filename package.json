@@ -12,6 +12,8 @@
     "start": "tsx server/src/main.ts",
     "typecheck": "tsc -p shared && tsc -p server && tsc -p client && tsc -p liveries",
     "test": "vitest run",
+    "tracks": "tsx scripts/prepareTracks.ts",
+    "cameras": "tsx scripts/cameras.ts",
     "template": "tsx liveries/build/template.ts",
     "test-livery": "tsx liveries/build/testLivery.ts",
     "liveries": "vite liveries/preview"

@@ -1,8 +1,7 @@
 /** The race screen: takes the server's messages and shows the race about 1.5 s behind live. */
-import { blankSample, leaderLap, sampleCar, standingsAt, Track, type CarSample } from 'race-manager-3d-engine';
+import { blankSample, leaderLap, sampleCar, standingsAt, type CarSample } from 'race-manager-3d-engine';
 import type { RoomState, ServerMessage } from '../../../shared/protocol';
 import type { CarResult, CommandBody, RacePast, RaceSetup } from '../../../shared/race';
-import { trackDef } from '../../../shared/track';
 import { h } from '../dom';
 import { Broadcast, type View } from './broadcast';
 import { buildCars } from './cars';
@@ -12,6 +11,7 @@ import { ModeControls } from './modeControls';
 import { Playback } from './playback';
 import './race.css';
 import { Tower } from './tower';
+import { worldFor } from './world';
 
 /** The text around the picture changes this often (ms). */
 const TEXT_EVERY = 100;
@@ -69,20 +69,19 @@ export class RaceView {
   ) {
     this.raceId = raceId;
     this.setup = setup;
-    const def = trackDef(setup.trackId);
-    const track = new Track(def);
+    const world = worldFor(setup.trackId);
     const teams = new Map(room.teams.map((t) => [t.id, t]));
     const colours = setup.entries.map((e) => teams.get(e.teamId)?.colours ?? (['#888888', '#222222'] as const));
     this.playback = new Playback(info, past);
     this.cars = setup.entries.map(() => blankSample());
 
     this.mine = carsOf(room, me, setup);
-    this.broadcast = new Broadcast(track, [...this.mine]);
+    this.broadcast = new Broadcast(world, [...this.mine]);
     void buildCars(setup, colours).then(
       (cars) => this.broadcast.setCars(cars),
       (error: unknown) => console.error('The car model did not load.', error),
     );
-    this.map = new MiniMap(track, colours);
+    this.map = new MiniMap(world.track, colours);
     this.tower = new Tower(setup, colours, this.mine, (car) =>
       this.pick(car === this.picked ? null : car),
     );
@@ -100,7 +99,7 @@ export class RaceView {
       { className: 'race' },
       this.broadcast.canvas,
       h('div', { className: 'car-labels' }, ...this.labels),
-      h('div', { className: 'race-left' }, h('div', { className: 'race-title' }, def.name, this.lap), this.tower.element),
+      h('div', { className: 'race-left' }, h('div', { className: 'race-title' }, h('span', {}, world.track.def.name), this.lap), this.tower.element),
       h('div', { className: 'race-right' }, this.map.canvas, this.feed.element),
       h(
         'div',

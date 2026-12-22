@@ -39,8 +39,8 @@ export interface RaceSim {
   /** Name and version, stored with each race: a replay needs the same one. */
   readonly id: string;
   /**
-   * Works out what races on this track share (racing lines). Takes seconds and blocks everything
-   * else, so the server does it before it opens. `create` does it if nobody has.
+   * Works out what races on this track share (racing lines). The first time on a computer it can
+   * take minutes, but nothing else has to wait for it. `create` does it if nobody has.
    */
   prepare(trackId: string): Promise<void>;
   create(setup: RaceSetup): Promise<LiveRace>;

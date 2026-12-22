@@ -11,6 +11,7 @@ import {
 } from '../../../shared/protocol';
 import type { CarResult, CommandBody, RaceSetup, TimelineInfo } from '../../../shared/race';
 import type { Seat } from '../../../shared/roles';
+import { DEFAULT_TRACK, isTrack } from '../../../shared/track';
 import type { RaceStore } from '../db/raceStore';
 import { racingField, type PlayerRow, type RoomRow, type RoomStore, type SeasonData, type TeamRow } from '../db/roomStore';
 import { RaceLoop } from '../race/raceLoop';
@@ -75,6 +76,9 @@ export class Room {
   /** The race that is on, or whose results are showing. */
   private race: CurrentRace | null = null;
   private starting = false;
+  private trackId = DEFAULT_TRACK;
+  /** The server prepares the default track before it opens. */
+  private trackReady = true;
   private readonly store: RoomStore;
 
   constructor(
@@ -125,6 +129,8 @@ export class Room {
       seats: this.seats,
       teams: this.field.teams.map(teamInfo),
       roster: this.season.teams.map(teamInfo),
+      trackId: this.trackId,
+      trackReady: this.trackReady,
     };
   }
 
@@ -203,6 +209,26 @@ export class Room {
     this.broadcastState();
   }
 
+  async pickTrack(player: Player, trackId: string): Promise<void> {
+    this.requireHost(player);
+    if (this.phase === 'racing' || this.starting) throw new Refusal('wrong-phase');
+    if (!isTrack(trackId)) throw new Refusal('no-such-track');
+    this.trackId = trackId;
+    this.trackReady = false;
+    this.broadcastState();
+    try {
+      await this.services.sim.prepare(trackId);
+      if (this.trackId === trackId) this.trackReady = true;
+    } catch (error) {
+      if (this.trackId !== trackId) return;
+      this.trackId = DEFAULT_TRACK;
+      this.trackReady = true;
+      throw error;
+    } finally {
+      this.broadcastState();
+    }
+  }
+
   /** Who sat at a team that no longer races becomes a spectator. Everyone else keeps their seat. */
   pickTeams(player: Player, teamIds: string[]): void {
     this.requireHost(player);
@@ -226,11 +252,12 @@ export class Room {
   async startRace(player: Player, laps: number): Promise<void> {
     this.requireHost(player);
     if (this.phase === 'racing' || this.starting) throw new Refusal('wrong-phase');
+    if (!this.trackReady) throw new Refusal('track-not-ready');
     this.starting = true;
     try {
       const { sim, races, raceSpeed } = this.services;
       const id = newId();
-      const setup = newRaceSetup(this.field, laps);
+      const setup = newRaceSetup(this.field, this.trackId, laps);
       const race = await sim.create(setup);
       const loop = new RaceLoop({
         race,

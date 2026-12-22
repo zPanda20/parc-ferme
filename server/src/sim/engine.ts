@@ -1,7 +1,6 @@
 /** Races on race-manager-3d-engine with Parc Fermé's own rules. The only server file that talks to the engine's simulation. */
 import {
   createRace,
-  createRaceContext,
   ENGINE_VERSION,
   initPhysics,
   raceResults,
@@ -16,16 +15,27 @@ import { openWheel } from '../../../rules/openwheel';
 import type { LiveRace, RaceSim, StepResult } from '../../../shared/liveRace';
 import type { CarResult, RaceCommand, RaceEntry, RaceSetup, TimelineInfo } from '../../../shared/race';
 import { trackDef } from '../../../shared/track';
+import { linesFor } from './lines';
 
 /** For the ratings the engine reads that our drivers don't have yet. */
 const RATINGS = { racecraft: 75, aggression: 60, starts: 75 };
 
-const contexts = new Map<string, RaceContext>();
+/** Promises, so that two rooms asking for one track share the work. */
+const contexts = new Map<string, Promise<RaceContext>>();
 
-function contextFor(trackId: string): RaceContext {
+function contextFor(trackId: string): Promise<RaceContext> {
   let context = contexts.get(trackId);
-  if (!context) contexts.set(trackId, (context = createRaceContext(new Track(trackDef(trackId)), openWheel)));
+  if (!context) {
+    contexts.set(trackId, (context = makeContext(trackId)));
+    context.catch(() => contexts.delete(trackId));
+  }
   return context;
+}
+
+/** What the engine's createRaceContext() gives, without holding up the server. */
+async function makeContext(trackId: string): Promise<RaceContext> {
+  const track = new Track(trackDef(trackId));
+  return { track, rules: openWheel, ...(await linesFor(track)), slower: new Map() };
 }
 
 const driverOf = (e: RaceEntry): DriverDef => ({
@@ -41,9 +51,9 @@ class EngineRace implements LiveRace {
   readonly info: TimelineInfo;
   private readonly race: Race;
 
-  constructor({ seed, trackId, laps, entries }: RaceSetup) {
+  constructor(context: RaceContext, { seed, laps, entries }: RaceSetup) {
     const setup = { seed, laps, entries: entries.map((e) => ({ driver: driverOf(e), calls: null })) };
-    this.race = createRace(contextFor(trackId), setup, { frames: 'latest' });
+    this.race = createRace(context, setup, { frames: 'latest' });
     this.info = this.race.info();
   }
 
@@ -82,11 +92,10 @@ class EngineRace implements LiveRace {
 export const engineSim: RaceSim = {
   id: `${openWheel.id}-${openWheel.version}/engine-${ENGINE_VERSION}`,
   async prepare(trackId) {
-    await initPhysics();
-    contextFor(trackId);
+    await contextFor(trackId);
   },
   async create(setup) {
-    await initPhysics();
-    return new EngineRace(setup);
+    const [context] = await Promise.all([contextFor(setup.trackId), initPhysics()]);
+    return new EngineRace(context, setup);
   },
 };

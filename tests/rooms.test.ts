@@ -3,6 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { startServer, type RunningServer } from '../server/src/app';
+import type { RaceSim } from '../shared/liveRace';
+import { DEFAULT_TRACK } from '../shared/track';
+import { sim } from '../server/src/sim';
 import { cleanName } from '../server/src/rooms/identity';
 import { TEAMS_IN_RACE, type RoomState } from '../shared/protocol';
 import { TestClient } from './helpers';
@@ -151,6 +154,45 @@ test('leaving is for good, and the host can remove others', async () => {
   await kim.client.next('left');
   kim.client.send({ type: 'rejoin', code: luke.code, token: kim.token });
   expect((await kim.client.next('error')).code).toBe('bad-token');
+});
+
+test('the host picks the track, and the race waits until it is ready', async () => {
+  const ready = new Map<string, { done: () => void; fail: (e: Error) => void }>();
+  const slow: RaceSim = {
+    ...sim,
+    prepare: (id) => (id === DEFAULT_TRACK ? Promise.resolve() : new Promise((done, fail) => ready.set(id, { done, fail }))),
+  };
+  await server.close();
+  server = await startServer({ ...options, sim: slow });
+  const { client: luke, code } = await create('Luke');
+  const { client: sam } = await join2(code, 'Sam');
+  const track = (id: string, isReady: boolean) =>
+    sam.next('room', ({ room }) => room.trackId === id && room.trackReady === isReady);
+
+  sam.send({ type: 'pickTrack', trackId: 'spa' });
+  expect((await sam.next('error')).code).toBe('host-only');
+  luke.send({ type: 'pickTrack', trackId: 'nowhere' });
+  expect((await luke.next('error')).code).toBe('no-such-track');
+
+  luke.send({ type: 'pickTrack', trackId: 'spa' });
+  await track('spa', false);
+  luke.send({ type: 'startRace', laps: 1 });
+  expect((await luke.next('error')).code).toBe('track-not-ready');
+
+  // Another pick meanwhile: the first one getting ready changes nothing.
+  luke.send({ type: 'pickTrack', trackId: 'monza' });
+  await track('monza', false);
+  ready.get('spa')!.done();
+  luke.send({ type: 'startRace', laps: 1 });
+  expect((await luke.next('error')).code).toBe('track-not-ready');
+  ready.get('monza')!.done();
+  await track('monza', true);
+
+  // One that can't be prepared puts the room back on the track that always works.
+  luke.send({ type: 'pickTrack', trackId: 'kyalami' });
+  await track('kyalami', false);
+  ready.get('kyalami')!.fail(new Error('On purpose, by a test.'));
+  await track(DEFAULT_TRACK, true);
 });
 
 test('bad requests get an answer and the connection survives', async () => {

@@ -1,6 +1,7 @@
 /** The first screen: create a room, join one, or go back to one. */
 import { NAME_MAX, ROOM_CODE_LENGTH } from '../../../shared/protocol';
 import { h } from '../dom';
+import { credits } from './credits';
 import type { Place } from '../net/places';
 
 export interface HomeActions {
@@ -59,5 +60,6 @@ export function homeScreen(places: Place[], inviteCode: string, actions: HomeAct
           h('button', { onclick: () => actions.rejoin(p) }, h('b', {}, p.code), h('span', {}, `as ${p.name}`)),
         ),
       ),
+    credits(),
   );
 }

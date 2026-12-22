@@ -1,5 +1,6 @@
 /** Who is in the room, and which seat each of them has. */
 import { LAPS, type RoomState, type TeamInfo } from '../../../shared/protocol';
+import { TRACKS, trackDef } from '../../../shared/track';
 import { ROLE_NAMES, type Role, type Seat } from '../../../shared/roles';
 import { h } from '../dom';
 import { teamColours, teamPicker } from './teamPicker';
@@ -7,6 +8,7 @@ import { teamColours, teamPicker } from './teamPicker';
 export interface LobbyActions {
   pickSeat(seat: string | null): void;
   removePlayer(playerId: string): void;
+  pickTrack(trackId: string): void;
   pickTeams(teams: string[]): void;
   startRace(laps: number): void;
   leave(): void;
@@ -65,7 +67,15 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
       { className: 'lobby-top' },
       h('div', {}, h('span', { className: 'small' }, 'Room code'), h('h1', { className: 'code' }, room.code)),
       copy,
-      isHost ? startControls(actions) : h('span', { className: 'small' }, `Waiting for ${nameOf(room.hostId)} to start the race`),
+      isHost
+        ? startControls(room, actions)
+        : h(
+            'span',
+            { className: 'small' },
+            room.trackReady
+              ? `Next race: ${trackDef(room.trackId).name}. Waiting for ${nameOf(room.hostId)} to start it`
+              : preparing(room),
+          ),
       h('button', { className: 'quiet', onclick: actions.leave }, 'Leave room'),
     ),
     h(
@@ -132,7 +142,10 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
   );
 }
 
-function startControls(actions: LobbyActions): HTMLElement {
+/** The first time a track is used on a server. */
+const preparing = (room: RoomState) => `Preparing ${trackDef(room.trackId).name}. This can take a minute or two the first time.`;
+
+function startControls(room: RoomState, actions: LobbyActions): HTMLElement {
   const input = h('input', {
     id: 'laps',
     type: 'number',
@@ -144,12 +157,20 @@ function startControls(actions: LobbyActions): HTMLElement {
       if (input.checkValidity()) laps = input.valueAsNumber;
     },
   });
+  const track = h(
+    'select',
+    { id: 'track', onchange: () => actions.pickTrack(track.value) },
+    ...TRACKS.map(({ id, name }) => h('option', { value: id, selected: id === room.trackId }, name)),
+  );
   const form = h(
     'form',
     { className: 'start-race' },
+    h('label', { htmlFor: 'track' }, 'Track'),
+    track,
     h('label', { htmlFor: 'laps' }, 'Laps'),
     input,
-    h('button', { className: 'primary', type: 'submit' }, 'Start race'),
+    h('button', { className: 'primary', type: 'submit', disabled: !room.trackReady }, 'Start race'),
+    room.trackReady ? '' : h('span', { className: 'small', role: 'status' }, preparing(room)),
   );
   form.onsubmit = (e) => {
     e.preventDefault();
