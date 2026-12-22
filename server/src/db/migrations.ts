@@ -91,4 +91,9 @@ export const MIGRATIONS: readonly string[] = [
   ) STRICT;
   CREATE INDEX race_commands_by_race ON race_commands (race_id);
   `,
+
+  // 3: a season has more teams than race at once. In rooms from before, they all do.
+  `
+  ALTER TABLE teams ADD COLUMN racing INTEGER NOT NULL DEFAULT 1 CHECK (racing IN (0, 1));
+  `,
 ];

@@ -1,11 +1,13 @@
 /** Who is in the room, and which seat each of them has. */
 import { LAPS, type RoomState, type TeamInfo } from '../../../shared/protocol';
 import { ROLE_NAMES, type Role, type Seat } from '../../../shared/roles';
-import { h, inkOn } from '../dom';
+import { h } from '../dom';
+import { teamColours, teamPicker } from './teamPicker';
 
 export interface LobbyActions {
   pickSeat(seat: string | null): void;
   removePlayer(playerId: string): void;
+  pickTeams(teams: string[]): void;
   startRace(laps: number): void;
   leave(): void;
 }
@@ -39,7 +41,7 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
   const teamCard = (team: TeamInfo) =>
     h(
       'section',
-      { className: 'team', style: { '--team': team.colours[0], '--team-2': team.colours[1], '--ink': inkOn(team.colours[0]) } },
+      { className: 'team', style: teamColours(team) },
       h('h3', {}, team.name),
       ...room.seats
         .filter((s) => s.teamId === team.id)
@@ -112,8 +114,7 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
           ? `You are ${mySeat.role === 'driver' ? 'driving as' : 'at'} ${mySeat.label}. Click another seat to move, or yours to give it up.`
           : 'Pick a seat, or stay a spectator. The AI runs every seat nobody takes.',
       ),
-      h('h2', {}, 'Teams'),
-      h('div', { className: 'teams' }, ...room.teams.map(teamCard)),
+      teamPicker(room, isHost, () => room.teams.map(teamCard), actions.pickTeams),
       h('h2', {}, 'Paddock'),
       h(
         'div',

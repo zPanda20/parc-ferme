@@ -1,10 +1,18 @@
 /** One room while anyone is in it. The database holds everything that has to outlive the server. */
 import type { RaceSim } from '../../../shared/liveRace';
-import type { ErrorCode, RejectReason, RoomPhase, RoomState, ServerMessage } from '../../../shared/protocol';
+import {
+  TEAMS_IN_RACE,
+  type ErrorCode,
+  type RejectReason,
+  type RoomPhase,
+  type RoomState,
+  type ServerMessage,
+  type TeamInfo,
+} from '../../../shared/protocol';
 import type { CarResult, CommandBody, RaceSetup, TimelineInfo } from '../../../shared/race';
 import type { Seat } from '../../../shared/roles';
 import type { RaceStore } from '../db/raceStore';
-import type { PlayerRow, RoomRow, RoomStore, SeasonData } from '../db/roomStore';
+import { racingField, type PlayerRow, type RoomRow, type RoomStore, type SeasonData, type TeamRow } from '../db/roomStore';
 import { RaceLoop } from '../race/raceLoop';
 import { newRaceSetup } from '../race/setup';
 import { cleanName, hashToken, newId, newToken } from './identity';
@@ -53,11 +61,14 @@ interface CurrentRace {
   end: { tick: number; results: CarResult[] } | null;
 }
 
+const teamInfo = (t: TeamRow): TeamInfo => ({ id: t.id, name: t.name, short: t.short, colours: [t.colour1, t.colour2] });
+
 export class Room {
   readonly id: number;
   readonly code: string;
-  readonly season: SeasonData;
-  readonly seats: Seat[];
+  /** With every team, also those that don't race. */
+  private season: SeasonData;
+  private seats: Seat[];
   private phase: RoomPhase;
   /** In the order they joined. */
   private readonly players = new Map<string, Player>();
@@ -78,12 +89,16 @@ export class Room {
     this.phase = 'lobby';
     if (row.phase !== 'lobby') store.setPhase(row.id, 'lobby');
     this.season = store.currentSeason(row.id);
-    this.seats = seatsFor(this.season);
+    this.seats = seatsFor(this.field);
     for (const p of store.players(row.id)) {
       this.players.set(p.id, new Player(p.id, p.name, p.tokenHash));
       const seat = this.seats.find((s) => s.id === p.seatId);
       if (seat) seat.playerId = p.id;
     }
+  }
+
+  private get field(): SeasonData {
+    return racingField(this.season);
   }
 
   /** Nobody is connected and no race is running. */
@@ -108,12 +123,8 @@ export class Room {
         connected: p.connections.size > 0,
       })),
       seats: this.seats,
-      teams: this.season.teams.map((t) => ({
-        id: t.id,
-        name: t.name,
-        short: t.short,
-        colours: [t.colour1, t.colour2],
-      })),
+      teams: this.field.teams.map(teamInfo),
+      roster: this.season.teams.map(teamInfo),
     };
   }
 
@@ -192,6 +203,26 @@ export class Room {
     this.broadcastState();
   }
 
+  /** Who sat at a team that no longer races becomes a spectator. Everyone else keeps their seat. */
+  pickTeams(player: Player, teamIds: string[]): void {
+    this.requireHost(player);
+    if (this.phase !== 'lobby' || this.starting) throw new Refusal('wrong-phase');
+    const picked = new Set(teamIds);
+    const known = this.season.teams.filter((t) => picked.has(t.id)).length;
+    if (picked.size !== TEAMS_IN_RACE || known !== TEAMS_IN_RACE) throw new Refusal('bad-teams');
+    this.store.setRacing(this.season.id, teamIds);
+    this.season = this.store.currentSeason(this.id);
+    const before = this.seats;
+    this.seats = seatsFor(this.field);
+    for (const { id, playerId } of before) {
+      if (!playerId) continue;
+      const seat = this.seats.find((s) => s.id === id);
+      if (seat) seat.playerId = playerId;
+      else this.store.setSeat(this.id, playerId, null);
+    }
+    this.broadcastState();
+  }
+
   async startRace(player: Player, laps: number): Promise<void> {
     this.requireHost(player);
     if (this.phase === 'racing' || this.starting) throw new Refusal('wrong-phase');
@@ -199,7 +230,7 @@ export class Room {
     try {
       const { sim, races, raceSpeed } = this.services;
       const id = newId();
-      const setup = newRaceSetup(this.season, laps);
+      const setup = newRaceSetup(this.field, laps);
       const race = await sim.create(setup);
       const loop = new RaceLoop({
         race,

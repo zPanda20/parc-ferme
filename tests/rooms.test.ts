@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { startServer, type RunningServer } from '../server/src/app';
 import { cleanName } from '../server/src/rooms/identity';
+import { TEAMS_IN_RACE, type RoomState } from '../shared/protocol';
 import { TestClient } from './helpers';
 
 let server: RunningServer;
@@ -31,24 +32,24 @@ async function join2(code: string, name: string) {
 test('everyone sees who is in and which role they picked; other seats stay AI', async () => {
   const luke = await create('Luke');
   const sam = await join2(luke.code.toLowerCase(), 'Sam');
-  sam.client.send({ type: 'pickSeat', seat: 'driver:tilda-voss' });
+  sam.client.send({ type: 'pickSeat', seat: 'driver:veyra-motorsport-2' });
 
   for (const { client } of [luke, sam]) {
     const { room } = await client.next('room', (m) => m.room.seats.some((s) => s.playerId));
     expect(room.players.map((p) => p.name)).toEqual(['Luke', 'Sam']);
     expect(room.hostId).toBe(luke.playerId);
     expect(room.seats.filter((s) => s.playerId).map((s) => [s.id, s.playerId])).toEqual([
-      ['driver:tilda-voss', sam.playerId],
+      ['driver:veyra-motorsport-2', sam.playerId],
     ]);
   }
 
-  luke.client.send({ type: 'pickSeat', seat: 'driver:tilda-voss' });
+  luke.client.send({ type: 'pickSeat', seat: 'driver:veyra-motorsport-2' });
   expect((await luke.client.next('error')).code).toBe('seat-taken');
 
   // Moving to another seat frees the first.
   sam.client.send({ type: 'pickSeat', seat: 'governing:1' });
   const { room } = await luke.client.next('room', (m) => m.room.seats.some((s) => s.role === 'governing' && s.playerId));
-  expect(room.seats.find((s) => s.id === 'driver:tilda-voss')!.playerId).toBeNull();
+  expect(room.seats.find((s) => s.id === 'driver:veyra-motorsport-2')!.playerId).toBeNull();
 });
 
 test('a room has the agreed number of seats for each role', async () => {
@@ -60,9 +61,54 @@ test('a room has the agreed number of seats for each role', async () => {
     expect(room.seats.filter((s) => s.role === 'driver' && s.teamId === team.id)).toHaveLength(2);
 });
 
+test('the host chooses which teams race; seats at the others are given up', async () => {
+  const luke = await create('Luke');
+  const sam = await join2(luke.code, 'Sam');
+  const { room: before } = await luke.client.next('room', (m) => m.room.players.length === 2);
+  const racing = before.teams.map((t) => t.id);
+  const [out, stays] = racing as [string, string];
+  const newcomer = before.roster.find((t) => !racing.includes(t.id))!.id;
+  const teams = [...racing.slice(1), newcomer];
+
+  sam.client.send({ type: 'pickSeat', seat: `driver:${out}-1` });
+  luke.client.send({ type: 'pickSeat', seat: `principal:${stays}` });
+  await luke.client.next('room', (m) => m.room.seats.filter((s) => s.playerId).length === 2);
+
+  sam.client.send({ type: 'pickTeams', teams });
+  expect((await sam.client.next('error')).code).toBe('host-only');
+  for (const bad of [[...racing.slice(1), 'nobody'], [...racing.slice(1), stays]]) {
+    luke.client.send({ type: 'pickTeams', teams: bad });
+    expect((await luke.client.next('error')).code).toBe('bad-teams');
+  }
+
+  const check = ({ room }: { room: RoomState }) => {
+    expect(room.teams.map((t) => t.id).sort()).toEqual([...teams].sort());
+    expect(room.roster).toEqual(before.roster);
+    expect(room.seats.filter((s) => s.role === 'driver')).toHaveLength(2 * TEAMS_IN_RACE);
+    expect(room.seats.filter((s) => s.playerId).map((s) => [s.id, s.playerId])).toEqual([
+      [`principal:${stays}`, luke.playerId],
+    ]);
+  };
+  luke.client.send({ type: 'pickTeams', teams });
+  check(await luke.client.next('room'));
+
+  await server.close();
+  server = await startServer(options);
+  const back = await TestClient.connect(server.port);
+  back.send({ type: 'rejoin', code: luke.code, token: luke.token });
+  check(await back.next('room'));
+
+  back.send({ type: 'startRace', laps: 1 });
+  const { setup } = await back.next('raceStart');
+  expect(setup.entries).toHaveLength(2 * TEAMS_IN_RACE);
+  expect([...new Set(setup.entries.map((e) => e.teamId))].sort()).toEqual([...teams].sort());
+  back.send({ type: 'pickTeams', teams: racing });
+  expect((await back.next('error')).code).toBe('wrong-phase');
+});
+
 test('a player comes back to the same seat with the token, even after the server restarts', async () => {
   const luke = await create('Luke');
-  luke.client.send({ type: 'pickSeat', seat: 'principal:verdant' });
+  luke.client.send({ type: 'pickSeat', seat: 'principal:halcyon-racing' });
   await luke.client.next('room', (m) => m.room.seats.some((s) => s.playerId));
 
   await server.close();
@@ -74,7 +120,7 @@ test('a player comes back to the same seat with the token, even after the server
   back.send({ type: 'rejoin', code: luke.code, token: luke.token });
   expect((await back.next('joined')).playerId).toBe(luke.playerId);
   const { room } = await back.next('room');
-  expect(room.seats.find((s) => s.playerId === luke.playerId)?.id).toBe('principal:verdant');
+  expect(room.seats.find((s) => s.playerId === luke.playerId)?.id).toBe('principal:halcyon-racing');
 });
 
 test('someone else is host while the host is away, and hands back on their return', async () => {

@@ -77,6 +77,7 @@ function showRoom(): void {
   app.replaceChildren(
     lobbyScreen(room, me, {
       pickSeat: (seat) => connection.send({ type: 'pickSeat', seat }),
+      pickTeams: (teams) => connection.send({ type: 'pickTeams', teams }),
       startRace: (laps) => connection.send({ type: 'startRace', laps }),
       removePlayer: (playerId) => connection.send({ type: 'removePlayer', playerId }),
       leave: () => connection.send({ type: 'leaveRoom' }),

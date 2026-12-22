@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { Database } from '../server/src/db/database';
-import { RoomStore } from '../server/src/db/roomStore';
+import { racingField, RoomStore } from '../server/src/db/roomStore';
 import { replay, type RaceRecord } from '../server/src/race/replay';
 import { newRaceSetup } from '../server/src/race/setup';
 import { sim } from '../server/src/sim';
@@ -9,7 +9,7 @@ import type { LiveRace, RaceSim } from '../shared/liveRace';
 function record(lastTick: number): RaceRecord {
   const store = new RoomStore(new Database(':memory:'));
   const season = store.currentSeason(store.createRoom('ABCD')!.id);
-  return { simId: sim.id, setup: newRaceSetup(season, 1, 3), commands: [], lastTick };
+  return { simId: sim.id, setup: newRaceSetup(racingField(season), 1, 3), commands: [], lastTick };
 }
 
 /** The real simulation, but a caller that goes on after the end gets an error instead of hanging the tests. */
