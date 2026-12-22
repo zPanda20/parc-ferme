@@ -56,6 +56,7 @@ class EngineRace implements LiveRace {
   }
 
   step(commands: readonly RaceCommand[]): StepResult {
+    if (this.finished) throw new Error(`The race was over at tick ${this.tick}.`);
     const { events, rejected } = step(this.race, commands);
     return { events, rejected: rejected.map((r) => r.command as RaceCommand) };
   }
