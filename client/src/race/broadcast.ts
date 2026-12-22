@@ -1,9 +1,8 @@
 /** The race in 3D: the engine's stage, cars, effects, cameras and TV director. */
-import type { CarSample, TimelineBuffer, Track } from 'race-manager-3d-engine';
-import { buildCameraSpots, LiveDirector, trackWorld, type CameraSpot, type Shot } from 'race-manager-3d-engine/director';
+import type { CarSample, TimelineBuffer } from 'race-manager-3d-engine';
+import { LiveDirector, type Shot } from 'race-manager-3d-engine/director';
 import {
   AdaptiveResolution,
-  buildTrackModel,
   CameraRig,
   CarField,
   createStage,
@@ -14,15 +13,18 @@ import {
 import * as THREE from 'three';
 import { h } from '../dom';
 import { TV } from './directorConfig';
-import { buildScenery, GRASS } from './scenery';
+import { lapBand } from './scenery';
+import { unload, type World } from './world';
 
 /** `tv` leaves the choice to the director. `circuit` shows all of it from above. */
 export type View = 'tv' | 'chase' | 'heli' | 'top' | 'circuit';
 
 /** Playback that moves more than this in one picture (s) has jumped. */
 const JUMP = 1;
-/** Cars are drawn this much bigger in the view of the whole circuit. */
-const CIRCUIT_SCALE = 6;
+const CIRCUIT_FOV = 38;
+/** In the view of the whole circuit, cars and the road are drawn bigger: this much for each metre the camera is up. */
+const CIRCUIT_CARS = 1 / 250;
+const CIRCUIT_ROAD = 1 / 90;
 /** Width of the timing tower and the map together, with their margins (CSS pixels). */
 const SIDE_PANELS = 520;
 
@@ -30,37 +32,38 @@ export class Broadcast {
   readonly canvas = h('canvas', {});
   private readonly stage: Stage;
   private readonly fog: THREE.Scene['fog'];
-  private readonly world = new THREE.Group();
+  /** How near and far the camera sees, except from high above the whole circuit. */
+  private readonly reach: [near: number, far: number];
   private readonly effects = new Effects();
   private readonly field: CarField;
-  private readonly spots: CameraSpot[];
   private readonly rig: CameraRig;
   private readonly resolution: AdaptiveResolution;
   /** Needs a first picture to start from. */
   private director: LiveDirector | null = null;
   private shot: Shot | null = null;
   private view: View = 'tv';
+  /** The road in the view of the whole circuit, made when it is first needed. */
+  private band: THREE.Mesh | null = null;
   private lastTime = -Infinity;
   private disposed = false;
 
   /** @param mine the player's cars, which the director favours a little */
   constructor(
-    private readonly track: Track,
+    private readonly world: World,
     private readonly mine: readonly number[],
   ) {
+    const { track, scene, spots } = world;
     this.stage = createStage(this.canvas, track);
     this.fog = this.stage.scene.fog;
+    this.reach = [this.stage.camera.near, this.stage.camera.far];
     this.stage.scene.traverse((o) => {
       // The engine's bias comes to a third of a metre, which makes cars as low as ours seem to float.
       if (o instanceof THREE.DirectionalLight) o.shadow.bias = -0.00005;
     });
-    const scenery = buildScenery(track);
-    this.world.add(buildTrackModel(track, { ground: GRASS }), scenery.group);
-    this.stage.scene.add(this.world, this.effects.object);
+    this.stage.scene.add(scene, this.effects.object);
     this.field = new CarField(this.stage.scene, this.effects, track);
-    this.spots = buildCameraSpots(track, trackWorld(track, scenery.solids));
     // Our car is lower than the rally car these distances were made for.
-    this.rig = new CameraRig(this.stage, track, this.spots, this.effects, { chase: 8, rear: 7 });
+    this.rig = new CameraRig(this.stage, track, spots, this.effects, { chase: 8, rear: 7 });
     this.resolution = new AdaptiveResolution(this.stage.renderer);
   }
 
@@ -74,13 +77,29 @@ export class Broadcast {
   setView(view: View): void {
     this.view = view;
     this.stage.scene.fog = view === 'circuit' ? null : this.fog;
+    if (view !== 'circuit') this.setReach(this.reach);
+    else if (!this.band) {
+      const { track, scene } = this.world;
+      scene.add((this.band = lapBand(track, Math.max(track.paths.main.width, this.circuitHeight() * CIRCUIT_ROAD))));
+    }
+    if (this.band) this.band.visible = view === 'circuit';
+    // From high up nothing may hide the lap, and the wide band would sink into a hillside.
+    for (const name of ['Land', 'Ground']) {
+      const { material } = this.world.scene.getObjectByName(name) as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+      material.depthWrite = view !== 'circuit';
+    }
     this.scaleCars();
     if (view === 'tv') this.shot = null; // Cut to whatever the director shows.
     else if (view !== 'circuit') this.rig.setMode(view);
   }
 
+  private setReach([near, far]: [near: number, far: number]): void {
+    Object.assign(this.stage.camera, { near, far }).updateProjectionMatrix();
+  }
+
   private scaleCars(): void {
-    for (const car of this.field.cars) car.object.scale.setScalar(this.view === 'circuit' ? CIRCUIT_SCALE : 1);
+    const scale = this.view === 'circuit' ? Math.max(1, this.circuitHeight() * CIRCUIT_CARS) : 1;
+    for (const car of this.field.cars) car.object.scale.setScalar(scale);
   }
 
   /**
@@ -101,7 +120,7 @@ export class Broadcast {
       rig.snap();
     } else field.update(race, time, passed);
 
-    this.director ??= new LiveDirector(race, this.track, this.spots, [...this.mine], TV);
+    this.director ??= new LiveDirector(race, this.world.track, this.world.spots, [...this.mine], TV);
     // It always runs, so that going back to it finds it in the middle of a shot.
     const shot = this.director.update(time, seconds, picked);
     let car = picked ?? leader;
@@ -124,16 +143,22 @@ export class Broadcast {
     return this.shot?.cam === 'heli' || this.shot?.cam === 'top';
   }
 
-  private aimAtCircuit(): void {
-    const { camera } = this.stage;
-    const [x0, z0, x1, z1] = this.track.bounds();
-    camera.fov = 38;
-    camera.updateProjectionMatrix();
+  /** How far up the camera has to be to see the whole circuit. */
+  private circuitHeight(): number {
+    const [x0, z0, x1, z1] = this.world.track.bounds();
     // Fill what the panels at the sides and the buttons at the bottom leave free.
     const { clientWidth, clientHeight } = this.canvas;
     const wide = Math.max(clientWidth - SIDE_PANELS, clientWidth / 2) / clientHeight;
-    const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    const height = Math.max((z1 - z0) / 2 / tan / 0.8, (x1 - x0) / 2 / tan / wide) * 1.06;
+    const tan = Math.tan(THREE.MathUtils.degToRad(CIRCUIT_FOV / 2));
+    return Math.max((z1 - z0) / 2 / tan / 0.8, (x1 - x0) / 2 / tan / wide) * 1.06;
+  }
+
+  private aimAtCircuit(): void {
+    const { camera } = this.stage;
+    const [x0, z0, x1, z1] = this.world.track.bounds();
+    const height = this.circuitHeight();
+    camera.fov = CIRCUIT_FOV;
+    this.setReach([height / 10, height * 3]);
     const centre = new THREE.Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2);
     camera.up.set(0, 1, 0);
     camera.position.set(centre.x, height, centre.z + height * 0.18);
@@ -151,12 +176,11 @@ export class Broadcast {
 
   dispose(): void {
     this.disposed = true;
+    this.setView('tv'); // The next race here gets the same world.
     this.field.setCars([]);
-    this.world.traverse((object) => {
-      if (!(object instanceof THREE.Mesh)) return;
-      (object.geometry as THREE.BufferGeometry).dispose();
-      for (const material of [object.material].flat() as THREE.Material[]) material.dispose();
-    });
+    this.band?.removeFromParent();
+    this.band?.geometry.dispose();
+    unload(this.world);
     this.stage.renderer.dispose();
   }
 }

@@ -3,6 +3,8 @@ import type { CarSample, Track } from 'race-manager-3d-engine';
 import { h } from '../dom';
 
 const WIDTH = 230;
+/** Long, narrow circuits are drawn smaller to stay under this. */
+const MAX_HEIGHT = 260;
 const PAD = 10;
 
 export class MiniMap {
@@ -17,9 +19,10 @@ export class MiniMap {
   ) {
     const { main } = track.paths;
     const [minX, minZ, maxX, maxZ] = track.bounds();
-    const scale = (WIDTH - 2 * PAD) / (maxX - minX);
+    const scale = Math.min((WIDTH - 2 * PAD) / (maxX - minX), (MAX_HEIGHT - 2 * PAD) / (maxZ - minZ));
+    const left = (WIDTH - (maxX - minX) * scale) / 2;
     const height = Math.ceil((maxZ - minZ) * scale + 2 * PAD);
-    this.toMap = (x, z) => [PAD + (x - minX) * scale, PAD + (z - minZ) * scale];
+    this.toMap = (x, z) => [left + (x - minX) * scale, PAD + (z - minZ) * scale];
 
     const ratio = Math.min(devicePixelRatio, 2);
     this.canvas = h('canvas', { className: 'mini-map', width: WIDTH * ratio, height: height * ratio });

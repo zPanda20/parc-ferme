@@ -22,9 +22,11 @@ npm start          # http://localhost:8787
 |---|---|
 | `npm run typecheck` | Types, separately for `shared/`, `server/` and `client/` |
 | `npm test` | All tests |
+| `npm run tracks` | Prepares every circuit, so nobody waits in the lobby the first time one is picked. Takes a few minutes, once |
+| `npm run cameras` | Places the TV cameras again, after a change to a circuit's shape or the scenery. `-- spa` does one |
 | `npm run build` | The client, into `dist/client` |
 
-`PORT` sets the server's port and `DB_PATH` its database file (default `var/parc-ferme.sqlite`). Delete that file to start afresh. `RACE_SPEED=10` runs races ten times as fast, for development.
+`PORT` sets the server's port and `DB_PATH` its database file (default `var/parc-ferme.sqlite`). Delete that file to start afresh. `LINES_DIR` is where prepared circuits are kept (default `var/lines`). `RACE_SPEED=10` runs races ten times as fast, for development.
 
 The race itself is simulated by [race-manager-3d-engine](https://github.com/zPanda20/race-manager-3d-engine), pinned to a tag in `package.json`. To update it, change the tag there and run `npm install`.
 

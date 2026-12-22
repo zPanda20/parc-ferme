@@ -8,6 +8,7 @@ import { createRng } from '../../../shared/rng';
 export const GRASS = '#66794f';
 const VERGE = '#7f8c62';
 const VERGE_WIDTH = 9;
+const VERGE_BEND = 4;
 const KERB_WIDTH = 1.4;
 const KERB_LENGTH = 3;
 /** Stretches that are tighter than this radius on average, over this many metres either way, get kerbs. */
@@ -28,13 +29,21 @@ export interface Scenery {
 export function buildScenery(track: Track): Scenery {
   const { main } = track.paths;
   const half = main.width / 2;
+  const others = track.routes.filter((id) => id !== 'main').map((id) => track.paths[id]!);
+  /** Where another road, such as the pit lane, runs over the edge of the lap. */
+  const crossed = (s: number, lateral: number) => {
+    const [x, z] = main.pointAt(main.wrap(s), lateral);
+    return others.some((road) => road.project(x, z).dist < road.width / 2 + 1);
+  };
   const group = new THREE.Group();
 
   // Grass to the horizon, under the ground the engine draws.
   const land = new THREE.Mesh(
-    new THREE.PlaneGeometry(8000, 8000).rotateX(-Math.PI / 2),
+    new THREE.PlaneGeometry(40_000, 40_000).rotateX(-Math.PI / 2),
     new THREE.MeshStandardMaterial({ color: GRASS, roughness: 1 }),
   );
+  land.name = 'Land';
+  land.renderOrder = -2;
   let lowest = Infinity;
   for (let i = 0; i < main.count; i += 10) lowest = Math.min(lowest, track.heightAt(main.xs[i]!, main.zs[i]!));
   land.position.y = lowest - 1;
@@ -48,10 +57,13 @@ export function buildScenery(track: Track): Scenery {
   const woods = trees(track);
   group.add(
     land,
-    strip(track, [-half - VERGE_WIDTH, 0], [-half, ROAD - 0.02], () => VERGE),
-    strip(track, [half, ROAD - 0.02], [half + VERGE_WIDTH, 0], () => VERGE),
-    strip(track, [-half - KERB_WIDTH, ROAD], [-half, ROAD], kerb),
-    strip(track, [half, ROAD], [half + KERB_WIDTH, ROAD], kerb),
+    // In two parts each, to follow the ground.
+    strip(track, [-half - VERGE_WIDTH, 0], [-half - VERGE_BEND, 0], (s) => (crossed(s, -half - 2) ? null : VERGE)),
+    strip(track, [-half - VERGE_BEND, 0], [-half, ROAD - 0.02], (s) => (crossed(s, -half - 2) ? null : VERGE)),
+    strip(track, [half, ROAD - 0.02], [half + VERGE_BEND, 0], (s) => (crossed(s, half + 2) ? null : VERGE)),
+    strip(track, [half + VERGE_BEND, 0], [half + VERGE_WIDTH, 0], (s) => (crossed(s, half + 2) ? null : VERGE)),
+    strip(track, [-half - KERB_WIDTH, ROAD], [-half, ROAD], (s) => (crossed(s, -half) ? null : kerb(s))),
+    strip(track, [half, ROAD], [half + KERB_WIDTH, ROAD], (s) => (crossed(s, half) ? null : kerb(s))),
     chequers(track),
     woods,
   );
@@ -90,10 +102,16 @@ function strip(track: Track, left: Edge, right: Edge, colour: (s: number) => str
   return mesh;
 }
 
+/** The lap as one plain band, for the view from so high up that the road itself is too thin to see. */
+export function lapBand(track: Track, width: number): THREE.Mesh {
+  return strip(track, [-width / 2, 6], [width / 2, 6], () => '#23262b');
+}
+
 function onLap(track: Track, s: number, [lateral, up]: Edge): [number, number, number] {
   const { main } = track.paths;
-  const [x, z] = main.pointAt(main.wrap(s), lateral);
-  return [x, track.heightAt(x, z) + up, z];
+  const at = main.wrap(s);
+  const [x, z] = main.pointAt(at, lateral);
+  return [x, track.heightOn('main', at, x, z) + up, z];
 }
 
 function chequers(track: Track): THREE.Mesh {

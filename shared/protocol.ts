@@ -6,7 +6,7 @@ import type { CarResult, CommandBody, RaceEvent, RacePast, RaceSetup, TimelineIn
 import type { Seat } from './roles';
 
 /** Raise this when an old client could no longer talk to the server. */
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 
 export const NAME_MAX = 20;
 export const ROOM_CODE_LENGTH = 4;
@@ -22,6 +22,8 @@ export type ClientMessage =
   | { type: 'rejoin'; code: string; token: string }
   /** null: give up the seat and spectate. */
   | { type: 'pickSeat'; seat: string | null }
+  /** Host only, between races. */
+  | { type: 'pickTrack'; trackId: string }
   /** Host only, in the lobby: the TEAMS_IN_RACE teams that race, by id. */
   | { type: 'pickTeams'; teams: string[] }
   /** Host only. */
@@ -62,6 +64,10 @@ export interface RoomState {
   seats: Seat[];
   /** The teams that race. */
   teams: TeamInfo[];
+  /** Where the next race is. */
+  trackId: string;
+  /** False while the server is still preparing that track: a race can't start yet. */
+  trackReady: boolean;
   /** Every team of the season, for the host to choose from. */
   roster: TeamInfo[];
 }
@@ -77,6 +83,8 @@ export type ErrorCode =
   | 'already-in-room'
   | 'seat-taken'
   | 'no-such-seat'
+  | 'no-such-track'
+  | 'track-not-ready'
   | 'bad-teams'
   | 'host-only'
   | 'wrong-phase'

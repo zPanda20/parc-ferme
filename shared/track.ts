@@ -1,12 +1,71 @@
-/** The circuits, in the engine's track format (its docs/API.md, "Tracks"). */
+/** The circuits, in the engine's track format (its docs/API.md, "Tracks"). docs/tracks.md has their sources. */
 import type { TrackDef } from 'race-manager-3d-engine';
+import barcelona from '../tracks/barcelona.json';
+import chang from '../tracks/chang.json';
+import daytona from '../tracks/daytona.json';
+import fuji from '../tracks/fuji.json';
+import hockenheim from '../tracks/hockenheim.json';
+import indianapolis from '../tracks/indianapolis.json';
+import interlagos from '../tracks/interlagos.json';
+import kyalami from '../tracks/kyalami.json';
+import lagunaSeca from '../tracks/laguna-seca.json';
+import leMans from '../tracks/le-mans.json';
+import montreal from '../tracks/montreal.json';
+import monza from '../tracks/monza.json';
+import mosport from '../tracks/mosport.json';
+import mugello from '../tracks/mugello.json';
+import norisring from '../tracks/norisring.json';
+import nurburgring from '../tracks/nurburgring.json';
+import portimao from '../tracks/portimao.json';
+import redBullRing from '../tracks/red-bull-ring.json';
+import sachsenring from '../tracks/sachsenring.json';
+import silverstone from '../tracks/silverstone.json';
+import spa from '../tracks/spa.json';
+import valencia from '../tracks/valencia.json';
+import watkinsGlenLong from '../tracks/watkins-glen-long.json';
+import watkinsGlenShort from '../tracks/watkins-glen-short.json';
 import testCircuit from '../tracks/test-circuit.json';
 
-const TRACKS: Record<string, TrackDef> = { [testCircuit.id]: testCircuit as unknown as TrackDef };
+const REAL = [
+  barcelona,
+  chang,
+  daytona,
+  fuji,
+  hockenheim,
+  indianapolis,
+  interlagos,
+  kyalami,
+  lagunaSeca,
+  leMans,
+  montreal,
+  monza,
+  mosport,
+  mugello,
+  norisring,
+  nurburgring,
+  portimao,
+  redBullRing,
+  sachsenring,
+  silverstone,
+  spa,
+  valencia,
+  watkinsGlenLong,
+  watkinsGlenShort,
+] as unknown as TrackDef[];
+
+/** In the order the lobby lists them: the test circuit, then the real ones by name. */
+export const TRACKS: readonly TrackDef[] = [
+  testCircuit as unknown as TrackDef,
+  ...REAL.sort((a, b) => a.name.localeCompare(b.name, 'en')),
+];
+
+/** Small and quick to prepare, so the server always has it ready. */
 export const DEFAULT_TRACK = testCircuit.id;
 
+export const isTrack = (id: string): boolean => TRACKS.some((t) => t.id === id);
+
 export function trackDef(id: string): TrackDef {
-  const def = TRACKS[id];
+  const def = TRACKS.find((t) => t.id === id);
   if (!def) throw new Error(`Unknown track '${id}'.`);
   return def;
 }

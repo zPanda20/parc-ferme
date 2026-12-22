@@ -21,6 +21,7 @@ One WebSocket at `/ws`, JSON both ways (`shared/protocol.ts`).
 | Join with a code | `joinRoom` | `joined`, `room` (to everyone), and the race if one is on |
 | Come back | `rejoin` with the token | same as joining, in the same seat |
 | Pick a role | `pickSeat` | `room` |
+| Pick the track (host) | `pickTrack` | `room` with `trackReady: false`, and again when it is ready |
 | Choose the teams that race (host) | `pickTeams` | `room` |
 | Start (host) | `startRace` | `raceStart`, `room`, then `snapshot` and `events` |
 | The race finishes | | `raceEnd`, `room` (phase `results`) |
@@ -91,4 +92,4 @@ SQLite, through `server/src/db/database.ts`, the only file that knows that. Ever
 
 - It is `race-manager-3d-engine`, pinned to a tag in `package.json`, wrapped in `server/src/sim/engine.ts`. Our own rules plug into it from `rules/openwheel/`.
 - `RaceSim.id` is stored with every race, because a replay needs the sim that ran it. It holds the engine's version and the rules' version: raise the rules' `version` whenever the same race would come out differently. Changing a track file changes its races too, so give a changed circuit a new id once stored races matter.
-- `prepare(trackId)` works out the racing lines, about 0.8 s per km, and blocks everything meanwhile. The server prepares the default track before it opens. A server with several tracks has to prepare them all then, or do it in a worker.
+- `prepare(trackId)` works out the racing lines. That takes from 3 s (test circuit) to a minute or more (Le Mans), so it runs in a process of its own and the result is kept in `var/lines/` (`server/src/sim/lines.ts`). The file's name depends on the track, the engine's version and the rules' version, so a change to any of them is worked out again. The server prepares the default track before it opens and the others when a host picks them. `npm run tracks` prepares them all beforehand.

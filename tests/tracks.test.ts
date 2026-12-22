@@ -1,5 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
+import { Track } from 'race-manager-3d-engine';
 import { describe, expect, test } from 'vitest';
+import { TRACKS, trackDef } from '../shared/track';
 
 type Point = [number, number];
 interface TrackFile {
@@ -18,6 +20,24 @@ const gap = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const lengthOf = (points: Point[]) => points.slice(1).reduce((sum, p, i) => sum + gap(points[i]!, p), 0);
 
 test('all twenty-four layouts are there', () => expect(files).toHaveLength(24));
+
+test('the lobby lists every track file once', () => {
+  const ids = files.map((f) => f.replace('.json', ''));
+  expect(TRACKS.map((t) => t.id).sort()).toEqual([...ids, 'test-circuit'].sort());
+});
+
+test.each(TRACKS.map((t) => t.id))('%s has its TV cameras, all on the lap', (id) => {
+  const cameras = JSON.parse(readFileSync(`tracks/cameras/${id}.json`, 'utf8'));
+  const track = new Track({ ...trackDef(id), cameras });
+  expect(cameras.length).toBeGreaterThan(5);
+  for (const c of cameras) {
+    const { length } = track.paths[c.path]!;
+    expect(c.s).toBeGreaterThanOrEqual(0);
+    expect(c.s).toBeLessThanOrEqual(length);
+    expect(c.aim).toBeLessThanOrEqual(length);
+    expect(c.height).toBeGreaterThan(0);
+  }
+});
 
 describe.each(files)('%s', (file) => {
   const track = JSON.parse(readFileSync(`tracks/${file}`, 'utf8')) as TrackFile;

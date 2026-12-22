@@ -9,7 +9,8 @@ import { RaceStore } from './db/raceStore';
 import { RoomStore } from './db/roomStore';
 import { Session } from './net/session';
 import { RoomRegistry } from './rooms/registry';
-import { sim } from './sim';
+import type { RaceSim } from '../../shared/liveRace';
+import { sim as realSim } from './sim';
 import { serveStatic } from './static';
 
 const HEARTBEAT_MS = 15_000;
@@ -24,6 +25,8 @@ export interface ServerOptions {
   dbPath: string;
   /** Runs races faster than real time, for tests and development. Default 1. */
   raceSpeed?: number;
+  /** Another simulation, for tests. */
+  sim?: RaceSim;
 }
 
 export interface RunningServer {
@@ -32,6 +35,7 @@ export interface RunningServer {
 }
 
 export async function startServer(options: ServerOptions): Promise<RunningServer> {
+  const sim = options.sim ?? realSim;
   await sim.prepare(DEFAULT_TRACK);
   const db = new Database(options.dbPath);
   const races = new RaceStore(db);

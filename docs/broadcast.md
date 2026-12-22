@@ -9,17 +9,19 @@
 | `broadcast.ts` | Puts the engine's stage, cars, effects, cameras and director together |
 | `directorConfig.ts` | How our TV director differs from the engine's |
 | `cars.ts` | Loads the car once and dresses one per driver (`liveries/`) |
+| `world.ts` | The track, its scenery and its cameras. Built while people are in the lobby |
+| `ground.ts` | The ground, fine along the road so that hills stay under it |
 | `scenery.ts` | Kerbs, verges, the chequered line and trees |
 
 ## Cameras
 
 - **TV** is the director. It favours the player's own cars a little. Click a driver in the tower and it stays with that car, still choosing the cameras. Click again, or "Following…", to let go.
 - **Chase**, **Helicopter** and **Above** stay with the picked car, or else the player's own car, or else the leader.
-- **Whole circuit** draws the cars six times their size.
+- **Whole circuit** draws the cars and the road bigger, by how long the circuit is.
 
 `directorConfig.ts` leans towards the helicopter and the view from straight above, and leaves out the roof camera. To add a camera on the car, name it in `mounted` there and in `RigOptions.mounts` in `broadcast.ts`.
 
-Fixed cameras are placed by the engine from the track's shape. A track file can place its own in `cameras`. Anything tall that is added to the scenery has to go into `Scenery.solids`, or a camera may end up behind it.
+Fixed cameras are placed by the engine from the track's shape. On a long track that takes half a minute, so `npm run cameras` does it beforehand and writes `tracks/cameras/<id>.json`. Run it after changing a track or the scenery. Anything tall that is added to the scenery has to go into `Scenery.solids`, or a camera may end up behind it.
 
 ## Slow laptops
 

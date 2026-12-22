@@ -1,0 +1,50 @@
+/** A track with everything around it and its fixed cameras: what a race view needs before the cars. */
+import { Track, type CameraDef } from 'race-manager-3d-engine';
+import { buildCameraSpots, trackWorld, type CameraSpot } from 'race-manager-3d-engine/director';
+import { buildTrackModel } from 'race-manager-3d-engine/render';
+import * as THREE from 'three';
+import { trackDef } from '../../../shared/track';
+import { buildGround } from './ground';
+import { buildScenery, GRASS } from './scenery';
+
+/** Made by `npm run cameras`. */
+const cameras = import.meta.glob<CameraDef[]>('../../../tracks/cameras/*.json', { eager: true, import: 'default' });
+
+export interface World {
+  track: Track;
+  scene: THREE.Group;
+  spots: CameraSpot[];
+}
+
+let latest: { id: string; world: World } | null = null;
+
+/**
+ * Takes up to a few seconds on a long track, so the lobby asks for it ahead of the race.
+ * Keeps the last one, for the next race there.
+ */
+export function worldFor(id: string): World {
+  if (latest?.id !== id) latest = { id, world: build(id) };
+  return latest.world;
+}
+
+function build(id: string): World {
+  const track = new Track({ ...trackDef(id), cameras: cameras[`../../../tracks/cameras/${id}.json`] ?? [] });
+  const scenery = buildScenery(track);
+  const scene = new THREE.Group();
+  const roads = buildTrackModel(track);
+  const plain = roads.getObjectByName('Ground') as THREE.Mesh;
+  plain.removeFromParent();
+  plain.geometry.dispose();
+  scene.add(buildGround(track, GRASS), roads, scenery.group);
+  return { track, scene, spots: buildCameraSpots(track, trackWorld(track, scenery.solids)) };
+}
+
+/** Gives back what the graphics card holds. The world can be shown again: it is uploaded anew. */
+export function unload({ scene }: World): void {
+  scene.removeFromParent();
+  scene.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) return;
+    (object.geometry as THREE.BufferGeometry).dispose();
+    for (const material of [object.material].flat() as THREE.Material[]) material.dispose();
+  });
+}
