@@ -39,7 +39,7 @@ One WebSocket at `/ws`, JSON both ways (`shared/protocol.ts`).
 
 ## 3. The race
 
-`shared/race.ts` has the formats and `shared/liveRace.ts` the simulation interface.
+`shared/race.ts` has the formats and `shared/liveRace.ts` the simulation interface. Frames, events and results are the formats of `race-manager-3d-engine`: its `docs/API.md` (in `node_modules/race-manager-3d-engine/`) describes them.
 
 - **Ticks.** The simulation runs at `TICK_RATE` (60) ticks a second. Every command, event and snapshot carries a whole-number tick. Seconds are for display only.
 - **`RaceSetup`** is all a simulation needs to start. A car is always referred to by its index in `entries`.
@@ -51,29 +51,29 @@ One WebSocket at `/ws`, JSON both ways (`shared/protocol.ts`).
 2. The server checks that this player may command that car:
    - a driver may command their own car
    - a principal may command either of the team's cars while no connected player is driving it
-3. The server stamps the command with the next tick and logs it. It answers `commandResult` with that tick, or with a `reason`.
+3. The server stamps the command with the next tick and logs it in the database at once. (The engine's own race record leaves out commands that are still waiting, so we don't use it.) It answers `commandResult` with that tick, or with a `reason`.
 4. The simulation applies it at the start of the step that produces that tick, in log order.
-5. Everyone gets a `command` event with that tick (the race loop sends it, not the simulation), and `F.mode` changes in the first snapshot from that tick on.
+5. Everyone gets a `command` event with that tick (the race loop sends it, not the simulation), and the `mode` channel changes in the first snapshot from that tick on.
 
 Because clients show the race about 1.5 s behind, a player sees their command take effect about 1.5 s after sending it. Show it as pending until then.
 
-Adding a command: a case in `CommandBody` (`shared/race.ts`), one in `parseCommand` (`shared/parse.ts`), and the simulation's response to it.
+Adding a command: a case in `CommandBody` (`shared/race.ts`), one in `parseCommand` (`shared/parse.ts`), and the `command` hook in `rules/openwheel/`.
 
 ### Snapshots
 
 - Every `SNAPSHOT_TICKS` (4) ticks, so 15 a second.
-- `cars` holds `FRAME_STRIDE` whole numbers per car, in the order of `F`. Always read it with `decodeFrame`.
+- `cars` holds `info.stride` whole numbers per car: the engine's values in the order of `F`, then the channels our rules add (`info.channels`). Always read it with `decodeFrame`.
 - Each one is complete. A client can start from any snapshot.
-- Joining during a race gives you `raceStart` and then the last couple of seconds of snapshots and events, so the picture starts at once.
+- `raceStart` carries `info` (what a client needs to read the snapshots) and `past` (every event so far, and the times the gaps are measured with). Joining during a race gives you that and then the last few seconds of snapshots, so the picture starts at once with the right gaps. Some events come twice then: ignore ticks you already have.
 
 ### Events
 
-- `{ tick, type, cars, value?, note? }`, sent as they happen.
+- `{ t, tick, type, cars, value?, note? }`, sent as they happen. `tick` is when the race knew; `t` is when it happened, in seconds. A pass only counts once it has held, so its `t` is a few seconds before its `tick`.
 - Show an event when playback reaches its tick, not when it arrives. The gap is what lets the director cut to a moment before it happens.
 
 ### Playback in the client
 
-`client/src/race/playback.ts` does this for the race view, and other screens should show race information at `Playback.tick` too, not as it arrives. It plays 1.5 s behind the newest snapshot, eases by up to 8% to stay there, jumps if it is more than a second off, and never goes backwards. After a reconnect the server repeats the last few seconds, and playback ignores what it already has.
+`client/src/race/playback.ts` does this for the race view, and other screens should show race information at `Playback.time` too, not as it arrives. Read the race from `Playback.buffer` with the engine's `sampleCar`, `sampleChannel` and `standingsAt`. It plays 1.5 s behind the newest snapshot, eases by up to 8% to stay there, jumps if it is more than a second off, and never goes backwards. After a reconnect the server repeats the last few seconds, and playback ignores what it already has.
 
 ## 4. The database
 
@@ -89,5 +89,6 @@ SQLite, through `server/src/db/database.ts`, the only file that knows that. Ever
 
 `RaceSim.create(setup)` gives a `LiveRace`; the race loop calls `step(commands)` once per tick. The race loop is the only caller and knows nothing about how the sim works.
 
-- For now it is a small stub. `race-manager-3d-engine` replaces it at v0.1.0, wrapped in the same interface.
-- `RaceSim.id` is stored with every race, because a replay needs the sim that ran it.
+- It is `race-manager-3d-engine`, pinned to a tag in `package.json`, wrapped in `server/src/sim/engine.ts`. Our own rules plug into it from `rules/openwheel/`.
+- `RaceSim.id` is stored with every race, because a replay needs the sim that ran it. It holds the engine's version and the rules' version: raise the rules' `version` whenever the same race would come out differently. Changing a track file changes its races too, so give a changed circuit a new id once stored races matter.
+- `prepare(trackId)` works out the racing lines, about 0.8 s per km, and blocks everything meanwhile. The server prepares the default track before it opens. A server with several tracks has to prepare them all then, or do it in a worker.

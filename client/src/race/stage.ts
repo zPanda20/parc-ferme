@@ -1,6 +1,6 @@
 /** The 3D picture: circuit, cars and a camera that looks down from above. */
+import type { CarSample } from 'race-manager-3d-engine';
 import * as THREE from 'three';
-import { F, FRAME_STRIDE } from '../../../shared/race';
 import type { Centreline } from '../../../shared/track';
 import { CarField } from './carField';
 import { trackScene } from './trackScene';
@@ -47,16 +47,16 @@ export class Stage {
     this.camera.updateProjectionMatrix();
   }
 
-  render(frame: Float32Array, follow: number, seconds: number): void {
+  render(cars: readonly CarSample[], follow: number, seconds: number): void {
     if (this.shot === 'circuit') this.lookAtCircuit();
-    else this.lookAtCar(frame, follow, seconds);
-    this.cars.update(frame, this.shot === 'circuit' ? 3.2 : 1);
+    else this.lookAtCar(cars, follow, seconds);
+    this.cars.update(cars, this.shot === 'circuit' ? 3.2 : 1);
     this.renderer.render(this.scene, this.camera);
   }
 
-  private lookAtCar(frame: Float32Array, car: number, seconds: number): void {
-    const o = car * FRAME_STRIDE;
-    const now = new THREE.Vector3(frame[o + F.x], frame[o + F.y], frame[o + F.z]);
+  private lookAtCar(cars: readonly CarSample[], car: number, seconds: number): void {
+    const { x, y, z } = cars[car]!;
+    const now = new THREE.Vector3(x, y, z);
     if (this.followed !== car) {
       this.lag.subVectors(this.target, now);
       if (this.followed < 0 || this.lag.length() > 400) this.lag.set(0, 0, 0);
@@ -79,9 +79,8 @@ export class Stage {
   }
 
   /** Where a car is on the canvas, in CSS pixels, or null if it's out of the picture. */
-  project(frame: Float32Array, car: number): { x: number; y: number } | null {
-    const o = car * FRAME_STRIDE;
-    const p = new THREE.Vector3(frame[o + F.x], 1, frame[o + F.z]).project(this.camera);
+  project(car: CarSample): { x: number; y: number } | null {
+    const p = new THREE.Vector3(car.x, 1, car.z).project(this.camera);
     if (Math.abs(p.x) > 1 || Math.abs(p.y) > 1 || p.z > 1) return null;
     return { x: ((p.x + 1) / 2) * this.canvas.clientWidth, y: ((1 - p.y) / 2) * this.canvas.clientHeight };
   }

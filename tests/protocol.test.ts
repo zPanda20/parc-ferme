@@ -1,7 +1,8 @@
+import { BASE_STRIDE } from 'race-manager-3d-engine';
 import { expect, test } from 'vitest';
 import { parseClientMessage } from '../shared/parse';
 import { TEAMS_IN_RACE } from '../shared/protocol';
-import { decodeFrame, encodeFrame, F, FRAME_STRIDE } from '../shared/race';
+import { decodeFrame, encodeFrame, F } from '../shared/race';
 
 const parse = (m: unknown) => parseClientMessage(JSON.stringify(m));
 
@@ -38,13 +39,14 @@ test('anything else is turned down', () => {
     expect(parse(bad), JSON.stringify(bad)).toBeNull();
 });
 
-test('a frame survives the wire to the centimetre', () => {
-  const frame = new Float32Array(FRAME_STRIDE * 2);
+test('a frame survives the wire to the millimetre', () => {
+  const stride = BASE_STRIDE + 1; // One value of the rules' own.
+  const frame = new Float32Array(stride * 2);
   frame[F.x] = -1234.567;
-  frame[FRAME_STRIDE + F.yaw] = 3.14159;
-  frame[FRAME_STRIDE + F.mode] = 2;
-  const back = decodeFrame(JSON.parse(JSON.stringify(encodeFrame(frame))) as number[]);
-  expect(back[F.x]).toBeCloseTo(-1234.57, 2);
-  expect(back[FRAME_STRIDE + F.yaw]).toBeCloseTo(3.142, 3);
-  expect(back[FRAME_STRIDE + F.mode]).toBe(2);
+  frame[stride + F.yaw] = 3.14159;
+  frame[stride + BASE_STRIDE] = 2;
+  const back = decodeFrame(JSON.parse(JSON.stringify(encodeFrame(frame, stride))) as number[], stride);
+  expect(back[F.x]).toBeCloseTo(-1234.567, 3);
+  expect(back[stride + F.yaw]).toBeCloseTo(3.1416, 4);
+  expect(back[stride + BASE_STRIDE]).toBe(2);
 });

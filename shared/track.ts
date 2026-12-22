@@ -1,25 +1,11 @@
 /**
- * A circuit's centreline, for the stub sim and the first race view.
- * Track files follow the part of the engine's format that is needed so far (`paths.main`).
- * The engine's own track code replaces this file.
+ * The circuits, in the engine's track format (its docs/API.md, "Tracks"), and the centreline the
+ * view from above draws.
  */
+import type { TrackDef } from 'race-manager-3d-engine';
 import testCircuit from '../tracks/test-circuit.json';
 
-export interface TrackDef {
-  id: string;
-  name: string;
-  paths: {
-    main: {
-      closed: boolean;
-      /** Road width, metres. */
-      width: number;
-      /** Control points [x, z] in metres. The start line is at the first one. */
-      points: number[][];
-    };
-  };
-}
-
-const TRACKS: Record<string, TrackDef> = { [testCircuit.id]: testCircuit };
+const TRACKS: Record<string, TrackDef> = { [testCircuit.id]: testCircuit as unknown as TrackDef };
 export const DEFAULT_TRACK = testCircuit.id;
 
 export function trackDef(id: string): TrackDef {

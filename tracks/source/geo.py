@@ -1,0 +1,219 @@
+"""Open map and height data for a circuit, downloaded once into cache/.
+
+- Roads: OpenStreetMap, as Protomaps vector tiles.
+- Heights: Mapterhorn terrain tiles (national laser surveys), USGS 1 m for the United States,
+  Copernicus 30 m where nothing better is open.
+"""
+import gzip
+import heapq
+import math
+import pickle
+import time
+import urllib.request
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import mapbox_vector_tile
+import numpy as np
+import rasterio
+from PIL import Image
+from pmtiles.reader import Reader
+from pyproj import CRS, Transformer
+from scipy.ndimage import map_coordinates
+from scipy.spatial import cKDTree
+
+CACHE = Path(__file__).parent / 'cache'
+TILES = 'https://s3.us-west-2.amazonaws.com/us-west-2.opendata.source.coop/'
+USGS = 'https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/'
+COPERNICUS = 'https://copernicus-dem-30m.s3.amazonaws.com/'
+
+
+def fetch(url, first=None, size=None):
+    headers = {} if first is None else {'Range': f'bytes={first}-{first + size - 1}'}
+    for attempt in range(5):
+        try:
+            return urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=90).read()
+        except OSError:
+            if attempt == 4:
+                raise
+            time.sleep(1 + attempt)
+
+
+def pmtiles(key):
+    seen = {}
+
+    def read(first, size):
+        if (first, size) not in seen:
+            seen[first, size] = fetch(TILES + key, first, size)
+        return seen[first, size]
+
+    return Reader(read)
+
+
+def tile_of(lon, lat, z):
+    n = 2**z
+    return int((lon + 180) / 360 * n), int((1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * n)
+
+
+def tiles_in(box, z):
+    west, south, east, north = box
+    (x0, y0), (x1, y1) = tile_of(west, north, z), tile_of(east, south, z)
+    return [(x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)]
+
+
+def roads(name, box):
+    """[(tags, [(lon, lat), ...])] for every road in the box."""
+    saved = CACHE / name / 'roads.pkl'
+    if saved.exists():
+        return pickle.loads(saved.read_bytes())
+    reader, z, out = pmtiles('protomaps/openstreetmap/v4.pmtiles'), 15, []
+    for x, y in tiles_in(box, z):
+        data = reader.get(z, x, y)
+        if not data:
+            continue
+        layer = mapbox_vector_tile.decode(gzip.decompress(data), default_options={'y_coord_down': True}).get('roads')
+        for f in layer['features'] if layer else []:
+            g = f['geometry']
+            for line in [g['coordinates']] if g['type'] == 'LineString' else g['coordinates']:
+                ll = []
+                for u, v in line:
+                    a, b = (x + u / layer['extent']) / 2**z, (y + v / layer['extent']) / 2**z
+                    ll.append((a * 360 - 180, math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * b))))))
+                out.append((f['properties'], ll))
+    saved.parent.mkdir(parents=True, exist_ok=True)
+    saved.write_bytes(pickle.dumps(out))
+    return out
+
+
+class Network:
+    """The roads as a graph, in metres east and north of the middle of the box."""
+
+    def __init__(self, name, box, kinds):
+        lon, lat = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+        self.local = Transformer.from_crs(4326, CRS.from_proj4(f'+proj=tmerc +lat_0={lat} +lon_0={lon} +k=1 +ellps=WGS84'), always_xy=True)
+        points, vertex, edges = [], [], []
+        for tags, ll in roads(name, box):
+            if tags.get('kind_detail') not in kinds:
+                continue
+            line = np.array(self.local.transform(*np.array(ll).T)).T
+            start = len(points)
+            points.append(line[0])
+            vertex.append(True)
+            for a, b in zip(line, line[1:]):
+                steps = max(1, math.ceil(np.hypot(*(b - a)) / 3))
+                points += [a + (b - a) * i / steps for i in range(1, steps + 1)]
+                vertex += [False] * (steps - 1) + [True]
+            edges += [(i, i + 1, tags.get('name'), 1 if tags['kind_detail'] == 'raceway' else 1.5) for i in range(start, len(points) - 1)]
+        self.points, self.vertex = np.array(points), np.array(vertex)
+        self.tree = cKDTree(self.points)
+        self.links = defaultdict(list)
+        self.names = defaultdict(set)
+        for i, j, road, cost in edges:
+            d = np.hypot(*(self.points[i] - self.points[j])) * cost
+            self.links[i].append((j, d, road))
+            self.links[j].append((i, d, road))
+            self.names[i].add(road)
+            self.names[j].add(road)
+        # Tiles cut the roads: join ends that meet.
+        for i, j in self.tree.query_pairs(1.6):
+            d = np.hypot(*(self.points[i] - self.points[j])) * 2 + 0.3
+            self.links[i].append((j, d, True))
+            self.links[j].append((i, d, True))
+
+    def route(self, via, use=lambda road: True, closed=True):
+        """Indices of the points along the shortest way through `via`, on roads that `use` accepts."""
+        stops = [next(j for j in self.tree.query(p, 400)[1] if any(use(r) for r in self.names[j])) for p in via]
+        out = []
+        for a, b in zip(stops, stops[1:] + stops[:1] if closed else stops[1:]):
+            out += self._shortest(a, b, use)[:-1]
+        return np.array(out if closed else out + [stops[-1]])
+
+    def _shortest(self, a, b, use):
+        best, back, queue = {a: 0}, {}, [(0, a)]
+        while queue:
+            d, i = heapq.heappop(queue)
+            if i == b:
+                way = [b]
+                while way[-1] != a:
+                    way.append(back[way[-1]])
+                return way[::-1]
+            if d > best[i]:
+                continue
+            for j, w, road in self.links[i]:
+                if road is not True and not use(road):
+                    continue
+                if d + w < best.get(j, math.inf):
+                    best[j], back[j] = d + w, i
+                    heapq.heappush(queue, (d + w, j))
+        raise ValueError(f'no way from {self.points[a]} to {self.points[b]}')
+
+    def lonlat(self, p):
+        return self.local.transform(p[..., 0], p[..., 1], direction='INVERSE')
+
+
+def _bilinear(grid, u, v):
+    """Grid at column u, row v; NaN outside. The outer half cell counts as inside, so neighbouring files meet."""
+    rows, columns = grid.shape
+    inside = (u > -0.6) & (u < columns - 0.4) & (v > -0.6) & (v < rows - 0.4)
+    return np.where(inside, map_coordinates(grid, [v, u], order=1, mode='nearest'), np.nan)
+
+
+def survey(name, box):
+    """(lon, lat) -> metres, from the finest Mapterhorn level that covers the box."""
+    middle = ((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)
+    reader = pmtiles('mapterhorn/mapterhorn/6-{}-{}.pmtiles'.format(*tile_of(*middle, 6)))
+    folder = CACHE / name / 'heights'
+    folder.mkdir(parents=True, exist_ok=True)
+    level = folder / 'level'
+    if not level.exists():
+        level.write_text(str(next(z for z in range(reader.header()['max_zoom'], 11, -1) if reader.get(z, *tile_of(*middle, z)))))
+    z = int(level.read_text())
+    tiles = tiles_in(box, z)
+
+    def load(t):
+        path = folder / f'{z}_{t[0]}_{t[1]}.webp'
+        if not path.exists():
+            path.write_bytes(reader.get(z, *t))
+        rgb = np.asarray(Image.open(path).convert('RGB')).astype(np.float32)
+        return rgb[..., 0] * 256 + rgb[..., 1] + rgb[..., 2] / 256 - 32768
+
+    x0, y0 = tiles[0]
+    grid = np.full(((tiles[-1][1] - y0 + 1) * 512, (tiles[-1][0] - x0 + 1) * 512), np.nan, np.float32)
+    with ThreadPoolExecutor(8) as pool:
+        for (x, y), h in zip(tiles, pool.map(load, tiles)):
+            grid[(y - y0) * 512 : (y - y0 + 1) * 512, (x - x0) * 512 : (x - x0 + 1) * 512] = h
+
+    def at(lon, lat):
+        n = 2.0**z * 512
+        u = (np.asarray(lon) + 180) / 360 * n - x0 * 512 - 0.5
+        v = (1 - np.arcsinh(np.tan(np.radians(lat))) / np.pi) / 2 * n - y0 * 512 - 0.5
+        return _bilinear(grid, u, v)
+
+    return at
+
+
+def geotiff(name, urls, box):
+    """(lon, lat) -> metres, from GeoTIFFs. Later files fill what earlier ones don't cover."""
+    grids = []
+    for url in urls:
+        path = CACHE / name / url.split('/')[-1]
+        if not path.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(fetch(url))
+        with rasterio.open(path) as src:
+            to = Transformer.from_crs(4326, src.crs, always_xy=True)
+            xs, ys = to.transform([box[0], box[2], box[0], box[2]], [box[1], box[1], box[3], box[3]])
+            window = rasterio.windows.from_bounds(min(xs), min(ys), max(xs), max(ys), src.transform)
+            window = window.round_offsets().round_lengths(op='ceil').intersection(rasterio.windows.Window(0, 0, src.width, src.height))
+            grids.append((to, src.window_transform(window), src.read(1, window=window).astype(float)))
+
+    def at(lon, lat):
+        out = np.full(np.shape(lon), np.nan)
+        for to, tr, grid in grids:
+            x, y = to.transform(lon, lat)
+            h = _bilinear(grid, (x - tr.c) / tr.a - 0.5, (y - tr.f) / tr.e - 0.5)
+            out = np.where(np.isnan(out), h, out)
+        return out
+
+    return at

@@ -26,6 +26,8 @@ npm start          # http://localhost:8787
 
 `PORT` sets the server's port and `DB_PATH` its database file (default `var/parc-ferme.sqlite`). Delete that file to start afresh. `RACE_SPEED=10` runs races ten times as fast, for development.
 
+The race itself is simulated by [race-manager-3d-engine](https://github.com/zPanda20/race-manager-3d-engine), pinned to a tag in `package.json`. To update it, change the tag there and run `npm install`.
+
 ## Folders
 
 | Folder | What's in it |
@@ -33,5 +35,6 @@ npm start          # http://localhost:8787
 | `client/` | The browser game (Vite, three.js) |
 | `server/` | The game server (Node, WebSockets): rooms, the database, the live race loop |
 | `shared/` | Types and rules both sides use: the protocol, the race format, the simulation interface. No browser or Node code |
+| `rules/` | Our own racing rules, plugged into the engine's simulation |
 | `data/`, `tracks/` | Teams, drivers and circuits |
 | `tests/` | Tests, one file per subject |
