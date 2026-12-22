@@ -21,6 +21,8 @@ export interface LiveRace {
   /**
    * Simulate one tick (1 / TICK_RATE seconds). Every command must be stamped `tick + 1`.
    * They are applied in array order, before the cars move.
+   * Throws once the race has finished: it would not move on, and a caller waiting for a later tick
+   * would wait forever.
    */
   step(commands: readonly RaceCommand[]): StepResult;
   /** Write the cars' current state: `info.carCount * info.stride` numbers. Up to date on even ticks. */
