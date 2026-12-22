@@ -15,7 +15,7 @@ Every car has the same shape. A livery is a 2048 × 1024 PNG painted on a templa
 **Add it to the game:** put the PNG in this folder and add it to `liveries.json`:
 
 ```json
-{ "id": "solvane", "image": "solvane.png", "team": "solvane", "number": { "plate": "white" } }
+{ "id": "solvane-motorsport-1", "image": "solvane-motorsport-1.png", "team": "solvane-motorsport", "number": { "plate": "white" } }
 ```
 
 | Field | |
@@ -27,6 +27,8 @@ Every car has the same shape. A livery is a 2048 × 1024 PNG painted on a templa
 | `number.plate` | `none` (the default: the number straight on the paint), `white`, `black`, `yellow` or a colour such as `#1b2a49` |
 | `number.color` | Optional: the colour of the number |
 
+Every team has two: `<team>-1` is the team's livery, which car 1 wears, and `<team>-2` belongs to the driver of car 2.
+
 A car without a livery wears its team's two colours.
 
 ## In code
@@ -36,5 +38,7 @@ A car without a livery wears its team's two colours.
 - `npm run template` draws the template from the car model. Run it after changing the car's shape.
 - `npm run test-livery` draws `test-arrows.png`, which shows that every panel lands on the right side and nothing is mirrored.
 - The projection itself, a shader, is the engine's.
+
+![Every livery on the car](../docs/screenshots/liveries.jpg)
 
 ![The test livery on the car](../docs/screenshots/livery-test.jpg)

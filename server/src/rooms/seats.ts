@@ -5,7 +5,7 @@ import type { SeasonData } from '../db/roomStore';
 const GAMBLERS = 4;
 const WAGS = 6;
 
-/** Every seat in a season, all empty. Seats of the same team come together. */
+/** Every seat for these teams and the paddock, all empty. Seats of the same team come together. */
 export function seatsFor(season: SeasonData): Seat[] {
   const seats: Seat[] = [];
   for (const team of season.teams) {

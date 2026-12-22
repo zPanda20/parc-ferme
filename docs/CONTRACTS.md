@@ -21,6 +21,7 @@ One WebSocket at `/ws`, JSON both ways (`shared/protocol.ts`).
 | Join with a code | `joinRoom` | `joined`, `room` (to everyone), and the race if one is on |
 | Come back | `rejoin` with the token | same as joining, in the same seat |
 | Pick a role | `pickSeat` | `room` |
+| Choose the teams that race (host) | `pickTeams` | `room` |
 | Start (host) | `startRace` | `raceStart`, `room`, then `snapshot` and `events` |
 | The race finishes | | `raceEnd`, `room` (phase `results`) |
 | Back to the lobby (host) | `backToLobby` | `room` |
@@ -33,6 +34,7 @@ One WebSocket at `/ws`, JSON both ways (`shared/protocol.ts`).
 - **The host** is the player who joined earliest of those connected. That is the room's creator whenever they are there, and someone else covers when they are not.
 - **Names** are unique within a room.
 - **Seats** (`shared/roles.ts`): one principal per team, one driver per car, and a few each for sponsors, gamblers, the governing body and WAGs. An empty seat is AI. A player without a seat is a spectator, and there can be any number of them.
+- **Teams.** A season has more teams than race: `room.roster` has all of them, `room.teams` the `TEAMS_IN_RACE` (12) that race. Only those have seats. The host changes them in the lobby, always all twelve at once. Whoever sat at a team that drops out becomes a spectator. A new room starts with `startingTeams` from `data/teams.json`.
 - Seats can be changed in the lobby and on the results screen, not during a race.
 
 ## 3. The race

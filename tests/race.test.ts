@@ -21,7 +21,7 @@ beforeEach(async () => {
 });
 afterEach(() => server.close());
 
-/** Luke (host, principal of Solvane) and Sam (driving Kofi Aldane for Verdant) start a one-lap race. */
+/** Luke (host, principal of Veyra) and Sam (driving Solvane's car 1) start a one-lap race. */
 async function race() {
   const luke = await TestClient.connect(server.port);
   luke.send({ type: 'createRoom', name: 'Luke' });
@@ -29,8 +29,8 @@ async function race() {
   const sam = await TestClient.connect(server.port);
   sam.send({ type: 'joinRoom', code, name: 'Sam' });
   await sam.next('joined');
-  luke.send({ type: 'pickSeat', seat: 'principal:solvane' });
-  sam.send({ type: 'pickSeat', seat: 'driver:kofi-aldane' });
+  luke.send({ type: 'pickSeat', seat: 'principal:veyra-motorsport' });
+  sam.send({ type: 'pickSeat', seat: 'driver:solvane-motorsport-1' });
   await luke.next('room', (m) => m.room.seats.filter((s) => s.playerId).length === 2);
 
   sam.send({ type: 'startRace', laps: 1 });
@@ -46,7 +46,7 @@ const picked = <T extends ServerMessage['type']>(client: TestClient, type: T) =>
 
 test('a command takes effect at its tick, the same for everyone, and the race can be run again', async () => {
   const { luke, sam, start, carOf } = await race();
-  const kofi = carOf('kofi-aldane');
+  const kofi = carOf('solvane-motorsport-1');
   await sam.next('snapshot', (m) => m.tick > 300);
   sam.send({ type: 'command', ref: 5, car: kofi, command: { type: 'mode', value: 'push' } });
   const answer = await sam.next('commandResult');
@@ -98,18 +98,18 @@ test('only the right people command a car', async () => {
     const answer = await client.next('commandResult', (m) => m.ref === ref);
     return answer.ok ? 'ok' : answer.reason;
   };
-  expect(await ask(sam, carOf('kofi-aldane'))).toBe('ok');
-  expect(await ask(sam, carOf('saskia-wren'))).toBe('not-your-car');
+  expect(await ask(sam, carOf('solvane-motorsport-1'))).toBe('ok');
+  expect(await ask(sam, carOf('solvane-motorsport-2'))).toBe('not-your-car');
   expect(await ask(sam, 99)).toBe('no-such-car');
   // A principal covers for AI drivers of their own team, and nobody else's.
-  expect(await ask(luke, carOf('tilda-voss'))).toBe('ok');
-  expect(await ask(luke, carOf('kofi-aldane'))).toBe('not-your-car');
+  expect(await ask(luke, carOf('veyra-motorsport-2'))).toBe('ok');
+  expect(await ask(luke, carOf('solvane-motorsport-1'))).toBe('not-your-car');
   luke.send({ type: 'pickSeat', seat: null });
   expect((await luke.next('error')).code).toBe('wrong-phase');
 
   luke.send({ type: 'backToLobby' });
   await luke.next('room', (m) => m.room.phase === 'lobby');
-  expect(await ask(sam, carOf('kofi-aldane'))).toBe('no-race');
+  expect(await ask(sam, carOf('solvane-motorsport-1'))).toBe('no-race');
 });
 
 test('someone who joins during a race gets it, with the last few seconds', async () => {

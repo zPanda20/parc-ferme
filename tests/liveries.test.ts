@@ -3,7 +3,8 @@ import { panelById } from 'race-manager-3d-engine/render';
 import { expect, test } from 'vitest';
 import { type Face, facesOf, reached, share, viewPanel } from '../liveries/build/view';
 import { openWheelCar } from '../assets/cars/build/openWheel';
-import { teams, drivers } from '../data/teams.json';
+import { drivers, startingTeams, teams } from '../data/teams.json';
+import { TEAMS_IN_RACE } from '../shared/protocol';
 import { LAYOUT } from '../liveries/layout';
 import { findLivery, LIVERIES, toLivery } from '../liveries/liveries';
 
@@ -21,6 +22,18 @@ test('every livery in the list has its picture, in the size of the template, and
     if (team) expect(teams.map((t) => t.id)).toContain(team);
     if (driver) expect(drivers.map((d) => d.id)).toContain(driver);
   }
+});
+
+test('every car of every team has a livery of its own, and no two cars share a number', () => {
+  const worn = drivers.map((d) => findLivery({ driverId: d.id, teamId: d.team })?.id);
+  expect(worn).toEqual(drivers.map((d) => d.id));
+  expect(new Set(drivers.map((d) => d.number)).size).toBe(drivers.length);
+  for (const { id } of teams) expect(drivers.filter((d) => d.team === id)).toHaveLength(2);
+});
+
+test('the teams a new room starts with fill a race', () => {
+  expect(new Set(startingTeams).size).toBe(TEAMS_IN_RACE);
+  for (const id of startingTeams) expect(teams.map((t) => t.id)).toContain(id);
 });
 
 test('the template stays as it was when liveries were painted on it', () => {

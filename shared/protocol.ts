@@ -12,6 +12,8 @@ export const NAME_MAX = 20;
 export const ROOM_CODE_LENGTH = 4;
 /** No I, L, O, 0 or 1: codes get read out loud. */
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+/** How many teams race. A season has more to choose from. */
+export const TEAMS_IN_RACE = 12;
 export const LAPS = { min: 1, max: 20, default: 3 } as const;
 
 export type ClientMessage =
@@ -20,6 +22,8 @@ export type ClientMessage =
   | { type: 'rejoin'; code: string; token: string }
   /** null: give up the seat and spectate. */
   | { type: 'pickSeat'; seat: string | null }
+  /** Host only, in the lobby: the TEAMS_IN_RACE teams that race, by id. */
+  | { type: 'pickTeams'; teams: string[] }
   /** Host only. */
   | { type: 'startRace'; laps: number }
   /** Host only: from the race or its results, back to the lobby. */
@@ -56,7 +60,10 @@ export interface RoomState {
   hostId: string;
   players: PlayerInfo[];
   seats: Seat[];
+  /** The teams that race. */
   teams: TeamInfo[];
+  /** Every team of the season, for the host to choose from. */
+  roster: TeamInfo[];
 }
 
 export type ErrorCode =
@@ -70,6 +77,7 @@ export type ErrorCode =
   | 'already-in-room'
   | 'seat-taken'
   | 'no-such-seat'
+  | 'bad-teams'
   | 'host-only'
   | 'wrong-phase'
   | 'too-fast'
