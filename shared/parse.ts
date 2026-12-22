@@ -39,6 +39,8 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return isCount(m.laps) && m.laps >= LAPS.min && m.laps <= LAPS.max ? { type: 'startRace', laps: m.laps } : null;
     case 'backToLobby':
       return { type: 'backToLobby' };
+    case 'removePlayer':
+      return isText(m.playerId, 100) ? { type: 'removePlayer', playerId: m.playerId } : null;
     case 'leaveRoom':
       return { type: 'leaveRoom' };
     case 'command': {

@@ -1,0 +1,167 @@
+.home {
+  max-width: 26rem;
+  margin: 0 auto;
+  padding: 14vh 1.25rem 3rem;
+}
+.home h1 {
+  font-size: 3rem;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+.home-intro {
+  margin: 0.75rem 0 2rem;
+  color: var(--dim);
+}
+.home-form {
+  display: grid;
+  gap: 0.4rem;
+}
+.home-form label:not(:first-child) {
+  margin-top: 0.8rem;
+}
+.home-form input {
+  min-width: 0;
+}
+.home-join {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.5rem;
+}
+.code-input {
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+}
+.home-create {
+  margin-top: 0.8rem;
+}
+.home-places {
+  margin-top: 2.5rem;
+  display: grid;
+  gap: 0.5rem;
+}
+.home-places button {
+  display: flex;
+  gap: 0.75rem;
+  text-align: left;
+}
+.home-places b {
+  letter-spacing: 0.1em;
+}
+.home-places span {
+  color: var(--dim);
+}
+
+.lobby {
+  display: grid;
+  grid-template-columns: 17rem minmax(0, 1fr);
+  gap: 2rem;
+  max-width: 82rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.5rem 4rem;
+}
+.lobby-top {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+.lobby-top > div {
+  margin-right: auto;
+}
+.code {
+  font-size: 2.5rem;
+  line-height: 1;
+  letter-spacing: 0.08em;
+}
+
+.lobby-people ul {
+  list-style: none;
+  margin-top: 0.5rem;
+}
+.lobby-people li {
+  position: relative;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.lobby-people li.away b {
+  color: var(--dim);
+}
+.tag {
+  margin-left: 0.5rem;
+  font-size: 0.8rem;
+  color: var(--accent);
+}
+.away .tag {
+  color: var(--dim);
+}
+.remove {
+  padding: 0;
+  font-size: 0.85rem;
+}
+
+.lobby-seats h2 {
+  margin: 1.5rem 0 0.6rem;
+}
+.lobby-hint {
+  color: var(--dim);
+}
+.teams {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+.team {
+  background: var(--panel);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.team h3 {
+  padding: 0.55rem 0.8rem;
+  font-size: 1rem;
+  background: linear-gradient(100deg, var(--team, var(--line)) 88%, var(--team-2, var(--line)) 88%);
+  color: var(--ink, var(--text));
+}
+.seat {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  padding: 0.5rem 0.8rem;
+  text-align: left;
+}
+.seat:hover:not(:disabled) {
+  background: var(--line);
+}
+.seat:focus-visible {
+  outline-offset: -2px;
+}
+.seat-who {
+  color: var(--dim);
+}
+.seat.taken .seat-who {
+  color: var(--text);
+  font-weight: 600;
+}
+.seat.mine,
+.seat.mine:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.seat.mine .seat-who {
+  color: inherit;
+  font-weight: 600;
+}
+
+@media (max-width: 50rem) {
+  .lobby {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 1rem 1rem 3rem;
+  }
+}

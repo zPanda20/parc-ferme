@@ -25,11 +25,13 @@ One WebSocket at `/ws`, JSON both ways (`shared/protocol.ts`).
 | The race finishes | | `raceEnd`, `room` (phase `results`) |
 | Back to the lobby (host) | `backToLobby` | `room` |
 | Leave for good | `leaveRoom` | `left`; `room` to the others |
+| Remove someone (host) | `removePlayer` | `left` to them; `room` to the others |
 
 - **Codes** are four characters, without the ones that sound or look alike.
 - **Tokens.** `joined` carries a secret token for this place in this room. The server keeps only a hash of it. The client stores it and uses it to rejoin. One token may have several connections open at once.
 - **Disconnecting keeps the seat.** The player shows as `connected: false`, the AI covers for them, and nothing waits for them.
-- **The host** is whoever created the room. If the host leaves or disconnects, the player who joined earliest and is still connected becomes host.
+- **The host** is the player who joined earliest of those connected. That is the room's creator whenever they are there, and someone else covers when they are not.
+- **Names** are unique within a room.
 - **Seats** (`shared/roles.ts`): one principal per team, one driver per car, and a few each for sponsors, gamblers, the governing body and WAGs. An empty seat is AI. A player without a seat is a spectator, and there can be any number of them.
 - Seats can be changed in the lobby and on the results screen, not during a race.
 
@@ -67,7 +69,15 @@ Adding a command: a case in `CommandBody` (`shared/race.ts`), one in `parseComma
 - `{ tick, type, cars, value?, note? }`, sent as they happen.
 - Show an event when playback reaches its tick, not when it arrives. The gap is what lets the director cut to a moment before it happens.
 
-## 4. The simulation
+## 4. The database
+
+SQLite, through `server/src/db/database.ts`, the only file that knows that. Everything else uses the store classes next to it (`roomStore.ts`).
+
+- `rooms`, `players`, `roles` (who holds which seat), `seasons`, `teams`, `drivers`.
+- Every room has its own season, with its own copy of the teams and drivers from `data/teams.json`, so a room's world can change as it plays.
+- The schema only changes by adding a step to `migrations.ts`. The server brings its database up to date when it starts.
+
+## 5. The simulation
 
 `RaceSim.create(setup)` gives a `LiveRace`; the race loop calls `step(commands)` once per tick. The race loop is the only caller and knows nothing about how the sim works.
 

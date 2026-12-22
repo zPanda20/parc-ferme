@@ -24,7 +24,7 @@ npm start          # http://localhost:8787
 | `npm test` | All tests |
 | `npm run build` | The client, into `dist/client` |
 
-`PORT` sets the server's port.
+`PORT` sets the server's port and `DB_PATH` its database file (default `var/parc-ferme.sqlite`). Delete that file to start afresh.
 
 ## Folders
 

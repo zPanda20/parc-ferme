@@ -1,0 +1,153 @@
+/** Rooms, players, seats and season data in the database. All SQL about them is here. */
+import teamsFile from '../../../data/teams.json';
+import type { RoomPhase } from '../../../shared/protocol';
+import type { Role } from '../../../shared/roles';
+import type { Database } from './database';
+
+export interface RoomRow {
+  id: number;
+  code: string;
+  phase: RoomPhase;
+}
+
+export interface PlayerRow {
+  id: string;
+  name: string;
+  tokenHash: string;
+  seatId: string | null;
+}
+
+export interface TeamRow {
+  id: string;
+  name: string;
+  short: string;
+  colour1: string;
+  colour2: string;
+}
+
+export interface DriverRow {
+  id: string;
+  teamId: string;
+  name: string;
+  code: string;
+  number: number;
+  pace: number;
+  consistency: number;
+}
+
+export interface SeasonData {
+  id: number;
+  number: number;
+  teams: TeamRow[];
+  drivers: DriverRow[];
+}
+
+export class RoomStore {
+  constructor(private readonly db: Database) {}
+
+  /** A new room with its first season, or null if the code is taken. */
+  createRoom(code: string): RoomRow | null {
+    return this.db.transaction(() => {
+      if (this.findRoom(code)) return null;
+      const now = Date.now();
+      const { insertId: id } = this.db.run(
+        `INSERT INTO rooms (code, phase, created_at) VALUES (?, 'lobby', ?)`,
+        code,
+        now,
+      );
+      this.createSeason(id, 1, now);
+      return { id, code, phase: 'lobby' };
+    });
+  }
+
+  private createSeason(roomId: number, number: number, now: number): void {
+    const { insertId: season } = this.db.run(
+      'INSERT INTO seasons (room_id, number, started_at) VALUES (?, ?, ?)',
+      roomId,
+      number,
+      now,
+    );
+    teamsFile.teams.forEach((t, i) =>
+      this.db.run(
+        'INSERT INTO teams (season_id, id, position, name, short, colour_1, colour_2) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        ...[season, t.id, i, t.name, t.short, t.colours[0]!, t.colours[1]!],
+      ),
+    );
+    teamsFile.drivers.forEach((d, i) =>
+      this.db.run(
+        `INSERT INTO drivers (season_id, id, team_id, position, name, code, number, pace, consistency)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ...[season, d.id, d.team, i, d.name, d.code, d.number, d.pace, d.consistency],
+      ),
+    );
+  }
+
+  findRoom(code: string): RoomRow | undefined {
+    return this.db.get<RoomRow>('SELECT id, code, phase FROM rooms WHERE code = ?', code);
+  }
+
+  setPhase(roomId: number, phase: RoomPhase): void {
+    this.db.run('UPDATE rooms SET phase = ? WHERE id = ?', phase, roomId);
+  }
+
+  currentSeason(roomId: number): SeasonData {
+    const season = this.db.get<{ id: number; number: number }>(
+      'SELECT id, number FROM seasons WHERE room_id = ? ORDER BY number DESC LIMIT 1',
+      roomId,
+    );
+    if (!season) throw new Error(`Room ${roomId} has no season.`);
+    return {
+      ...season,
+      teams: this.db.all<TeamRow>(
+        `SELECT id, name, short, colour_1 AS colour1, colour_2 AS colour2
+         FROM teams WHERE season_id = ? ORDER BY position`,
+        season.id,
+      ),
+      drivers: this.db.all<DriverRow>(
+        `SELECT id, team_id AS teamId, name, code, number, pace, consistency
+         FROM drivers WHERE season_id = ? ORDER BY position`,
+        season.id,
+      ),
+    };
+  }
+
+  /** In the order they joined. */
+  players(roomId: number): PlayerRow[] {
+    return this.db.all<PlayerRow>(
+      `SELECT p.id, p.name, p.token_hash AS tokenHash, r.seat_id AS seatId
+       FROM players p LEFT JOIN roles r ON r.player_id = p.id
+       WHERE p.room_id = ? ORDER BY p.joined_at, p.rowid`,
+      roomId,
+    );
+  }
+
+  addPlayer(roomId: number, player: PlayerRow): void {
+    this.db.run(
+      'INSERT INTO players (id, room_id, name, token_hash, joined_at) VALUES (?, ?, ?, ?, ?)',
+      player.id,
+      roomId,
+      player.name,
+      player.tokenHash,
+      Date.now(),
+    );
+  }
+
+  /** Also empties their seat. */
+  removePlayer(playerId: string): void {
+    this.db.run('DELETE FROM players WHERE id = ?', playerId);
+  }
+
+  setSeat(roomId: number, playerId: string, seat: { id: string; role: Role } | null): void {
+    this.db.transaction(() => {
+      this.db.run('DELETE FROM roles WHERE player_id = ?', playerId);
+      if (seat)
+        this.db.run(
+          'INSERT INTO roles (room_id, seat_id, role, player_id) VALUES (?, ?, ?, ?)',
+          roomId,
+          seat.id,
+          seat.role,
+          playerId,
+        );
+    });
+  }
+}
