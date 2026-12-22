@@ -1,0 +1,88 @@
+/**
+ * Messages between the client and the server: JSON over one WebSocket at /ws.
+ * The explanation is in docs/CONTRACTS.md. Keep the two in step.
+ */
+import type { CarResult, CommandBody, RaceEvent, RaceSetup } from './race';
+import type { Seat } from './roles';
+
+/** Raise this when an old client could no longer talk to the server. */
+export const PROTOCOL_VERSION = 1;
+
+export const NAME_MAX = 20;
+export const ROOM_CODE_LENGTH = 4;
+/** No I, L, O, 0 or 1: codes get read out loud. */
+export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export const LAPS = { min: 1, max: 20, default: 3 } as const;
+
+export type ClientMessage =
+  | { type: 'createRoom'; name: string }
+  | { type: 'joinRoom'; code: string; name: string }
+  | { type: 'rejoin'; code: string; token: string }
+  /** null: give up the seat and spectate. */
+  | { type: 'pickSeat'; seat: string | null }
+  /** Host only. */
+  | { type: 'startRace'; laps: number }
+  /** Host only: from the race or its results, back to the lobby. */
+  | { type: 'backToLobby' }
+  /** `ref` is the client's own number for this command, echoed in the answer. */
+  | { type: 'command'; ref: number; car: number; command: CommandBody }
+  | { type: 'leaveRoom' };
+
+/**
+ * lobby: people pick seats. racing: the sim is running. results: it has finished.
+ */
+export type RoomPhase = 'lobby' | 'racing' | 'results';
+
+export interface PlayerInfo {
+  id: string;
+  name: string;
+  /** Has at least one open connection. */
+  connected: boolean;
+}
+
+export interface RoomState {
+  code: string;
+  phase: RoomPhase;
+  hostId: string;
+  players: PlayerInfo[];
+  seats: Seat[];
+}
+
+export type ErrorCode =
+  | 'bad-message'
+  | 'bad-name'
+  | 'no-such-room'
+  | 'room-full'
+  | 'bad-token'
+  | 'not-in-room'
+  | 'already-in-room'
+  | 'seat-taken'
+  | 'no-such-seat'
+  | 'host-only'
+  | 'wrong-phase'
+  | 'too-fast'
+  | 'server-error';
+
+/** Why a command was turned down. */
+export type RejectReason = 'no-race' | 'no-such-car' | 'not-your-car' | 'car-finished' | 'too-fast';
+
+export type ServerMessage =
+  /** First message on every connection. */
+  | { type: 'hello'; protocol: number }
+  /** You are in. Keep the token: it is the only way back into this place in the room. */
+  | { type: 'joined'; code: string; playerId: string; token: string }
+  /** The whole room, sent after every change. */
+  | { type: 'room'; room: RoomState }
+  /** A race is on. Also sent when you join or rejoin during one. */
+  | { type: 'raceStart'; raceId: string; setup: RaceSetup }
+  /** Every SNAPSHOT_TICKS ticks. `cars` is a frame in wire form (encodeFrame). */
+  | { type: 'snapshot'; tick: number; cars: number[] }
+  /** Show each event when playback reaches its tick, not when it arrives. */
+  | { type: 'events'; events: RaceEvent[] }
+  | { type: 'commandResult'; ref: number; ok: true; tick: number }
+  | { type: 'commandResult'; ref: number; ok: false; reason: RejectReason }
+  /** `tick` is the last tick of the race. */
+  | { type: 'raceEnd'; tick: number; results: CarResult[] }
+  /** You are out of the room (you left). */
+  | { type: 'left' }
+  | { type: 'error'; code: ErrorCode };

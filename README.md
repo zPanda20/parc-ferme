@@ -1,0 +1,37 @@
+# Parc Fermé
+
+A multiplayer motorsport game for friends' game nights. Read `CLAUDE.md` for the game, `docs/OWNERSHIP.md` for who may edit what, and `docs/CONTRACTS.md` for how the parts talk to each other.
+
+## Run it
+
+Needs Node 22.13 or newer.
+
+```sh
+npm install
+npm run dev        # game server on :8787 and the client on http://localhost:5173
+```
+
+Or the way it runs when hosted, with one server for everything:
+
+```sh
+npm run build
+npm start          # http://localhost:8787
+```
+
+| Command | What it does |
+|---|---|
+| `npm run typecheck` | Types, separately for `shared/`, `server/` and `client/` |
+| `npm test` | All tests |
+| `npm run build` | The client, into `dist/client` |
+
+`PORT` sets the server's port.
+
+## Folders
+
+| Folder | What's in it |
+|---|---|
+| `client/` | The browser game (Vite, three.js) |
+| `server/` | The game server (Node, WebSockets): rooms, the database, the live race loop |
+| `shared/` | Types and rules both sides use: the protocol, the race format, the simulation interface. No browser or Node code |
+| `data/`, `tracks/` | Teams, drivers and circuits |
+| `tests/` | Tests, one file per subject |
