@@ -3,6 +3,8 @@ import type { RaceEvent, RaceSetup } from '../../../shared/race';
 import { h } from '../dom';
 
 const KEEP = 7;
+/** Contact slower than this (m/s) isn't news. */
+const HARD_HIT = 3;
 
 export const lapTime = (seconds: number): string => {
   const ms = Math.round(seconds * 1000);
@@ -21,7 +23,7 @@ function describe(event: RaceEvent, setup: RaceSetup): string | null {
     case 'spin':
       return `${name(0)} spins`;
     case 'contact':
-      return `${name(0)} hits ${name(1)}`;
+      return (event.value ?? 0) >= HARD_HIT ? `${name(0)} hits ${name(1)}` : null;
     case 'failure':
       return `${name(0)}: ${FAILURES[event.note ?? ''] ?? 'trouble'}`;
     case 'penalty':

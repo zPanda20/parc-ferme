@@ -1,6 +1,5 @@
 /** The whole circuit in a corner, with a dot per car. */
-import type { CarSample } from 'race-manager-3d-engine';
-import type { Centreline } from '../../../shared/track';
+import type { CarSample, Track } from 'race-manager-3d-engine';
 import { h } from '../dom';
 
 const WIDTH = 230;
@@ -13,11 +12,11 @@ export class MiniMap {
   private readonly toMap: (x: number, z: number) => [number, number];
 
   constructor(
-    line: Centreline,
+    track: Track,
     private readonly colours: readonly (readonly [string, string])[],
   ) {
-    const [minX, maxX] = [Math.min(...line.xs), Math.max(...line.xs)];
-    const [minZ, maxZ] = [Math.min(...line.zs), Math.max(...line.zs)];
+    const { main } = track.paths;
+    const [minX, minZ, maxX, maxZ] = track.bounds();
     const scale = (WIDTH - 2 * PAD) / (maxX - minX);
     const height = Math.ceil((maxZ - minZ) * scale + 2 * PAD);
     this.toMap = (x, z) => [PAD + (x - minX) * scale, PAD + (z - minZ) * scale];
@@ -27,7 +26,7 @@ export class MiniMap {
     this.canvas.style.width = `${WIDTH}px`;
     this.ctx = this.canvas.getContext('2d')!;
     this.ctx.scale(ratio, ratio);
-    for (let i = 0; i < line.count; i += 3) this.path.lineTo(...this.toMap(line.xs[i]!, line.zs[i]!));
+    for (let i = 0; i < main.count; i += 6) this.path.lineTo(...this.toMap(main.xs[i]!, main.zs[i]!));
     this.path.closePath();
   }
 

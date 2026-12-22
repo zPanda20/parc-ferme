@@ -44,12 +44,13 @@ const knobs: RaceKnobs = {
 export const openWheel: RulesPlugin<OpenWheelCar> = {
   id: 'openwheel',
   // Change this whenever the same race would come out differently.
-  version: '2',
+  version: '3',
   vehicle: {
-    length: 5.3,
-    width: 1.9,
+    // The size of assets/cars/open-wheel.glb.
+    length: 5,
+    width: 2,
     mass: 800,
-    wheelbase: 3.4,
+    wheelbase: 2.92,
     maxSpeed: 88,
     accel: 12,
     downforce: 0.0006,
@@ -74,6 +75,8 @@ export const openWheel: RulesPlugin<OpenWheelCar> = {
   slopes: true,
   knobs,
   lapSeconds: 65,
+  // A race is called off after this long per lap. Le Mans takes well over the engine's default of 120 s.
+  maxLapSeconds: 400,
   channels: [MODE_CHANNEL],
 
   setupCar: ({ entry, rng }) => {

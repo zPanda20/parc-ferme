@@ -1,4 +1,4 @@
-## Show the new car in the race   (status: open)
+## Show the new car in the race   (status: done, in the pull request that brings the engine's cameras)
 - **To:** Broadcast/Client
 - **File(s):** `client/src/race/`
 - **Need:** `assets/cars/open-wheel.glb` in place of the car made of boxes, loaded with the engine's `loadCar()` and the spec in `assets/cars/openWheel.ts`. Dress each car with `wearLivery(car, toLivery(findLivery({ driverId, teamId }), team.colours), number)` from `liveries/liveries.ts`, and give `loadCar()` the `LAYOUT` from `liveries/layout.ts`. `open-wheel-far.glb` is there for the whole-circuit view.
