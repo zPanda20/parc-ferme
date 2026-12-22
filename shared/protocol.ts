@@ -76,7 +76,7 @@ export type ErrorCode =
   | 'server-error';
 
 /** Why a command was turned down. */
-export type RejectReason = 'no-race' | 'no-such-car' | 'not-your-car' | 'car-finished' | 'too-fast';
+export type RejectReason = 'no-race' | 'no-such-car' | 'not-your-car';
 
 export type ServerMessage =
   /** First message on every connection. */

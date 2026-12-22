@@ -51,7 +51,7 @@ One WebSocket at `/ws`, JSON both ways (`shared/protocol.ts`).
    - a principal may command either of the team's cars while no connected player is driving it
 3. The server stamps the command with the next tick and logs it. It answers `commandResult` with that tick, or with a `reason`.
 4. The simulation applies it at the start of the step that produces that tick, in log order.
-5. Everyone gets a `command` event with that tick, and `F.mode` changes in the first snapshot from that tick on.
+5. Everyone gets a `command` event with that tick (the race loop sends it, not the simulation), and `F.mode` changes in the first snapshot from that tick on.
 
 Because clients show the race about 1.5 s behind, a player sees their command take effect about 1.5 s after sending it. Show it as pending until then.
 
@@ -73,7 +73,9 @@ Adding a command: a case in `CommandBody` (`shared/race.ts`), one in `parseComma
 
 SQLite, through `server/src/db/database.ts`, the only file that knows that. Everything else uses the store classes next to it (`roomStore.ts`).
 
-- `rooms`, `players`, `roles` (who holds which seat), `seasons`, `teams`, `drivers`.
+- `rooms`, `players`, `roles` (who holds which seat), `seasons`, `teams`, `drivers`, `races`, `race_commands`.
+- A race's row and its `race_commands` are all a replay needs: `RaceStore.load()`, then `replay()` (`server/src/race/replay.ts`).
+- A race that was on when the server stopped is marked `abandoned`, and its room goes back to the lobby.
 - Every room has its own season, with its own copy of the teams and drivers from `data/teams.json`, so a room's world can change as it plays.
 - The schema only changes by adding a step to `migrations.ts`. The server brings its database up to date when it starts.
 
