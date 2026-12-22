@@ -2,7 +2,8 @@
 
 - Roads: OpenStreetMap, as Protomaps vector tiles.
 - Heights: Mapterhorn terrain tiles (national laser surveys), USGS 1 m for Watkins Glen, the city of
-  São Paulo's laser points for Interlagos, Copernicus 30 m where nothing better is open.
+  São Paulo's laser points for Interlagos, the region of Tuscany's 1 m survey for Mugello, Copernicus 30 m
+  where nothing better is open.
 """
 import gzip
 import heapq
@@ -12,6 +13,7 @@ import math
 import pickle
 import time
 import urllib.request
+import zipfile
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -32,6 +34,13 @@ TILES = 'https://s3.us-west-2.amazonaws.com/us-west-2.opendata.source.coop/'
 USGS = 'https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/'
 COPERNICUS = 'https://copernicus-dem-30m.s3.amazonaws.com/'
 SAO_PAULO = 'https://ept-m3dc-pmsp.s3.sa-east-1.amazonaws.com/'
+TUSCANY = 'https://www502.regione.toscana.it/geoscopio/download/altimetria/lidar/dtm/'
+TUSCANY_SHEETS = (
+    '21l10_1x1_dtm_001_2006_3003_e595721e9a8b5eca4910078348943635.zip',
+    '21l11_1x1_dtm_001_2006_3003_a4589bdc015045b6cf65bb45cd8fa4d7.zip',
+    '21l18_1x1_dtm_001_2006_3003_22ef3c1e58f50f018503e9955d207e82.zip',
+    '21l19_1x1_dtm_001_2006_3003_463e2fd0fd31785e945debd8b9e62131.zip',
+)
 
 
 def fetch(url, first=None, size=None):
@@ -220,6 +229,30 @@ def geotiff(name, urls, box):
             x, y = to.transform(lon, lat)
             h = _bilinear(grid, (x - tr.c) / tr.a - 0.5, (y - tr.f) / tr.e - 0.5)
             out = np.where(np.isnan(out), h, out)
+        return out
+
+    return at
+
+
+def tuscany(name, box):
+    """(lon, lat) -> metres, from the region of Tuscany's 1 m laser survey of 2006-07 (zipped text grids, EPSG:3003)."""
+    grids = []
+    for sheet in TUSCANY_SHEETS:
+        path = CACHE / name / sheet
+        if not path.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(fetch(TUSCANY + sheet))
+        with zipfile.ZipFile(path) as files, files.open(next(f for f in files.namelist() if f.endswith('.asc'))) as text:
+            head = {k.decode().lower(): float(v) for k, v in (text.readline().split() for _ in range(6))}
+            grid = np.array(text.read().split(), np.float32).reshape(int(head['nrows']), int(head['ncols']))
+        grids.append((head['xllcenter'], head['yllcenter'], np.where(grid == head['nodata_value'], np.nan, grid)))
+    to = Transformer.from_crs(4326, 3003, always_xy=True)
+
+    def at(lon, lat):
+        x, y = to.transform(lon, lat)
+        out = np.full(np.shape(lon), np.nan)
+        for x0, y0, grid in grids:
+            out = np.where(np.isnan(out), _bilinear(grid, x - x0, len(grid) - 1 - (y - y0)), out)
         return out
 
     return at
