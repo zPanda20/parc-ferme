@@ -3,7 +3,7 @@
 ## List the new circuits   (status: open)
 - **To:** Luke (`shared/`)
 - **File(s):** `shared/track.ts`
-- **Need:** import the twelve real circuits in `tracks/` into `TRACKS`, so a race can use them. Best done after the real engine is on `main`, because the stand-in simulation ignores heights and pit lanes. The room then needs a way to pick a circuit.
+- **Need:** import the sixteen real circuits in `tracks/` into `TRACKS`, so a race can use them. Best done after the real engine is on `main`, because the stand-in simulation ignores heights and pit lanes. The room then needs a way to pick a circuit.
 - **Workaround meanwhile:** the files are checked by `tests/tracks.test.ts`, and were raced directly on engine v0.1.0.
 
 ## Allow long laps   (status: open)
