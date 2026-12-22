@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { Database } from '../server/src/db/database';
 import { MIGRATIONS } from '../server/src/db/migrations';
-import { RoomStore } from '../server/src/db/roomStore';
+import { racingField, RoomStore } from '../server/src/db/roomStore';
+import { TEAMS_IN_RACE } from '../shared/protocol';
 
 const file = () => join(mkdtempSync(join(tmpdir(), 'parc-ferme-')), 'test.sqlite');
 
@@ -37,17 +38,19 @@ test('a room keeps its players, seats and season after a restart', () => {
   const room = store.createRoom('ABCD')!;
   expect(store.createRoom('ABCD')).toBeNull();
   store.addPlayer(room.id, { id: 'p1', name: 'Luke', tokenHash: 'h1', seatId: null });
-  store.setSeat(room.id, 'p1', { id: 'principal:solvane', role: 'principal' });
-  store.setSeat(room.id, 'p1', { id: 'driver:tilda-voss', role: 'driver' });
+  store.setSeat(room.id, 'p1', { id: 'principal:veyra-motorsport', role: 'principal' });
+  store.setSeat(room.id, 'p1', { id: 'driver:veyra-motorsport-2', role: 'driver' });
   db.close();
 
   db = new Database(path);
   store = new RoomStore(db);
   expect(db.get('PRAGMA user_version')).toEqual({ user_version: MIGRATIONS.length });
   expect(store.findRoom('ABCD')).toEqual(room);
-  expect(store.players(room.id)).toEqual([{ id: 'p1', name: 'Luke', tokenHash: 'h1', seatId: 'driver:tilda-voss' }]);
+  expect(store.players(room.id)).toEqual([{ id: 'p1', name: 'Luke', tokenHash: 'h1', seatId: 'driver:veyra-motorsport-2' }]);
   const season = store.currentSeason(room.id);
-  expect([season.number, season.teams.length, season.drivers.length]).toEqual([1, 12, 24]);
+  const field = racingField(season);
+  expect([season.number, field.teams.length, field.drivers.length]).toEqual([1, TEAMS_IN_RACE, 2 * TEAMS_IN_RACE]);
+  expect(season.teams.length).toBeGreaterThan(TEAMS_IN_RACE);
 
   store.removePlayer('p1');
   expect(db.all('SELECT * FROM roles')).toEqual([]);

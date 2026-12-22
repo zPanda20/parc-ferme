@@ -11,6 +11,7 @@ export const ERROR_TEXT: Record<ErrorCode, string> = {
   'already-in-room': 'You are already in a room.',
   'seat-taken': 'Someone just took that seat.',
   'no-such-seat': 'That seat doesn’t exist.',
+  'bad-teams': 'Those teams can’t race together. Choose again.',
   'host-only': 'Only the host can do that.',
   'wrong-phase': 'That can’t be done right now.',
   'too-fast': 'Too many clicks at once. Wait a second.',

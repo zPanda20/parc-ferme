@@ -23,6 +23,8 @@ export interface TeamRow {
   short: string;
   colour1: string;
   colour2: string;
+  /** 1 if it is one of the teams that race. */
+  racing: 0 | 1;
 }
 
 export interface DriverRow {
@@ -40,6 +42,13 @@ export interface SeasonData {
   number: number;
   teams: TeamRow[];
   drivers: DriverRow[];
+}
+
+/** The season with only the teams that race, and their drivers. */
+export function racingField(season: SeasonData): SeasonData {
+  const teams = season.teams.filter((t) => t.racing);
+  const ids = new Set(teams.map((t) => t.id));
+  return { ...season, teams, drivers: season.drivers.filter((d) => ids.has(d.teamId)) };
 }
 
 export class RoomStore {
@@ -69,8 +78,8 @@ export class RoomStore {
     );
     teamsFile.teams.forEach((t, i) =>
       this.db.run(
-        'INSERT INTO teams (season_id, id, position, name, short, colour_1, colour_2) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        ...[season, t.id, i, t.name, t.short, t.colours[0]!, t.colours[1]!],
+        'INSERT INTO teams (season_id, id, position, name, short, colour_1, colour_2, racing) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        ...[season, t.id, i, t.name, t.short, t.colours[0]!, t.colours[1]!, Number(teamsFile.startingTeams.includes(t.id))],
       ),
     );
     teamsFile.drivers.forEach((d, i) =>
@@ -99,7 +108,7 @@ export class RoomStore {
     return {
       ...season,
       teams: this.db.all<TeamRow>(
-        `SELECT id, name, short, colour_1 AS colour1, colour_2 AS colour2
+        `SELECT id, name, short, colour_1 AS colour1, colour_2 AS colour2, racing
          FROM teams WHERE season_id = ? ORDER BY position`,
         season.id,
       ),
@@ -109,6 +118,13 @@ export class RoomStore {
         season.id,
       ),
     };
+  }
+
+  setRacing(seasonId: number, teamIds: readonly string[]): void {
+    this.db.transaction(() => {
+      this.db.run('UPDATE teams SET racing = 0 WHERE season_id = ?', seasonId);
+      for (const id of teamIds) this.db.run('UPDATE teams SET racing = 1 WHERE season_id = ? AND id = ?', seasonId, id);
+    });
   }
 
   /** In the order they joined. */
