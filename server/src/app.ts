@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { PROTOCOL_VERSION } from '../../shared/protocol';
+import { DEFAULT_TRACK } from '../../shared/track';
 import { Database } from './db/database';
 import { RaceStore } from './db/raceStore';
 import { RoomStore } from './db/roomStore';
@@ -31,6 +32,7 @@ export interface RunningServer {
 }
 
 export async function startServer(options: ServerOptions): Promise<RunningServer> {
+  await sim.prepare(DEFAULT_TRACK);
   const db = new Database(options.dbPath);
   const races = new RaceStore(db);
   races.abandonUnfinished();

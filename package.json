@@ -14,6 +14,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "race-manager-3d-engine": "github:zPanda20/race-manager-3d-engine#v0.1.0",
     "three": "^0.188.0",
     "tsx": "^4.23.16",
     "ws": "^8.23.4"

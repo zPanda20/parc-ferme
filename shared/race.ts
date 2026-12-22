@@ -1,10 +1,14 @@
 /**
  * Race data shared by the server, the client and the simulation.
  * Plain data only: everything here can be stored as JSON.
+ * Frames, events and results are the engine's own formats (its docs/API.md describes them).
  */
+import { BASE_STRIDE, F, type CarResult, type RaceEvent as EngineEvent, type TimelineInfo } from 'race-manager-3d-engine';
 
-/** Simulation ticks per second. */
-export const TICK_RATE = 60;
+export { FLAG, TICK_RATE } from 'race-manager-3d-engine';
+export { F };
+export type { CarResult, TimelineInfo };
+
 /** A snapshot is sent every this many ticks (15 a second). */
 export const SNAPSHOT_TICKS = 4;
 
@@ -40,60 +44,40 @@ export interface RaceSetup {
 }
 
 /**
- * Something that happened, at an exact tick. `cars` holds entry indices.
+ * Something that happened. `tick` is when the race knew, `t` (seconds) when it happened, which can
+ * be a few seconds earlier: a pass only counts once it has held. `cars` holds entry indices.
  * Clients must ignore types they don't know, so that lanes can add new ones.
  */
-export interface RaceEvent {
-  tick: number;
-  type: 'lights-out' | 'lap' | 'overtake' | 'fastest-lap' | 'finish' | 'command' | (string & {});
-  cars: number[];
-  /** Lap time in seconds, finishing position... depending on the type. */
-  value?: number;
-  note?: string;
-  /** On a 'command' event: what `cars[0]` was told to do. */
+export interface RaceEvent extends EngineEvent {
+  /** On a 'command' event, which the race loop makes: what `cars[0]` was told to do. */
   command?: CommandBody;
 }
 
-export interface CarResult {
-  car: number;
-  position: number;
-  /** Seconds from lights out. */
-  time: number;
-  bestLap: number;
+/** What someone who joins late has missed. */
+export interface RacePast {
+  /** Every event so far. */
+  events: RaceEvent[];
+  /** When the first car passed each mark, `info.splitStep` metres apart (s, -1: not known). For the gaps. */
+  firstReach: number[];
 }
 
-/** Per-car values in a frame, in this order. New fields go at the end. */
-export const F = {
-  x: 0,
-  y: 1,
-  z: 2,
-  /** Facing, three.js style: atan2(forward x, forward z). Radians. */
-  yaw: 3,
-  /** m/s */
-  speed: 4,
-  /** Front-wheel angle, radians, positive = left. */
-  steer: 5,
-  /** Race distance covered, metres. Negative on the grid. For the order and gaps. */
-  progress: 6,
-  /** The lap the car is on: 0 on the grid, 1 on the first lap. */
-  lap: 7,
-  flags: 8,
-  /** Index into MODES. */
-  mode: 9,
-} as const;
-export const FRAME_STRIDE = 10;
-
-export const FLAG = { finished: 1 } as const;
+/** The value our rules add to each car's frame: an index into MODES. */
+export const MODE_CHANNEL = 'mode';
 
 /** How much each value is multiplied by before rounding to a whole number for the wire. */
-const WIRE_SCALE = [100, 100, 100, 1000, 100, 1000, 100, 1, 1, 1] as const;
+const WIRE_SCALE = new Array<number>(BASE_STRIDE).fill(1000);
+WIRE_SCALE[F.yaw] = 10_000;
+WIRE_SCALE[F.speed] = WIRE_SCALE[F.progress] = WIRE_SCALE[F.smoke] = 100;
+WIRE_SCALE[F.lap] = WIRE_SCALE[F.flags] = WIRE_SCALE[F.route] = 1;
+/** The values the rules add. */
+const CHANNEL_SCALE = 1000;
 
-/** Frame to wire: whole numbers (centimetres, milliradians), which keeps the JSON small. */
-export function encodeFrame(frame: Float32Array): number[] {
+/** Frame to wire: whole numbers (millimetres, milliradians), which keeps the JSON small. */
+export function encodeFrame(frame: Float32Array, stride: number): number[] {
   // + 0 turns -0 into 0, as JSON does.
-  return Array.from(frame, (v, i) => Math.round(v * WIRE_SCALE[i % FRAME_STRIDE]!) + 0);
+  return Array.from(frame, (v, i) => Math.round(v * (WIRE_SCALE[i % stride] ?? CHANNEL_SCALE)) + 0);
 }
 
-export function decodeFrame(wire: readonly number[]): Float32Array {
-  return Float32Array.from(wire, (v, i) => v / WIRE_SCALE[i % FRAME_STRIDE]!);
+export function decodeFrame(wire: readonly number[], stride: number): Float32Array {
+  return Float32Array.from(wire, (v, i) => v / (WIRE_SCALE[i % stride] ?? CHANNEL_SCALE));
 }

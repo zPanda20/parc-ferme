@@ -1,5 +1,4 @@
 import type { RoomState, ServerMessage } from '../../shared/protocol';
-import type { RaceSetup } from '../../shared/race';
 import { h } from './dom';
 import { homeScreen } from './lobby/home';
 import { lobbyScreen } from './lobby/lobby';
@@ -85,10 +84,10 @@ function showRoom(): void {
   );
 }
 
-function showRace(raceId: string, setup: RaceSetup): void {
-  if (race?.raceId === raceId) return race.reconnected();
+function showRace(start: Extract<ServerMessage, { type: 'raceStart' }>): void {
+  if (race?.raceId === start.raceId) return race.reconnected(start.past);
   closeRace();
-  race = new RaceView(raceId, setup, room!, me, {
+  race = new RaceView(start, room!, me, {
     command: (ref, car, command) => connection.send({ type: 'command', ref, car, command }),
     backToLobby: () => connection.send({ type: 'backToLobby' }),
     leave: () => connection.send({ type: 'leaveRoom' }),
@@ -109,7 +108,7 @@ function receive(message: ServerMessage): void {
       showRoom();
       break;
     case 'raceStart':
-      showRace(message.raceId, message.setup);
+      showRace(message);
       break;
     case 'snapshot':
     case 'events':

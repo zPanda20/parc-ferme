@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { startServer, type RunningServer } from '../server/src/app';
+import { PROTOCOL_VERSION } from '../shared/protocol';
 
 let server: RunningServer;
 let base: string;
@@ -28,6 +29,6 @@ test('serves the client and nothing outside its folder', async () => {
 test('says hello on connect', async () => {
   const socket = new WebSocket(`ws://localhost:${server.port}/ws`);
   const first = await new Promise<string>((done) => (socket.onmessage = (e) => done(String(e.data))));
-  expect(JSON.parse(first)).toEqual({ type: 'hello', protocol: 1 });
+  expect(JSON.parse(first)).toEqual({ type: 'hello', protocol: PROTOCOL_VERSION });
   socket.close();
 });

@@ -1,5 +1,5 @@
 /** The simulation the server races with. Swap it here. */
 import type { RaceSim } from '../../../shared/liveRace';
-import { stubSim } from './stub';
+import { engineSim } from './engine';
 
-export const sim: RaceSim = stubSim;
+export const sim: RaceSim = engineSim;

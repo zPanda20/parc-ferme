@@ -1,6 +1,7 @@
 /** Push, balanced or save, for each car this player may command. */
+import { sampleChannel, type TimelineView } from 'race-manager-3d-engine';
 import type { ServerMessage } from '../../../shared/protocol';
-import { F, FRAME_STRIDE, MODES, type CommandBody, type Mode, type RaceSetup } from '../../../shared/race';
+import { MODE_CHANNEL, MODES, TICK_RATE, type CommandBody, type Mode, type RaceSetup } from '../../../shared/race';
 import { h } from '../dom';
 
 const MODE_NAMES: Record<Mode, string> = { push: 'Push', balanced: 'Balanced', save: 'Save' };
@@ -60,12 +61,12 @@ export class ModeControls {
     for (const [car, p] of this.pending) if (p.tick === null) this.pending.delete(car);
   }
 
-  update(frame: Float32Array, tick: number): void {
+  update(race: TimelineView, time: number): void {
     for (const [car, buttons] of this.buttons) {
       const p = this.pending.get(car);
-      const current = MODES[frame[car * FRAME_STRIDE + F.mode]!]!;
+      const current = MODES[sampleChannel(race, time, car, MODE_CHANNEL)]!;
       // One snapshot's grace: the mode shows in the first snapshot after the tick.
-      if (p?.tick != null && (current === p.mode || tick > p.tick + 8)) this.pending.delete(car);
+      if (p?.tick != null && (current === p.mode || time * TICK_RATE > p.tick + 8)) this.pending.delete(car);
       const waiting = this.pending.get(car)?.mode;
       for (const [mode, button] of buttons) {
         button.classList.toggle('on', mode === current);

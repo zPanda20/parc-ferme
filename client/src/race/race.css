@@ -76,6 +76,9 @@
 .tower-row.mine b {
   color: var(--accent);
 }
+.tower-row.out {
+  opacity: 0.5;
+}
 .tower-row .place {
   text-align: right;
   color: var(--dim);

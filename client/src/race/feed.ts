@@ -10,12 +10,26 @@ export const lapTime = (seconds: number): string => {
   return ms >= 60_000 ? `${Math.floor(ms / 60_000)}:${rest.padStart(6, '0')}` : rest;
 };
 
+const FAILURES: Record<string, string> = { puncture: 'puncture', engine: 'engine trouble', retired: 'out of the race' };
+
 /** What to say about an event, or null for nothing. */
 function describe(event: RaceEvent, setup: RaceSetup): string | null {
   const name = (i: number) => setup.entries[event.cars[i]!]?.name ?? '';
   switch (event.type) {
     case 'lights-out':
       return 'Lights out!';
+    case 'spin':
+      return `${name(0)} spins`;
+    case 'contact':
+      return `${name(0)} hits ${name(1)}`;
+    case 'failure':
+      return `${name(0)}: ${FAILURES[event.note ?? ''] ?? 'trouble'}`;
+    case 'penalty':
+      return `${name(0)}: ${event.value} s penalty`;
+    case 'jump-start':
+      return `${name(0)} jumps the start: ${event.value} s penalty`;
+    case 'stall':
+      return `${name(0)} stalls on the grid`;
     case 'overtake':
       return `${name(0)} passes ${name(1)} for P${event.value}`;
     case 'fastest-lap':

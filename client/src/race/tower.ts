@@ -1,5 +1,6 @@
 /** The timing tower: everyone in race order. Click a car to follow it. */
-import { F, FRAME_STRIDE, MODES, type Mode, type RaceSetup } from '../../../shared/race';
+import { sampleChannel, standingsAt, type Standing, type TimelineView } from 'race-manager-3d-engine';
+import { MODE_CHANNEL, MODES, type Mode, type RaceSetup } from '../../../shared/race';
 import { h } from '../dom';
 
 const MODE_LETTER: Record<Mode, string> = { push: 'P', balanced: 'B', save: 'S' };
@@ -44,24 +45,26 @@ export class Tower {
     this.element = h('div', { className: 'tower' }, ...this.rows.map((r) => r.row));
   }
 
-  update(frame: Float32Array, order: readonly number[], finishers: readonly number[], followed: number): void {
-    const progress = (car: number) => frame[car * FRAME_STRIDE + F.progress]!;
-    const leader = order[0]!;
-    order.forEach((car, i) => {
+  update(race: TimelineView, time: number, followed: number): void {
+    standingsAt(race, time).forEach((standing, i) => {
+      const { car } = standing;
       const { row, place, gap, mode } = this.rows[car]!;
-      const speed = Math.max(20, frame[car * FRAME_STRIDE + F.speed]!);
-      const current = MODES[frame[car * FRAME_STRIDE + F.mode]!]!;
+      const current = MODES[sampleChannel(race, time, car, MODE_CHANNEL)]!;
       row.style.order = String(i);
       row.classList.toggle('followed', car === followed);
+      row.classList.toggle('out', standing.retired);
       place.textContent = String(i + 1);
-      gap.textContent = finishers.includes(car)
-        ? 'Finished'
-        : i === 0
-          ? 'Leader'
-          : `+${Math.max(0, (progress(leader) - progress(car)) / speed).toFixed(1)}`;
+      gap.textContent = gapText(standing);
       mode.textContent = MODE_LETTER[current];
       mode.title = current;
       mode.dataset.mode = current;
     });
   }
+}
+
+function gapText({ position, finished, retired, gap }: Standing): string {
+  if (retired) return 'Out';
+  if (position === 1) return finished ? 'Winner' : 'Leader';
+  if (gap !== null) return `+${gap.toFixed(1)}`;
+  return finished ? 'Finished' : '';
 }
