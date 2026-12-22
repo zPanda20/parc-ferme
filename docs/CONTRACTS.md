@@ -69,6 +69,10 @@ Adding a command: a case in `CommandBody` (`shared/race.ts`), one in `parseComma
 - `{ tick, type, cars, value?, note? }`, sent as they happen.
 - Show an event when playback reaches its tick, not when it arrives. The gap is what lets the director cut to a moment before it happens.
 
+### Playback in the client
+
+`client/src/race/playback.ts` does this for the race view, and other screens should show race information at `Playback.tick` too, not as it arrives. It plays 1.5 s behind the newest snapshot, eases by up to 8% to stay there, jumps if it is more than a second off, and never goes backwards. After a reconnect the server repeats the last few seconds, and playback ignores what it already has.
+
 ## 4. The database
 
 SQLite, through `server/src/db/database.ts`, the only file that knows that. Everything else uses the store classes next to it (`roomStore.ts`).

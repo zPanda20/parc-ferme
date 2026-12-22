@@ -1,0 +1,77 @@
+/** Push, balanced or save, for each car this player may command. */
+import type { ServerMessage } from '../../../shared/protocol';
+import { F, FRAME_STRIDE, MODES, type CommandBody, type Mode, type RaceSetup } from '../../../shared/race';
+import { h } from '../dom';
+
+const MODE_NAMES: Record<Mode, string> = { push: 'Push', balanced: 'Balanced', save: 'Save' };
+
+type CommandResult = Extract<ServerMessage, { type: 'commandResult' }>;
+
+interface Pending {
+  ref: number;
+  mode: Mode;
+  /** Known once the server has answered. */
+  tick: number | null;
+}
+
+export class ModeControls {
+  readonly element = h('div', { className: 'mode-controls' });
+  private readonly buttons = new Map<number, Map<Mode, HTMLButtonElement>>();
+  /** The latest command per car that isn't on screen yet. */
+  private readonly pending = new Map<number, Pending>();
+  private nextRef = 1;
+
+  constructor(
+    setup: RaceSetup,
+    cars: Iterable<number>,
+    private readonly sendCommand: (ref: number, car: number, command: CommandBody) => boolean,
+  ) {
+    for (const car of cars) {
+      const buttons = new Map(
+        MODES.map((mode) => [mode, h('button', { onclick: () => this.ask(car, mode) }, MODE_NAMES[mode])]),
+      );
+      this.buttons.set(car, buttons);
+      this.element.append(
+        h(
+          'div',
+          { className: 'mode-control' },
+          h('span', {}, setup.entries[car]!.name),
+          h('div', { className: 'mode-buttons' }, ...buttons.values()),
+        ),
+      );
+    }
+  }
+
+  private ask(car: number, mode: Mode): void {
+    const ref = this.nextRef++;
+    if (this.sendCommand(ref, car, { type: 'mode', value: mode })) this.pending.set(car, { ref, mode, tick: null });
+  }
+
+  answer(result: CommandResult): void {
+    for (const [car, p] of this.pending) {
+      if (p.ref !== result.ref) continue;
+      if (result.ok) p.tick = result.tick;
+      else this.pending.delete(car);
+    }
+  }
+
+  /** After a lost connection, an unanswered command may never have arrived. */
+  forgetUnanswered(): void {
+    for (const [car, p] of this.pending) if (p.tick === null) this.pending.delete(car);
+  }
+
+  update(frame: Float32Array, tick: number): void {
+    for (const [car, buttons] of this.buttons) {
+      const p = this.pending.get(car);
+      const current = MODES[frame[car * FRAME_STRIDE + F.mode]!]!;
+      // One snapshot's grace: the mode shows in the first snapshot after the tick.
+      if (p?.tick != null && (current === p.mode || tick > p.tick + 8)) this.pending.delete(car);
+      const waiting = this.pending.get(car)?.mode;
+      for (const [mode, button] of buttons) {
+        button.classList.toggle('on', mode === current);
+        button.classList.toggle('waiting', mode === waiting && mode !== current);
+        button.setAttribute('aria-pressed', String(mode === current));
+      }
+    }
+  }
+}

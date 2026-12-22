@@ -1,0 +1,233 @@
+.race {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  user-select: none;
+}
+.race > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.race button.on {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--ground);
+}
+
+.car-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.car-label {
+  position: absolute;
+  left: -1.2rem;
+  top: -2.6rem;
+  padding: 0 0.35rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: rgb(21 23 26 / 0.85);
+  border-bottom: 3px solid var(--team);
+}
+
+.race-left {
+  position: absolute;
+  left: 1rem;
+  top: 1rem;
+  width: 13.5rem;
+  background: rgb(21 23 26 / 0.92);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.race-title {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.7rem;
+  font-size: 0.9rem;
+}
+.tower {
+  display: flex;
+  flex-direction: column;
+}
+.tower-row {
+  display: grid;
+  grid-template-columns: 1.6rem 3rem 1fr 1.3rem;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.16rem 0.5rem 0.16rem 0.3rem;
+  border: 0;
+  border-left: 5px solid var(--team);
+  border-radius: 0;
+  background: none;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+.tower-row:focus-visible {
+  outline-offset: -2px;
+}
+.tower-row.followed {
+  background: var(--line);
+}
+.tower-row.mine b {
+  color: var(--accent);
+}
+.tower-row .place {
+  text-align: right;
+  color: var(--dim);
+}
+.tower-row .gap {
+  text-align: right;
+}
+.tower-row .mode {
+  text-align: center;
+  font-weight: 700;
+  font-size: 0.75rem;
+  border-radius: 3px;
+  color: var(--dim);
+}
+.tower-row .mode[data-mode='push'] {
+  background: #e4572e;
+  color: #111;
+}
+.tower-row .mode[data-mode='save'] {
+  background: #6fb7e9;
+  color: #111;
+}
+
+.race-right {
+  position: absolute;
+  right: 1rem;
+  top: 1rem;
+  width: 230px;
+}
+.mini-map {
+  display: block;
+  background: rgb(21 23 26 / 0.92);
+  border-radius: 4px;
+}
+.feed {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  font-size: 0.88rem;
+}
+.feed li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.35rem 0.6rem;
+  margin-bottom: 2px;
+  background: rgb(21 23 26 / 0.85);
+}
+.feed .small {
+  white-space: nowrap;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.feed .feed-command {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.feed-command .small {
+  color: inherit;
+}
+
+.race-bottom {
+  position: absolute;
+  left: 15.5rem;
+  right: 1rem;
+  bottom: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+.mode-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-right: auto;
+}
+.mode-control {
+  background: rgb(21 23 26 / 0.92);
+  border-radius: 4px;
+  padding: 0.55rem 0.7rem 0.7rem;
+}
+.mode-buttons {
+  display: flex;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+}
+.mode-buttons .waiting {
+  border-color: var(--accent);
+  border-style: dashed;
+}
+.race-cameras,
+.race-exits {
+  display: flex;
+  gap: 0.35rem;
+}
+.race-exits .quiet {
+  background: rgb(21 23 26 / 0.92);
+}
+
+.results {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  max-height: calc(100% - 8rem);
+  overflow: auto;
+  padding: 1.2rem 1.5rem;
+  background: var(--ground);
+  border-radius: 4px;
+}
+.results h2 {
+  font-size: 1.5rem;
+}
+.results table {
+  margin-top: 0.6rem;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.results th {
+  text-align: left;
+  font-weight: 400;
+  color: var(--dim);
+}
+.results th,
+.results td {
+  padding: 0.2rem 1.2rem 0.2rem 0;
+}
+.results td:nth-child(n + 3) {
+  text-align: right;
+}
+.results th:nth-child(n + 3) {
+  text-align: right;
+}
+.results .mine td {
+  color: var(--accent);
+}
+
+/* Phones: the picture and your own car's controls. */
+@media (max-width: 50rem) {
+  .race-left {
+    left: 0.5rem;
+    top: 0.5rem;
+    max-height: 45%;
+    overflow: auto;
+  }
+  .race-right {
+    display: none;
+  }
+  .race-bottom {
+    left: 0.5rem;
+    right: 0.5rem;
+  }
+}

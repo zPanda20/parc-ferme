@@ -1,15 +1,19 @@
 /** Who is in the room, and which seat each of them has. */
-import type { RoomState, TeamInfo } from '../../../shared/protocol';
+import { LAPS, type RoomState, type TeamInfo } from '../../../shared/protocol';
 import { ROLE_NAMES, type Role, type Seat } from '../../../shared/roles';
 import { h, inkOn } from '../dom';
 
 export interface LobbyActions {
   pickSeat(seat: string | null): void;
   removePlayer(playerId: string): void;
+  startRace(laps: number): void;
   leave(): void;
 }
 
 const PADDOCK: Exclude<Role, 'spectator'>[] = ['governing', 'sponsor', 'gambler', 'wag'];
+
+/** Kept while the lobby is redrawn around it. */
+let laps: number = LAPS.default;
 
 export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions): HTMLElement {
   const nameOf = (id: string) => room.players.find((p) => p.id === id)?.name ?? '';
@@ -59,6 +63,7 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
       { className: 'lobby-top' },
       h('div', {}, h('span', { className: 'small' }, 'Room code'), h('h1', { className: 'code' }, room.code)),
       copy,
+      isHost ? startControls(actions) : h('span', { className: 'small' }, `Waiting for ${nameOf(room.hostId)} to start the race`),
       h('button', { className: 'quiet', onclick: actions.leave }, 'Leave room'),
     ),
     h(
@@ -124,4 +129,30 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
       ),
     ),
   );
+}
+
+function startControls(actions: LobbyActions): HTMLElement {
+  const input = h('input', {
+    id: 'laps',
+    type: 'number',
+    min: String(LAPS.min),
+    max: String(LAPS.max),
+    required: true,
+    value: String(laps),
+    oninput: () => {
+      if (input.checkValidity()) laps = input.valueAsNumber;
+    },
+  });
+  const form = h(
+    'form',
+    { className: 'start-race' },
+    h('label', { htmlFor: 'laps' }, 'Laps'),
+    input,
+    h('button', { className: 'primary', type: 'submit' }, 'Start race'),
+  );
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    actions.startRace(input.valueAsNumber);
+  };
+  return form;
 }
