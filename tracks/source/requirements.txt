@@ -1,0 +1,7 @@
+numpy
+scipy
+pillow
+pyproj
+rasterio
+pmtiles
+mapbox-vector-tile
