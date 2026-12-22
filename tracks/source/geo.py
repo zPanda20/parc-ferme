@@ -1,25 +1,31 @@
 """Open map and height data for a circuit, downloaded once into cache/.
 
 - Roads: OpenStreetMap, as Protomaps vector tiles.
-- Heights: Mapterhorn terrain tiles (national laser surveys), USGS 1 m for the United States,
-  Copernicus 30 m where nothing better is open.
+- Heights: Mapterhorn terrain tiles (national laser surveys), USGS 1 m for Watkins Glen, the city of
+  São Paulo's laser points for Interlagos, the region of Tuscany's 1 m survey for Mugello, Copernicus 30 m
+  where nothing better is open.
 """
 import gzip
 import heapq
+import io
+import json
 import math
 import pickle
 import time
 import urllib.request
+import zipfile
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import laspy
 import mapbox_vector_tile
 import numpy as np
 import rasterio
 from PIL import Image
 from pmtiles.reader import Reader
 from pyproj import CRS, Transformer
+from scipy.interpolate import LinearNDInterpolator
 from scipy.ndimage import map_coordinates
 from scipy.spatial import cKDTree
 
@@ -27,6 +33,14 @@ CACHE = Path(__file__).parent / 'cache'
 TILES = 'https://s3.us-west-2.amazonaws.com/us-west-2.opendata.source.coop/'
 USGS = 'https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/'
 COPERNICUS = 'https://copernicus-dem-30m.s3.amazonaws.com/'
+SAO_PAULO = 'https://ept-m3dc-pmsp.s3.sa-east-1.amazonaws.com/'
+TUSCANY = 'https://www502.regione.toscana.it/geoscopio/download/altimetria/lidar/dtm/'
+TUSCANY_SHEETS = (
+    '21l10_1x1_dtm_001_2006_3003_e595721e9a8b5eca4910078348943635.zip',
+    '21l11_1x1_dtm_001_2006_3003_a4589bdc015045b6cf65bb45cd8fa4d7.zip',
+    '21l18_1x1_dtm_001_2006_3003_22ef3c1e58f50f018503e9955d207e82.zip',
+    '21l19_1x1_dtm_001_2006_3003_463e2fd0fd31785e945debd8b9e62131.zip',
+)
 
 
 def fetch(url, first=None, size=None):
@@ -89,14 +103,15 @@ def roads(name, box):
 class Network:
     """The roads as a graph, in metres east and north of the middle of the box."""
 
-    def __init__(self, name, box, kinds):
+    def __init__(self, name, box, kinds, trace=()):
         lon, lat = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
         self.local = Transformer.from_crs(4326, CRS.from_proj4(f'+proj=tmerc +lat_0={lat} +lon_0={lon} +k=1 +ellps=WGS84'), always_xy=True)
         points, vertex, edges = [], [], []
-        for tags, ll in roads(name, box):
-            if tags.get('kind_detail') not in kinds:
+        lines = [(tags, np.array(self.local.transform(*np.array(ll).T)).T) for tags, ll in roads(name, box)] if kinds else []
+        lines += [({'kind_detail': 'trace', 'name': road}, np.array(line, float)) for road, line in trace]
+        for tags, line in lines:
+            if tags.get('kind_detail') not in (*kinds, 'trace'):
                 continue
-            line = np.array(self.local.transform(*np.array(ll).T)).T
             start = len(points)
             points.append(line[0])
             vertex.append(True)
@@ -104,7 +119,7 @@ class Network:
                 steps = max(1, math.ceil(np.hypot(*(b - a)) / 3))
                 points += [a + (b - a) * i / steps for i in range(1, steps + 1)]
                 vertex += [False] * (steps - 1) + [True]
-            edges += [(i, i + 1, tags.get('name'), 1 if tags['kind_detail'] == 'raceway' else 1.5) for i in range(start, len(points) - 1)]
+            edges += [(i, i + 1, tags.get('name'), 1 if tags['kind_detail'] in ('raceway', 'trace') else 1.5) for i in range(start, len(points) - 1)]
         self.points, self.vertex = np.array(points), np.array(vertex)
         self.tree = cKDTree(self.points)
         self.links = defaultdict(list)
@@ -217,3 +232,75 @@ def geotiff(name, urls, box):
         return out
 
     return at
+
+
+def tuscany(name, box):
+    """(lon, lat) -> metres, from the region of Tuscany's 1 m laser survey of 2006-07 (zipped text grids, EPSG:3003)."""
+    grids = []
+    for sheet in TUSCANY_SHEETS:
+        path = CACHE / name / sheet
+        if not path.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(fetch(TUSCANY + sheet))
+        with zipfile.ZipFile(path) as files, files.open(next(f for f in files.namelist() if f.endswith('.asc'))) as text:
+            head = {k.decode().lower(): float(v) for k, v in (text.readline().split() for _ in range(6))}
+            grid = np.array(text.read().split(), np.float32).reshape(int(head['nrows']), int(head['ncols']))
+        grids.append((head['xllcenter'], head['yllcenter'], np.where(grid == head['nodata_value'], np.nan, grid)))
+    to = Transformer.from_crs(4326, 3003, always_xy=True)
+
+    def at(lon, lat):
+        x, y = to.transform(lon, lat)
+        out = np.full(np.shape(lon), np.nan)
+        for x0, y0, grid in grids:
+            out = np.where(np.isnan(out), _bilinear(grid, x - x0, len(grid) - 1 - (y - y0)), out)
+        return out
+
+    return at
+
+
+def copernicus(name, box):
+    """(lon, lat) -> metres, from the 30 m satellite tiles that cover the box."""
+    urls = []
+    for lat in range(math.floor(box[3]), math.floor(box[1]) - 1, -1):
+        for lon in range(math.floor(box[0]), math.floor(box[2]) + 1):
+            tile = f'Copernicus_DSM_COG_10_{"S" if lat < 0 else "N"}{abs(lat):02}_00_{"W" if lon < 0 else "E"}{abs(lon):03}_00_DEM'
+            urls.append(f'{COPERNICUS}{tile}/{tile}.tif')
+    return geotiff(name, urls, box)
+
+
+def sao_paulo(name, box):
+    """(lon, lat) -> metres, between the ground points of the city's 2017 laser survey (an Entwine point cloud)."""
+    to = Transformer.from_crs(4326, 31983, always_xy=True)
+    saved = CACHE / name / 'ground.npy'
+    if not saved.exists():
+        (x0, x1), (y0, y1) = to.transform([box[0], box[2]], [box[1], box[3]])
+        low = json.loads(fetch(SAO_PAULO + 'ept.json'))['bounds']
+        size = low[3] - low[0]
+        counts, todo, blocks = {}, ['0-0-0-0'], []
+        more = lambda key: counts.update(json.loads(fetch(f'{SAO_PAULO}ept-hierarchy/{key}.json')))
+        more('0-0-0-0')
+        while todo:
+            key = todo.pop()
+            d, x, y, z = map(int, key.split('-'))
+            s = size / 2**d
+            if key not in counts or low[0] + x * s > x1 or low[0] + (x + 1) * s < x0 or low[1] + y * s > y1 or low[1] + (y + 1) * s < y0:
+                continue
+            if counts[key] == -1:
+                more(key)
+            blocks.append(key)
+            todo += [f'{d + 1}-{2 * x + i}-{2 * y + j}-{2 * z + k}' for i in (0, 1) for j in (0, 1) for k in (0, 1)]
+
+        def ground(key):
+            points = laspy.read(io.BytesIO(fetch(f'{SAO_PAULO}ept-data/{key}.laz')))
+            x, y = np.array(points.x), np.array(points.y)
+            on = (np.array(points.classification) == 2) & (x > x0) & (x < x1) & (y > y0) & (y < y1)
+            return np.column_stack([x, y, np.array(points.z)])[on]
+
+        with ThreadPoolExecutor(12) as pool:
+            points = np.concatenate(list(pool.map(ground, blocks)))
+        saved.parent.mkdir(parents=True, exist_ok=True)
+        np.save(saved, points)
+    points = np.load(saved)
+    middle = points[:, :2].mean(0)
+    between = LinearNDInterpolator(points[:, :2] - middle, points[:, 2])
+    return lambda lon, lat: between(np.stack(to.transform(lon, lat), -1) - middle)

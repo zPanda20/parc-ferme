@@ -12,8 +12,32 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 | `kyalami` | current 16 corners | 4,524 m | 4,522 m | 42.9 m | satellite, 30 m grid: **approximate** | **estimated** |
 | `le-mans` | full 24-hour circuit | 13,624 m | 13,626 m | 37.6 m | laser survey, 0.5 m grid | laser survey |
 | `valencia` | Ricardo Tormo, 14 corners | 4,004 m | 4,005 m | 19.5 m | laser survey, 0.5 m grid | laser survey |
+| `silverstone` | Grand Prix, 18 corners | 5,892 m | 5,891 m | 11.3 m | laser survey, 1 m grid | laser survey |
+| `portimao` | 15 corners, with the extra bend at turn 2 | 4,682 m | 4,684 m | 28.7 m | laser survey, 0.5 m grid | laser survey |
+| `nurburgring` | Grand Prix, with the Mercedes-Arena | 5,137 m | 5,148 m | 55.8 m | laser survey, 1 m grid | laser survey |
+| `hockenheim` | Grand Prix | 4,574 m | 4,574 m | 4.2 m | laser survey, 0.25 to 1 m grid | laser survey |
+| `mugello` | 15 corners | 5,247 m | 5,245 m | 42.7 m | laser survey, 1 m grid, 2006-07 | laser survey |
+| `red-bull-ring` | Grand Prix, without the motorcycle chicane | 4,310 m | 4,326 m | 63.3 m | laser survey, 1 m grid | laser survey |
+| `sachsenring` | 13 corners | 3,657 m | 3,671 m | 35.4 m | laser survey, 1 m grid | laser survey |
+| `norisring` | 8 corners | 2,284 m | 2,300 m | 4.3 m | laser survey, 1 m grid | laser survey |
+| `montreal` | Grand Prix | 4,364 m | 4,361 m | 5.2 m | laser survey, 2 m grid | laser survey |
+| `mosport` | Grand Prix, 10 corners | 3,949 m | 3,957 m | 50.8 m | laser survey, 2 m grid | laser survey |
+| `laguna-seca` | 11 corners | 3,600 m | 3,602 m | 54.9 m | laser survey, 1 m grid | laser survey |
+| `daytona` | 24-hour road course | 5,758 m | 5,729 m | 6.7 m | laser survey, 1 m grid | laser survey |
+| `indianapolis` | Grand Prix road course, 14 corners | 3,919 m | 3,925 m | 3.7 m | laser survey, 1 m grid | laser survey |
+| `interlagos` | Grand Prix | 4,302 m | 4,309 m | 43.4 m | laser survey, about 1.5 points per m² | laser survey |
+| `fuji` | Grand Prix, 16 corners | 4,555 m | 4,563 m | 37.2 m | laser survey, 1 m grid | laser survey |
+| `chang` | 12 corners | 4,554 m | 4,554 m | 13.2 m | satellite, 30 m grid: **approximate** | **estimated** |
 
-![Height and banking of every layout](screenshots/tracks.png)
+![Height and banking, set 1](screenshots/tracks.png)
+
+![Height and banking, set 2](screenshots/tracks-2.png)
+
+![Height and banking, set 3](screenshots/tracks-3.png)
+
+![Height and banking, set 4](screenshots/tracks-4.png)
+
+![Height and banking, set 5](screenshots/tracks-5.png)
 
 ## How far to trust it
 
@@ -21,7 +45,22 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 
 **Heights.** Formula 1 publishes a height range for three of them: 102.2 m at Spa, 29.6 m at Barcelona and 12.8 m at Monza. At Spa and Barcelona the survey and the height data of the F1 cars themselves, which are separate sources, agree to about 15 cm over the lap.
 
-**Banking.** Where it was measured, it is the tilt of the middle 8 m of road. Watkins Glen's published range is 6 to 10 degrees, and the survey finds 5 to 7 there. The numbers are lower partly because the steepest strip is near the edge.
+The same check on the later tracks, against the 2025 cars (2020 for Portimão, the Nürburgring and Mugello):
+
+| Circuit | Survey against F1 cars, median | Largest gap | F1's published height range | Built |
+|---|---|---|---|---|
+| Silverstone | 0.05 m | 0.3 m | 11.3 m | 11.3 m |
+| Portimão | 0.14 m | 0.9 m |  | 28.7 m |
+| Nürburgring | 0.15 m | 0.6 m |  | 55.8 m |
+| Hockenheim | not checked |  | 4.3 m | 4.2 m |
+| Mugello | 0.12 m | 0.8 m |  | 42.7 m |
+| Red Bull Ring | 0.11 m | 1.4 m | 63.5 m | 63.3 m |
+| Montreal | 0.05 m | 0.6 m | 5.2 m | 5.2 m |
+| Interlagos | 0.17 m | 1.4 m | 43 m | 43.4 m |
+
+The largest gaps are mostly on steep climbs and drops, where a 10 m error in a car's place along the lap already makes a metre of height.
+
+**Banking.** Where it was measured, it is the tilt of the middle 8 m of road. Watkins Glen's published range is 6 to 10 degrees, and the survey finds 5 to 7 there. The numbers are lower partly because the steepest strip is near the edge. Daytona's published banking is 31 degrees in the oval turns, 18 in the tri-oval and 2 to 3 on the back straight; the survey finds 29 to 34, 18 to 20 and 3.
 
 | Circuit | Banking at each corner, degrees (minus: the road falls away to the outside) |
 |---|---|
@@ -30,13 +69,38 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 | Watkins Glen | The 90 6.0, Esses 5.2, 4.6 and 4.7, Inner Loop 1.1, Outer Loop 7.3, Chute 5.4, Toe 5.3, Heel 5.0, 9: 1.8, 10: 4.3, 11: 5.4 |
 | Le Mans | Dunlop 1.7, Dunlop chicane -0.9, Forêt 5.0, Tertre Rouge 1.8, Antares 3.4, Mulsanne 1.2, Golf 4.2, Indianapolis 6.0, Arnage 1.4, Porsche 1.9, Corvette -1.8, Maison Blanche -1.7 |
 | Valencia | 1: 2.4, 2: 3.6, 3: 3.0, 4: 3.5, 5: 3.0, 6: 3.1, 7: 2.3, 8: 1.5, 9: 1.3, 10: 1.3, 11: 1.4, 12: 1.3, 13: 1.4, 14: 2.0 |
+| Silverstone Circuit | Abbey 1.0, Farm 1.1, Village 1.5, The Loop 1.7, Aintree 0.9, Brooklands 0.3, Luffield 1.7, Woodcote -0.6, Copse -0.5, Maggotts 0.4, 11: -0.4, Becketts -0.1, 13: 0.7, Chapel 1.2, Stowe 0.5, Vale -0.7, Club -0.3, 18: -0.6 |
+| Autódromo Internacional do Algarve | Primeira 1.1, 2: 1.5, 3: 1.6, Lagos 1.6, 5: 1.1, Torre Vip 2.3, 7: 2.1, 8: 2.2, Samsung 1.8, Craig Jones 2.8, Portimão 2.1, 12: 2.2, 13: 1.8, Sagres 1.7, Galp 2.6 |
+| Nürburgring Grand Prix circuit | Yokohama-S 1.0, 2: 1.5, Mercedes-Arena 1.3, 4: 1.4, 5: 4.5, 6: 4.4, 7: 5.8, Michael-Schumacher-S 2.4, 9: 2.0, 10: 3.3, Warsteiner-Kurve 4.6, ADVAN-Bogen 2.4, NGK-Schikane 1.8, 14: 1.7, 15: 2.3 |
+| Hockenheimring | Nordkurve 0.9, 2: 2.4, 3: 1.0, 4: 1.3, Parabolika 1.4, Hairpin 1.4, 7: 1.3, Mercedes 1.3, 9: -0.6, 10: 1.4, Mobil 1: 1.4, Sachs 5.9, 13: 1.7, 14: 1.9, 15: 1.4, Südkurve 1.6 |
+| Autodromo Internazionale del Mugello | San Donato 4.0, Luco 1.9, Poggio Secco 2.1, Materassi 1.9, Borgo San Lorenzo 1.2, Casanova 1.4, Savelli 1.5, Arrabbiata 1: 5.3, Arrabbiata 2: 4.4, Scarperia 1.8, Palagio 2.0, Correntaio 5.0, Biondetti 1: 1.8, Biondetti 2: 1.6, Bucine 5.0 |
+| Red Bull Ring | Niki Lauda 2.7, 2: -1.2, Remus 3.6, Rauch 2.9, 5: 1.3, 6: 2.0, 7: 2.0, 8: 1.3, Rindt 1.9, 10: 2.8 |
+| Sachsenring | Coca-Cola Kurve 1.6, 2: 1.5, Castrol Omega 2.2, 4: 1.4, Sternquell 2.0, 6: 1.8, 7: 1.7, 8: 1.8, 9: 1.4, 10: 1.5, 11: 1.3, Sachsen Kurve 1.5, Queckenberg Kurve 1.3 |
+| Norisring | 1: -0.3, Grundig-Kehre -0.1, 3: 1.3, Schöller-S 0.9, 5: -0.4, 6: 1.1, Dutzendteich-Kehre 1.2, 8: -0.4 |
+| Circuit Gilles-Villeneuve | 1: 0.6, Virage Senna 1.0, 3: 0.9, 4: 0.2, 5: 1.3, 6: 0.6, 7: 1.2, 8: 0.6, 9: 0.7, L'Épingle 0.7, Droit du Casino -0.9, 12: 0.1, 13: 0.4 |
+| Canadian Tire Motorsport Park (Mosport) | 1: 1.4, Clayton Corner 2.2, 2a: 1.2, Quebec Corner 3.3, 4: 1.0, Moss Corner 4.5, 5b: 3.3, 5c: 0.9, 6: 0.4, 7: 2.1, 8: 2.3, The Esses 0.9, Whites Corner 0.3 |
+| WeatherTech Raceway Laguna Seca | 1: 5.7, Andretti Hairpin 1.8, 3: 1.2, 4: 1.5, 5: 4.1, 6: 5.1, Rahal Straight -0.4, The Corkscrew 5.8, 8a: 6.1, Rainey Curve 6.5, 10: 5.7, 11: 1.0 |
+| Daytona International Speedway (road course) | 1: 0.4, 2: 0.4, Rodríguez International Horseshoe 1.6, Dogleg 1.2, West Horseshoe 1.0, 6: 0.1, 7: 29.3, 8: 30.4, Le Mans Chicane 0.3, 10: -0.2, 11: 31.8, 12: 33.6 |
+| Indianapolis Motor Speedway (road course) | 1: 1.4, 2: 1.0, 3: 0.7, 4: 1.1, 5: -0.7, 6: 0.6, 7: 0.6, 8: 1.0, 9: -0.1, 10: 0.8, 11: 1.2, 12: 1.3, 13: 0.7, 14: 0.0 |
+| Autódromo José Carlos Pace (Interlagos) | Senna S 4.2, 2: 0.1, Curva do Sol 4.2, Descida do Lago 3.2, 5: 3.3, Ferradura 2.5, Laranjinha 3.7, 8: 2.8, Pinheirinho 3.3, Bico de Pato 4.2, Mergulho 6.1, Junção 2.2, 13: 0.9, Subida dos Boxes 7.3, Arquibancadas 7.5 |
+| Fuji Speedway | TGR Corner 1.1, 2: 1.3, Coca-Cola 1.4, 100R 1.3, 5: 2.3, Hairpin 3.9, 7: 4.1, 8: 1.1, 300R 1.5, Dunlop 1.7, 11: 1.4, 12: -0.1, 13: 1.8, 14: 3.6, 15: 1.4, Panasonic 3.3 |
 
 **Estimates.**
 - *Monza banking:* the only open survey has a 5 m grid, too coarse to see across the road. Corners get up to 2 degrees, about what Spa and Barcelona have.
 - *Kyalami heights and banking:* no open survey was found. The satellite data includes trees and buildings, so it was smoothed: the climbs and drops are real, but any one spot may be a few metres out. Banking as at Monza.
 - *Barcelona, turns 10 and 11:* rebuilt in 2021, after the survey. Heights there are from the F1 cars and banking is estimated.
+- *Mugello's survey* is from 2006 and 2007, so newer resurfacing doesn't show in the banking. The heights still match the 2020 F1 cars.
+- *Chang heights and banking:* no open survey was found. The satellite data was collected from 2010 to 2015 and the circuit opened in 2014, so it may show the land from before the track was built. Treat the 13 m fall to turn 3 as a guess. Banking as at Monza.
+- *Short gaps in the survey:* where a ditch or stream runs under the road or a bridge stands beside it, height and tilt are carried straight across (60 m at Hockenheim, 50 m at Norisring, 66 m at Montreal).
 - *Road width* is one number for the whole lap (11 or 12 m; the pit lane 9 m), because the engine has one per route.
-- *The land* more than about 15 m from the road follows the real hills to within 1 to 2 m on average.
+- *The land* more than about 15 m from the road follows the real hills to within 1 to 3 m on average.
+
+**Notes on the layouts.**
+- *Portimão:* Luke's map has the lap with the extra bend at turn 2 (4,684 m, the length the FIA lists). Formula 1 cut it out in 2020 and ran 4,653 m.
+- *Norisring:* the lap is on public streets that OpenStreetMap doesn't mark as a race track, so it was drawn by hand over the streets and the survey, using the centre line in TUM's racetrack-database (LGPL 3.0) as a guide to where cars run. Luke's map, from 2006, gives 2,170 m and the FIA lists 2,162 m, but the corners are the same as today's 2,300 m lap. The built lap is 16 m (0.7%) short of that.
+- *Montreal:* the map is from 2008. The 2025 F1 cars drove the same lap.
+- *Daytona:* the built lap is 0.5% long, probably because the oval is measured along the middle of the banked road.
+- *Fuji:* runs clockwise, as the arrow on the map shows.
 
 **Left out.** The crown of the public roads at Le Mans (the engine has no crowned roads).
 
@@ -52,7 +116,7 @@ Beyond the engine's own fields, `data` has:
 | `safetyCarLines` | distances along the lap where the pit lane leaves and joins |
 | `altitude` | metres above sea level at the start line. Heights in the file count from there |
 
-The start line is where the grid starts. At Spa, Barcelona and Monza the real finish line is 100 to 300 m before it, but the engine has a single line. Le Mans has a tighter grid, because the last corner is so close.
+The start line is where the grid starts. At Spa, Barcelona and Monza the real finish line is 100 to 300 m before it, but the engine has a single line. Le Mans, Silverstone and Chang have a tighter grid, because the last corner is so close.
 
 ## For the race and the server
 
@@ -73,7 +137,9 @@ python3 build.py spa      # or no name, for all of them
 ## Credits (must be shown in the game)
 
 - Track shapes: **© OpenStreetMap contributors**, Open Database License, by way of Protomaps. The shapes in these files stay under that licence.
-- Heights, by way of Mapterhorn: Spa, Service public de Wallonie (CC BY 4.0). Barcelona and Valencia, scne.es / CNIG (CC BY 4.0). Le Mans, IGN (Licence Ouverte 2.0). Land around Monza, Regione Lombardia (CC BY 4.0).
-- Watkins Glen: U.S. Geological Survey (public domain).
-- Kyalami: Copernicus DEM, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA.
+- Heights, by way of Mapterhorn: Spa, Service public de Wallonie (CC BY 4.0). Barcelona and Valencia, scne.es / CNIG (CC BY 4.0). Le Mans, IGN (Licence Ouverte 2.0). Land around Monza, Regione Lombardia (CC BY 4.0). Silverstone, © Environment Agency (Open Government Licence). Portimão, Direção-Geral do Território (CC BY 4.0). Nürburgring, © GeoBasis-DE / LVermGeoRP 2025 (dl-de/by-2-0). Hockenheim, LGL, www.lgl-bw.de (dl-de/by-2-0). Red Bull Ring, BEV (CC BY 4.0). Sachsenring, GeoSN (dl-de/by-2-0). Norisring, Bayerische Vermessungsverwaltung (CC BY 4.0). Montreal and Mosport, Natural Resources Canada (Open Government Licence - Canada). Fuji, Geospatial Information Authority of Japan (under GSI's terms for its map data).
+- Watkins Glen, Laguna Seca, Daytona and Indianapolis: U.S. Geological Survey (public domain).
+- Interlagos: Prefeitura Municipal de São Paulo, 2017 laser survey, by way of the Registry of Open Data on AWS (listed there under GPL 3.0).
+- Kyalami and Chang: Copernicus DEM, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA.
 - Road heights at Monza and at Barcelona's turns 10 and 11: TracingInsights-Archive/2025 (Apache 2.0).
+- Mugello: Regione Toscana, laser survey "Mugello - Sieve", 2006-07 (CC BY 4.0).

@@ -92,8 +92,11 @@ def bridged(values, bad):
     return np.interp(i, np.r_[good - n, good, good + n], np.tile(values[~bad], 3))
 
 
-def measured(line, height, closed):
-    """Height and cross slope (m per m, up to the right) of a road, from the terrain under it."""
+def measured(line, height, closed, mend=()):
+    """Height and cross slope (m per m, up to the right) of a road, from the terrain under it.
+
+    `mend` lists stretches (from, to in metres) where the survey shows something else, such as the foot of a bridge.
+    """
     t = tangents(line, closed)
     right = np.column_stack([-t[:, 1], t[:, 0]])
     across = np.arange(-4, 4.1, 0.5)
@@ -104,6 +107,8 @@ def measured(line, height, closed):
     usual = median_filter(middle, 41, mode=pad)
     hole = middle < usual - np.maximum(0.8, 12 * np.abs(np.gradient(usual)))
     hole = np.convolve(np.r_[hole[-6:], hole, hole[:6]].astype(float), np.ones(13), 'valid') > 0
+    for a, b in mend:
+        hole[a // STEP : b // STEP + 1] = True
     slope = (h - h.mean(1)[:, None]) @ across / (across @ across)
     mean = h.mean(1)
     if closed:
@@ -116,7 +121,7 @@ def guessed(k):
     return gaussian_filter1d(np.radians(STEEPEST_GUESS) * np.clip(-k * 150, -1, 1), 10, mode='wrap')
 
 
-def bank_rows(line, slope):
+def bank_rows(line, slope, half_width, edge):
     """The engine's banked corners: arcs of constant slope that ease into each other over EASE metres."""
     n, ease = len(line), round(EASE / STEP)
 
@@ -155,7 +160,7 @@ def bank_rows(line, slope):
         angle = np.unwrap(np.arctan2(d[:, 1], d[:, 0]))
         clockwise = angle[-1] > angle[0]  # on a map with z down, that is a right turn
         a0, a1 = (angle[0], angle[-1]) if clockwise else (angle[-1], angle[0])
-        half = min(6.5, r * 0.6)
+        half = min(half_width, r * 0.6)
         rows.append(
             {
                 'x': round(float(centre[0]), 2),
@@ -163,7 +168,7 @@ def bank_rows(line, slope):
                 'r': round(float(r), 2),
                 'slope': round(float(-k if clockwise else k), 4),
                 'halfWidth': round(float(half), 1),
-                'edge': round(float(min(4, r * 0.35)), 1),
+                'edge': round(float(min(edge, r * 0.35)), 1),
                 'a0': round(float(a0), 5),
                 'a1': round(float(a1), 5),
                 'fade': round(float(EASE / r), 5),
@@ -237,12 +242,17 @@ def straightest(line, need):
 
 def build(track_id):
     c = CIRCUITS[track_id]
-    net = geo.Network(c['data'], c['box'], ('raceway', 'primary', 'tertiary') if track_id == 'le-mans' else ('raceway',))
+    # 'trace': streets that aren't mapped as a race track, drawn by hand over the map and the survey.
+    kinds = () if 'trace' in c else c.get('kinds', ('raceway',))
+    net = geo.Network(c['data'], c['box'], kinds, c.get('trace', ()))
     route = net.route([c['start'], *c['via']], lambda road: road not in NOT_THE_LAP)
-    lap = smooth(net.points[route], net.vertex[route], True)
+    mapped = net.vertex[route]
+    for x, y, r in c.get('loosen', ()):  # a corner the map draws with a kink: leave out its points there
+        mapped = mapped & (np.hypot(*(net.points[route] - [x, y]).T) > r)
+    lap = smooth(net.points[route], mapped, True)
     first = cKDTree(lap).query(c['start'])[1]
     lap = np.roll(lap, -first, 0)
-    way = net.route(c['pit'], lambda road: road in PIT_ROADS, closed=False)
+    way = net.route(c['pit'], lambda road: road in PIT_ROADS or c.get('pit_unnamed', False), closed=False)
     pit = smooth(net.points[way], net.vertex[way], False)
 
     # Track coordinates: x east, z south, from the start line.
@@ -259,16 +269,19 @@ def build(track_id):
 
     if c['data'] == 'glen':
         land = geo.geotiff('glen', [geo.USGS + 'NY_FingerLakes_2020_A20/TIFF/USGS_1M_18_x34y469_NY_FingerLakes_2020_A20.tif'], c['box'])
-    elif track_id == 'kyalami':
-        names = [f'Copernicus_DSM_COG_10_S{s}_00_E028_00_DEM' for s in (26, 27)]
-        land = geo.geotiff('kyalami', [f'{geo.COPERNICUS}{n}/{n}.tif' for n in names], c['box'])
+    elif track_id == 'interlagos':
+        land = geo.sao_paulo('interlagos', c['box'])
+    elif track_id == 'mugello':
+        land = geo.tuscany('mugello', c['box'])
+    elif c['heights'] == 'satellite':
+        land = geo.copernicus(c['data'], c['box'])
     else:
         land = geo.survey(c['data'], c['box'])
     height = lambda p: land(*net.lonlat(to_map(p)))
 
     k = gaussian_filter1d(curvature(lap, True), 4, mode='wrap')
     if c['heights'] == 'survey':
-        road, slope, tunnels = measured(lap, height, True)
+        road, slope, tunnels = measured(lap, height, True, c.get('mend', ()))
         pit_road = measured(pit, height, False)[0]
         newer = HERE / f'{track_id}-f1-heights.csv'
         if newer.exists():  # a stretch rebuilt since the survey: heights from the cars, banking guessed
@@ -290,7 +303,7 @@ def build(track_id):
         slope = guessed(k)
         pit_road = road[ends.query(pit)[1]]
         pit_road = gaussian_filter1d(pit_road, 6, mode='nearest')
-    banks = bank_rows(lap, slope)
+    banks = bank_rows(lap, slope, *c.get('bank_width', (6.5, 4)))  # half the road, then the metres over which the tilt ends
     base = float(road[0])
     road, pit_road = road - base, pit_road - base
     # The pit lane starts and ends as part of the lap's road, so there it takes that road's height.
@@ -372,7 +385,7 @@ def build(track_id):
 
 
 # Too little straight behind the start line for a normal grid.
-SHORT_GRID = {'le-mans'}
+SHORT_GRID = {'le-mans', 'silverstone', 'chang'}
 
 if __name__ == '__main__':
     for track in sys.argv[1:] or CIRCUITS:

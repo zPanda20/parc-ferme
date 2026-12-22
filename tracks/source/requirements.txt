@@ -5,3 +5,4 @@ pyproj
 rasterio
 pmtiles
 mapbox-vector-tile
+laspy[lazrs]
