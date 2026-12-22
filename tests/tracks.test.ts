@@ -17,7 +17,7 @@ const STEEP: Record<string, number> = { daytona: 36 }; // degrees; its oval turn
 const gap = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const lengthOf = (points: Point[]) => points.slice(1).reduce((sum, p, i) => sum + gap(points[i]!, p), 0);
 
-test('all twenty-one layouts are there', () => expect(files).toHaveLength(21));
+test('all twenty-four layouts are there', () => expect(files).toHaveLength(24));
 
 describe.each(files)('%s', (file) => {
   const track = JSON.parse(readFileSync(`tracks/${file}`, 'utf8')) as TrackFile;

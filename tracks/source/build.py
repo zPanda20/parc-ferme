@@ -269,6 +269,8 @@ def build(track_id):
 
     if c['data'] == 'glen':
         land = geo.geotiff('glen', [geo.USGS + 'NY_FingerLakes_2020_A20/TIFF/USGS_1M_18_x34y469_NY_FingerLakes_2020_A20.tif'], c['box'])
+    elif track_id == 'interlagos':
+        land = geo.sao_paulo('interlagos', c['box'])
     elif track_id == 'mugello':
         land = geo.tuscany('mugello', c['box'])
     elif c['heights'] == 'satellite':
@@ -383,7 +385,7 @@ def build(track_id):
 
 
 # Too little straight behind the start line for a normal grid.
-SHORT_GRID = {'le-mans', 'silverstone'}
+SHORT_GRID = {'le-mans', 'silverstone', 'chang'}
 
 if __name__ == '__main__':
     for track in sys.argv[1:] or CIRCUITS:
