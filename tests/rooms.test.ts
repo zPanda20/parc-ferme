@@ -51,6 +51,15 @@ test('everyone sees who is in and which role they picked; other seats stay AI', 
   expect(room.seats.find((s) => s.id === 'driver:tilda-voss')!.playerId).toBeNull();
 });
 
+test('a room has the agreed number of seats for each role', async () => {
+  const { client } = await create('Luke');
+  const { room } = await client.next('room');
+  const count = (role: string) => room.seats.filter((s) => s.role === role).length;
+  expect(['principal', 'driver', 'sponsor', 'gambler', 'governing', 'wag'].map(count)).toEqual([12, 24, 6, 4, 1, 6]);
+  for (const team of room.teams)
+    expect(room.seats.filter((s) => s.role === 'driver' && s.teamId === team.id)).toHaveLength(2);
+});
+
 test('a player comes back to the same seat with the token, even after the server restarts', async () => {
   const luke = await create('Luke');
   luke.client.send({ type: 'pickSeat', seat: 'principal:verdant' });

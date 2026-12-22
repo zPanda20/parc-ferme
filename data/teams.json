@@ -10,7 +10,9 @@
     {"id": "halcyon", "name": "Halcyon Autosport", "short": "Halcyon", "colours": ["#8c6cf0", "#f5f0ff"]},
     {"id": "redwater", "name": "Redwater Engineering", "short": "Redwater", "colours": ["#d9589b", "#2b1020"]},
     {"id": "ironbridge", "name": "Ironbridge Racing", "short": "Ironbridge", "colours": ["#e8912d", "#1f3a5f"]},
-    {"id": "palewind", "name": "Palewind Team", "short": "Palewind", "colours": ["#c9d2dc", "#e0393e"]}
+    {"id": "palewind", "name": "Palewind Team", "short": "Palewind", "colours": ["#c9d2dc", "#e0393e"]},
+    {"id": "kingsmere", "name": "Kingsmere Racing", "short": "Kingsmere", "colours": ["#f0dc3c", "#1b2a49"]},
+    {"id": "tarnfield", "name": "Tarnfield Motorsport", "short": "Tarnfield", "colours": ["#8f5f3f", "#f3dfbe"]}
   ],
   "drivers": [
     {"id": "marek-oduya", "team": "solvane", "name": "Marek Oduya", "code": "ODU", "number": 7, "pace": 78, "consistency": 69},
@@ -32,7 +34,11 @@
     {"id": "theo-lockhart", "team": "ironbridge", "name": "Theo Lockhart", "code": "LOC", "number": 14, "pace": 72, "consistency": 78},
     {"id": "mina-ostrava", "team": "ironbridge", "name": "Mina Ostrava", "code": "OST", "number": 51, "pace": 81, "consistency": 69},
     {"id": "jonas-imre", "team": "palewind", "name": "Jonas Imre", "code": "IMR", "number": 22, "pace": 85, "consistency": 67},
-    {"id": "freya-dunmore", "team": "palewind", "name": "Freya Dunmore", "code": "DUN", "number": 86, "pace": 86, "consistency": 79}
+    {"id": "freya-dunmore", "team": "palewind", "name": "Freya Dunmore", "code": "DUN", "number": 86, "pace": 86, "consistency": 79},
+    {"id": "hugo-pellan", "team": "kingsmere", "name": "Hugo Pellan", "code": "PEL", "number": 8, "pace": 83, "consistency": 71},
+    {"id": "amara-diallon", "team": "kingsmere", "name": "Amara Diallon", "code": "DIA", "number": 47, "pace": 74, "consistency": 88},
+    {"id": "felix-garrow", "team": "tarnfield", "name": "Felix Garrow", "code": "GAR", "number": 12, "pace": 77, "consistency": 80},
+    {"id": "lena-kovic", "team": "tarnfield", "name": "Lena Kovic", "code": "KOV", "number": 63, "pace": 79, "consistency": 72}
   ],
-  "sponsors": ["Kestrel Fuel", "Bluepeak Watches", "Tandem Airways", "Mossgrove Coffee"]
+  "sponsors": ["Kestrel Fuel", "Bluepeak Watches", "Tandem Airways", "Mossgrove Coffee", "Lumenray Lighting", "Harbour & Pine"]
 }

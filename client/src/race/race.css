@@ -37,9 +37,10 @@
   left: 1rem;
   top: 1rem;
   width: 13.5rem;
+  max-height: calc(100% - 2rem);
   background: rgb(21 23 26 / 0.92);
   border-radius: 4px;
-  overflow: hidden;
+  overflow: auto;
 }
 .race-title {
   display: flex;
@@ -213,6 +214,16 @@
 }
 .results .mine td {
   color: var(--accent);
+}
+
+/* Short laptop windows: closer rows, so that all 24 cars fit. */
+@media (max-height: 43rem) {
+  .race-title {
+    padding-block: 0.3rem;
+  }
+  .tower-row {
+    padding-block: 0.04rem;
+  }
 }
 
 /* Phones: the picture and your own car's controls. */

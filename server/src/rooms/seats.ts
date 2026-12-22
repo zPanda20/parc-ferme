@@ -3,7 +3,7 @@ import type { Seat } from '../../../shared/roles';
 import type { SeasonData } from '../db/roomStore';
 
 const GAMBLERS = 4;
-const WAGS = 4;
+const WAGS = 6;
 
 /** Every seat in a season, all empty. Seats of the same team come together. */
 export function seatsFor(season: SeasonData): Seat[] {

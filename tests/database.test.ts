@@ -47,7 +47,7 @@ test('a room keeps its players, seats and season after a restart', () => {
   expect(store.findRoom('ABCD')).toEqual(room);
   expect(store.players(room.id)).toEqual([{ id: 'p1', name: 'Luke', tokenHash: 'h1', seatId: 'driver:tilda-voss' }]);
   const season = store.currentSeason(room.id);
-  expect([season.number, season.teams.length, season.drivers.length]).toEqual([1, 10, 20]);
+  expect([season.number, season.teams.length, season.drivers.length]).toEqual([1, 12, 24]);
 
   store.removePlayer('p1');
   expect(db.all('SELECT * FROM roles')).toEqual([]);
