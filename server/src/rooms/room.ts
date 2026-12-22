@@ -9,12 +9,12 @@ import {
   type ServerMessage,
   type TeamInfo,
 } from '../../../shared/protocol';
-import type { CarResult, CommandBody, RaceSetup, TimelineInfo } from '../../../shared/race';
+import type { CarResult, CommandBody, RaceSetup } from '../../../shared/race';
 import type { Seat } from '../../../shared/roles';
 import { DEFAULT_TRACK, isTrack } from '../../../shared/track';
 import type { RaceStore } from '../db/raceStore';
 import { racingField, type PlayerRow, type RoomRow, type RoomStore, type SeasonData, type TeamRow } from '../db/roomStore';
-import { RaceLoop } from '../race/raceLoop';
+import { RaceThread } from '../race/raceThread';
 import { newRaceSetup } from '../race/setup';
 import { cleanName, hashToken, newId, newToken } from './identity';
 import { seatsFor } from './seats';
@@ -49,6 +49,8 @@ export interface RoomServices {
   sim: RaceSim;
   /** 1 is real time. */
   raceSpeed: number;
+  /** The file a race's thread runs, if not the usual one. For tests. */
+  raceWorker?: string;
   /** A race ended by itself, so the room may have nothing left to stay for. */
   raceOver(room: Room): void;
 }
@@ -56,8 +58,7 @@ export interface RoomServices {
 interface CurrentRace {
   id: string;
   setup: RaceSetup;
-  info: TimelineInfo;
-  loop: RaceLoop;
+  thread: RaceThread;
   /** Once it has finished. */
   end: { tick: number; results: CarResult[] } | null;
 }
@@ -76,6 +77,7 @@ export class Room {
   /** The race that is on, or whose results are showing. */
   private race: CurrentRace | null = null;
   private starting = false;
+  private stopped = false;
   private trackId = DEFAULT_TRACK;
   /** The server prepares the default track before it opens. */
   private trackReady = true;
@@ -171,9 +173,9 @@ export class Room {
     player.connections.add(connection);
     this.broadcastState();
     if (this.race) {
-      const { id, setup, info, loop, end } = this.race;
-      connection.send({ type: 'raceStart', raceId: id, setup, info, past: loop.past });
-      for (const message of loop.recent) connection.send(message);
+      const { id, setup, thread, end } = this.race;
+      connection.send({ type: 'raceStart', raceId: id, setup, info: thread.info, past: thread.past });
+      for (const message of thread.recent) connection.send(message);
       if (end) connection.send({ type: 'raceEnd', ...end });
     }
   }
@@ -255,13 +257,13 @@ export class Room {
     if (!this.trackReady) throw new Refusal('track-not-ready');
     this.starting = true;
     try {
-      const { sim, races, raceSpeed } = this.services;
+      const { sim, races, raceSpeed, raceWorker } = this.services;
       const id = newId();
       const setup = newRaceSetup(this.field, this.trackId, laps);
-      const race = await sim.create(setup);
-      const loop = new RaceLoop({
-        race,
+      const thread = await RaceThread.create({
+        setup,
         speed: raceSpeed,
+        ...(raceWorker && { worker: raceWorker }),
         send: (message) => this.broadcast(message),
         finished: (tick, results) => this.raceFinished(tick, results),
         failed: (error) => {
@@ -271,11 +273,12 @@ export class Room {
           this.services.raceOver(this);
         },
       });
+      if (this.stopped) return thread.stop();
       races.begin(id, this.season.id, sim.id, setup);
-      this.race = { id, setup, info: race.info, loop, end: null };
+      this.race = { id, setup, thread, end: null };
       this.setPhase('racing');
-      this.broadcast({ type: 'raceStart', raceId: id, setup, info: race.info, past: loop.past });
-      loop.start();
+      this.broadcast({ type: 'raceStart', raceId: id, setup, info: thread.info, past: thread.past });
+      thread.start();
     } finally {
       this.starting = false;
     }
@@ -300,9 +303,9 @@ export class Room {
 
   /** Puts the race away, finished or not. */
   private endRace(): void {
-    const { id, loop, end } = this.race!;
-    loop.stop();
-    if (!end) this.services.races.abandon(id, loop.tick);
+    const { id, thread, end } = this.race!;
+    thread.stop();
+    if (!end) this.services.races.abandon(id, thread.tick);
     this.race = null;
     this.setPhase('lobby');
     this.broadcastState();
@@ -310,17 +313,23 @@ export class Room {
 
   /** The server is shutting down. */
   stop(): void {
+    this.stopped = true;
     if (this.race && !this.race.end) this.endRace();
   }
 
   /** Gives the tick the command takes effect on, or why it won't. */
-  command(player: Player, car: number, body: CommandBody): { tick: number } | { reason: RejectReason } {
+  async command(
+    player: Player,
+    car: number,
+    body: CommandBody,
+  ): Promise<{ tick: number } | { reason: RejectReason }> {
     if (!this.race || this.race.end) return { reason: 'no-race' };
-    const { id, setup, loop } = this.race;
+    const { id, setup, thread } = this.race;
     const entry = setup.entries[car];
     if (!entry) return { reason: 'no-such-car' };
     if (!this.mayCommand(player, entry)) return { reason: 'not-your-car' };
-    const command = loop.command(car, body);
+    const command = await thread.command(car, body);
+    if (!command) return { reason: 'no-race' };
     this.services.races.log(id, player.id, command);
     return { tick: command.tick };
   }

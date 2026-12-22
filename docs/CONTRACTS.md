@@ -88,8 +88,9 @@ SQLite, through `server/src/db/database.ts`, the only file that knows that. Ever
 
 ## 5. The simulation
 
-`RaceSim.create(setup)` gives a `LiveRace`; the race loop calls `step(commands)` once per tick. The race loop is the only caller and knows nothing about how the sim works.
+`RaceSim.create(setup)` gives a `LiveRace`; the race loop calls `step(commands)` once per tick. In a live race the race loop is the only caller, and it knows nothing about how the sim works.
 
+- **Every race has a thread of its own** (`server/src/race/raceThread.ts`), so nothing that goes wrong in one can hold up another room. A race that breaks, or says nothing for 10 seconds, is stopped and its room goes back to the lobby. Anything else that runs a race on the server, such as a replay for the stewards, belongs in a thread too.
 - It is `race-manager-3d-engine`, pinned to a tag in `package.json`, wrapped in `server/src/sim/engine.ts`. Our own rules plug into it from `rules/openwheel/`.
 - `RaceSim.id` is stored with every race, because a replay needs the sim that ran it. It holds the engine's version and the rules' version: raise the rules' `version` whenever the same race would come out differently. Changing a track file changes its races too, so give a changed circuit a new id once stored races matter.
 - `prepare(trackId)` works out the racing lines. That takes from 3 s (test circuit) to a minute or more (Le Mans), so it runs in a process of its own and the result is kept in `var/lines/` (`server/src/sim/lines.ts`). The file's name depends on the track, the engine's version and the rules' version, so a change to any of them is worked out again. The server prepares the default track before it opens and the others when a host picks them. `npm run tracks` prepares them all beforehand.
