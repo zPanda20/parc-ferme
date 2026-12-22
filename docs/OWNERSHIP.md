@@ -9,8 +9,8 @@ Folders marked *(new)* don't exist yet. The lane creates them.
 | **Foundations** | Everything below until milestone 1 is done, then nothing: its files go to the lanes in this table |
 | **Engine** | The `race-manager-3d-engine` repo. Nothing here |
 | **Server/Netcode** | `server/` except the folders named below, `client/src/net/`, `client/src/lobby/`, `client/src/main.ts`, `client/index.html`, `scripts/dev.ts` |
-| **Race** | `server/src/sim/`, `rules/openwheel/` *(new)*, `config/drama.json` *(new)*, `scripts/drama.ts` *(new)*, `docs/race.md` *(new)* |
-| **Broadcast/Client** | `client/src/race/`, `docs/broadcast.md` *(new)* |
+| **Race** | `server/src/sim/`, `rules/openwheel/`, `config/drama.json` *(new)*, `scripts/drama.ts` *(new)*, `docs/race.md` *(new)* |
+| **Broadcast/Client** | `client/src/race/`, `docs/broadcast.md` |
 | **Team roles** | `client/src/roles/principal/`, `client/src/roles/driver/`, `server/src/roles/principal/`, `server/src/roles/driver/` *(all new)* |
 | **Paddock roles** | `client/src/roles/` and `server/src/roles/` for `sponsor`, `gambler`, `governing`, `wag` and `spectator` *(all new)* |
 | **Cars and liveries** | `assets/cars/`, `liveries/` *(new)*, `data/teams.json` |
