@@ -1,0 +1,44 @@
+/** The latest news of the race, newest first. */
+import type { RaceEvent, RaceSetup } from '../../../shared/race';
+import { h } from '../dom';
+
+const KEEP = 7;
+
+export const lapTime = (seconds: number): string => {
+  const ms = Math.round(seconds * 1000);
+  const rest = ((ms % 60_000) / 1000).toFixed(3);
+  return ms >= 60_000 ? `${Math.floor(ms / 60_000)}:${rest.padStart(6, '0')}` : rest;
+};
+
+/** What to say about an event, or null for nothing. */
+function describe(event: RaceEvent, setup: RaceSetup): string | null {
+  const name = (i: number) => setup.entries[event.cars[i]!]?.name ?? '';
+  switch (event.type) {
+    case 'lights-out':
+      return 'Lights out!';
+    case 'overtake':
+      return `${name(0)} passes ${name(1)} for P${event.value}`;
+    case 'fastest-lap':
+      return `Fastest lap: ${name(0)}, ${lapTime(event.value ?? 0)}`;
+    case 'finish':
+      return event.value === 1 ? `${name(0)} wins!` : null;
+    case 'command':
+      return `${name(0)} switches to ${event.command?.value}`;
+    default:
+      return null;
+  }
+}
+
+export class Feed {
+  readonly element = h('ol', { className: 'feed' });
+
+  constructor(private readonly setup: RaceSetup) {}
+
+  add(event: RaceEvent): void {
+    const text = describe(event, this.setup);
+    if (!text) return;
+    const item = h('li', { className: `feed-${event.type}` }, text, h('span', { className: 'small' }, `tick ${event.tick}`));
+    this.element.prepend(item);
+    while (this.element.children.length > KEEP) this.element.lastElementChild!.remove();
+  }
+}

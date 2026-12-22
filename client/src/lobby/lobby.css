@@ -75,6 +75,15 @@
   letter-spacing: 0.08em;
 }
 
+.start-race {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.start-race input {
+  width: 4.5rem;
+}
+
 .lobby-people ul {
   list-style: none;
   margin-top: 0.5rem;
