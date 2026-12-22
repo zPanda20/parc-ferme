@@ -1,0 +1,71 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { panelById } from 'race-manager-3d-engine/render';
+import { expect, test } from 'vitest';
+import { type Face, facesOf, reached, share, viewPanel } from '../liveries/build/view';
+import { openWheelCar } from '../assets/cars/build/openWheel';
+import { teams, drivers } from '../data/teams.json';
+import { LAYOUT } from '../liveries/layout';
+import { findLivery, LIVERIES, toLivery } from '../liveries/liveries';
+
+const folder = new URL('../liveries/', import.meta.url);
+
+test('every livery in the list has its picture, in the size of the template, and an owner that exists', () => {
+  expect(new Set(LIVERIES.map((l) => l.id)).size).toBe(LIVERIES.length);
+  const files = readdirSync(folder);
+  for (const { image, team, driver } of LIVERIES) {
+    if (image) {
+      expect(files).toContain(image);
+      const png = readFileSync(new URL(image, folder));
+      expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([LAYOUT.width, LAYOUT.height]);
+    }
+    if (team) expect(teams.map((t) => t.id)).toContain(team);
+    if (driver) expect(drivers.map((d) => d.id)).toContain(driver);
+  }
+});
+
+test('the template stays as it was when liveries were painted on it', () => {
+  // A change here moves every painted livery on the car.
+  expect(LAYOUT.pxPerM).toBe(190);
+  expect(LAYOUT.panels.map((p) => [p.id, p.x, p.y])).toEqual([
+    ['left', 24, 46],
+    ['right', 1034, 46],
+    ['top', 24, 336],
+    ['front', 1034, 336],
+    ['rear', 1436, 336],
+  ]);
+});
+
+test("a driver's own livery comes before the team's", () => {
+  const list = [{ id: 'theirs', team: 'a', driver: 'x' }, { id: 'team', team: 'a' }];
+  expect(findLivery({ driverId: 'x', teamId: 'a' }, list)?.id).toBe('theirs');
+  expect(findLivery({ driverId: 'y', teamId: 'a' }, list)?.id).toBe('team');
+  expect(findLivery({ driverId: 'z', teamId: 'b' }, list)).toBeUndefined();
+});
+
+test("without a livery a car wears its team's colours", () => {
+  expect(toLivery(undefined, ['#111111', '#222222'])).toEqual({ image: null, paint: '#111111', paint2: '#222222', number: { plate: 'none' } });
+});
+
+test('a panel shows the face nearest to it, and flat faces take all their paint from one panel', () => {
+  const left = panelById(LAYOUT, 'left');
+  const wall = (x: number): Face => ({ points: [[x, 0, -1], [x, 0, 1], [x, 1, 0]], normal: [1, 0, 0], material: 'Paint' });
+  const { width, face } = viewPanel(LAYOUT, left, [wall(0.2), wall(0.9), wall(0.5)], 1);
+  const middle = Math.round((LAYOUT.pxPerM * 0.8)) * width + Math.round(width / 2);
+  expect(face[middle]).toBe(1);
+  expect(share(LAYOUT, left, [1, 0, 0])).toBeCloseTo(1);
+  expect(share(LAYOUT, panelById(LAYOUT, 'top'), [1, 0, 0])).toBe(0);
+  expect(reached(LAYOUT, [1, 0, 0])).toBe(true);
+  expect(reached(LAYOUT, [0, -1, 0])).toBe(false);
+});
+
+test('nothing painted sticks out of a panel', () => {
+  for (const { points } of facesOf(openWheelCar('near')).filter((f) => f.material.startsWith('Paint'))) {
+    for (const panel of LAYOUT.panels) {
+      for (const p of points) {
+        const u = p.reduce((sum, v, i) => sum + v * panel.uAxis[i]!, 0) - panel.u0;
+        const v = p.reduce((sum, c, i) => sum + c * panel.vAxis[i]!, 0) - panel.v0;
+        expect(u >= 0 && u <= panel.widthM && v >= 0 && v <= panel.heightM).toBe(true);
+      }
+    }
+  }
+});
