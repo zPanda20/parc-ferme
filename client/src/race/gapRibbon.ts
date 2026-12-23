@@ -2,6 +2,7 @@
 import type { Standing } from 'race-manager-3d-engine';
 import type { RaceSetup } from '../../../shared/race';
 import { h } from '../dom';
+import { teamLogo } from '../teams/teamLogo';
 import { placeMarks } from './gaps';
 
 export class GapRibbon {
@@ -21,6 +22,7 @@ export class GapRibbon {
       h(
         'button',
         { className: `gap-mark${mine.has(car) ? ' mine' : ''}`, title: `Follow ${entry.name}`, style: { '--team': colours[car]![0] }, onclick: () => follow(car) },
+        teamLogo(entry.teamId),
         h('span', {}, entry.code),
       ),
     );

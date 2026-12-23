@@ -3,6 +3,7 @@ import { sampleCar, sampleChannel, type Standing, type TimelineView } from 'race
 import { TYRES } from '../../../rules/openwheel/tyres';
 import { decodePlan, PLAN_CHANNEL, WEAR_CHANNEL, type RaceSetup } from '../../../shared/race';
 import { h } from '../dom';
+import { teamLogo } from '../teams/teamLogo';
 import { nearestText } from './gaps';
 import { tyreOf } from './tyreText';
 
@@ -41,7 +42,7 @@ export class CarHead {
     this.used = svg('path', { class: 'life-used', stroke: `url(#${id})` });
     this.dot = svg('circle', { r: 4.5, class: 'life-now' });
     this.life.append(heat, this.ahead, this.used, this.dot);
-    this.element = h('div', { className: 'car-head' }, h('div', {}, h('b', {}, setup.entries[car]!.name), this.near), this.place);
+    this.element = h('div', { className: 'car-head' }, teamLogo(setup.entries[car]!.teamId), h('div', {}, h('b', {}, setup.entries[car]!.name), this.near), this.place);
     this.element.append(this.life);
   }
 

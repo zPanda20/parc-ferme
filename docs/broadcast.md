@@ -24,6 +24,10 @@
 
 Each role has a look. `client/src/theme/theme.ts` says which role gets which, and `client/src/theme/looks.css` holds each look's colours, type and panels as variables. Principals and drivers have `modern`; everyone else still has `plain`, the first look. To change a look, start with its variables. `--glass-blur` is the part that costs the most to draw: `none` turns the blur off.
 
+## Team logos
+
+`client/src/teams/teamLogo.ts` makes every team logo, from the files in `liveries/logos/`. Call it with a team's id and set the size with `--logo-size`. On a place painted in the team's own colours, ask for the `badge`, which has a dark square behind it. A look with light panels sets `--logos-on-light` in `looks.css`.
+
 ## Showing and hiding
 
 **Full order** switches between the short order and all the cars. **Display** opens a menu for the running order (off, short or full), the player's cars, the track map, the lap and weather, the news and the names on the cars. This works in every look and the browser remembers it. **Hide all** leaves the picture and those buttons. Each choice is a class on the race's element, so a new piece needs a line in `PIECES` in `displayChoices.ts` and one in `display.css`.

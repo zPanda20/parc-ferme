@@ -2,6 +2,7 @@
 import type { Compound, RaceEvent, RaceSetup } from '../../../shared/race';
 import type { DamagePart } from '../../../shared/damage';
 import { h } from '../dom';
+import { teamLogo } from '../teams/teamLogo';
 import { damageNews } from './damageText';
 import { TYRE_NAMES } from './tyreText';
 
@@ -79,7 +80,7 @@ export class Feed {
 
   /** News in someone else's words. */
   tell(event: RaceEvent, text: string): void {
-    const item = h('li', { className: `feed-${event.type}` }, text, h('span', { className: 'small' }, `tick ${event.tick}`));
+    const item = h('li', { className: `feed-${event.type}` }, teamLogo(this.setup.entries[event.cars[0]!]?.teamId), h('span', { className: 'feed-text' }, text), h('span', { className: 'small' }, `tick ${event.tick}`));
     this.element.prepend(item);
     while (this.element.children.length > KEEP) this.element.lastElementChild!.remove();
   }

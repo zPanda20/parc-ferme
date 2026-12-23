@@ -7,6 +7,7 @@ import type { Weather } from '../../../shared/weather';
 import { h } from '../dom';
 import { forecastBefore } from '../race/weatherText';
 import { driverCard, openDrivers } from '../drivers/drivers';
+import { teamLogo } from '../teams/teamLogo';
 import { plannedCars } from '../strategy/planner';
 import { nextRaceText, seasonPanel } from './season';
 import { lapsInput, racesInput, trackSelect, weatherSelect } from './raceChoice';
@@ -57,7 +58,7 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
     h(
       'section',
       { className: 'team', style: teamColours(team) },
-      h('h3', {}, team.name),
+      h('h3', {}, teamLogo(team.id, 'badge'), team.name),
       ...room.seats
         .filter((s) => s.teamId === team.id)
         .map((s) => seatButton(s, s.role === 'principal' ? ROLE_NAMES.principal : s.label)),
@@ -118,7 +119,8 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
             ),
             h(
               'div',
-              { className: 'small' },
+              { className: 'small with-logo' },
+              teamLogo(seat?.teamId),
               !seat
                 ? ROLE_NAMES.spectator
                 : seat.label.startsWith(ROLE_NAMES[seat.role])

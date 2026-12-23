@@ -2,6 +2,7 @@
 import { paceOf, SKILLS, type Skill, type Trait } from '../../../shared/drivers';
 import type { DriverInfo } from '../../../shared/protocol';
 import { h } from '../dom';
+import { teamLogo } from '../teams/teamLogo';
 import './drivers.css';
 
 /** What each skill does, for someone who hovers over it. */
@@ -31,11 +32,11 @@ const MOST = 20;
 const traitTags = (traits: readonly Trait[]) =>
   traits.map((trait) => h('span', { className: 'trait', title: TRAIT_TEXT[trait][1] }, TRAIT_TEXT[trait][0]));
 
-export function driverCard({ name, skills, traits }: Pick<DriverInfo, 'name' | 'skills' | 'traits'>): HTMLElement {
+export function driverCard({ name, teamId, skills, traits }: Pick<DriverInfo, 'name' | 'teamId' | 'skills' | 'traits'>): HTMLElement {
   return h(
     'section',
     { className: 'driver-card' },
-    h('h3', {}, name),
+    h('h3', { className: 'with-logo' }, teamLogo(teamId), name),
     h(
       'dl',
       {},
@@ -89,7 +90,7 @@ export function openDrivers(drivers: readonly DriverInfo[], teamName: (teamId: s
               h(
                 'tr',
                 { className: mine.includes(d.id) ? 'mine' : '' },
-                h('th', { scope: 'row' }, d.name, h('span', { className: 'small' }, teamName(d.teamId))),
+                h('th', { scope: 'row' }, teamLogo(d.teamId), d.name, h('span', { className: 'small' }, teamName(d.teamId))),
                 h('td', {}, h('b', {}, pace(d).toFixed(1))),
                 ...SKILLS.map((skill) => h('td', {}, String(d.skills[skill]))),
                 h('td', { className: 'drivers-traits' }, ...traitTags(d.traits)),
