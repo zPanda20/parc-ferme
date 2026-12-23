@@ -11,30 +11,12 @@ import { constants, setPriority } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { deserialize, serialize } from 'node:v8';
-import { ENGINE_VERSION, type RacingLine, type Track, type TrackLines } from 'race-manager-3d-engine';
+import { ENGINE_VERSION, type Track, type TrackLines } from 'race-manager-3d-engine';
 import { openWheel } from '../../../rules/openwheel';
-
-/** Lines as they travel between processes and into files: without the track they belong to. */
-export interface PackedLines {
-  lines: Record<string, Omit<RacingLine, 'path'>>;
-  rejoin: Record<string, Omit<RacingLine, 'path'>>;
-}
+import { unpack, type PackedLines } from './packedLines';
 
 const FOLDER = process.env.LINES_DIR ?? resolve(import.meta.dirname, '../../../var/lines');
 const WORKER = resolve(import.meta.dirname, 'linesWorker.ts');
-
-const mapLines = <A, B>(lines: Record<string, A>, change: (line: A) => B): Record<string, B> =>
-  Object.fromEntries(Object.entries(lines).map(([id, line]) => [id, change(line)]));
-
-export function pack({ lines, rejoin }: TrackLines): PackedLines {
-  const strip = ({ path: _path, ...line }: RacingLine) => line;
-  return { lines: mapLines(lines, strip), rejoin: mapLines(rejoin, strip) };
-}
-
-function unpack({ lines, rejoin }: PackedLines, track: Track): TrackLines {
-  const restore = (line: Omit<RacingLine, 'path'>) => ({ ...line, path: track.paths[line.pathId]! }) as RacingLine;
-  return { lines: mapLines(lines, restore), rejoin: mapLines(rejoin, restore) };
-}
 
 /** Changes with everything the lines depend on. */
 function fileFor(track: Track): string {

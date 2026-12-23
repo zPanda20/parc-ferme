@@ -18,19 +18,7 @@ import {
   type RaceSetup,
   type TimelineInfo,
 } from '../../../shared/race';
-
-/** What the server tells the thread. */
-export type ToRace = { type: 'start' } | { type: 'command'; ref: number; car: number; body: CommandBody };
-
-/** What the thread tells the server. */
-export type FromRace =
-  | { type: 'ready'; info: TimelineInfo }
-  /** Something for the clients. `reached` adds to RacePast.firstReach. */
-  | { type: 'send'; tick: number; message: ServerMessage; reached: number[] }
-  /** The command as it was stamped, or null if the race was over. */
-  | { type: 'command'; ref: number; command: RaceCommand | null }
-  | { type: 'finished'; tick: number; results: CarResult[] }
-  | { type: 'failed'; error: unknown };
+import type { FromRace, ToRace } from './hostRace';
 
 export const RACE_WORKER = resolve(import.meta.dirname, 'raceWorker.ts');
 const TSX = pathToFileURL(createRequire(import.meta.url).resolve('tsx')).href;

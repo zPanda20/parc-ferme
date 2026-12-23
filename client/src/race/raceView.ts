@@ -37,6 +37,8 @@ export interface RaceActions {
   startRace(laps: number): void;
   backToLobby(): void;
   leave(): void;
+  /** What the button for that says, if there is no room to leave. */
+  leaveText?: string;
 }
 
 export class RaceView {
@@ -119,7 +121,7 @@ export class RaceView {
           'div',
           { className: 'race-exits' },
           this.hostButton,
-          h('button', { className: 'quiet', onclick: actions.leave }, 'Leave room'),
+          h('button', { className: 'quiet', onclick: actions.leave }, actions.leaveText ?? 'Leave room'),
         ),
       ),
       this.resultsPanel,

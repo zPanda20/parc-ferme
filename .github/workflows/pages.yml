@@ -1,0 +1,46 @@
+# Puts the offline game (docs/offline.md) on https://zpanda20.github.io/parc-ferme/.
+# Needs Settings > Pages > Source: GitHub Actions, once.
+name: Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      # Preparing every circuit takes minutes. The files' names say what they were made from, so old ones are safe to keep.
+      - uses: actions/cache@v5
+        with:
+          path: var/lines
+          key: lines-${{ hashFiles('tracks/*.json', 'rules/**', 'package-lock.json') }}
+          restore-keys: lines-
+      - run: npm ci
+      - run: npm run build:pages
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/client
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

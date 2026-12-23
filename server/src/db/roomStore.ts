@@ -1,6 +1,6 @@
 /** Rooms, players, seats and season data in the database. All SQL about them is here. */
 import teamsFile from '../../../data/teams.json';
-import type { RoomPhase } from '../../../shared/protocol';
+import type { RoomPhase, TeamInfo } from '../../../shared/protocol';
 import type { Role } from '../../../shared/roles';
 import type { Database } from './database';
 
@@ -60,6 +60,8 @@ export function racingField(season: SeasonData): SeasonData {
   const ids = new Set(teams.map((t) => t.id));
   return { ...season, teams, drivers: season.drivers.filter((d) => ids.has(d.teamId)) };
 }
+
+export const teamInfo = (t: TeamRow): TeamInfo => ({ id: t.id, name: t.name, short: t.short, colours: [t.colour1, t.colour2] });
 
 export class RoomStore {
   constructor(private readonly db: Database) {}

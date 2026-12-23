@@ -1,0 +1,23 @@
+/** What the page tells the offline game's worker. The worker answers with the server's own messages. */
+import type { ClientMessage } from '../../../shared/protocol';
+
+/** The first message to the worker. */
+export interface OfflineStart {
+  type: 'offlineStart';
+  trackId: string;
+  laps: number;
+  /** Whose car the player drives; null to watch. */
+  driverId: string | null;
+  /** Where the track's racing lines are (scripts/offlineLines.ts). null: work them out here. */
+  linesUrl: string | null;
+  /** Default: a new race every time. */
+  seed?: number;
+  /** Default: 1, real time. */
+  speed?: number;
+}
+
+export type OfflineCommand = Extract<ClientMessage, { type: 'command' }>;
+export type ToOffline = OfflineStart | OfflineCommand;
+
+/** The player's id in the room that the race view is shown. */
+export const OFFLINE_PLAYER = 'you';
