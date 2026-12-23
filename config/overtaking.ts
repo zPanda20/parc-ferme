@@ -25,16 +25,23 @@ export const DIVE_BOMB = {
   modes: { push: 2, balanced: 1, save: 0 },
   /** Only from this close behind (metres, from the middle of one car to the middle of the other). */
   reach: 20,
+  /**
+   * A player's order holds for this long (seconds). The driver then tries things they wouldn't on
+   * their own: from further behind than `reach`, at faster corners than `slowsTo` allows, and into a queue.
+   */
+  orderLasts: 45,
+  orderReach: 28,
+  orderSlowsTo: 0.85,
   /** Only where cars slow down to less than this share of their speed. */
   slowsTo: 0.7,
   /** How much later the driver brakes (metres). */
-  brakeLater: 30,
+  brakeLater: 40,
   /** Chance of making the corner, right behind the other car and from as far back as `reach`. */
   successClose: 0.8,
   successFar: 0.5,
   /** When it works: the other driver gives way, and slows by this share for so many seconds. */
-  giveWay: 0.2,
-  giveWayTime: 1.5,
+  giveWay: 0.3,
+  giveWayTime: 2,
   /** When it fails: the chance of losing the car altogether. Otherwise it runs wide. */
   spinShare: 0.15,
   /** Running wide takes it across the road and this far past the edge (metres), at least and at most. */

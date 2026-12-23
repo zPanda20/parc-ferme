@@ -2,7 +2,7 @@ import { createRace, createRaceContext, initPhysics, step, Track, type Race, typ
 import { beforeAll, expect, test } from 'vitest';
 import { DIVE_BOMB, SLIPSTREAM } from '../config/overtaking';
 import { openWheel, type OpenWheelCar } from '../rules/openwheel';
-import { slipstream } from '../rules/openwheel/overtaking';
+import { diveChannel, slipstream } from '../rules/openwheel/overtaking';
 import { MODES, type Mode } from '../shared/race';
 import { trackDef } from '../shared/track';
 
@@ -74,4 +74,29 @@ test('drivers dive, and some dives work and some go wrong, but nobody dives whil
   expect(dives).toBeGreaterThan(wrong);
   expect(off).toBeGreaterThan(0);
   expect(run('save')).toEqual({ dives: 0, wrong: 0, off: 0 });
+});
+
+test('a driver dives when told to, even in a mode that never does, and not when it is called off', () => {
+  const run = (orders: ('next' | 'cancel')[]) => {
+    const race = newRace(16);
+    const all = (type: string, value: string) => race.cars.map(({ idx }) => ({ type, value, car: idx }));
+    step(race, all('mode', 'save'));
+    while (race.t < 40) step(race);
+    for (const order of orders) expect(step(race, all('dive', order)).rejected).toEqual([]);
+    const states = new Set<number>();
+    const dives: { cars: number[]; t: number }[] = [];
+    while (race.t < 100) {
+      dives.push(...step(race).events.filter((e) => e.type === 'dive'));
+      for (const car of race.cars) states.add(diveChannel(race, car));
+    }
+    return { dives, states: [...states].sort() };
+  };
+  const { dives, states } = run(['next']);
+  expect(dives.length).toBeGreaterThan(3);
+  // One order, one dive, and none after it has run out.
+  expect(new Set(dives.map((d) => d.cars[0])).size).toBe(dives.length);
+  expect(Math.max(...dives.map((d) => d.t))).toBeLessThan(40.1 + DIVE_BOMB.orderLasts);
+  expect(states).toEqual([0, 1, 2]);
+  expect(run(['next', 'cancel'])).toEqual({ dives: [], states: [0] });
+  expect(run([])).toEqual({ dives: [], states: [0] });
 });
