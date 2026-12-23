@@ -9,6 +9,7 @@
 | `broadcast.ts` | Puts the engine's stage, cars, effects, cameras and director together |
 | `directorConfig.ts` | How our TV director differs from the engine's |
 | `cars.ts` | Loads the car once and dresses one per driver (`liveries/`) |
+| `damageText.ts` | What is broken on a car, in words, for the tower and the news |
 | `world.ts` | The track, its scenery and its cameras. Built while people are in the lobby |
 | `ground.ts` | The ground, fine along the road so that hills stay under it |
 | `scenery.ts` | Kerbs, verges, the chequered line and trees |

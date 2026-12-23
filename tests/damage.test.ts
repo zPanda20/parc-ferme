@@ -13,10 +13,10 @@ beforeAll(async () => {
   context = createRaceContext(new Track(trackDef('test-circuit')), openWheel);
 }, 60_000);
 
-function newRace(): Race<OpenWheelCar> {
+function newRace(seed = 5): Race<OpenWheelCar> {
   const ratings = { pace: 75, racecraft: 75, aggression: 60, consistency: 75, starts: 75 };
   const entries = [0, 1].map((i) => ({ driver: { id: `d${i}`, team: 't', name: `D${i}`, code: `D${i}`, number: i, ratings }, calls: null }));
-  return createRace(context, { seed: 5, laps: 2, entries }, { frames: 'none' }) as Race<OpenWheelCar>;
+  return createRace(context, { seed, laps: 2, entries }, { frames: 'none' }) as Race<OpenWheelCar>;
 }
 const broken = (car: { ext: OpenWheelCar }) => DAMAGE_PARTS.filter((part) => car.ext.damage[part] > 0);
 
@@ -31,19 +31,19 @@ test('damage survives the trip to the viewer', () => {
   expect(decodeDamage(decodeFrame(sent, stride)[15]!)).toEqual(damage);
 });
 
-test('what breaks depends on where the car is hit', () => {
+test.each([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])('what breaks depends on where the car is hit, whatever the luck (seed %i)', (seed) => {
   const after = (along: number, across: number, speed: number) => {
-    const race = newRace();
+    const race = newRace(seed);
     takeHit(race, race.cars[0]!, along, across, speed);
     return broken(race.cars[0]!);
   };
-  const only = (parts: DamagePart[], allowed: RegExp) => parts.filter((part) => !allowed.test(part));
-  expect(after(2.5, -0.95, 20)).toContain('frontWingLeft');
-  expect(only(after(2.5, -0.95, 20), /Left$|FL$/)).toEqual([]);
+  const except = (parts: DamagePart[], allowed: RegExp) => parts.filter((part) => !allowed.test(part));
+  expect(after(2.5, -0.95, 10)).toContain('frontWingLeft');
+  expect(except(after(2.5, -0.95, 10), /Left$|FL$/)).toEqual([]);
   expect(after(2.5, 0, 20)).toEqual(expect.arrayContaining(['frontWingLeft', 'frontWingRight']));
   expect(after(-2.5, 0.1, 20)).toContain('rearWing');
   expect(after(-1.6, 1, 14)).toContain('suspensionRR');
-  expect(only(after(-1.6, 1, 14), /RR$/)).toEqual([]);
+  expect(except(after(-1.6, 1, 14), /RR$/)).toEqual([]);
   expect(after(0, 1, 14)).toEqual([]);
   expect(after(2.5, 0, 2.5)).toEqual([]);
 });
