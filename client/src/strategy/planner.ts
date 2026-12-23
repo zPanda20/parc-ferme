@@ -1,0 +1,288 @@
+/** The strategy planner before a race: several plans for each of the player's cars, and which one it races to. */
+import { Track } from 'race-manager-3d-engine';
+import { bestStrategies, outlook, stopCost } from '../../../rules/openwheel/pits';
+import { TYRES } from '../../../rules/openwheel/tyres';
+import type { RoomState } from '../../../shared/protocol';
+import { LAPS_WITHOUT_STOP } from '../../../shared/race';
+import type { Strategy } from '../../../shared/strategy';
+import { hasPitLane, trackDef } from '../../../shared/track';
+import { h, inkOn } from '../dom';
+import { TYRE_NAMES } from '../race/tyreText';
+import { legend, strip, StrategyChart, tyreMark, type ChartSet } from './chart';
+import { drawEditor } from './editor';
+import { moveStop, planSummary, raceClock, samePlan, type Room } from './plans';
+import './strategy.css';
+
+export interface PlannerCar {
+  driverId: string;
+  name: string;
+  team: string;
+  colours: readonly [string, string];
+}
+
+export interface PlannerRace {
+  trackId: string;
+  laps: number;
+  cars: PlannerCar[];
+  /** The plans the cars have now, by driver id. */
+  strategies: Record<string, Strategy>;
+}
+
+/** The plans someone is comparing for one car. `chosen`: null for the crew's. */
+interface Drafts {
+  race: string;
+  plans: Strategy[];
+  chosen: number | null;
+  /** What was asked for, as JSON: the answers may come back late. */
+  sent: Set<string>;
+}
+
+const MOST_PLANS = 5;
+
+/** Kept while the planner is closed. */
+const drafts = new Map<string, Drafts>();
+
+/** The cars this player makes the plans for (the server has the last word). */
+export function plannedCars(room: RoomState, me: string): PlannerCar[] {
+  const mine = room.seats.find((s) => s.playerId === me);
+  const here = (id: string | null) => room.players.some((p) => p.id === id && p.connected);
+  return room.seats
+    .filter(({ role, driverId, teamId, playerId }) => {
+      if (role !== 'driver' || !driverId) return false;
+      return playerId === me || (mine?.role === 'principal' && mine.teamId === teamId && !here(playerId));
+    })
+    .map((seat) => {
+      const team = room.teams.find((t) => t.id === seat.teamId)!;
+      return { driverId: seat.driverId!, name: seat.label, team: team.name, colours: team.colours };
+    });
+}
+
+export const setsOf = ({ start, stops }: Strategy, laps: number): ChartSet[] =>
+  [{ lap: 0, tyre: start }, ...stops].map(({ lap, tyre }, i) => {
+    const to = stops[i]?.lap ?? laps;
+    return { tyre, from: lap, to, wear: 0, worn: (to - lap) / TYRES[tyre].life };
+  });
+
+/** Whose card it is, in the team's colours. */
+export const nameplate = ({ name, team, colours }: Omit<PlannerCar, 'driverId'>): HTMLElement => {
+  const [first, last] = [name.split(' ').slice(0, -1).join(' '), name.split(' ').at(-1)!];
+  return h(
+    'div',
+    { className: 'plan-name', style: { '--team': colours[0], '--team-2': colours[1], '--ink': inkOn(colours[0]) } },
+    h('span', {}, first),
+    h('b', {}, last),
+    h('span', { className: 'plan-team' }, team),
+  );
+};
+
+export const fact = (name: string, ...value: (Node | string)[]): HTMLElement => h('div', { className: 'plan-fact' }, h('dt', {}, name), h('dd', {}, ...value));
+
+export const windowText = ({ from, to }: { from: number; to: number }): string => (from === to ? `Lap ${from}` : `Laps ${from} to ${to}`);
+
+export class Planner {
+  readonly element = h('dialog', { className: 'planner' });
+  private track!: Track;
+  private selected: string | null = null;
+  private readonly tabs = h('div', { className: 'plan-tabs' });
+  private readonly name = h('div', {});
+  private readonly chart = new StrategyChart({ move: (stop, lap, done) => this.move(stop, lap, done) });
+  private readonly editor = h('div', { className: 'plan-editor' });
+  private readonly list = h('div', { className: 'plan-list' });
+  private readonly facts = h('dl', { className: 'plan-facts' });
+  private readonly title = h('span', { className: 'small' });
+
+  constructor(
+    private race: PlannerRace,
+    private readonly actions: { choose(driverId: string, strategy: Strategy | null): void; closed(): void },
+  ) {
+    this.element.setAttribute('aria-label', 'Race strategy');
+    this.element.append(
+      h(
+        'header',
+        { className: 'plan-head' },
+        h('div', {}, h('h2', {}, 'Race strategy'), this.title),
+        this.tabs,
+        h('button', { className: 'primary', onclick: () => this.element.close() }, 'Done'),
+      ),
+      h(
+        'div',
+        { className: 'plan-body' },
+        h('div', { className: 'plan-card' }, this.name, h('div', { className: 'plan-main' }, this.chart.element, legend(false))),
+        this.facts,
+        this.editor,
+        this.list,
+      ),
+    );
+    this.element.onclose = () => {
+      this.element.remove();
+      actions.closed();
+    };
+    this.update(race);
+  }
+
+  open(): void {
+    document.body.append(this.element);
+    this.element.showModal();
+  }
+
+  /** The room has changed, or a plan has. */
+  update(race: PlannerRace): void {
+    if (race.cars.length === 0) return this.element.close();
+    if (race.trackId !== this.track?.def.id) this.track = new Track(trackDef(race.trackId));
+    this.race = race;
+    for (const car of race.cars) this.sync(car.driverId);
+    if (!race.cars.some((c) => c.driverId === this.selected)) this.selected = race.cars[0]!.driverId;
+    this.draw();
+  }
+
+  /** Makes the first plans for a car, and takes over what the server says it has. */
+  private sync(driverId: string): void {
+    const { trackId, laps, strategies } = this.race;
+    const race = `${trackId} ${laps}`;
+    let draft = drafts.get(driverId);
+    if (draft?.race !== race) {
+      const plans = bestStrategies(this.track, laps, 3);
+      drafts.set(driverId, (draft = { race, plans, chosen: null, sent: new Set() }));
+    }
+    const given = strategies[driverId] ?? null;
+    const chosen = draft.chosen === null ? null : draft.plans[draft.chosen]!;
+    if (given ? chosen && samePlan(given, chosen) : !chosen) return void draft.sent.clear();
+    if (draft.sent.has(JSON.stringify(given))) return;
+    if (!given) return void (draft.chosen = null);
+    const known = draft.plans.findIndex((p) => samePlan(p, given));
+    if (known < 0 && draft.plans.length >= MOST_PLANS) draft.plans.pop();
+    draft.chosen = known >= 0 ? known : draft.plans.push(given) - 1;
+  }
+
+  private get draft(): Drafts {
+    return drafts.get(this.selected!)!;
+  }
+
+  private get room(): Room {
+    const { trackId, laps } = this.race;
+    const pits = hasPitLane(trackDef(trackId));
+    return { first: 1, last: pits ? laps - 1 : 0, required: pits && laps > LAPS_WITHOUT_STOP ? 1 : 0 };
+  }
+
+  private choose(index: number | null): void {
+    const { draft } = this;
+    draft.chosen = index;
+    const strategy = index === null ? null : draft.plans[index]!;
+    draft.sent.add(JSON.stringify(strategy));
+    this.actions.choose(this.selected!, strategy);
+    this.draw();
+  }
+
+  private change(plan: Strategy, done = true): void {
+    const { draft } = this;
+    draft.plans[draft.chosen!] = plan;
+    if (done) this.choose(draft.chosen);
+    else this.draw();
+  }
+
+  private move(stop: number, lap: number, done: boolean): void {
+    const { draft } = this;
+    if (draft.chosen === null) return;
+    const plan = draft.plans[draft.chosen]!;
+    this.change({ ...plan, stops: moveStop(plan.stops, stop, lap, this.room) }, done);
+  }
+
+  private draw(): void {
+    const { race, draft, track } = this;
+    const { laps, cars } = race;
+    const car = cars.find((c) => c.driverId === this.selected)!;
+    // For the crew's: the kind of plan it will make.
+    const plan = draft.chosen === null ? bestStrategies(track, laps, 1)[0]! : draft.plans[draft.chosen]!;
+    const ahead = outlook(track, laps, { lap: 0, tyre: plan.start, wear: 0, mode: 'balanced' }, plan.stops);
+    this.title.textContent = `${track.def.name}, ${laps} ${laps === 1 ? 'lap' : 'laps'}`;
+    this.tabs.replaceChildren(
+      ...(cars.length < 2 ? [] : cars).map((c) =>
+        h(
+          'button',
+          {
+            className: c === car ? 'on' : '',
+            onclick: () => {
+              this.selected = c.driverId;
+              this.draw();
+            },
+          },
+          c.name,
+        ),
+      ),
+    );
+    this.name.replaceChildren(nameplate(car));
+    this.element.classList.toggle('crew', draft.chosen === null);
+    this.chart.draw({ laps, sets: setsOf(plan, laps), stops: plan.stops, windows: ahead.windows });
+    this.drawFacts(plan, ahead);
+    if (draft.chosen === null) {
+      this.editor.replaceChildren(
+        h('p', { className: 'small' }, 'Your crew makes the plan. It will be one of the quicker ones, like this. Pick a plan below to make it your own.'),
+      );
+    } else drawEditor(this.editor, { plan, room: this.room, started: false, change: (p) => this.change(p) });
+    this.drawList();
+  }
+
+  private drawFacts(plan: Strategy, { time, windows, wear }: ReturnType<typeof outlook>): void {
+    const { track, race } = this;
+    const best = bestStrategies(track, race.laps, 1)[0]!;
+    const slower = time - outlook(track, race.laps, { lap: 0, tyre: best.start, wear: 0, mode: 'balanced' }, best.stops).time;
+    this.facts.replaceChildren(
+      fact('Estimated race time', h('b', { className: 'plan-time' }, raceClock(time))),
+      ...(plan.stops.length ? [fact('Of that, in the pits', pitTime(track, plan.stops.length))] : []),
+      fact('Against the quickest plan', slower < 0.5 ? 'As quick' : `${Math.round(slower)} s slower`),
+      ...plan.stops.map((stop, i) => fact(`Pit window${plan.stops.length > 1 ? ` ${i + 1}` : ''}`, `${windowText(windows[i]!)} `, tyreMark(stop.tyre))),
+      ...setsOf(plan, race.laps).map(({ tyre, from, to }, i) =>
+        fact(`${TYRE_NAMES[tyre]}, after ${to - from} ${to - from === 1 ? 'lap' : 'laps'}`, lifeText(wear[i]!)),
+      ),
+    );
+    this.facts.append(h('p', { className: 'small' }, 'For balanced driving. Pushing wears tyres 35% faster, saving 30% slower.'));
+    if (!hasPitLane(track.def)) this.facts.append(h('p', { className: 'small' }, 'This circuit has no pit lane, so you only choose the starting tyres.'));
+  }
+
+  private drawList(): void {
+    const { draft, race } = this;
+    const row = (name: string, plan: Strategy | null, index: number | null) => {
+      const on = draft.chosen === index;
+      const pick = h(
+        'button',
+        { className: `plan-pick${on ? ' on' : ''}`, onclick: () => this.choose(index) },
+        h('b', {}, name),
+        plan ? strip({ laps: race.laps, sets: setsOf(plan, race.laps) }) : h('span', { className: 'small' }, 'No plan of your own'),
+      );
+      pick.setAttribute('aria-pressed', String(on));
+      if (plan) pick.title = planSummary(plan);
+      return h(
+        'div',
+        { className: 'plan-row' },
+        pick,
+        index !== null && h('button', { className: 'quiet', title: `Delete plan ${name}`, disabled: draft.plans.length === 1, onclick: () => this.remove(index) }, 'Delete'),
+      );
+    };
+    this.list.replaceChildren(
+      row('Crew', null, null),
+      ...draft.plans.map((plan, i) => row(String.fromCharCode(65 + i), plan, i)),
+      draft.plans.length < MOST_PLANS ? h('button', { className: 'plan-add', onclick: () => this.add() }, 'Add a plan') : '',
+    );
+  }
+
+  /** A copy of the plan on screen. */
+  private add(): void {
+    const { draft } = this;
+    const plan = draft.plans[draft.chosen ?? 0]!;
+    this.choose(draft.plans.push({ start: plan.start, stops: plan.stops.map((s) => ({ ...s })) }) - 1);
+  }
+
+  private remove(index: number): void {
+    const { draft } = this;
+    draft.plans.splice(index, 1);
+    if (draft.chosen === null || draft.chosen < index) return this.draw();
+    if (draft.chosen === index) return this.choose(null);
+    draft.chosen--;
+    this.draw();
+  }
+}
+
+/** "2 × 24 s": the way through the pit lane and the stop itself. */
+export const pitTime = (track: Track, stops: number): string => `${stops > 1 ? `${stops} × ` : ''}${Math.round(stopCost(track))} s`;
+
+export const lifeText = (wear: number): string => (wear > 1.005 ? 'Worn out' : `${Math.round((1 - wear) * 100)}% life`);

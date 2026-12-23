@@ -11,11 +11,12 @@ import type { OfflineStart } from '../server/src/offline/messages';
 import { newSeason } from '../server/src/offline/offlineGame';
 import { RaceThread } from '../server/src/race/raceThread';
 import { replay } from '../server/src/race/replay';
-import { newRaceSetup } from '../server/src/race/setup';
+import { newRaceSetup, newWeather, publicSetup } from '../server/src/race/setup';
 import { sim } from '../server/src/sim';
 import { linesFor } from '../server/src/sim/lines';
 import { linesToJson, pack } from '../server/src/sim/packedLines';
 import type { ServerMessage } from '../shared/protocol';
+import type { Weather } from '../shared/weather';
 import { DEFAULT_TRACK, trackDef } from '../shared/track';
 
 const SPEED = 60;
@@ -53,6 +54,7 @@ function offline(
       laps: 1,
       driverId: null,
       linesUrl,
+      weather: 'dry',
       speed: SPEED,
       ...options,
     };
@@ -61,9 +63,9 @@ function offline(
 }
 
 /** The same from a race on the server. */
-async function online(seed: number): Promise<ServerMessage[]> {
+async function online(seed: number, weather: Weather): Promise<ServerMessage[]> {
   const log: ServerMessage[] = [];
-  const setup = newRaceSetup(field, DEFAULT_TRACK, 1, seed);
+  const setup = newRaceSetup(field, DEFAULT_TRACK, 1, seed, undefined, newWeather(weather, seed));
   await new Promise<void>((done, fail) => {
     const options = {
       setup,
@@ -80,9 +82,9 @@ async function online(seed: number): Promise<ServerMessage[]> {
   return log;
 }
 
-test.each([1, 2, 3])('seed %i gives the same race offline as on the server', async (seed) => {
-  const [here, there] = await Promise.all([offline({ seed }), online(seed)]);
-  expect(of(here, 'raceStart')[0]!.setup).toEqual(newRaceSetup(field, DEFAULT_TRACK, 1, seed));
+test.each([[1, 'dry'], [2, 'wet'], [3, 'dry']] as const)('seed %i (%s) gives the same race offline as on the server', async (seed, weather) => {
+  const [here, there] = await Promise.all([offline({ seed, weather }), online(seed, weather)]);
+  expect(of(here, 'raceStart')[0]!.setup).toEqual(publicSetup(newRaceSetup(field, DEFAULT_TRACK, 1, seed)));
   expect(of(there, 'snapshot').length).toBeGreaterThan(900);
   for (const type of ['snapshot', 'events', 'raceEnd'] as const) expect(of(here, type)).toEqual(of(there, type));
 });

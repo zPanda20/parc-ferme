@@ -71,6 +71,9 @@ export const DEFAULT_TRACK = testCircuit.id;
 
 export const isTrack = (id: string): boolean => TRACKS.some((t) => t.id === id);
 
+/** Cars can only stop where there is one. */
+export const hasPitLane = (def: TrackDef): boolean => def.data?.pitBoxes !== undefined;
+
 export function trackDef(id: string): TrackDef {
   const def = TRACKS.find((t) => t.id === id);
   if (!def) throw new Error(`Unknown track '${id}'.`);

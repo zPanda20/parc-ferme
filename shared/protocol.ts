@@ -5,9 +5,11 @@
 import type { CarResult, CommandBody, RaceEvent, RacePast, RaceSetup, TimelineInfo } from './race';
 import type { Seat } from './roles';
 import type { SeasonState } from './season';
+import type { ForecastLap, Weather } from './weather';
+import type { Strategy } from './strategy';
 
 /** Raise this when an old client could no longer talk to the server. */
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 6;
 
 export const NAME_MAX = 20;
 export const ROOM_CODE_LENGTH = 4;
@@ -25,6 +27,12 @@ export type ClientMessage =
   | { type: 'pickSeat'; seat: string | null }
   /** Host only, between races. */
   | { type: 'pickTrack'; trackId: string }
+  /** Host only, between races, in a season too: for every race from the next one on. */
+  | { type: 'pickWeather'; weather: Weather }
+  /** Host only, between races: how long the next one is. In a season, the season says. */
+  | { type: 'pickLaps'; laps: number }
+  /** Between races, for a car this player may command. null: leave it to the crew. */
+  | { type: 'setStrategy'; driverId: string; strategy: Strategy | null }
   /** Host only, in the lobby: the TEAMS_IN_RACE teams that race, by id. */
   | { type: 'pickTeams'; teams: string[] }
   /** Host only. In a season it is the next round, and the season sets the laps. */
@@ -71,6 +79,10 @@ export interface RoomState {
   teams: TeamInfo[];
   /** Where the next race is. */
   trackId: string;
+  /** How long it is. */
+  laps: number;
+  /** What the host asked for, and the forecast for the next race. */
+  weather: { choice: Weather; forecast: ForecastLap[] };
   /** False while the server is still preparing that track: a race can't start yet. */
   trackReady: boolean;
   /** Every team of the season, for the host to choose from. */
@@ -93,6 +105,8 @@ export type ErrorCode =
   | 'no-such-track'
   | 'track-not-ready'
   | 'bad-teams'
+  | 'bad-strategy'
+  | 'not-your-car'
   | 'season-on'
   | 'host-only'
   | 'wrong-phase'
@@ -109,6 +123,8 @@ export type ServerMessage =
   | { type: 'joined'; code: string; playerId: string; token: string }
   /** The whole room, sent after every change. */
   | { type: 'room'; room: RoomState }
+  /** Follows every 'room' for someone at a team: the plans they may see, by driver id. During a race, that race's. */
+  | { type: 'strategies'; strategies: Record<string, Strategy> }
   /** A race is on. Also sent when you join or rejoin during one, with what has happened so far. `round`: its index in the season, or null. */
   | { type: 'raceStart'; raceId: string; setup: RaceSetup; info: TimelineInfo; past: RacePast; round: number | null }
   /** Every SNAPSHOT_TICKS ticks. `cars` is a frame in wire form (encodeFrame). */

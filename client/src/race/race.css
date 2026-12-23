@@ -131,6 +131,18 @@
   top: 1rem;
   width: 230px;
 }
+.weather {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 0.5rem;
+  padding: 0.4rem 0.6rem;
+  background: rgb(21 23 26 / 0.92);
+  border-radius: 4px;
+  font-size: 0.88rem;
+}
+.weather[hidden] {
+  display: none;
+}
 .mini-map {
   display: block;
   background: rgb(21 23 26 / 0.92);
@@ -213,12 +225,17 @@
 }
 .pit-control .mode-buttons {
   align-items: center;
+  flex-wrap: wrap;
 }
 .pit-control button:disabled {
   opacity: 0.45;
 }
 .tyre-button {
   border-bottom: 3px solid var(--tyre);
+}
+.strategy-button {
+  align-self: flex-end;
+  background: rgb(21 23 26 / 0.92);
 }
 .race-cameras,
 .race-exits {

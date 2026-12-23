@@ -1,5 +1,6 @@
 /** Looking where you are going: a driver lifts when they are about to run into the car ahead. */
 import type { Car, Race } from 'race-manager-3d-engine';
+import { gripOf } from './weather';
 
 /** To be tuned. */
 export const SPACING = {
@@ -8,7 +9,7 @@ export const SPACING = {
   /** Room they try to keep, nose to tail and side to side (m). */
   tail: 0.8,
   side: 0.25,
-  /** How hard they count on braking (m/s²), before downforce: the faster a car goes, the harder it can brake. */
+  /** How hard they count on braking on a dry road (m/s²), before downforce: the faster a car goes, the harder it can brake. */
   brake: 12,
   /** How much slower than a car alongside they go when the two are closing in (m/s). */
   yield: 2.5,
@@ -24,7 +25,7 @@ export function leaveRoom(race: Race, car: Car, v: number, except = -1): number 
   const { length, width, downforce } = race.rules.vehicle;
   const S = SPACING;
   const path = race.pathOf(car);
-  const brake = S.brake * (1 + downforce * car.v * car.v);
+  const brake = S.brake * gripOf(car) * (1 + downforce * car.v * car.v);
   for (const other of race.cars) {
     if (other === car || other.idx === except || !race.racing(other) || other.phaseT > 0) continue;
     const dx = other.x - car.x;

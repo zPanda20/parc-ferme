@@ -85,7 +85,8 @@ export class RaceLoop {
     const { events, rejected } = race.step(commands);
     if (rejected.length > 0) console.error('The rules turned down', rejected);
     const applied = commands
-      .filter((c) => !rejected.some((r) => r.car === c.car && r.type === c.type && r.value === c.value))
+      // A plan is a secret.
+      .filter((c) => c.type !== 'strategy' && !rejected.some((r) => r.car === c.car && r.type === c.type && r.value === c.value))
       .map(({ tick, car, ...command }) => ({ t: tick / TICK_RATE, tick, type: 'command', cars: [car], command }));
     const news = [...applied, ...events];
     if (news.length > 0) this.options.send({ type: 'events', events: news });

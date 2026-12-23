@@ -12,7 +12,7 @@ export class LocalConnection {
     type: 'module',
   });
 
-  constructor(start: Pick<OfflineStart, 'trackId' | 'laps' | 'driverId'>, receive: (message: ServerMessage) => void) {
+  constructor(start: Pick<OfflineStart, 'trackId' | 'laps' | 'weather' | 'driverId' | 'strategy'>, receive: (message: ServerMessage) => void) {
     this.worker.onmessage = (e: MessageEvent<ServerMessage>) => receive(e.data);
     // The worker's file didn't load. What goes wrong later, it reports itself.
     this.worker.onerror = () => receive({ type: 'error', code: 'server-error' });

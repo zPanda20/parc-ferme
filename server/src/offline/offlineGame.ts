@@ -5,9 +5,10 @@
 import teamsFile from '../../../data/teams.json';
 import type { RaceSim } from '../../../shared/liveRace';
 import type { RoomState, ServerMessage } from '../../../shared/protocol';
+import type { Strategy } from '../../../shared/strategy';
 import { racingField, teamInfo, type SeasonData } from '../db/roomStore';
 import { hostRace, type ToRace } from '../race/hostRace';
-import { newRaceSetup } from '../race/setup';
+import { newRaceSetup, newWeather, publicSetup } from '../race/setup';
 import { seatsFor } from '../rooms/seats';
 import { OFFLINE_PLAYER, type OfflineCommand, type OfflineStart } from './messages';
 
@@ -29,7 +30,7 @@ export function newSeason(): SeasonData {
   };
 }
 
-function roomFor({ trackId, driverId }: OfflineStart, season: SeasonData): RoomState {
+function roomFor({ trackId, laps, driverId, weather }: OfflineStart, season: SeasonData): RoomState {
   const field = racingField(season);
   return {
     code: '',
@@ -41,7 +42,9 @@ function roomFor({ trackId, driverId }: OfflineStart, season: SeasonData): RoomS
     teams: field.teams.map(teamInfo),
     roster: season.teams.map(teamInfo),
     trackId,
+    laps,
     trackReady: true,
+    weather: { choice: weather, forecast: [] },
     season: null,
   };
 }
@@ -52,27 +55,33 @@ export async function startOffline(
   start: OfflineStart,
   send: (message: ServerMessage) => void,
 ): Promise<(command: OfflineCommand) => void> {
-  const { trackId, laps, driverId, seed, speed = 1 } = start;
+  const { trackId, laps, weather, driverId, strategy, seed, speed = 1 } = start;
   const season = newSeason();
-  const setup = newRaceSetup(racingField(season), trackId, laps, seed);
+  const setup = newRaceSetup(racingField(season), trackId, laps, seed, new Map(driverId && strategy ? [[driverId, strategy]] : []), newWeather(weather, seed));
   let tell: (message: ToRace) => void = () => undefined;
+  const sendPlan = (plan: Strategy | undefined) => send({ type: 'strategies', strategies: driverId && plan ? { [driverId]: plan } : {} });
   await hostRace(sim, { setup, speed }, {
     listen: (receive) => (tell = receive),
     post(m) {
       switch (m.type) {
         case 'ready':
           send({ type: 'room', room: roomFor(start, season) });
-          return send({
+          send({
             type: 'raceStart',
             raceId: `offline-${setup.seed}`,
-            setup,
+            setup: publicSetup(setup),
             info: m.info,
             past: { events: [], firstReach: [] },
             round: null,
           });
+          return sendPlan(strategy);
         case 'send':
           return send(m.message);
         case 'command':
+          if (m.command?.type === 'strategy') {
+            const { value: stops } = m.command;
+            sendPlan(stops ? { start: strategy?.start ?? 'medium', stops } : undefined);
+          }
           return send(
             m.command
               ? { type: 'commandResult', ref: m.ref, ok: true, tick: m.command.tick }

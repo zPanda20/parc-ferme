@@ -3,7 +3,9 @@
  * Plain data only: everything here can be stored as JSON.
  * Frames, events and results are the engine's own formats (its docs/API.md describes them).
  */
+import type { WeatherPlan } from './weather';
 import { BASE_STRIDE, F, type CarResult, type RaceEvent as EngineEvent, type TimelineInfo } from 'race-manager-3d-engine';
+import type { PlannedStop, Strategy } from './strategy';
 
 export { FLAG, TICK_RATE } from 'race-manager-3d-engine';
 export { F };
@@ -18,7 +20,7 @@ export type Mode = (typeof MODES)[number];
 /** Dry tyres, softest first: the softer, the quicker and the sooner worn out. */
 export const DRY_COMPOUNDS = ['soft', 'medium', 'hard'] as const;
 export type DryCompound = (typeof DRY_COMPOUNDS)[number];
-/** Every tyre. Nobody can fit the last two until races have rain. */
+/** Every tyre. The last two are for a wet road: little rain, and a lot. */
 export const COMPOUNDS = [...DRY_COMPOUNDS, 'intermediate', 'wet'] as const;
 export type Compound = (typeof COMPOUNDS)[number];
 
@@ -32,8 +34,13 @@ export type DiveOrder = (typeof DIVE_ORDERS)[number];
  * What a player asks for. Later lanes add more kinds here (attack/defend...).
  * `dive`: brake late up the inside of the car ahead at the next chance, or 'cancel' to think better of it.
  * `pit`: come in as soon as possible for these tyres, or 'stay' to call off a stop.
+ * `strategy`: the stops still to make, or null to leave them to the crew. Nobody else hears of it.
  */
-export type CommandBody = { type: 'mode'; value: Mode } | { type: 'pit'; value: DryCompound | 'stay' } | { type: 'dive'; value: DiveOrder };
+export type CommandBody =
+  | { type: 'mode'; value: Mode }
+  | { type: 'pit'; value: Compound | 'stay' }
+  | { type: 'strategy'; value: PlannedStop[] | null }
+  | { type: 'dive'; value: DiveOrder };
 export type CommandType = CommandBody['type'];
 
 /** A command in the race's log. It is applied at the start of the step that produces `tick`. */
@@ -49,6 +56,8 @@ export interface RaceEntry {
   /** 0 to 100. */
   pace: number;
   consistency: number;
+  /** A player's plan. Without one the crew makes its own. Clients never see it: it would tell their rivals. */
+  strategy?: Strategy;
 }
 
 /** All a simulation needs. The same setup and the same command log always give the same race. */
@@ -58,6 +67,8 @@ export interface RaceSetup {
   laps: number;
   /** In grid order, pole first. A car's index here is its number everywhere else ("car"). */
   entries: RaceEntry[];
+  /** null or left out: dry. The server keeps it to itself (`publicSetup`), and players get reports: see weather.ts. */
+  weather?: WeatherPlan | null;
 }
 
 /**
@@ -93,19 +104,22 @@ export const DIVE_CHANNEL = 'dive';
 export const DIVE_STATES = ['no', 'ordered', 'diving'] as const;
 export type DiveState = (typeof DIVE_STATES)[number];
 
+/** How many stops a player has planned after that one. -1: the crew decides. */
+export const LATER_CHANNEL = 'later';
+
 /** The next stop: at the end of `lap`, for `tyre`. `called`: a player asked for it. */
 export interface PitPlan {
   lap: number;
-  tyre: DryCompound;
+  tyre: Compound;
   called: boolean;
 }
 
 /** As one whole number. 0: no stop planned. */
 export const encodePlan = (plan: PitPlan | null): number =>
-  plan ? plan.lap * 8 + DRY_COMPOUNDS.indexOf(plan.tyre) * 2 + (plan.called ? 1 : 0) : 0;
+  plan ? plan.lap * 16 + COMPOUNDS.indexOf(plan.tyre) * 2 + (plan.called ? 1 : 0) : 0;
 
 export const decodePlan = (value: number): PitPlan | null =>
-  value ? { lap: Math.floor(value / 8), tyre: DRY_COMPOUNDS[Math.floor((value % 8) / 2)]!, called: value % 2 === 1 } : null;
+  value ? { lap: Math.floor(value / 16), tyre: COMPOUNDS[Math.floor((value % 16) / 2)]!, called: value % 2 === 1 } : null;
 
 /** How much each value is multiplied by before rounding to a whole number for the wire. */
 const WIRE_SCALE = new Array<number>(BASE_STRIDE).fill(1000);
