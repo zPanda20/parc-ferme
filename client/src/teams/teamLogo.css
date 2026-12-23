@@ -1,0 +1,21 @@
+.team-logo {
+  display: inline-block;
+  flex: none;
+  width: var(--logo-size, 1.5rem);
+  height: var(--logo-size, 1.5rem);
+  vertical-align: middle;
+  /* Only there where `--logos-on-light` is set (theme/looks.css). */
+  --logo-if-light: var(--logos-on-light) var(--logo-on-light);
+  background: var(--logo-if-light, var(--logo-on-dark)) center / contain no-repeat;
+}
+.team-logo.badge {
+  --logos-on-light: initial;
+  background-color: #11141a;
+}
+/* A logo in front of a name. */
+.with-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  vertical-align: middle;
+}

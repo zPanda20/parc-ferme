@@ -1,6 +1,7 @@
 /** The teams that race, with their seats, and for the host the choice of which ones they are. */
 import { TEAMS_IN_RACE, type RoomState, type TeamInfo } from '../../../shared/protocol';
 import { h, inkOn } from '../dom';
+import { teamLogo } from '../teams/teamLogo';
 
 /** The host's choice so far. Kept while the lobby is redrawn around it. */
 let draft: { code: string; teams: Set<string> } | null = null;
@@ -64,6 +65,7 @@ export function teamPicker(
       const button = h(
         'button',
         { className: 'team-option', style: teamColours(team) },
+        teamLogo(team.id, 'badge'),
         h('span', {}, team.name),
         here.length > 0 && h('span', { className: 'small' }, here.join(', ')),
       );

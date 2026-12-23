@@ -50,6 +50,7 @@
   text-align: right;
 }
 .standings-name {
+  --logo-size: 1.25rem;
   padding-left: 0.6rem !important;
   border-left: 0.3rem solid var(--team);
 }

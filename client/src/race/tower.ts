@@ -4,6 +4,7 @@ import { TYRE_COLOURS } from '../../../assets/cars/tyres';
 import { DAMAGE_CHANNEL, decodeDamage } from '../../../shared/damage';
 import { MODE_CHANNEL, MODES, type Mode, type RaceSetup } from '../../../shared/race';
 import { h } from '../dom';
+import { teamLogo } from '../teams/teamLogo';
 import { brokenParts } from './damageText';
 import { TYRE_NAMES, tyreOf, wearText } from './tyreText';
 
@@ -46,6 +47,7 @@ export class Tower {
           onclick: () => follow(car),
         },
         place,
+        teamLogo(entry.teamId),
         h('b', {}, entry.code),
         damage,
         gap,

@@ -7,6 +7,7 @@ import { h } from '../dom';
 import { championText, nextRaceText, standingsTable } from '../lobby/season';
 import { RaceStrategy } from '../strategy/raceStrategy';
 import type { Strategy } from '../../../shared/strategy';
+import { teamLogo } from '../teams/teamLogo';
 import { lookClass, lookFor } from '../theme/theme';
 import { Broadcast, type View } from './broadcast';
 import { CarHead } from './carHead';
@@ -146,7 +147,7 @@ export class RaceView {
     );
     this.feed = new Feed(setup);
     this.labels = setup.entries.map((e, car) =>
-      h('span', { className: 'car-label', style: { '--team': colours[car]![0] } }, e.code),
+      h('span', { className: 'car-label', style: { '--team': colours[car]![0] } }, teamLogo(e.teamId), e.code),
     );
     for (const [view, name] of Object.entries(VIEWS) as [View, string][])
       this.views.set(view, h('button', { className: 'camera', onclick: () => this.setView(view) }, name));
@@ -314,10 +315,10 @@ export class RaceView {
 
   private showResults(results: CarResult[]): void {
     const season = this.inSeason ? this.room.season : null;
-    const heading = `${this.setup.entries[results[0]!.car]!.name} wins`;
+    const winner = this.setup.entries[results[0]!.car]!;
     const next = season && !season.over && this.room.hostId === this.me ? season : null;
     this.resultsPanel.replaceChildren(
-      h('h2', {}, heading),
+      h('h2', { className: 'with-logo' }, teamLogo(winner.teamId), `${winner.name} wins`),
       ...(season
         ? [
             h('p', {}, season.over ? championText(season) : `Next: ${nextRaceText(season)}`),
@@ -369,7 +370,7 @@ export class RaceView {
             'tr',
             { className: this.mine.has(r.car) ? 'mine' : '' },
             h('td', {}, String(r.position)),
-            h('td', {}, this.setup.entries[r.car]!.name),
+            h('td', {}, h('span', { className: 'with-logo' }, teamLogo(this.setup.entries[r.car]!.teamId), this.setup.entries[r.car]!.name)),
             h('td', {}, timeText(r, winner)),
             h('td', {}, r.bestLap === null ? '' : lapTime(r.bestLap)),
             this.hasPits && h('td', {}, String(r.extra?.stops ?? 0)),

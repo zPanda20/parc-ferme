@@ -9,6 +9,7 @@ import type { Strategy } from '../../../shared/strategy';
 import { hasPitLane, trackDef } from '../../../shared/track';
 import type { ForecastLap } from '../../../shared/weather';
 import { h, inkOn } from '../dom';
+import { teamLogo } from '../teams/teamLogo';
 import { TYRE_NAMES } from '../race/tyreText';
 import { legend, strip, StrategyChart, tyreMark, type ChartSet } from './chart';
 import { drawEditor } from './editor';
@@ -19,6 +20,7 @@ export interface PlannerCar {
   driverId: string;
   name: string;
   team: string;
+  teamId: string;
   colours: readonly [string, string];
   /** Some drivers wear their tyres faster than others. */
   skills: Skills;
@@ -67,7 +69,7 @@ export function plannedCars(room: RoomState, me: string): PlannerCar[] {
     .map((seat) => {
       const team = room.teams.find((t) => t.id === seat.teamId)!;
       const { skills, traits } = room.drivers.find((d) => d.id === seat.driverId)!;
-      return { driverId: seat.driverId!, name: seat.label, team: team.name, colours: team.colours, skills, traits };
+      return { driverId: seat.driverId!, name: seat.label, team: team.name, teamId: team.id, colours: team.colours, skills, traits };
     });
 }
 
@@ -75,11 +77,12 @@ const setsOf = ({ start, stops }: Strategy, laps: number): Omit<ChartSet, 'line'
   [{ lap: 0, tyre: start }, ...stops].map(({ lap, tyre }, i) => ({ tyre, from: lap, to: stops[i]?.lap ?? laps }));
 
 /** Whose card it is, in the team's colours. */
-export const nameplate = ({ name, team, colours }: Pick<PlannerCar, 'name' | 'team' | 'colours'>): HTMLElement => {
+export const nameplate = ({ name, team, teamId, colours }: Pick<PlannerCar, 'name' | 'team' | 'teamId' | 'colours'>): HTMLElement => {
   const [first, last] = [name.split(' ').slice(0, -1).join(' '), name.split(' ').at(-1)!];
   return h(
     'div',
     { className: 'plan-name', style: { '--team': colours[0], '--team-2': colours[1], '--ink': inkOn(colours[0]) } },
+    teamLogo(teamId, 'badge'),
     h('span', {}, first),
     h('b', {}, last),
     h('span', { className: 'plan-team' }, team),
