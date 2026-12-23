@@ -2,6 +2,7 @@
 import type { Car, DriveTarget, Race } from 'race-manager-3d-engine';
 import { DIVE_BOMB, SLIPSTREAM } from '../../config/overtaking';
 import { DIVE_ORDERS, DIVE_STATES, type DiveState, type Mode } from '../../shared/race';
+import type { Battling } from './battles';
 import type { DamageState } from './damage';
 import { diveSkill, diveSpinRisk, type DriverState } from './drivers';
 import { limpingAhead } from './limping';
@@ -37,6 +38,7 @@ interface OvertakingExt extends DamageState {
   driver: DriverState;
   mode: Mode;
   overtaking: Overtaking;
+  battle: Battling;
 }
 type OvertakingRace = Race<OvertakingExt, { pits: PitLane | null }>;
 type OvertakingCar = Car<OvertakingExt>;
@@ -148,6 +150,8 @@ export function diveChannel(race: OvertakingRace, car: OvertakingCar): number {
   return DIVE_STATES.indexOf(state);
 }
 
+const busy = ({ ext: { battle } }: OvertakingCar) => battle.left + battle.right > 0;
+
 function considerDive(race: OvertakingRace, car: OvertakingCar): void {
   if (race.t < race.startTime + SETTLE || car.mistakeTimer > 0 || car.ext.limp < 1 || car.engine) return;
   let victim: OvertakingCar | null = null;
@@ -166,6 +170,8 @@ function considerDive(race: OvertakingRace, car: OvertakingCar): void {
   const corner = cornerAhead(race, car, ordered ? DIVE_BOMB.orderSlowsTo : DIVE_BOMB.slowsTo);
   // A car that limps is easily passed without, and it needs the room.
   if (!corner || limpingAhead(race, car)) return;
+  // Cars that are racing side by side already fill the road. Told to go, a driver goes all the same.
+  if (!ordered && (busy(car) || busy(victim))) return;
   for (const other of race.cars) {
     // Told to go, a driver goes, room or not.
     if (ordered || other === car || other === victim || !race.racing(other) || race.apart(car, other)) continue;

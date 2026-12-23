@@ -56,6 +56,17 @@ Settings: `config/overtaking.ts`. Code: `rules/openwheel/overtaking.ts`.
 - **A dive bomb** is braking later than everyone else to get up the inside. The car never speeds up for it. When it works, the other car gives way. When it doesn't, the car runs wide onto the grass or spins.
 - **A player** can order one. The driver goes at the next corner with a car close enough ahead, also where they wouldn't on their own. About a third of ordered dives gain the place.
 
+## Racing side by side
+
+Settings: `config/battles.ts`. Code: `rules/openwheel/battles.ts`. No battle is planned: these are only the manners of a driver with another car beside them.
+
+- **Room:** cars side by side share the road out. Each takes its usual line, squeezed into its own part, right through the bend. Three or more abreast work the same way.
+- **The inside** is the shorter way round but the tighter bend, so it gains only a little. Bends to the other side turn that round, and that is what makes a battle last. Who comes out ahead is a matter of pace, tyres, the tow and how well each driver takes that bend.
+- **Backing out:** a driver who is mostly behind when the braking starts lifts and tucks in. For the next 15 seconds or so they try to get the place back, on the side the other leaves open.
+- **Character:** late brakers have a go from further back, calm drivers vary less from bend to bend, aggressive ones answer for longer and cautious ones leave more room.
+- **Dives** by a driver's own choice are not aimed at cars that are already side by side.
+- `npm run drama` counts battles by how many bends they last, and how many end without contact.
+
 ## Tyres
 
 `tyres.ts` has the tyres and `pits.ts` the stops. The numbers to tune are the constants at the top of each.
