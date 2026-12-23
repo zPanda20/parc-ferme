@@ -20,7 +20,7 @@ EASE = 20  # metres over which banking changes from one value to the next
 STEEPEST_GUESS = 2.0  # degrees of banking given to corners where no survey shows it
 
 
-def smooth(line, vertex, closed):
+def smooth(line, vertex, closed, stiff=60):
     """The smoothest curve that stays with the mapped points. The map's chords cut corners, so only its own points count there."""
     keep = np.r_[True, np.hypot(*np.diff(line, axis=0).T) > 0.05]
     line, vertex = line[keep], vertex[keep]
@@ -51,7 +51,7 @@ def smooth(line, vertex, closed):
     ends = np.zeros(m)
     if not closed:
         ends[[0, -1]] = 1e4
-    lhs = (at.T @ pull @ at + 60 * jerk.T @ jerk + diags(ends)).tocsc()
+    lhs = (at.T @ pull @ at + stiff * jerk.T @ jerk + diags(ends)).tocsc()
     rhs = at.T @ (weight[used, None] * line[used])
     if not closed:
         rhs[0] += 1e4 * line[0]
@@ -114,6 +114,83 @@ def measured(line, height, closed, mend=()):
     if closed:
         slope, mean = bridged(slope, hole), bridged(mean, hole)
     return gaussian_filter1d(mean, 3, mode=pad), gaussian_filter1d(slope, 4, mode=pad), int(hole.sum()) * STEP
+
+
+def oval(c, net, height):
+    """The middle of an oval's racing surface, in map coordinates and the way it is raced.
+
+    The map gives the way round to a metre or two, which is enough to make cars weave at 300 km/h. The survey shows both
+    edges of the surface, where the tilt changes, so the middle comes from there wherever they are clear.
+    """
+    named = c.get('roads')
+    route = net.route([c['start'], *c['via']], (lambda road: str(road).startswith(named)) if named else lambda road: True)
+    line = smooth(net.points[route], net.vertex[route], True, 1e6)
+    across = np.arange(-13, 13.1, 0.5)
+    inner, outer = (across >= -12) & (across <= -3), (across >= 2) & (across <= 11)
+    for _ in range(3):
+        t = tangents(line, True)
+        right = np.column_stack([t[:, 1], -t[:, 0]])  # outside: ovals turn left
+        h = gaussian_filter1d(height(line[:, None] + right[:, None] * across[None, :, None]), 5, axis=0, mode='wrap')
+        bend = np.gradient(np.gradient(h, 0.5, axis=1), 0.5, axis=1)
+        middle = (across[inner][bend[:, inner].argmax(1)] + across[outer][bend[:, outer].argmin(1)]) / 2
+        clear = np.minimum(np.minimum(bend[:, inner].max(1), -bend[:, outer].min(1)) / 0.03, 1) ** 2
+        middle = median_filter(middle, 51, mode='wrap')
+        wide = lambda v: gaussian_filter1d(v, 15, mode='wrap')
+        off = wide(middle * clear) / (wide(clear) + 0.1)
+        line = smooth(line + right * off[:, None], np.ones(len(line), bool), True, 3e6)
+    return line
+
+
+def oval_widths(c, k):
+    """Road width along an oval: the turns' where it bends, the straights' elsewhere, changing over about 60 m."""
+    turning = (np.abs(gaussian_filter1d(k, 10, mode='wrap')) > 1 / 500).astype(float)
+    return c['width'] + (c['oval']['turns'] - c['width']) * gaussian_filter1d(turning, 10, mode='wrap')
+
+
+def onto(line, vertex, target):
+    """`line` moved onto `target` where the two are the same road, easing over to it where they part."""
+    new = np.hypot(*(line - np.roll(line, 1, 0)).T) > 0.05
+    line, vertex = line[new], vertex[new]
+    d, j = cKDTree(target).query(line)
+    ahead = np.roll(line, -3, 0) - np.roll(line, 3, 0)
+    along = np.abs((ahead * tangents(target, True)[j]).sum(1)) / np.maximum(np.hypot(*ahead.T), 1e-6)
+    same = (d < 7) & (along > 0.985)
+    # The map has a kink where two pieces of road meet: still the same road.
+    near = np.convolve(np.r_[d[-12:], d, d[:12]] < 4, np.ones(25), 'valid') == 25
+    same |= near
+    # Only long stretches: crossing it isn't running on it.
+    edges = np.nonzero(same != np.roll(same, 1))[0]
+    for a, b in zip(edges, np.r_[edges[1:], edges[:1] + len(same)]):
+        if same[a] and b - a < 25:
+            same[np.arange(a, b) % len(same)] = False
+    share = np.convolve(np.r_[same[-30:], same, same[:30]].astype(float), np.ones(61) / 61, 'valid')
+    share = np.where(same, np.clip(share * 2 - 1, 0, 1), 0)[:, None]
+    share = share * share * (3 - 2 * share)
+    return share * target[j] + (1 - share) * line, vertex | (share[:, 0] > 0.5)
+
+
+def width_pairs(widths, length):
+    """[distance, width] pairs that follow `widths` to within 5 cm, or None for a road of one width."""
+    if np.ptp(widths) < 0.05:
+        return None
+    keep, n = [0], len(widths)
+    while keep[-1] < n - 1:
+        a = keep[-1]
+        b = a + 1
+        while b + 1 < n and np.abs(np.interp(np.arange(a, b + 2), [a, b + 1], widths[[a, b + 1]]) - widths[a : b + 2]).max() < 0.05:
+            b += 1
+        keep.append(b)
+    return [[round(i * length / n, 1), round(float(widths[i]), 2)] for i in keep]
+
+
+def runs_of(on, length):
+    """[from, to] in metres for each stretch of the lap that is `on`; `to` is before `from` where it runs over the start line."""
+    if on.all():
+        return [[0, round(length)]]
+    starts, ends = (np.nonzero(on & ~np.roll(on, by))[0] for by in (1, -1))
+    if starts[0] > ends[0]:
+        ends = np.roll(ends, -1)
+    return [[int(a) * STEP, int(b) * STEP] for a, b in zip(starts, ends)]
 
 
 def guessed(k):
@@ -213,8 +290,8 @@ def hills(height, lines, base):
     return {'h0': round(float(plane[0]), 2), 'dhdx': round(float(plane[1]), 5), 'dhdz': round(float(plane[2]), 5)}, bumps, off
 
 
-def points_of(line, closed):
-    """Control points: every 8 m, every 4 m in tight corners. The first is the start line."""
+def points_of(line, closed, digits=2):
+    """Control points: every 8 m, every 4 m in tight corners. The first is the start line. An oval is so fast that rounding to whole centimetres shows."""
     k = np.abs(curvature(line, closed))
     out, last = [0], 0
     for i in range(1, len(line)):
@@ -228,7 +305,7 @@ def points_of(line, closed):
         if (len(line) - 1 - out[-1]) * STEP < 6:  # a short last gap bends the end
             out.pop()
         out.append(len(line) - 1)
-    return [[round(float(x), 2), round(float(z), 2)] for x, z in line[out]]
+    return [[round(float(x), digits), round(float(z), digits)] for x, z in line[out]]
 
 
 def merged(pit, lap, into=None, out=None):
@@ -280,6 +357,14 @@ def merged(pit, lap, into=None, out=None):
     return best(pit[::-1], -1, out)[::-1]
 
 
+# Heights from somewhere else than the usual two sources.
+LAND = {
+    'glen': lambda name, box: geo.geotiff(name, [geo.USGS + 'NY_FingerLakes_2020_A20/TIFF/USGS_1M_18_x34y469_NY_FingerLakes_2020_A20.tif'], box),
+    'interlagos': geo.sao_paulo,
+    'mugello': geo.tuscany,
+}
+
+
 def build(track_id):
     c = CIRCUITS[track_id]
     # 'trace': streets that aren't mapped as a race track, drawn by hand over the map and the survey.
@@ -289,7 +374,16 @@ def build(track_id):
     mapped = net.vertex[route]
     for x, y, r in c.get('loosen', ()):  # a corner the map draws with a kink: leave out its points there
         mapped = mapped & (np.hypot(*(net.points[route] - [x, y]).T) > r)
-    lap = smooth(net.points[route], mapped, True)
+    land = LAND.get(c['data'], geo.copernicus if c['heights'] == 'satellite' else geo.survey)(c['data'], c['box'])
+    if 'oval' in c or 'oval_of' in c:
+        around = CIRCUITS[c.get('oval_of', track_id)]
+        ring = oval(around, net, lambda p: land(*net.lonlat(p)))
+    if 'oval' in c:
+        lap = ring
+    elif 'oval_of' in c:
+        lap = smooth(*onto(net.points[route], mapped, ring), True, c.get('stiff', 60))
+    else:
+        lap = smooth(net.points[route], mapped, True)
     first = cKDTree(lap).query(c['start'])[1]
     lap = np.roll(lap, -first, 0)
     legs = [net.route(leg, lambda road: road in PIT_ROADS or c.get('pit_unnamed', False), closed=False) for leg in (c['pit'], c.get('pit_after_gap')) if leg]
@@ -315,19 +409,20 @@ def build(track_id):
     pit_length = np.hypot(*np.diff(pit, axis=0).T).sum()
     pit, pit_length = resample(pit, round(pit_length / STEP) + 1, False)
 
-    if c['data'] == 'glen':
-        land = geo.geotiff('glen', [geo.USGS + 'NY_FingerLakes_2020_A20/TIFF/USGS_1M_18_x34y469_NY_FingerLakes_2020_A20.tif'], c['box'])
-    elif track_id == 'interlagos':
-        land = geo.sao_paulo('interlagos', c['box'])
-    elif track_id == 'mugello':
-        land = geo.tuscany('mugello', c['box'])
-    elif c['heights'] == 'satellite':
-        land = geo.copernicus(c['data'], c['box'])
-    else:
-        land = geo.survey(c['data'], c['box'])
     height = lambda p: land(*net.lonlat(to_map(p)))
 
     k = gaussian_filter1d(curvature(lap, True), 4, mode='wrap')
+    widths = np.full(len(lap), float(c['width']))
+    if 'oval' in c:
+        widths = oval_widths(c, k)
+    if 'oval_of' in c:
+        ring = to_track(ring)
+        ring, ring_length = resample(ring, round(np.hypot(*np.diff(np.r_[ring, ring[:1]], axis=0).T).sum() / STEP), True)
+        ring_widths = oval_widths(around, curvature(ring, True))
+        d, j = cKDTree(ring).query(lap)
+        d_ring, j_ring = d, j
+        on_ring = gaussian_filter1d((d < 0.7).astype(float), 8, mode='wrap')
+        widths = gaussian_filter1d(widths + (ring_widths[j] - widths) * on_ring, 10, mode='wrap')
     if c['heights'] == 'survey':
         road, slope, tunnels = measured(lap, height, True, c.get('mend', ()))
         pit_road = measured(pit, height, False)[0]
@@ -351,16 +446,26 @@ def build(track_id):
         slope = guessed(k)
         pit_road = road[ends.query(pit)[1]]
         pit_road = gaussian_filter1d(pit_road, 6, mode='nearest')
-    banks = bank_rows(lap, slope, *c.get('bank_width', (6.5, 4)))  # half the road, then the metres over which the tilt ends
+    if 'oval_of' in c:
+        # The oval's own banking first; the lap adds only what is left where it has turned off.
+        ring_road, ring_slope, _ = measured(ring, height, True)
+        ring_banks = bank_rows(ring, ring_slope, *around['bank_width'])
+        t = tangents(lap, True) * 3
+        aside = np.column_stack([-t[:, 1], t[:, 0]])
+        there = (bank_height(ring_banks, lap + aside) - bank_height(ring_banks, lap - aside)) / 6
+        own = gaussian_filter1d((d_ring > 1.2).astype(float), 5, mode='wrap')
+        banks = ring_banks + bank_rows(lap, (slope - there) * own, 6.5, 4)
+    else:
+        banks = bank_rows(lap, slope, *c.get('bank_width', (6.5, 4)))  # half the road, then the metres over which the tilt ends
     base = float(road[0])
     road, pit_road = road - base, pit_road - base
     # The pit lane starts and ends as part of the lap's road, so there it takes that road's height.
     d, j = ends.query(pit)
     t = tangents(lap, True)[j]
     lateral = ((pit - lap[j]) * np.column_stack([-t[:, 1], t[:, 0]])).sum(1)
-    joined = np.clip((c['width'] / 2 + 5 - np.abs(lateral)) / 5, 0, 1)
+    joined = np.clip((widths[j] / 2 + 5 - np.abs(lateral)) / 5, 0, 1)
     pit_road = joined * (road[j] + slope[j] * lateral) + (1 - joined) * pit_road
-    plane, bumps, off = hills(height, [lap, pit], base)
+    plane, bumps, off = hills(height, [lap, pit, *([ring] if 'oval_of' in c else [])], base)
 
     def heights(line, h, closed, total):
         h = h - bank_height(banks, line)
@@ -382,14 +487,15 @@ def build(track_id):
     out_s, in_s = (int(ends.query(p)[1]) * STEP for p in (pit[0], pit[-1]))
     middle = len(pit) // 2
     side = 1 if lateral[middle] > 0 else -1
-    big = np.nonzero(np.abs(k[: len(k) // 3]) > 1 / 120)[0][0]
+    # Pole is on the inside of the first corner.
+    big = np.nonzero(np.abs(k[: len(k) // 3]) > (1 / 500 if 'oval' in c else 1 / 120))[0][0]
     clear = track_id not in SHORT_GRID
     track = {
         'id': track_id,
         'name': c['name'],
         'notes': 'Built by tracks/source/build.py. See docs/tracks.md for where the shape, heights and banking come from.',
         'paths': {
-            'main': {'closed': True, 'width': c['width'], 'points': points_of(lap, True)},
+            'main': {'closed': True, 'width': c['width'], 'points': points_of(lap, True, 3 if 'oval' in c or 'oval_of' in c else 2)},
             'pit': {'closed': False, 'width': 9, 'points': points_of(pit, False), 'from': {'path': 'main'}, 'to': {'path': 'main'}},
         },
         'surfaces': {},
@@ -422,6 +528,18 @@ def build(track_id):
             'safetyCarLines': [out_s, in_s],
         },
     }
+    if pairs := width_pairs(widths, length):
+        track['paths']['main'] = {'closed': True, 'width': c['width'], 'widths': pairs, 'points': track['paths']['main']['points']}
+    if 'oval' in c or 'oval_of' in c:
+        # Where the lap is on the oval, which side its wall is on, and how wide the flat apron along its other side is.
+        on = np.ones(len(lap), bool) if 'oval' in c else d_ring < 1.2
+        way = 1 if 'oval' in c else np.sign((tangents(lap, True) * tangents(ring, True)[j_ring]).sum(1)[on].mean())
+        track['data']['oval'] = {'outside': 'right' if way > 0 else 'left', 'apron': around['oval']['apron'], 'runs': runs_of(on, length)}
+    if 'oval_of' in c:
+        track['roads'] = {'oval': {'closed': True, 'width': around['width'], 'points': points_of(ring, True, 3)}}
+        if pairs := width_pairs(ring_widths, ring_length):
+            track['roads']['oval']['widths'] = pairs
+        track['elevation']['profiles']['oval'] = heights(ring, ring_road - base, True, ring_length)
     lines = json.dumps(track, ensure_ascii=False, separators=(', ', ': '))
     lines = re.sub(r'-0\.0(?=[,\]}])', '0.0', lines)
     for key in ('"paths"', '"pit": {"closed"', '"surfaces"', '"elevation"', '"bumps"', '"profiles"', '"banks"', '"grid"', '"data"'):
