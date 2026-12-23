@@ -76,6 +76,21 @@ Adding a command: a case in `CommandBody` (`shared/race.ts`), one in `parseComma
 - `{ t, tick, type, cars, value?, note? }`, sent as they happen. `tick` is when the race knew; `t` is when it happened, in seconds. A pass only counts once it has held, so its `t` is a few seconds before its `tick`.
 - Show an event when playback reaches its tick, not when it arrives. The gap is what lets the director cut to a moment before it happens.
 
+### Damage
+
+`shared/damage.ts` has the parts of a car that can break: the front wing's two halves, the rear wing, and the suspension and tyre at each corner. Left and right are the car's own.
+
+| Level | Wing | Suspension | Tyre |
+|---|---|---|---|
+| 0 | fine | fine | fine |
+| 1 | bent | bent | slow puncture, flat within 20 to 80 s |
+| 2 | gone | collapsed: the car is out | flat |
+
+- **On screen:** every frame has the `damage` channel. Read it with `decodeDamage(sampleChannel(view, t, car, DAMAGE_CHANNEL))`.
+- **As it happens:** a `damage` event, `cars: [car, who did it?]`, `value` the level and `note` the part. A flat tyre is also the engine's `failure` event with note `puncture`.
+- **A `contact` event's `value`** is how fast the cars came together, in m/s, before the blow. Its `note` is where the second car was hit: `rear`, `front` or `side`.
+- **In the rules** it is `car.ext.damage`, and only `rules/openwheel/damage.ts` changes it: `breakPart`, `repair`. `repairSeconds` and `damagePace` are there for pit stops. `takeHit` in `contact.ts` turns a blow at any place on a car into damage.
+
 ### Playback in the client
 
 `client/src/race/playback.ts` does this for the race view, and other screens should show race information at `Playback.time` too, not as it arrives. Read the race from `Playback.buffer` with the engine's `sampleCar`, `sampleChannel` and `standingsAt`. It plays 1.5 s behind the newest snapshot, eases by up to 8% to stay there, jumps if it is more than a second off, and never goes backwards. After a reconnect the server repeats the last few seconds, and playback ignores what it already has.

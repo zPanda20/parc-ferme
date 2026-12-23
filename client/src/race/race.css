@@ -55,7 +55,7 @@
 }
 .tower-row {
   display: grid;
-  grid-template-columns: 1.6rem 3rem 1fr 1.3rem;
+  grid-template-columns: 1.6rem 3rem 0.6rem 1fr 1.3rem;
   align-items: center;
   gap: 0.35rem;
   padding: 0.16rem 0.5rem 0.16rem 0.3rem;
@@ -85,6 +85,18 @@
 }
 .tower-row .gap {
   text-align: right;
+}
+/* A dot by the name of a damaged car: yellow for bent, red for broken. */
+.tower-row .damage {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+}
+.tower-row .damage[data-level='1'] {
+  background: #f2c230;
+}
+.tower-row .damage[data-level='2'] {
+  background: #e4572e;
 }
 .tower-row .mode {
   text-align: center;
