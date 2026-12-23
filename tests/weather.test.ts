@@ -83,8 +83,8 @@ describe('a race in the rain', () => {
     street = createRaceContext(new Track(trackDef('norisring')), openWheel);
   }, 120_000);
 
-  function newRace(weatherPlan: WeatherPlan | null, laps: number, strategy: Strategy | null = null) {
-    const entries = Array.from({ length: 8 }, (_, i) => ({
+  function newRace(weatherPlan: WeatherPlan | null, laps: number, strategy: Strategy | null = null, cars = 8) {
+    const entries = Array.from({ length: cars }, (_, i) => ({
       driver: {
         id: `d${i}`,
         team: `t${i}`,
@@ -134,7 +134,8 @@ describe('a race in the rain', () => {
   }, 60_000);
 
   test('a player who says to stay out is left alone for a while', () => {
-    const race = newRace(STORM, 14, { start: 'medium', stops: [{ lap: 6, tyre: 'hard' }] });
+    // On its own: a car that gets a flat tyre comes in whatever its player said.
+    const race = newRace(STORM, 14, { start: 'medium', stops: [{ lap: 6, tyre: 'hard' }] }, 1);
     const car = race.cars[0]!;
     run(race, () => (car.ext.pit.plan?.lap ?? 99) <= car.lap && car.path === 'main' && car.lap > 1);
     const { lap } = car;

@@ -24,6 +24,7 @@ One WebSocket at `/ws`, JSON both ways (`shared/protocol.ts`).
 | Pick the track (host) | `pickTrack` | `room` with `trackReady: false`, and again when it is ready |
 | Set how long the next race is (host) | `pickLaps` | `room` |
 | Plan a car's race | `setStrategy` | `strategies`, to that car's team only |
+| Choose the weather (host, in a season too) | `pickWeather` | `room` with the forecast for the next race |
 | Choose the teams that race (host) | `pickTeams` | `room` |
 | Start a season (host) | `startSeason` | `room`, and again when the first circuit is ready |
 | Stop the season early (host) | `endSeason` | `room` |
@@ -68,7 +69,7 @@ Because clients show the race about 1.5 s behind, a player sees their command ta
 | Command | Value | What it does |
 |---|---|---|
 | `mode` | `push`, `balanced`, `save` | Pace against tyre wear |
-| `pit` | `soft`, `medium`, `hard` | Come in at the end of this lap for these tyres (the next lap, if it is too late to brake) |
+| `pit` | `soft`, `medium`, `hard`, `intermediate`, `wet` | Come in at the end of this lap for these tyres (the next lap, if it is too late to brake) |
 | `pit` | `stay` | Call off the next stop. The crew asks again three laps later |
 | `strategy` | the stops still to make, or null | Changes the rest of a car's plan, or leaves it to the crew. There is no `command` event for it: only the team hears, in `strategies` |
 
@@ -87,6 +88,10 @@ Adding a command: a case in `CommandBody` (`shared/race.ts`), one in `parseComma
 - `{ t, tick, type, cars, value?, note? }`, sent as they happen. `tick` is when the race knew; `t` is when it happened, in seconds. A pass only counts once it has held, so its `t` is a few seconds before its `tick`.
 - Pit stops: `pit-in` (value: the lap), `pit-stop` (value: how long it takes in seconds, note: the new tyres), `pit-out` (value: the place).
 - Show an event when playback reaches its tick, not when it arrives. The gap is what lets the director cut to a moment before it happens.
+
+### Weather
+
+`shared/weather.ts`. The server draws the weather of the next race while people are in the lobby, and `room.weather.forecast` says what to expect: `{ lap, rain, water }` for each lap, 0 to 1. During a race a `weather` event (no cars) has a `WeatherReport` as JSON in its `note`: the rain and the water on the road now, and the forecast for this lap and the rest. One comes at the start and then every 3 seconds if anything changed. `RaceSetup.weather`, the plan itself, never leaves the server: `publicSetup` takes it out.
 
 ### Damage
 

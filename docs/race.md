@@ -26,7 +26,22 @@ Settings: `rules/openwheel/runoff.ts`.
 
 - A tyre loses 3.5% of its corner speed by the time it is worn out, and then goes off quickly. Flat out on a straight, tyres make no difference.
 - Wear is counted in laps, not kilometres, so a soft means the same on every circuit. Push wears them 35% faster and save 30% slower.
-- **Intermediate and wet** tyres have names and wall colours (`COMPOUNDS`), but can't be fitted: they need rain. That means weather in the race setup that can change during a race, water on the road that changes the grip of each tyre, a forecast for the crews, and rain in the picture. They then get their numbers in `TYRES`.
+- **Intermediate and wet** tyres (green and blue) last 14 and 18 laps on a wet road. On a dry one they overheat and wear three to four times as fast.
+
+## Rain
+
+`shared/weather.ts` has the weather, `weather.ts` what it does to the cars, and `tyres.ts` how much of its grip each tyre keeps (`water` in `TYRES`).
+
+![Heavy rain](screenshots/rain.jpg)
+![A road that dries](screenshots/rain-drying.jpg)
+
+- **The host chooses** any weather, dry, showers or rain all race. With any weather a bit over half the races are dry.
+- **Water on the road** (0 to 1) follows the rain: soaked in about a minute, dry again about three minutes after it stops.
+- **Grip.** Slicks are quickest up to about 0.15, intermediates up to about 0.6, wets above that. Measured at Monza and the Norisring, a lap takes 12% longer on intermediates in moderate water (0.4), 24% longer on wets on a soaked road, and over 50% longer on slicks there. Less grip also means longer braking, more mistakes and spins, and slippery grass (`slip` in `index.ts`).
+- **The forecast** gives rain and water lap by lap. How hard it rains is right, but the timing can be up to a quarter off, less and less so as the moment comes nearer. The real plan stays on the server (`publicSetup`).
+- **The crew** compares its plan with every other one once a lap, by the forecast, and changes to a better one. How much better differs from crew to crew, so they don't all come in at once. A player's plan only gives way when it is more than 10 s worse, and a player who says to stay out is left alone for three laps.
+- The stop in races of 12 laps or more is required in the rain too.
+- `npm run drama -- --weather showers` (or `wet`, `any`) counts what happens in the rain.
 
 ## Pit stops
 

@@ -27,3 +27,7 @@ Fixed cameras are placed by the engine from the track's shape. On a long track t
 ## Slow laptops
 
 The engine's `AdaptiveResolution` lowers the resolution when pictures take longer than 20 ms on average. The text around the picture stays sharp.
+
+## Rain
+
+`weatherLook.ts` changes the sky, light, haze and colours, and makes the road shine and hold puddles. `rain.ts` draws the drops. Both come from RallyX Manager, but here the weather changes during the race: `Broadcast.setWeather` says what it should look like and the picture follows in a few seconds. `SPRAY` in `weatherLook.ts` sets how much spray the cars throw up.
