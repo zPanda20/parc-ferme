@@ -65,6 +65,7 @@ async function take(shotName: string, teamId: string): Promise<string> {
   const shot = SHOTS[shotName]!;
   const [width, height] = shot.size;
   renderer.setSize(width, height, false);
+  renderer.toneMappingExposure = shot.exposure ?? 1;
   const scene = new THREE.Scene();
   scene.environment = reflections(shot);
   if (shot.background) scene.background = new THREE.Color(shot.background);
@@ -73,14 +74,15 @@ async function take(shotName: string, teamId: string): Promise<string> {
 
   const mirrored = new THREE.Group();
   if (shot.floor) {
-    const { colour, roughness, shine, mirror } = shot.floor;
-    const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2),
-      new THREE.MeshStandardMaterial({ color: colour, roughness, envMapIntensity: shine, transparent: mirror < 1, opacity: mirror }),
-    );
+    const { floor: of } = shot;
+    const solid = !('shadow' in of);
+    const material = solid
+      ? new THREE.MeshStandardMaterial({ color: of.colour, roughness: of.roughness, envMapIntensity: of.shine, transparent: of.mirror < 1, opacity: of.mirror })
+      : new THREE.ShadowMaterial({ opacity: of.shadow });
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), material);
     floor.receiveShadow = true;
     scene.add(floor);
-    if (mirror < 1) {
+    if (solid && of.mirror < 1) {
       // The same car upside down under a floor that lets some of it through.
       mirrored.add(await dress(teamId, shot));
       mirrored.scale.y = -1;
@@ -88,12 +90,26 @@ async function take(shotName: string, teamId: string): Promise<string> {
       scene.add(mirrored);
     }
   }
+  if (shot.wall) {
+    const { colour, at, shine } = shot.wall;
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(200, 60), new THREE.MeshStandardMaterial({ color: colour, roughness: 1, envMapIntensity: shine }));
+    wall.position.set(...at);
+    wall.receiveShadow = true;
+    scene.add(wall);
+  }
+  for (const [at, size] of shot.blinds ?? []) {
+    const blind = new THREE.Mesh(new THREE.BoxGeometry(...size), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+    blind.position.set(...at);
+    blind.castShadow = true;
+    scene.add(blind);
+  }
+  const reach = shot.shadowsTo ?? 6;
   const lights = shot.lights.map((of) => {
     const light = new THREE.DirectionalLight(of.colour, of.brightness);
     light.castShadow = true;
     light.shadow.mapSize.set(2048, 2048);
     light.shadow.normalBias = 0.02;
-    Object.assign(light.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, far: 80 });
+    Object.assign(light.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, far: 80 });
     scene.add(light);
     return { light, of };
   });

@@ -18,9 +18,26 @@ export interface Shot {
   background?: string;
   fog?: [colour: string, near: number, far: number];
   /** `mirror`: 0 is a perfect mirror, 1 shows no reflection. */
-  floor?: { colour: string; roughness: number; shine: number; mirror: number };
+  floor?: { colour: string; roughness: number; shine: number; mirror: number } | { /** Only the car's shadow, this dark. */ shadow: number };
+  wall?: { colour: string; at: Point; shine: number };
+  /** Boxes that nobody sees but that throw shadows, such as the bars of a window. */
+  blinds?: [at: Point, size: Point][];
+  /** How far from the middle there are shadows, in metres. */
+  shadowsTo?: number;
+  exposure?: number;
   camera: { at: Point; lookAt: Point; fov?: number; /** Without perspective: metres from the middle to the top. */ flat?: number; up?: Point };
 }
+
+/** A tall window: uprights, crossbars, and wall above and below. */
+const WINDOW: Shot['blinds'] = [
+  ...[-4, -3, -2, -1, 0, 1, 2, 3, 4, 5].flatMap((i): [Point, Point][] => [
+    [[-9.5 + i * 4.4, 7, 9], [1.15, 16, 0.05]],
+    [[-7.3 + i * 4.4, 7, 9], [0.12, 16, 0.05]],
+  ]),
+  ...[4.6, 6.7, 8.8].map((y): [Point, Point] => [[-4, y, 9], [40, 0.1, 0.05]]),
+  [[-4, 0.6, 9], [40, 1.2, 0.05]],
+  [[-4, 13, 9], [40, 3, 0.05]],
+];
 
 export const SHOTS: Record<string, Shot> = {
   /** From above, for a row of teams on a dark page. */
@@ -58,5 +75,42 @@ export const SHOTS: Record<string, Shot> = {
       { colour: '#ff9a6a', brightness: 1.4, at: [8, 2, -6], soft: 0.6 },
     ],
     camera: { at: [7.6, 1.05, 8.2], lookAt: [-1.2, 0.62, 1.18], fov: 19 },
+  },
+  /** From the side, for a list of teams on paper. */
+  side: {
+    size: [520, 135],
+    samples: 14,
+    car: { turn: Math.PI / 2 },
+    lamps: [
+      [[0, 9, 0], [16, 0.2, 8], '#ffffff', 3],
+      [[0, 3, 12], [14, 3, 0.2], '#ffffff', 1.6],
+    ],
+    around: '#777468',
+    shine: 1,
+    roughness: 0.4,
+    lights: [{ colour: '#fff1d6', brightness: 2.4, at: [-5, 8, 8], soft: 1.5 }],
+    floor: { shadow: 0.45 },
+    camera: { at: [0, 0.62, 20], lookAt: [0, 0.52, 0], flat: 0.72 },
+  },
+  /** The old money look: late sun through tall windows on a green wall. */
+  club: {
+    size: [1920, 1000],
+    samples: 48,
+    car: { turn: Math.PI / 2 },
+    lamps: [
+      [[-6, 9, 4], [8, 0.2, 8], '#ffe2b0', 2.4],
+      [[-12, 2, 4], [0.2, 6, 10], '#ffd08a', 3],
+    ],
+    around: '#20251f',
+    shine: 0.9,
+    roughness: 0.32,
+    background: '#26332d',
+    floor: { colour: '#8f8778', roughness: 0.7, shine: 0.5, mirror: 1 },
+    wall: { colour: '#4f6f66', at: [0, 0, -2.6], shine: 0.25 },
+    blinds: WINDOW,
+    lights: [{ colour: '#ffe3c4', brightness: 4.6, at: [-9.5, 8.2, 16], soft: 0.32 }],
+    shadowsTo: 14,
+    exposure: 0.95,
+    camera: { at: [0, 1.5, 19], lookAt: [0, 1.95, 0], fov: 18 },
   },
 };
