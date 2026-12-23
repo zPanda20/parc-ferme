@@ -6,10 +6,14 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { startServer, type RunningServer } from '../server/src/app';
 import { Database } from '../server/src/db/database';
 import { RaceStore } from '../server/src/db/raceStore';
+import { racingField } from '../server/src/db/roomStore';
+import { newSeason } from '../server/src/offline/offlineGame';
 import { replay } from '../server/src/race/replay';
+import { newRaceSetup } from '../server/src/race/setup';
 import { sim } from '../server/src/sim';
 import { decodeFrame, encodeFrame, MODE_CHANNEL, MODES, SNAPSHOT_TICKS } from '../shared/race';
 import { LAPS, type ServerMessage } from '../shared/protocol';
+import { DEFAULT_TRACK } from '../shared/track';
 import { TestClient } from './helpers';
 
 let server: RunningServer;
@@ -89,9 +93,16 @@ test('a command takes effect at its tick, the same for everyone, and the race ca
   const live = picked(luke, 'snapshot').slice(1); // Without the grid, tick 0.
   expect(again).toEqual(live.map(({ tick, cars }) => ({ tick, cars })));
 
-  // And the command mattered: without it the race is a different one.
-  const without = await replay(sim, { ...record, commands: [] });
-  expect(without.results()).not.toEqual(end.results);
+});
+
+test('a command matters: without it the race is a different one', async () => {
+  // Always the same race: in one with a seed of its own, the car may crash out before its mode makes a difference.
+  const setup = newRaceSetup(racingField(newSeason()), DEFAULT_TRACK, 2, 1);
+  const record = { simId: sim.id, setup, lastTick: Infinity };
+  const push = { type: 'mode', value: 'push', car: 5, tick: 341 } as const;
+  const [pushed, without] = [await replay(sim, { ...record, commands: [push] }), await replay(sim, { ...record, commands: [] })];
+  expect(pushed.finished && without.finished).toBe(true);
+  expect(pushed.results()).not.toEqual(without.results());
 });
 
 test('only the right people command a car', async () => {

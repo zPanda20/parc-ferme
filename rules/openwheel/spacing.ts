@@ -8,7 +8,7 @@ export const SPACING = {
   /** Room they try to keep, nose to tail and side to side (m). */
   tail: 0.8,
   side: 0.25,
-  /** How hard they count on braking (m/s²). */
+  /** How hard they count on braking (m/s²), before downforce: the faster a car goes, the harder it can brake. */
   brake: 12,
   /** How much slower than a car alongside they go when the two are closing in (m/s). */
   yield: 2.5,
@@ -17,15 +17,16 @@ export const SPACING = {
 /**
  * The speed that keeps a car out of the ones ahead, given that it wants to go at `v`. The engine
  * keeps cars apart that are in one lane or side by side. This is for the moments in between: when
- * one moves across into the path of the other, the car behind gives way.
+ * one moves across into the path of the other, the car behind gives way. Not to the car `except`.
  */
-export function leaveRoom(race: Race, car: Car, v: number): number {
+export function leaveRoom(race: Race, car: Car, v: number, except = -1): number {
   if (car.phaseT > 0 || car.finished) return v;
-  const { length, width } = race.rules.vehicle;
+  const { length, width, downforce } = race.rules.vehicle;
   const S = SPACING;
   const path = race.pathOf(car);
+  const brake = S.brake * (1 + downforce * car.v * car.v);
   for (const other of race.cars) {
-    if (other === car || !race.racing(other) || other.phaseT > 0) continue;
+    if (other === car || other.idx === except || !race.racing(other) || other.phaseT > 0) continue;
     const dx = other.x - car.x;
     const dz = other.z - car.z;
     if (dx * dx + dz * dz > 3600 || race.apart(car, other)) continue;
@@ -49,7 +50,7 @@ export function leaveRoom(race: Race, car: Car, v: number): number {
     const lane = width + S.side;
     const meet = Math.abs(across) < lane || Math.abs(then) < lane || across * then < 0;
     if (!meet) continue;
-    if (gap > 0) v = Math.min(v, Math.sqrt(Math.max(0, theirs) * Math.max(0, theirs) + 2 * S.brake * gap));
+    if (gap > 0) v = Math.min(v, Math.sqrt(Math.max(0, theirs) * Math.max(0, theirs) + 2 * brake * gap));
     else if (Math.abs(across) >= width - 0.1) v = Math.min(v, Math.max(0, theirs - S.yield));
   }
   return v;

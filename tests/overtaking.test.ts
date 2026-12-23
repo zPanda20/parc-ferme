@@ -1,0 +1,74 @@
+import { createRace, createRaceContext, initPhysics, step, Track, type Race, type RaceContext } from 'race-manager-3d-engine';
+import { beforeAll, expect, test } from 'vitest';
+import { DIVE_BOMB, SLIPSTREAM } from '../config/overtaking';
+import { openWheel, type OpenWheelCar } from '../rules/openwheel';
+import { slipstream } from '../rules/openwheel/overtaking';
+import { MODES, type Mode } from '../shared/race';
+import { trackDef } from '../shared/track';
+
+let context: RaceContext;
+beforeAll(async () => {
+  await initPhysics();
+  context = createRaceContext(new Track(trackDef('test-circuit')), openWheel);
+}, 60_000);
+
+function newRace(cars: number, seed = 5): Race<OpenWheelCar> {
+  const ratings = { pace: 75, racecraft: 75, aggression: 60, consistency: 75, starts: 75 };
+  const entries = Array.from({ length: cars }, (_, i) => ({
+    driver: { id: `d${i}`, team: 't', name: `D${i}`, code: `D${i}`, number: i, ratings },
+    calls: null,
+  }));
+  return createRace(context, { seed, laps: 3, entries }, { frames: 'none' }) as Race<OpenWheelCar>;
+}
+
+/** The tow of a car this far behind another, on a straight. */
+function towAt(gap: number, speed: number, across = 0, change: (race: Race<OpenWheelCar>) => void = () => undefined): number {
+  const race = newRace(2);
+  const line = race.line(Object.assign(race.cars[0]!, { path: 'main' }));
+  const straight = line.k.findIndex((k) => Math.abs(k) < 1 / 1000);
+  race.cars.forEach((car, i) => {
+    const ahead = i === 0 ? gap : 0;
+    Object.assign(car, { path: 'main', i: straight, v: speed, tx: 0, tz: 1, x: i === 0 ? across : 0, z: ahead });
+  });
+  change(race);
+  slipstream(race, 1 / 60);
+  const [, car] = race.cars;
+  expect(car!.pace.asphalt).toBeCloseTo(car!.ext.overtaking.pace.asphalt! * (1 + car!.ext.overtaking.tow), 12);
+  return car!.ext.overtaking.tow;
+}
+
+test('the slipstream is stronger at higher speeds and closer behind', () => {
+  const { maxSpeed } = openWheel.vehicle;
+  expect(towAt(5, maxSpeed)).toBeCloseTo(SLIPSTREAM.strength, 6);
+  expect(towAt(15, 80)).toBeGreaterThan(towAt(15, 60));
+  expect(towAt(15, 60)).toBeGreaterThan(towAt(15, 30));
+  expect(towAt(15, 80)).toBeGreaterThan(towAt(40, 80));
+  expect(towAt(SLIPSTREAM.reach + 10, 80)).toBe(0);
+  expect(towAt(15, 80, SLIPSTREAM.width + 0.1)).toBe(0);
+  expect(towAt(-15, 80)).toBe(0);
+});
+
+test('no tow in the pit lane, or behind a car that is there', () => {
+  for (const i of [0, 1]) expect(towAt(15, 80, 0, (race) => void (race.cars[i]!.path = 'pit'))).toBe(0);
+});
+
+test('drivers dive, and some dives work and some go wrong, but nobody dives while saving the car', () => {
+  const run = (mode: Mode) => {
+    const counts = { dives: 0, wrong: 0 };
+    for (const seed of [1, 2, 3, 4]) {
+      const race = newRace(16, seed);
+      const orders = race.cars.map((car) => ({ type: 'mode', value: mode, car: car.idx }));
+      expect(MODES).toContain(mode);
+      let events = step(race, orders).events;
+      while (!race.finished) events = events.concat(step(race).events);
+      counts.dives += events.filter((e) => e.type === 'dive').length;
+      counts.wrong += events.filter((e) => e.note === 'dive bomb').length;
+    }
+    return counts;
+  };
+  const { dives, wrong } = run('push');
+  expect(DIVE_BOMB.modes.save).toBe(0);
+  expect(wrong).toBeGreaterThan(0);
+  expect(dives).toBeGreaterThan(wrong);
+  expect(run('save')).toEqual({ dives: 0, wrong: 0 });
+});
