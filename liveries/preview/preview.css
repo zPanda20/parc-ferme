@@ -26,6 +26,11 @@ input[type='color'] { width: 100%; padding: 0; border: 0; background: none; curs
 #teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 6px; }
 #teams button { display: flex; align-items: center; gap: 7px; padding: 0 8px; background: none; border: 1px solid var(--line); font-size: 14px; }
 #teams i { flex: none; width: 20px; height: 20px; border-radius: 3px; box-shadow: 0 0 0 1px #8886; }
+fieldset { margin: 0; padding: 0; border: 0; }
+legend { padding: 0; margin-bottom: 4px; font-size: 14px; }
+#damage { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+#damage button { padding: 4px 10px; background: none; border: 1px solid var(--line); font-size: 14px; text-align: left; }
+#damage button.broken { background: #b3261e; border-color: #b3261e; color: #fff; }
 figure { margin: 0; }
 figure img { display: block; width: 100%; border: 1px solid var(--line); }
 figcaption { margin-top: 4px; font-size: 14px; }
