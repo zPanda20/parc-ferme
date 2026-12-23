@@ -37,6 +37,7 @@
 }
 .look-retro .weather > * {
   padding: 0.1rem 0.8rem;
+  white-space: nowrap;
   background: var(--glass);
 }
 .look-retro .weather b {
