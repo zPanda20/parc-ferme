@@ -18,8 +18,8 @@ Settings: `rules/openwheel/runoff.ts`.
 
 Settings: `config/overtaking.ts`. Code: `rules/openwheel/overtaking.ts`.
 
-- **The slipstream** gives a car more speed behind another on a straight, more the faster it goes.
-- **A dive bomb** is braking far too late to get up the inside. When it works, the other car gives way. When it doesn't, the car runs wide onto the grass or spins.
+- **The slipstream** gives a car more speed behind another on a straight, more the faster the car ahead goes. It fades with the gap: half is left 1 second behind, and from there it drops steeply to nothing at 2 seconds.
+- **A dive bomb** is braking later than everyone else to get up the inside. The car never speeds up for it. When it works, the other car gives way. When it doesn't, the car runs wide onto the grass or spins.
 - **A player** can order one. The driver goes at the next corner with a car close enough ahead, also where they wouldn't on their own. About a third of ordered dives gain the place.
 
 ## Tyres
