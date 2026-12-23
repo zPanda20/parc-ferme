@@ -9,6 +9,7 @@ import { drawStart, type RaceKnobs, type RulesPlugin } from 'race-manager-3d-eng
 import { DAMAGE_CHANNEL, encodeDamage } from '../../shared/damage';
 import { DIVE_CHANNEL, LATER_CHANNEL, MODE_CHANNEL, MODES, PLAN_CHANNEL, STOPS_CHANNEL, TYRE_CHANNEL, WEAR_CHANNEL, type Mode } from '../../shared/race';
 import type { Strategy } from '../../shared/strategy';
+import { battle, findBattles, newBattling, type Battling } from './battles';
 import { onBarrier, onContact } from './contact';
 import { damagedSpeed, newDamage, wearDamage, type DamageState } from './damage';
 import { handle } from './handling';
@@ -40,6 +41,7 @@ import { gripOn, runWeather, weatherOf, type WeatherSetup } from './weather';
 export interface OpenWheelCar extends DamageState {
   mode: Mode;
   overtaking: Overtaking;
+  battle: Battling;
   tyre: TyreCar;
   pit: PitCar;
 }
@@ -147,7 +149,7 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
       aggression,
       style: 'balanced',
       start,
-      ext: { mode: 'balanced', overtaking: newOvertaking(ownPace), ...newDamage(), ...plan },
+      ext: { mode: 'balanced', overtaking: newOvertaking(ownPace), battle: newBattling(), ...newDamage(), ...plan },
     };
   },
 
@@ -170,12 +172,14 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
     for (const car of race.cars) if (race.racing(car)) wearTyres(race, car, dt);
     runPits(race, dt);
     slipstream(race, dt);
+    findBattles(race);
   },
 
   drive(race, car, target) {
     target.v = damagedSpeed(car, target.v * MODE_PACE[car.ext.mode] * tyreGrip(race, car), race.rules.vehicle.maxSpeed);
     handle(race, car, target);
     driveToPass(race, car, target);
+    battle(race, car, target);
     driveRoundLimping(race, car, target);
     // A diving driver doesn't lift for the car they are diving past.
     target.v = leaveRoom(race, car, target.v, car.ext.overtaking.dive?.target);
