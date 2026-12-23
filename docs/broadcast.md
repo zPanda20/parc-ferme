@@ -20,7 +20,7 @@
 - **Chase**, **Helicopter** and **Above** stay with the picked car, or else the player's own car, or else the leader.
 - **Whole circuit** draws the cars and the road bigger, by how long the circuit is.
 
-`directorConfig.ts` leans towards the helicopter and the view from straight above, and leaves out the roof camera. To add a camera on the car, name it in `mounted` there and in `RigOptions.mounts` in `broadcast.ts`.
+`directorConfig.ts` leans towards the helicopter and the view from straight above, and leaves out the roof camera. `FRONT_BONUS` there is how much more a fight near the front counts than an equal one further back. To add a camera on the car, name it in `mounted` there and in `RigOptions.mounts` in `broadcast.ts`.
 
 Fixed cameras are placed by the engine from the track's shape. On a long track that takes half a minute, so `npm run cameras` does it beforehand and writes `tracks/cameras/<id>.json`. Run it after changing a track or the scenery. Anything tall that is added to the scenery has to go into `Scenery.solids`, or a camera may end up behind it.
 
