@@ -99,7 +99,7 @@ Adding a command: a case in `CommandBody` (`shared/race.ts`), one in `parseComma
 - **On screen:** every frame has the `damage` channel. Read it with `decodeDamage(sampleChannel(view, t, car, DAMAGE_CHANNEL))`.
 - **As it happens:** a `damage` event, `cars: [car, who did it?]`, `value` the level and `note` the part. A flat tyre is also the engine's `failure` event with note `puncture`.
 - **A `contact` event's `value`** is how fast the cars came together, in m/s, before the blow. Its `note` is where the second car was hit: `rear`, `front` or `side`.
-- **In the rules** it is `car.ext.damage`, and only `rules/openwheel/damage.ts` changes it: `breakPart`, `repair`. `repairSeconds` and `damagePace` are there for pit stops. `takeHit` in `contact.ts` turns a blow at any place on a car into damage.
+- **In the rules** it is `car.ext.damage`, and only `rules/openwheel/damage.ts` changes it: `breakPart`, `repair`. `repairSeconds` and `damagePace` are there for pit stops. `takeHit` in `contact.ts` turns a blow at any place on a car into damage, from another car or a barrier. A barrier gives way, so it counts as a car hit at half the speed.
 
 ### Playback in the client
 
