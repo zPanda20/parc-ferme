@@ -17,35 +17,37 @@ interface Pending {
 
 export class ModeControls {
   readonly element = h('div', { className: 'mode-controls' });
+  /** Each car's panel, for what else there is to command. */
+  readonly panels = new Map<number, HTMLElement>();
   private readonly buttons = new Map<number, Map<Mode, HTMLButtonElement>>();
   /** The latest command per car that isn't on screen yet. */
   private readonly pending = new Map<number, Pending>();
-  private nextRef = 1;
 
   constructor(
     setup: RaceSetup,
     cars: Iterable<number>,
-    private readonly sendCommand: (ref: number, car: number, command: CommandBody) => boolean,
+    /** Gives the command's number, or null if it could not be sent. */
+    private readonly send: (car: number, command: CommandBody) => number | null,
   ) {
     for (const car of cars) {
       const buttons = new Map(
         MODES.map((mode) => [mode, h('button', { onclick: () => this.ask(car, mode) }, MODE_NAMES[mode])]),
       );
       this.buttons.set(car, buttons);
-      this.element.append(
-        h(
-          'div',
-          { className: 'mode-control' },
-          h('span', {}, setup.entries[car]!.name),
-          h('div', { className: 'mode-buttons' }, ...buttons.values()),
-        ),
+      const panel = h(
+        'div',
+        { className: 'mode-control' },
+        h('span', {}, setup.entries[car]!.name),
+        h('div', { className: 'mode-buttons' }, ...buttons.values()),
       );
+      this.panels.set(car, panel);
+      this.element.append(panel);
     }
   }
 
   private ask(car: number, mode: Mode): void {
-    const ref = this.nextRef++;
-    if (this.sendCommand(ref, car, { type: 'mode', value: mode })) this.pending.set(car, { ref, mode, tick: null });
+    const ref = this.send(car, { type: 'mode', value: mode });
+    if (ref !== null) this.pending.set(car, { ref, mode, tick: null });
   }
 
   answer(result: CommandResult): void {

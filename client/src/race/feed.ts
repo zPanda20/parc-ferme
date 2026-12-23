@@ -1,8 +1,9 @@
 /** The latest news of the race, newest first. */
-import type { RaceEvent, RaceSetup } from '../../../shared/race';
+import type { Compound, RaceEvent, RaceSetup } from '../../../shared/race';
 import type { DamagePart } from '../../../shared/damage';
 import { h } from '../dom';
 import { damageNews } from './damageText';
+import { TYRE_NAMES } from './tyreText';
 
 const KEEP = 7;
 /** Contact slower than this (m/s) isn't news. */
@@ -37,7 +38,7 @@ function describe(event: RaceEvent, setup: RaceSetup): string | null {
     case 'failure':
       return `${name(0)}: ${FAILURES[event.note ?? ''] ?? 'trouble'}`;
     case 'penalty':
-      return `${name(0)}: ${event.value} s penalty`;
+      return `${name(0)}: ${event.value} s penalty${event.note ? `, ${event.note}` : ''}`;
     case 'jump-start':
       return `${name(0)} jumps the start: ${event.value} s penalty`;
     case 'stall':
@@ -50,7 +51,15 @@ function describe(event: RaceEvent, setup: RaceSetup): string | null {
       return `Fastest lap: ${name(0)}, ${lapTime(event.value ?? 0)}`;
     case 'finish':
       return event.value === 1 ? `${name(0)} wins!` : null;
+    case 'pit-stop': {
+      const tyres = TYRE_NAMES[event.note as Compound].toLowerCase();
+      return `${name(0)} stops for ${event.value!.toFixed(1)} s: ${tyres} tyres`;
+    }
     case 'command':
+      if (event.command?.type === 'pit') {
+        const { value } = event.command;
+        return value === 'stay' ? `${name(0)} is told to stay out` : `${name(0)} is called in for ${value} tyres`;
+      }
       return `${name(0)} switches to ${event.command?.value}`;
     default:
       return null;

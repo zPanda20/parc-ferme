@@ -9,6 +9,7 @@ import { buildCars, loadParts } from './cars';
 import { Feed, lapTime } from './feed';
 import { MiniMap } from './miniMap';
 import { ModeControls } from './modeControls';
+import { PitControls } from './pitControls';
 import { Playback } from './playback';
 import './race.css';
 import { Tower } from './tower';
@@ -52,6 +53,9 @@ export class RaceView {
   private readonly map: MiniMap;
   private readonly tower: Tower;
   private readonly controls: ModeControls;
+  private readonly pits: PitControls[] = [];
+  private readonly hasPits: boolean;
+  private nextRef = 1;
   private readonly feed: Feed;
   private readonly lap = h('b', { className: 'lap' });
   private readonly labels: HTMLElement[];
@@ -96,7 +100,17 @@ export class RaceView {
     this.tower = new Tower(setup, colours, this.mine, (car) =>
       this.pick(car === this.picked ? null : car),
     );
-    this.controls = new ModeControls(setup, this.mine, actions.command);
+    this.hasPits = world.track.branch('pit') !== undefined;
+    const send = (car: number, command: CommandBody) => {
+      const ref = this.nextRef++;
+      return actions.command(ref, car, command) ? ref : null;
+    };
+    this.controls = new ModeControls(setup, this.mine, send);
+    for (const [car, panel] of this.controls.panels) {
+      const pits = new PitControls(car, setup.laps, this.hasPits, send);
+      panel.append(pits.element);
+      this.pits.push(pits);
+    }
     this.feed = new Feed(setup);
     this.labels = setup.entries.map((e, car) =>
       h('span', { className: 'car-label', style: { '--team': colours[car]![0] } }, e.code),
@@ -145,7 +159,8 @@ export class RaceView {
       case 'events':
         return this.playback.addEvents(message.events);
       case 'commandResult':
-        return this.controls.answer(message);
+        this.controls.answer(message);
+        return this.pits.forEach((p) => p.answer(message));
       case 'raceEnd':
         this.playback.end(message.results);
         this.results = message.results;
@@ -156,6 +171,7 @@ export class RaceView {
   reconnected(past: RacePast): void {
     this.playback.addEvents(past.events);
     this.controls.forgetUnanswered();
+    for (const p of this.pits) p.forgetUnanswered();
   }
 
   private setView(view: View): void {
@@ -193,6 +209,7 @@ export class RaceView {
     this.map.draw(this.cars, order, shown);
     this.tower.update(buffer, time, shown);
     this.controls.update(buffer, time);
+    for (const p of this.pits) p.update(buffer, time);
     this.lap.textContent = this.lapText();
     if (this.playback.ended && this.results && this.resultsPanel.hidden) this.showResults(this.results);
   };
@@ -260,7 +277,7 @@ export class RaceView {
     return h(
       'table',
       {},
-      h('thead', {}, h('tr', {}, ...['', 'Driver', 'Time', 'Best lap'].map((t) => h('th', {}, t)))),
+      h('thead', {}, h('tr', {}, ...['', 'Driver', 'Time', 'Best lap', ...(this.hasPits ? ['Stops'] : [])].map((t) => h('th', {}, t)))),
       h(
         'tbody',
         {},
@@ -272,6 +289,7 @@ export class RaceView {
             h('td', {}, this.setup.entries[r.car]!.name),
             h('td', {}, timeText(r, winner)),
             h('td', {}, r.bestLap === null ? '' : lapTime(r.bestLap)),
+            this.hasPits && h('td', {}, String(r.extra?.stops ?? 0)),
           ),
         ),
       ),

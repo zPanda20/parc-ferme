@@ -14,15 +14,18 @@ function fromAbove({ cams, ...kind }: KindTuning): KindTuning {
 
 /** A dive bomb: from the braking point until it has worked or not. */
 const DIVE: KindTuning = { score: 6, lead: 1, tail: 5, cams: { trackside: 1, heli: 0.9, top: 0.7, chase: 0.6 } };
+/** A stop is worth a look, but not more than a fight on the track. */
+const PIT_STOP: KindTuning = { score: 4, lead: 2, tail: 4, cams: { pit: 1, chase: 0.6, heli: 0.5 } };
 
 export const TV: DirectorConfig = {
   ...DIRECTOR,
   moments: {
-    ...Object.fromEntries(Object.entries(DIRECTOR.moments).map(([name, kind]) => [name, fromAbove(kind)])),
+    ...Object.fromEntries(Object.entries({ ...DIRECTOR.moments, 'pit-stop': PIT_STOP }).map(([name, kind]) => [name, fromAbove(kind)])),
     dive: DIVE,
   },
   events: {
     ...DIRECTOR.events,
     dive: (event, add) => add('dive', event.t, event.cars[0]!, { rival: event.cars[1]!, ahead: event.cars[1]!, behind: event.cars[0]! }),
+    'pit-stop': (event, add) => add('pit-stop', event.t, event.cars[0]!),
   },
 };
