@@ -87,13 +87,25 @@
   align-items: center;
   gap: 0.75rem;
 }
-.lobby-top > div:first-child {
+.lobby-code {
   margin-right: auto;
+  color: var(--dim);
 }
-.code {
-  font-size: 2.5rem;
-  line-height: 1;
+.lobby-code b {
+  margin-left: 0.4rem;
+  color: var(--text);
   letter-spacing: 0.08em;
+}
+
+.lobby-race {
+  grid-column: 1 / -1;
+  display: grid;
+  justify-items: start;
+  gap: 0.8rem;
+}
+.lobby-race h1 {
+  font-size: 2.5rem;
+  line-height: 1.1;
 }
 
 .start-race {
@@ -106,8 +118,21 @@
   display: grid;
   gap: 0.5rem;
 }
+.field {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
 .start-race input {
   width: 4.5rem;
+}
+.start-race select {
+  font: inherit;
+  padding: 0.55rem 0.75rem;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
 }
 
 .lobby-people ul {
@@ -138,9 +163,6 @@
 
 .lobby-seats h2 {
   margin: 1.5rem 0 0.6rem;
-}
-.plan-open {
-  margin: 0 0 0.8rem;
 }
 .lobby-hint {
   color: var(--dim);

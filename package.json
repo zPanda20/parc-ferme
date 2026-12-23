@@ -20,7 +20,8 @@
     "cameras": "tsx scripts/cameras.ts",
     "template": "tsx liveries/build/template.ts",
     "test-livery": "tsx liveries/build/testLivery.ts",
-    "liveries": "vite liveries/preview"
+    "liveries": "vite liveries/preview",
+    "car-pictures": "node liveries/pictures/render.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",

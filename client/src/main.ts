@@ -10,6 +10,7 @@ import { forgetPlace, savedPlaces, savePlace, tabPlace, type Place } from './net
 import { RaceView } from './race/raceView';
 import { worldFor } from './race/world';
 import { plannedCars, Planner } from './strategy/planner';
+import { lookClass, lookFor } from './theme/theme';
 import type { Strategy } from '../../shared/strategy';
 import './style.css';
 import './lobby/lobby.css';
@@ -68,6 +69,7 @@ function showHome(): void {
   room = null;
   strategies = {};
   updatePlanner();
+  showLook();
   watching = null;
   app.replaceChildren(
     homeScreen(savedPlaces(), location.hash.slice(1).toUpperCase(), {
@@ -105,8 +107,14 @@ function updatePlanner(): void {
   else planner?.update(planning());
 }
 
+/** On the whole page, so that dialogs and notices get the look too. */
+function showLook(): void {
+  document.body.className = lookClass(lookFor(room?.seats.find((s) => s.playerId === me)?.role));
+}
+
 function showRoom(): void {
   if (!room) return;
+  showLook();
   if (room.phase !== 'lobby') {
     watching = null;
     return race?.setRoom(room); // The race itself follows in 'raceStart'.

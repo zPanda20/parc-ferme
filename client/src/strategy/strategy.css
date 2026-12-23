@@ -432,6 +432,11 @@
   border-color: var(--text);
   box-shadow: inset 0 0 0 1px var(--text);
 }
+/* Tyre colours don't show on this look's white buttons. */
+.look-modern .plan-pick.on {
+  background: rgb(255 255 255 / 0.2);
+  color: var(--text);
+}
 
 /* Over the race, which goes on behind it. */
 .race-strategy {
