@@ -105,6 +105,7 @@ function showRoom(): void {
       pickSeat: (seat) => connection.send({ type: 'pickSeat', seat }),
       pickTrack: (trackId) => connection.send({ type: 'pickTrack', trackId }),
       pickTeams: (teams) => connection.send({ type: 'pickTeams', teams }),
+      pickLaps: (laps) => connection.send({ type: 'pickLaps', laps }),
       startRace: (laps) => connection.send({ type: 'startRace', laps }),
       startSeason: (races, laps) => connection.send({ type: 'startSeason', races, laps }),
       endSeason: () => connection.send({ type: 'endSeason' }),
@@ -133,6 +134,9 @@ function showRace(start: Extract<ServerMessage, { type: 'raceStart' }>): void {
   app.replaceChildren(race.element);
 }
 
+const onlyLapsChanged = (a: RoomState, b: RoomState) =>
+  a.laps !== b.laps && JSON.stringify({ ...a, laps: 0 }) === JSON.stringify({ ...b, laps: 0 });
+
 function receive(message: ServerMessage): void {
   switch (message.type) {
     case 'joined':
@@ -141,10 +145,14 @@ function receive(message: ServerMessage): void {
       savePlace({ code: message.code, token: message.token, name: myName });
       history.replaceState(null, '', `#${message.code}`);
       break;
-    case 'room':
+    case 'room': {
+      const before = room;
       room = message.room;
+      // Drawing the lobby again would take the field away while the host is typing in it.
+      if (before && room.phase === 'lobby' && room.hostId === me && onlyLapsChanged(before, room)) break;
       showRoom();
       break;
+    }
     case 'raceStart':
       showRace(message);
       break;

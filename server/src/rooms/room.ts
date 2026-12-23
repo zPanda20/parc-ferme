@@ -2,6 +2,7 @@
 import { randomInt } from 'node:crypto';
 import type { RaceSim } from '../../../shared/liveRace';
 import {
+  LAPS,
   TEAMS_IN_RACE,
   type ErrorCode,
   type RejectReason,
@@ -12,12 +13,13 @@ import {
 import type { CarResult, CommandBody, RaceSetup } from '../../../shared/race';
 import type { Seat } from '../../../shared/roles';
 import { standings, winnerOf, type SeasonRace, type SeasonState } from '../../../shared/season';
-import { forecastBefore, type Weather } from '../../../shared/weather';
+import type { Weather } from '../../../shared/weather';
+import { strategyProblem, type Strategy } from '../../../shared/strategy';
 import { DEFAULT_TRACK, isTrack, REAL_TRACKS } from '../../../shared/track';
 import type { RaceStore } from '../db/raceStore';
 import { racingField, teamInfo, type PlayerRow, type RoomRow, type RoomStore, type SeasonData } from '../db/roomStore';
 import { RaceThread } from '../race/raceThread';
-import { newRaceSetup, newWeather, publicSetup } from '../race/setup';
+import { forecastBefore, newRaceSetup, newWeather, publicSetup } from '../race/setup';
 import { cleanName, hashToken, newId, newToken } from './identity';
 import { seatsFor } from './seats';
 
@@ -99,6 +101,10 @@ export class Room {
   /** What the host asked for, and what the next race gets. */
   private weather: Weather = 'any';
   private nextWeather = newWeather('any');
+  /** For a race outside a season. */
+  private pickedLaps: number = LAPS.default;
+  /** The players' plans for the next race, by driver id. */
+  private readonly strategies = new Map<string, Strategy>();
   private readonly store: RoomStore;
 
   constructor(
@@ -126,6 +132,10 @@ export class Room {
   /** A season with races still to come. */
   private get seasonOn(): boolean {
     return this.season.plan !== null && !this.season.over;
+  }
+
+  private get laps(): number {
+    return this.seasonOn ? this.season.plan!.laps : this.pickedLaps;
   }
 
   private get seasonState(): SeasonState | null {
@@ -176,8 +186,9 @@ export class Room {
       teams: this.field.teams.map(teamInfo),
       roster: this.season.teams.map(teamInfo),
       trackId: this.trackId,
+      laps: this.laps,
       trackReady: this.trackReady,
-      weather: { choice: this.weather, forecast: forecastBefore(this.nextWeather) },
+      weather: { choice: this.weather, forecast: forecastBefore(this.nextWeather, this.trackId, this.laps) },
       season: this.seasonState,
     };
   }
@@ -187,7 +198,49 @@ export class Room {
   }
 
   private broadcastState(): void {
+    this.dropStrategies();
     this.broadcast({ type: 'room', room: this.state() });
+    for (const player of this.players.values()) this.sendStrategies(player);
+  }
+
+  /** The plans that no longer fit the race, and those of cars that nobody at the team looks after now. */
+  private dropStrategies(): void {
+    for (const [driverId, strategy] of this.strategies) {
+      const looked = [...this.players.values()].some((p) => this.maySee(p, driverId));
+      if (!looked || strategyProblem(strategy, this.trackId, this.laps)) this.strategies.delete(driverId);
+    }
+  }
+
+  private sendStrategies(player: Player): void {
+    const seat = this.seats.find((s) => s.playerId === player.id);
+    if (!seat?.teamId) return;
+    const strategies = Object.fromEntries([...this.strategies].filter(([driverId]) => this.maySee(player, driverId)));
+    for (const c of player.connections) c.send({ type: 'strategies', strategies });
+  }
+
+  /** A driver sees their own plan, and a principal those of both cars. */
+  private maySee(player: Player, driverId: string): boolean {
+    const seat = this.seats.find((s) => s.playerId === player.id);
+    if (seat?.role === 'driver') return seat.driverId === driverId;
+    return seat?.role === 'principal' && this.field.drivers.some((d) => d.id === driverId && d.teamId === seat.teamId);
+  }
+
+  setStrategy(player: Player, driverId: string, strategy: Strategy | null): void {
+    if (this.phase === 'racing' || this.starting) throw new Refusal('wrong-phase');
+    const driver = this.field.drivers.find((d) => d.id === driverId);
+    if (!driver || !this.mayCommand(player, { driverId, teamId: driver.teamId })) throw new Refusal('not-your-car');
+    if (strategy && strategyProblem(strategy, this.trackId, this.laps)) throw new Refusal('bad-strategy');
+    if (strategy) this.strategies.set(driverId, strategy);
+    else this.strategies.delete(driverId);
+    for (const p of this.players.values()) if (this.maySee(p, driverId)) this.sendStrategies(p);
+  }
+
+  pickLaps(player: Player, laps: number): void {
+    this.requireHost(player);
+    if (this.phase === 'racing' || this.starting) throw new Refusal('wrong-phase');
+    if (this.seasonOn) throw new Refusal('season-on');
+    this.pickedLaps = laps;
+    this.broadcastState();
   }
 
   join(connection: Connection, rawName: string): Player {
@@ -277,6 +330,7 @@ export class Room {
 
   /** If it can't be prepared, the room goes back to the track that always works. */
   private async setTrack(trackId: string): Promise<void> {
+    if (trackId !== this.trackId) this.strategies.clear();
     this.trackId = trackId;
     this.trackReady = false;
     this.broadcastState();
@@ -286,6 +340,7 @@ export class Room {
     } catch (error) {
       if (this.trackId !== trackId) return;
       this.trackId = DEFAULT_TRACK;
+      this.strategies.clear();
       this.trackReady = true;
       throw error;
     } finally {
@@ -316,6 +371,7 @@ export class Room {
     this.store.beginSeason(this.id, { laps, tracks: drawTracks(races) });
     this.season = this.store.currentSeason(this.id);
     this.rounds = [];
+    this.strategies.clear();
     void this.nextRound();
   }
 
@@ -361,7 +417,9 @@ export class Room {
       const { sim, races, raceSpeed, raceWorker } = this.services;
       const id = newId();
       const round = this.seasonOn ? this.rounds.length : null;
-      const setup = newRaceSetup(this.field, this.trackId, round === null ? laps : this.season.plan!.laps, undefined, this.nextWeather);
+      if (round === null) this.pickedLaps = laps;
+      this.dropStrategies();
+      const setup = newRaceSetup(this.field, this.trackId, this.laps, undefined, this.strategies, this.nextWeather);
       const thread = await RaceThread.create({
         setup,
         speed: raceSpeed,
@@ -379,6 +437,8 @@ export class Room {
       races.begin(id, this.season.id, sim.id, setup, round);
       this.race = { id, setup, round, thread, end: null };
       this.nextWeather = newWeather(this.weather);
+      // The next race gets plans of its own.
+      this.strategies.clear();
       this.setPhase('racing');
       this.broadcast({ type: 'raceStart', raceId: id, setup: publicSetup(setup), info: thread.info, past: thread.past, round });
       thread.start();

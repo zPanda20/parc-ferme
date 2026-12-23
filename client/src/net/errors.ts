@@ -14,6 +14,8 @@ export const ERROR_TEXT: Record<ErrorCode, string> = {
   'no-such-track': 'That track doesn’t exist.',
   'track-not-ready': 'The track is still being prepared.',
   'bad-teams': 'Those teams can’t race together. Choose again.',
+  'bad-strategy': 'That plan doesn’t fit this race. Check the laps of the stops.',
+  'not-your-car': 'That isn’t your car.',
   'season-on': 'A season is on. Finish it or end it first.',
   'host-only': 'Only the host can do that.',
   'wrong-phase': 'That can’t be done right now.',

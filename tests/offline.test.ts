@@ -53,6 +53,7 @@ function offline(
       laps: 1,
       driverId: null,
       linesUrl,
+      weather: 'dry',
       speed: SPEED,
       ...options,
     };
@@ -67,6 +68,7 @@ async function online(seed: number): Promise<ServerMessage[]> {
   await new Promise<void>((done, fail) => {
     const options = {
       setup,
+      weather: 'dry',
       speed: SPEED,
       failed: fail,
       send: (message: ServerMessage) => void log.push(message),

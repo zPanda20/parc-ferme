@@ -18,6 +18,10 @@ test('valid messages pass, without unknown fields', () => {
   expect(parse({ type: 'startSeason', races: 8, laps: 3 })).toEqual({ type: 'startSeason', races: 8, laps: 3 });
   const teams = Array.from({ length: TEAMS_IN_RACE }, (_, i) => `team-${i}`);
   expect(parse({ type: 'pickTeams', teams })).toEqual({ type: 'pickTeams', teams });
+  expect(parse({ type: 'pickLaps', laps: 12 })).toEqual({ type: 'pickLaps', laps: 12 });
+  const strategy = { start: 'soft', stops: [{ lap: 5, tyre: 'hard' }] };
+  expect(parse({ type: 'setStrategy', driverId: 'a', strategy: { ...strategy, fuel: 3 } })).toEqual({ type: 'setStrategy', driverId: 'a', strategy });
+  expect(parse({ type: 'setStrategy', driverId: 'a', strategy: null })).toEqual({ type: 'setStrategy', driverId: 'a', strategy: null });
   expect(parse({ type: 'pickSeat', seat: null })).toEqual({ type: 'pickSeat', seat: null });
 });
 
@@ -34,6 +38,13 @@ test('anything else is turned down', () => {
     { type: 'pickTeams', teams: Array(TEAMS_IN_RACE).fill(1) },
     { type: 'startSeason', races: 1, laps: 3 },
     { type: 'startSeason', races: 8 },
+    { type: 'pickLaps', laps: 0 },
+    { type: 'setStrategy', driverId: 'a' },
+    { type: 'setStrategy', driverId: 'a', strategy: { start: 'soft' } },
+    { type: 'setStrategy', driverId: 'a', strategy: { start: 'slick', stops: [] } },
+    { type: 'setStrategy', driverId: 'a', strategy: { start: 'soft', stops: [{ lap: 1.5, tyre: 'hard' }] } },
+    { type: 'setStrategy', driverId: 'a', strategy: { start: 'soft', stops: [{ lap: 3 }] } },
+    { type: 'setStrategy', driverId: 'a', strategy: { start: 'soft', stops: Array(9).fill({ lap: 3, tyre: 'hard' }) } },
     { type: 'startRace', laps: 0 },
     { type: 'startRace', laps: 2.5 },
     { type: 'startRace', laps: 1000 },

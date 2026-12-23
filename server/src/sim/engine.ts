@@ -35,7 +35,7 @@ class EngineRace implements LiveRace {
   private readonly race: Race;
 
   constructor(context: RaceContext, { seed, laps, entries, weather = null }: RaceSetup) {
-    const setup: WeatherSetup = { seed, laps, weatherPlan: weather, entries: entries.map((e) => ({ driver: driverOf(e), calls: null })) };
+    const setup: WeatherSetup = { seed, laps, weatherPlan: weather, entries: entries.map((e) => ({ driver: driverOf(e), calls: e.strategy ?? null })) };
     this.race = createRace(context, setup, { frames: 'latest' });
     this.info = this.race.info();
   }

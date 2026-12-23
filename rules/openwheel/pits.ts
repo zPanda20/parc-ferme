@@ -13,6 +13,7 @@ import {
   type Compound,
   type PitPlan,
 } from '../../shared/race';
+import type { PlannedStop, Strategy } from '../../shared/strategy';
 import { damagePace, repair, repairSeconds, TYRES as TYRE_PARTS } from './damage';
 import type { OpenWheelCar, OpenWheelRace } from './index';
 import { cornerSpeed, TYRES, waterGrip, waterWear, type TyreCar } from './tyres';
@@ -24,6 +25,8 @@ type C = Car<OpenWheelCar>;
 export interface PitCar {
   /** The next stop, or null for none. */
   plan: PitPlan | null;
+  /** A player's plan: the stops after `plan`. Null when the crew decides. */
+  later: PlannedStop[] | null;
   /** Seconds of work left in the box. Null before the stop. */
   work: number | null;
   /** Damage is being repaired too, not only the tyres changed. */
@@ -144,7 +147,7 @@ const PLAN_SPREAD = 5;
 const EARLY_COST = 5;
 
 /** How wet the road will be in each of the coming laps, by the forecast. Left out: dry. */
-type Water = readonly number[];
+export type Water = readonly number[];
 
 interface Stint {
   tyre: Compound;
@@ -163,6 +166,10 @@ function stintLoss(tyre: Compound, laps: number, lapTime: number, wear = 0, wate
   }
   return loss * lapTime * CORNER_SHARE;
 }
+
+/** How worn a new tyre is after a stint in balanced mode. */
+const wearAfter = (tyre: Compound, laps: number, water?: Water): number =>
+  Array.from({ length: laps }, (_, lap) => waterWear(tyre, water?.[lap] ?? 0)).reduce((a, b) => a + b, 0) / TYRES[tyre].life;
 
 /** The tyres worth thinking about: within this much of the best (as a share of corner speed) on some lap. */
 const WORTH = 0.03;
@@ -203,20 +210,78 @@ function* strategies(laps: number, stops: number, lapTime: number, water?: Water
   }
 }
 
-/** A car's tyres and first stop, before the start. Always draws two random numbers, and one more if it may rain. */
-export function planRace(track: Track, setup: RaceSetup, rng: Rng): { tyre: TyreCar; pit: PitCar } {
-  const pick = rng();
-  const early = rng();
-  const { laps } = setup;
-  const weather = weatherOf(track, setup);
-  const nerve = weather ? 1 + 5 * rng() : 0;
-  const water = weather?.forecastWater(0, laps);
+/** Every plan worth thinking about, best first: with the stops the race asks for, or one more. */
+function sensiblePlans(track: Track, laps: number, water?: Water): { stints: Stint[]; loss: number }[] {
   const lapTime = lapTimeOf(track);
   const required = stopsRequired(track, laps);
   const plans = [...strategies(laps, required, lapTime, water)];
   if (boxData(track) && laps > required + 1)
     for (const { stints, loss } of strategies(laps, required + 1, lapTime, water)) plans.push({ stints, loss: loss + stopCost(track) });
-  plans.sort((a, b) => a.loss - b.loss);
+  return plans.sort((a, b) => a.loss - b.loss);
+}
+
+/** A plan for someone to choose or change. `loss`: seconds slower than the best one, as far as anyone can tell. */
+export interface StrategyEstimate {
+  strategy: Strategy;
+  loss: number;
+  /** For each set of tyres: how worn it is when it comes off, in balanced mode (1: worn out). */
+  wear: number[];
+}
+
+/** What a plan costs on this circuit (s), and what it does to the tyres. */
+function weigh(track: Track, laps: number, { start, stops }: Strategy, water?: Water): StrategyEstimate {
+  const sets = [{ lap: 0, tyre: start }, ...stops].map(({ lap, tyre }, i) => {
+    const length = (stops[i]?.lap ?? laps) - lap;
+    return { tyre, laps: length, water: water?.slice(lap, lap + length) };
+  });
+  const lapTime = lapTimeOf(track);
+  return {
+    strategy: { start, stops },
+    loss: sets.reduce((sum, s) => sum + stintLoss(s.tyre, s.laps, lapTime, 0, s.water), stops.length && stops.length * stopCost(track)),
+    wear: sets.map((s) => wearAfter(s.tyre, s.laps, s.water)),
+  };
+}
+
+const strategyOf = ([start, ...rest]: Stint[]): Strategy => {
+  let lap = start!.laps;
+  return {
+    start: start!.tyre,
+    stops: rest.map(({ tyre, laps }) => {
+      const stop = { lap, tyre };
+      lap += laps;
+      return stop;
+    }),
+  };
+};
+
+/** The best plans for a race, best first. `water`: how wet the forecast expects each lap to be. Left out: dry. */
+export function bestStrategies(track: Track, laps: number, count: number, water?: Water): StrategyEstimate[] {
+  return sensiblePlans(track, laps, water)
+    .slice(0, count)
+    .map(({ stints }) => estimateStrategy(track, laps, strategyOf(stints), water));
+}
+
+/** How a player's own plan compares. It must be one that strategyProblem() has nothing against. */
+export function estimateStrategy(track: Track, laps: number, strategy: Strategy, water?: Water): StrategyEstimate {
+  const estimate = weigh(track, laps, strategy, water);
+  const best = weigh(track, laps, strategyOf(sensiblePlans(track, laps, water)[0]!.stints), water).loss;
+  // Two plans can be equally good, give or take the rounding.
+  return { ...estimate, loss: Math.max(0, estimate.loss - best) };
+}
+
+/** A car's tyres and first stop, before the start: a player's plan, or the crew's. Always draws two random numbers, and one more if it may rain. */
+export function planRace(track: Track, setup: RaceSetup, strategy: Strategy | null, rng: Rng): { tyre: TyreCar; pit: PitCar } {
+  const pick = rng();
+  const early = rng();
+  const { laps } = setup;
+  const weather = weatherOf(track, setup);
+  const nerve = weather ? 1 + 5 * rng() : 0;
+  const pit = { work: null, repairing: false, stops: 0, quietUntil: 0, nerve };
+  if (strategy) {
+    const [first, ...later] = strategy.stops;
+    return { tyre: { compound: strategy.start, wear: 0 }, pit: { ...pit, plan: first ? { ...first, called: false } : null, later } };
+  }
+  const plans = sensiblePlans(track, laps, weather?.forecastWater(0, laps));
   const good = plans.filter((p) => p.loss <= plans[0]!.loss + PLAN_SPREAD);
   // The better plans more often.
   const { stints } = good[Math.floor(pick * pick * good.length)]!;
@@ -224,7 +289,7 @@ export function planRace(track: Track, setup: RaceSetup, rng: Rng): { tyre: Tyre
   const lap = next ? Math.max(1, Math.min(laps - 1, start!.laps + Math.floor(early * 3) - 1)) : 0;
   return {
     tyre: { compound: start!.tyre, wear: 0 },
-    pit: { plan: next ? { lap, tyre: next.tyre, called: false } : null, work: null, repairing: false, stops: 0, quietUntil: 0, nerve },
+    pit: { ...pit, plan: next ? { lap, tyre: next.tyre, called: false } : null, later: null },
   };
 }
 
@@ -266,6 +331,8 @@ export function callPit(race: R, car: C, value: unknown): true | string {
   if (lap >= race.setup.laps) return 'too late to stop';
   pit.plan = { lap, tyre, called: true };
   pit.quietUntil = 0;
+  // It takes the place of the next planned stop. If that was the last, the crew takes over.
+  if (!pit.later?.length) pit.later = null;
   // It may be past the point where it is usually asked.
   race.planBranch(car, null);
   delete car.branchDecided.pit;
@@ -292,15 +359,17 @@ export function comesIn(race: R, car: C): boolean {
   // Until its next stop, or the end: what damage costs, and tyres that won't last.
   const until = pit.plan ? Math.max(0, pit.plan.lap - car.lap) : left;
   const slow = (1 - damagePace(car)) * lapTime * until;
-  // With rain about, rethink() has seen to the tyres.
-  const worn = water ? 0 : stintLoss(tyre.compound, until, lapTime, tyre.wear) - Math.min(...DRY_COMPOUNDS.map((c) => stintLoss(c, until, lapTime)));
+  // A player who plans a long stint gets it. With rain about, rethink() has seen to the tyres.
+  const worn = pit.later || water
+    ? 0
+    : stintLoss(tyre.compound, until, lapTime, tyre.wear) - Math.min(...DRY_COMPOUNDS.map((c) => stintLoss(c, until, lapTime)));
   // A planned stop only moves forward, which costs a little. An extra one costs all of it.
   const cost = pit.plan ? EARLY_COST : stopCost(race.track) + repairSeconds(car);
   const unplanned = slow + worn > cost + 3;
   const due = pit.plan !== null && pit.plan.lap <= car.lap;
   if (!unplanned && !due) return false;
-  // Never make a teammate wait for this one, unless there is no choice.
-  const waits = race.cars.some((o) => o !== car && o.state !== 'retired' && o.entry.driver.team === car.entry.driver.team && onItsWay(o));
+  // Never make a teammate wait for this one, unless there is no choice or a player planned it.
+  const waits = !(due && pit.later) && race.cars.some((o) => o !== car && o.state !== 'retired' && o.entry.driver.team === car.entry.driver.team && onItsWay(o));
   if (waits && left > 1 && !car.puncture) {
     if (pit.plan && due) pit.plan.lap = car.lap + 1;
     return false;
@@ -308,9 +377,14 @@ export function comesIn(race: R, car: C): boolean {
   if (!due) {
     const { tyre: next } = planRest(race, left, 0);
     pit.plan = { lap: car.lap, tyre: next, called: false };
+    // An accident has upset a player's plan.
+    pit.later = null;
   }
   return true;
 }
+
+/** How much more a new plan must save to take the place of a player's (s). */
+const PLAYER_MARGIN = 10;
 
 /**
  * Rain, or a road that dries: is another plan than the crew's own better by now? Compares stopping
@@ -350,7 +424,10 @@ function rethink(race: R, car: C, left: number, water: Water): void {
   const { plan } = pit;
   const wait = plan && Math.max(0, plan.lap - car.lap);
   const asPlanned = plan && wait !== null && wait < left ? until(wait) + after(plan.tyre, wait) : never;
-  if (best.loss < asPlanned - pit.nerve) pit.plan = best.plan;
+  // A player's plan only makes way when the weather has made it clearly wrong.
+  if (best.loss >= asPlanned - pit.nerve - (pit.later ? PLAYER_MARGIN : 0)) return;
+  pit.plan = best.plan;
+  pit.later = null;
 }
 
 /** In the pits before its stop, or about to come in. */
@@ -513,6 +590,13 @@ function finishStop(race: R, car: C): void {
   // A stint this long, and then perhaps another stop.
   const left = lapsLeft(race, car);
   const lap = race.setup.laps - left;
+  if (pit.later) {
+    // The player's next stop, unless this one came later than it.
+    pit.later = pit.later.filter((stop) => stop.lap > lap);
+    const next = pit.later.shift();
+    pit.plan = next ? { ...next, called: false } : null;
+    return;
+  }
   const { after, then } = left > 1 ? restAfter(race, tyre.compound, left) : { after: null, then: tyre.compound };
   pit.plan = after === null ? null : { lap: lap + after, tyre: then, called: false };
 }

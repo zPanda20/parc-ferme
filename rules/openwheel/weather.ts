@@ -21,10 +21,12 @@ const STEPS = 20;
 /** Seconds between reports. */
 const REPORT_EVERY = 3;
 
+export const lapSecondsOf = (track: Track): number => track.lapLength / LAP_SPEED;
+
 /** null: a dry race. */
 export function weatherOf(track: Track, setup: RaceSetup): RaceWeather | null {
   const { weatherPlan } = setup as WeatherSetup;
-  return weatherPlan ? new RaceWeather(weatherPlan, setup.laps, track.lapLength / LAP_SPEED) : null;
+  return weatherPlan ? new RaceWeather(weatherPlan, setup.laps, lapSecondsOf(track)) : null;
 }
 
 const stepOf = (water: number) => Math.round(water * STEPS) / STEPS;
@@ -46,7 +48,7 @@ export function runWeather(race: Race<OpenWheelCar, OpenWheelRace>): void {
   }
   if (race.t < race.state.reportAt) return;
   race.state.reportAt = race.t + REPORT_EVERY;
-  const report = JSON.stringify(weather.report(race.t));
+  const report = JSON.stringify(weather.report(race.t, Math.max(1, ...race.cars.map((c) => c.lap))));
   if (report === race.state.report) return;
   race.state.report = report;
   race.event('weather', [], undefined, report);

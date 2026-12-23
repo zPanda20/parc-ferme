@@ -8,6 +8,7 @@
 import { drawStart, type RaceKnobs, type RulesPlugin } from 'race-manager-3d-engine';
 import { DAMAGE_CHANNEL, encodeDamage, noDamage } from '../../shared/damage';
 import { MODE_CHANNEL, MODES, PLAN_CHANNEL, STOPS_CHANNEL, TYRE_CHANNEL, WEAR_CHANNEL, type Mode } from '../../shared/race';
+import type { Strategy } from '../../shared/strategy';
 import { onContact } from './contact';
 import { damagedSpeed, wearDamage, type DamageState } from './damage';
 import { drive as driveToPass, newOvertaking, slipstream, type Overtaking } from './overtaking';
@@ -133,7 +134,7 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
     const ownPace = { asphalt: 1 + (pace - 75) / 1250, grass: 1 };
     const water = weatherOf(track, setup)?.waterAt(0) ?? 0;
     const start = drawStart(knobs, rng, starts, 'normal', 1 + WET_WHEELSPIN * water);
-    const plan = planRace(track, setup, rng);
+    const plan = planRace(track, setup, entry.calls as Strategy | null, rng);
     return {
       pace: ownPace,
       grip: gripOn(plan.tyre.compound, water),

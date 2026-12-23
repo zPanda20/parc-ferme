@@ -73,10 +73,6 @@ export function rainAtShare({ rain }: WeatherPlan, share: number): number {
 const forecastRain = (plan: WeatherPlan, now: number, share: number): number =>
   rainAtShare(plan, now + Math.max(0, share - now) * (1 + plan.drift));
 
-/** Before the start: the rain the forecast expects at each tenth of the race, from 0 to 1. */
-export const forecastBefore = (plan: WeatherPlan | null): number[] =>
-  Array.from({ length: 11 }, (_, i) => (plan ? round(forecastRain(plan, 0, i / 10)) : 0));
-
 const round = (v: number) => Math.round(v * 100) / 100;
 
 /** The road gets as wet as it rains, and dries more slowly. */
@@ -85,8 +81,7 @@ function soak(water: number, rain: number, seconds: number): number {
   return Math.max(rain, water - seconds / DRY_OUT);
 }
 
-/** Laps ahead that a forecast during the race covers. */
-const FORECAST_LAPS = 5;
+export const DRY: WeatherPlan = { rain: [[0, 0]], water: 0, drift: 0 };
 
 /** A plan at work in one race. Times are in seconds from the start of the simulation. */
 export class RaceWeather {
@@ -95,7 +90,7 @@ export class RaceWeather {
 
   constructor(
     readonly plan: WeatherPlan,
-    laps: number,
+    private readonly laps: number,
     private readonly lapSeconds: number,
     private readonly raceSeconds = laps * lapSeconds,
   ) {
@@ -128,21 +123,32 @@ export class RaceWeather {
     });
   }
 
-  /** What everyone may know at `now`. */
-  report(now: number): WeatherReport {
-    const share = now / this.raceSeconds;
-    const ahead = Array.from({ length: FORECAST_LAPS }, (_, i) =>
-      round(forecastRain(this.plan, share, share + ((i + 1) * this.lapSeconds) / this.raceSeconds)),
-    );
-    return { rain: round(this.rainAt(now)), water: round(this.waterAt(now)), ahead };
+  /** What the forecast at `now`, in lap `from`, says about that lap and the others to come. */
+  forecast(now: number, from: number): ForecastLap[] {
+    const left = Math.max(0, this.laps - from + 1);
+    return this.forecastWater(now, left).map((water, i) => ({
+      lap: from + i,
+      rain: round(forecastRain(this.plan, now / this.raceSeconds, (now + (i + 0.5) * this.lapSeconds) / this.raceSeconds)),
+      water: round(water),
+    }));
+  }
+
+  /** What everyone may know at `now`, with the leader in this lap. */
+  report(now: number, lap: number): WeatherReport {
+    return { rain: round(this.rainAt(now)), water: round(this.waterAt(now)), forecast: this.forecast(now, lap) };
   }
 }
 
-/** The `note` of a 'weather' event, as JSON. */
+/** One lap of a forecast: how hard it will rain and how wet the road will be, from 0 to 1. */
+export interface ForecastLap {
+  lap: number;
+  rain: number;
+  water: number;
+}
+
+/** The `note` of a 'weather' event, as JSON: the weather now, and the forecast from this lap on. */
 export interface WeatherReport {
   rain: number;
-  /** On the road, 0 to 1. */
   water: number;
-  /** The rain the forecast expects one lap from now, two, and so on. */
-  ahead: number[];
+  forecast: ForecastLap[];
 }

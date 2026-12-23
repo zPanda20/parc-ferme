@@ -3,6 +3,7 @@ import { LAPS, TEAMS_IN_RACE, type ClientMessage } from './protocol';
 import { COMPOUNDS, MODES, type CommandBody } from './race';
 import { SEASON_RACES } from './season';
 import { WEATHERS } from './weather';
+import { MAX_STOPS, type PlannedStop, type Strategy } from './strategy';
 
 type Fields = Record<string, unknown>;
 
@@ -23,6 +24,19 @@ function parseCommand(v: unknown): CommandBody | null {
     return value ? { type: 'pit', value } : null;
   }
   return null;
+}
+
+const parseTyre = (v: unknown) => COMPOUNDS.find((c) => c === v);
+
+/** Whether the stops fit the race is for the room to say. */
+function parseStrategy(v: unknown): Strategy | null {
+  if (!isObject(v) || !Array.isArray(v.stops) || v.stops.length > MAX_STOPS) return null;
+  const start = parseTyre(v.start);
+  const stops = v.stops.flatMap((s: unknown): PlannedStop[] => {
+    const tyre = isObject(s) && parseTyre(s.tyre);
+    return tyre && isCount(s.lap) ? [{ lap: s.lap, tyre }] : [];
+  });
+  return start && stops.length === v.stops.length ? { start, stops } : null;
 }
 
 /** The message, holding only the known fields, or null if it isn't a valid one. */
@@ -52,6 +66,14 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     case 'pickWeather': {
       const weather = WEATHERS.find((w) => w === m.weather);
       return weather ? { type: 'pickWeather', weather } : null;
+    }
+    case 'pickLaps':
+      return isWithin(m.laps, LAPS) ? { type: 'pickLaps', laps: m.laps } : null;
+    case 'setStrategy': {
+      const strategy = parseStrategy(m.strategy);
+      return isText(m.driverId, 100) && (strategy || m.strategy === null)
+        ? { type: 'setStrategy', driverId: m.driverId, strategy }
+        : null;
     }
     case 'startRace':
       return isWithin(m.laps, LAPS) ? { type: 'startRace', laps: m.laps } : null;

@@ -52,7 +52,7 @@ async function run({ trackId, laps, weather, seeds }: Job): Promise<Tally> {
   const field = racingField(newSeason());
   const tally: Tally = { races: 0, counts: {}, passes: 0, cleanPasses: 0, placesMoved: 0, margin: 0, bestLap: 0, finished: 0, cars: 0 };
   for (const seed of seeds) {
-    const race = await sim.create(newRaceSetup(field, trackId, laps, seed, newWeather(weather, seed)));
+    const race = await sim.create(newRaceSetup(field, trackId, laps, seed, undefined, newWeather(weather, seed)));
     const events: RaceEvent[] = [];
     while (!race.finished) events.push(...race.step([]).events);
     const results = race.results();
