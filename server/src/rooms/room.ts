@@ -8,14 +8,13 @@ import {
   type RoomPhase,
   type RoomState,
   type ServerMessage,
-  type TeamInfo,
 } from '../../../shared/protocol';
 import type { CarResult, CommandBody, RaceSetup } from '../../../shared/race';
 import type { Seat } from '../../../shared/roles';
 import { standings, winnerOf, type SeasonRace, type SeasonState } from '../../../shared/season';
 import { DEFAULT_TRACK, isTrack, REAL_TRACKS } from '../../../shared/track';
 import type { RaceStore } from '../db/raceStore';
-import { racingField, type PlayerRow, type RoomRow, type RoomStore, type SeasonData, type TeamRow } from '../db/roomStore';
+import { racingField, teamInfo, type PlayerRow, type RoomRow, type RoomStore, type SeasonData } from '../db/roomStore';
 import { RaceThread } from '../race/raceThread';
 import { newRaceSetup } from '../race/setup';
 import { cleanName, hashToken, newId, newToken } from './identity';
@@ -77,8 +76,6 @@ function drawTracks(races: number): string[] {
   }
   return drawn;
 }
-
-const teamInfo = (t: TeamRow): TeamInfo => ({ id: t.id, name: t.name, short: t.short, colours: [t.colour1, t.colour2] });
 
 export class Room {
   readonly id: number;

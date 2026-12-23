@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "tsx scripts/dev.ts",
     "build": "vite build",
+    "build:pages": "tsx scripts/offlineLines.ts && vite build --mode pages",
     "start": "tsx server/src/main.ts",
     "typecheck": "tsc -p shared && tsc -p server && tsc -p client && tsc -p liveries",
     "test": "vitest run",

@@ -1,4 +1,4 @@
-/** Races on race-manager-3d-engine with Parc Fermé's own rules. The only server file that talks to the engine's simulation. */
+/** Races on race-manager-3d-engine with Parc Fermé's own rules. The only file that talks to the engine's simulation. */
 import {
   createRace,
   ENGINE_VERSION,
@@ -10,33 +10,15 @@ import {
   type DriverDef,
   type Race,
   type RaceContext,
+  type TrackLines,
 } from 'race-manager-3d-engine';
 import { openWheel } from '../../../rules/openwheel';
 import type { LiveRace, RaceSim, StepResult } from '../../../shared/liveRace';
 import type { CarResult, RaceCommand, RaceEntry, RaceSetup, TimelineInfo } from '../../../shared/race';
 import { trackDef } from '../../../shared/track';
-import { linesFor } from './lines';
 
 /** For the ratings the engine reads that our drivers don't have yet. */
 const RATINGS = { racecraft: 75, aggression: 60, starts: 75 };
-
-/** Promises, so that two rooms asking for one track share the work. */
-const contexts = new Map<string, Promise<RaceContext>>();
-
-function contextFor(trackId: string): Promise<RaceContext> {
-  let context = contexts.get(trackId);
-  if (!context) {
-    contexts.set(trackId, (context = makeContext(trackId)));
-    context.catch(() => contexts.delete(trackId));
-  }
-  return context;
-}
-
-/** What the engine's createRaceContext() gives, without holding up the server. */
-async function makeContext(trackId: string): Promise<RaceContext> {
-  const track = new Track(trackDef(trackId));
-  return { track, rules: openWheel, ...(await linesFor(track)), slower: new Map() };
-}
 
 const driverOf = (e: RaceEntry): DriverDef => ({
   id: e.driverId,
@@ -89,13 +71,34 @@ class EngineRace implements LiveRace {
   }
 }
 
-export const engineSim: RaceSim = {
-  id: `${openWheel.id}-${openWheel.version}/engine-${ENGINE_VERSION}`,
-  async prepare(trackId) {
-    await contextFor(trackId);
-  },
-  async create(setup) {
-    const [context] = await Promise.all([contextFor(setup.trackId), initPhysics()]);
-    return new EngineRace(context, setup);
-  },
-};
+/** The simulation, wherever it runs: `linesFor` gets a track's racing lines there. */
+export function engineSim(linesFor: (track: Track) => Promise<TrackLines>): RaceSim {
+  /** Promises, so that two rooms asking for one track share the work. */
+  const contexts = new Map<string, Promise<RaceContext>>();
+
+  function contextFor(trackId: string): Promise<RaceContext> {
+    let context = contexts.get(trackId);
+    if (!context) {
+      contexts.set(trackId, (context = makeContext(trackId)));
+      context.catch(() => contexts.delete(trackId));
+    }
+    return context;
+  }
+
+  /** What the engine's createRaceContext() gives, without holding up the server. */
+  async function makeContext(trackId: string): Promise<RaceContext> {
+    const track = new Track(trackDef(trackId));
+    return { track, rules: openWheel, ...(await linesFor(track)), slower: new Map() };
+  }
+
+  return {
+    id: `${openWheel.id}-${openWheel.version}/engine-${ENGINE_VERSION}`,
+    async prepare(trackId) {
+      await contextFor(trackId);
+    },
+    async create(setup) {
+      const [context] = await Promise.all([contextFor(setup.trackId), initPhysics()]);
+      return new EngineRace(context, setup);
+    },
+  };
+}
