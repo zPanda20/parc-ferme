@@ -13,13 +13,11 @@ import {
   type TrackLines,
 } from 'race-manager-3d-engine';
 import { openWheel } from '../../../rules/openwheel';
+import { ratingsOf } from '../../../rules/openwheel/drivers';
 import type { WeatherSetup } from '../../../rules/openwheel/weather';
 import type { LiveRace, RaceSim, StepResult } from '../../../shared/liveRace';
 import type { CarResult, RaceCommand, RaceEntry, RaceSetup, TimelineInfo } from '../../../shared/race';
 import { trackDef } from '../../../shared/track';
-
-/** For the ratings the engine reads that our drivers don't have yet. */
-const RATINGS = { racecraft: 75, aggression: 60, starts: 75 };
 
 const driverOf = (e: RaceEntry): DriverDef => ({
   id: e.driverId,
@@ -27,7 +25,7 @@ const driverOf = (e: RaceEntry): DriverDef => ({
   name: e.name,
   code: e.code,
   number: e.number,
-  ratings: { ...RATINGS, pace: e.pace, consistency: e.consistency },
+  ratings: ratingsOf(e.skills, e.traits),
 });
 
 class EngineRace implements LiveRace {

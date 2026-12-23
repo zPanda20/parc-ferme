@@ -1,6 +1,8 @@
 /** The strategy planner before a race: several plans for each of the player's cars, and which one it races to. */
 import { Track } from 'race-manager-3d-engine';
 import { bestStrategies, outlook, stopCost, type Outlook } from '../../../rules/openwheel/pits';
+import { wearRate } from '../../../rules/openwheel/drivers';
+import type { Skills, Trait } from '../../../shared/drivers';
 import type { RoomState } from '../../../shared/protocol';
 import { LAPS_WITHOUT_STOP } from '../../../shared/race';
 import type { Strategy } from '../../../shared/strategy';
@@ -18,7 +20,12 @@ export interface PlannerCar {
   name: string;
   team: string;
   colours: readonly [string, string];
+  /** Some drivers wear their tyres faster than others. */
+  skills: Skills;
+  traits: readonly Trait[];
 }
+
+export const driverWear = ({ skills, traits }: Pick<PlannerCar, 'skills' | 'traits'>): number => wearRate(skills, traits);
 
 export interface PlannerRace {
   trackId: string;
@@ -59,7 +66,8 @@ export function plannedCars(room: RoomState, me: string): PlannerCar[] {
     })
     .map((seat) => {
       const team = room.teams.find((t) => t.id === seat.teamId)!;
-      return { driverId: seat.driverId!, name: seat.label, team: team.name, colours: team.colours };
+      const { skills, traits } = room.drivers.find((d) => d.id === seat.driverId)!;
+      return { driverId: seat.driverId!, name: seat.label, team: team.name, colours: team.colours, skills, traits };
     });
 }
 
@@ -67,7 +75,7 @@ const setsOf = ({ start, stops }: Strategy, laps: number): Omit<ChartSet, 'line'
   [{ lap: 0, tyre: start }, ...stops].map(({ lap, tyre }, i) => ({ tyre, from: lap, to: stops[i]?.lap ?? laps }));
 
 /** Whose card it is, in the team's colours. */
-export const nameplate = ({ name, team, colours }: Omit<PlannerCar, 'driverId'>): HTMLElement => {
+export const nameplate = ({ name, team, colours }: Pick<PlannerCar, 'name' | 'team' | 'colours'>): HTMLElement => {
   const [first, last] = [name.split(' ').slice(0, -1).join(' '), name.split(' ').at(-1)!];
   return h(
     'div',
@@ -86,8 +94,8 @@ export class Planner {
   readonly element = h('dialog', { className: 'planner' });
   private track!: Track;
   private water: number[] = [];
-  /** The quickest plans for this race, by the forecast. */
-  private best: Strategy[] = [];
+  /** The quickest plans for this race, by the forecast, for each driver. */
+  private readonly best = new Map<string, Strategy[]>();
   private bestFor = '';
   private selected: string | null = null;
   private readonly tabs = h('div', { className: 'plan-tabs' });
@@ -142,7 +150,7 @@ export class Planner {
     if (about !== this.bestFor) {
       this.bestFor = about;
       this.water = waterFrom(forecast, 0, laps);
-      this.best = bestStrategies(this.track, laps, 3, this.water);
+      this.best.clear();
     }
     for (const car of race.cars) this.sync(car.driverId);
     if (!race.cars.some((c) => c.driverId === this.selected)) this.selected = race.cars[0]!.driverId;
@@ -157,7 +165,7 @@ export class Planner {
     const forecast = JSON.stringify(this.race.forecast);
     // Other weather: new suggestions, unless the player has been working on the old ones.
     if (draft?.race !== race || (draft.forecast !== forecast && !draft.edited)) {
-      drafts.set(driverId, (draft = { race, forecast, edited: false, plans: [...this.best], chosen: null, sent: new Set() }));
+      drafts.set(driverId, (draft = { race, forecast, edited: false, plans: [...this.bestOf(driverId)], chosen: null, sent: new Set() }));
     }
     const given = strategies[driverId] ?? null;
     const chosen = draft.chosen === null ? null : draft.plans[draft.chosen]!;
@@ -167,6 +175,16 @@ export class Planner {
     const known = draft.plans.findIndex((p) => samePlan(p, given));
     if (known < 0 && draft.plans.length >= MOST_PLANS) draft.plans.pop();
     draft.chosen = known >= 0 ? known : draft.plans.push(given) - 1;
+  }
+
+  private wearOf(driverId: string): number {
+    return driverWear(this.race.cars.find((c) => c.driverId === driverId)!);
+  }
+
+  private bestOf(driverId: string): Strategy[] {
+    let best = this.best.get(driverId);
+    if (!best) this.best.set(driverId, (best = bestStrategies(this.track, this.race.laps, 3, this.water, this.wearOf(driverId))));
+    return best;
   }
 
   private get draft(): Drafts {
@@ -208,7 +226,7 @@ export class Planner {
     const { laps, cars, forecast } = race;
     const car = cars.find((c) => c.driverId === this.selected)!;
     // For the crew's: the kind of plan it will make.
-    const plan = draft.chosen === null ? this.best[0]! : draft.plans[draft.chosen]!;
+    const plan = draft.chosen === null ? this.bestOf(car.driverId)[0]! : draft.plans[draft.chosen]!;
     const ahead = this.outlook(plan);
     this.title.textContent = `${track.def.name}, ${laps} ${laps === 1 ? 'lap' : 'laps'}`;
     this.tabs.replaceChildren(
@@ -239,12 +257,12 @@ export class Planner {
   }
 
   private outlook({ start, stops }: Strategy): Outlook {
-    return outlook(this.track, this.race.laps, { lap: 0, tyre: start, wear: 0, mode: 'balanced' }, stops, this.water);
+    return outlook(this.track, this.race.laps, { lap: 0, tyre: start, wear: 0, mode: 'balanced', driverWear: this.wearOf(this.selected!) }, stops, this.water);
   }
 
   private drawFacts(plan: Strategy, { time, windows, wear }: Outlook): void {
     const { track, race } = this;
-    const slower = time - this.outlook(this.best[0]!).time;
+    const slower = time - this.outlook(this.bestOf(this.selected!)[0]!).time;
     this.facts.replaceChildren(
       fact('Estimated race time', h('b', { className: 'plan-time' }, raceClock(time))),
       ...(plan.stops.length ? [fact('Of that, in the pits', pitTime(track, plan.stops.length))] : []),

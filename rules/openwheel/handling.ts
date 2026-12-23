@@ -5,6 +5,7 @@
 import type { Car, DriveTarget, Race } from 'race-manager-3d-engine';
 import type { CarDamage } from '../../shared/damage';
 import type { DamageState } from './damage';
+import { spinRisk, type DriverState } from './drivers';
 
 /** To be tuned. Pairs are for a bent wing and a broken one. */
 export const HANDLING = {
@@ -34,7 +35,7 @@ const either = (level: number, pair: readonly number[]) => (level ? pair[level -
 const front = ({ frontWingLeft, frontWingRight }: CarDamage, pair: readonly number[]) => either(frontWingLeft, pair) + either(frontWingRight, pair);
 
 /** In `drive`, for every car on the lap. */
-export function handle(race: Race, car: Car<DamageState>, target: DriveTarget): void {
+export function handle(race: Race, car: Car<DamageState & { driver: DriverState }>, target: DriveTarget): void {
   const { damage, limp } = car.ext;
   const wings = damage.frontWingLeft + damage.frontWingRight + damage.rearWing;
   if (wings === 0 || car.path !== 'main' || car.finished || car.mistakeTimer > 0) return;
@@ -59,7 +60,7 @@ export function handle(race: Race, car: Car<DamageState>, target: DriveTarget): 
     race.runWide(car, -corner.dir, H.wideOff[0]! + how * (H.wideOff[1]! - H.wideOff[0]!), H.wideLoss);
     race.event('mistake', [car.idx], car.lap, 'understeer');
   } else if (tail < either(damage.rearWing, H.snap) * care) {
-    if (caught < H.spin) {
+    if (caught < H.spin * spinRisk(car)) {
       // The nose goes into the corner: left is positive.
       race.startSpin(car, -corner.dir * (3 + how * 2));
       race.event('spin', [car.idx], car.lap, 'oversteer');

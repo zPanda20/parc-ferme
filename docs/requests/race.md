@@ -23,3 +23,9 @@
 - **File(s):** `rules/openwheel/pits.ts`
 - **Need:** cars waited in their boxes for a broken-down car to come past, so a race could run on for over an hour. Broken-down cars no longer count there, or as a teammate in the box. `tests/pits.test.ts` covers it.
 - **Workaround meanwhile:** none needed.
+
+## Drivers have skills and traits   (status: done, please check)
+- **To:** Luke (`shared/`), Server/Netcode, Cars and liveries, Team roles
+- **File(s):** `shared/drivers.ts` (new), `shared/race.ts`, `shared/protocol.ts`, `server/src/db/`, `server/src/rooms/room.ts`, `client/src/lobby/lobby.ts`, `client/src/offline/home.ts`, `client/src/strategy/`, `data/teams.json`
+- **Need:** `skills` and `traits` take the place of `pace` and `consistency` for every driver, from the data file to the race, and the screens show them. Migration 5 adds the columns.
+- **Workaround meanwhile:** none: done in the same pull request, because half of it would not run.

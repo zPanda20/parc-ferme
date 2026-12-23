@@ -17,7 +17,7 @@ import type { Weather } from '../../../shared/weather';
 import { strategyProblem, type Strategy } from '../../../shared/strategy';
 import { DEFAULT_TRACK, isTrack, REAL_TRACKS } from '../../../shared/track';
 import type { RaceStore } from '../db/raceStore';
-import { racingField, teamInfo, type PlayerRow, type RoomRow, type RoomStore, type SeasonData } from '../db/roomStore';
+import { driverInfo, racingField, teamInfo, type PlayerRow, type RoomRow, type RoomStore, type SeasonData } from '../db/roomStore';
 import { RaceThread } from '../race/raceThread';
 import { newRaceSetup, publicSetup } from '../race/setup';
 import { forecastBefore, newWeather } from '../race/weather';
@@ -187,6 +187,7 @@ export class Room {
       })),
       seats: this.seats,
       teams: this.field.teams.map(teamInfo),
+      drivers: this.field.drivers.map(driverInfo),
       roster: this.season.teams.map(teamInfo),
       trackId: this.trackId,
       laps: this.laps,
