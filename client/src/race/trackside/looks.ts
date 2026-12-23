@@ -1,0 +1,300 @@
+/**
+ * What the country around each circuit looks like, and what stands there. The palettes are RallyX
+ * Manager's (src/track/scenery.ts). Where the stands, screens and trees go is our estimate, not measured.
+ */
+
+export interface Palette {
+  sky: string;
+  /** Light from below. */
+  bounce: string;
+  /** Four shades of grass, the driest first. */
+  grass: readonly [string, string, string, string];
+  /** Between the road and the barrier. */
+  verge: string;
+  trees: readonly string[];
+  /** Share of trees with a round crown instead of a cone. */
+  round: number;
+  /** How thick the woods are; 1 is a normal amount. */
+  woods: number;
+  tall: number;
+  hills: readonly string[];
+  /** Height of the hills on the horizon; 1 is up to 460 m. */
+  relief: number;
+}
+
+const PALETTES = {
+  /** Damp and green, with conifers among pale broadleaf trees. */
+  ardennes: {
+    sky: '#bccbd8',
+    bounce: '#7d8a62',
+    grass: ['#5f744c', '#74865a', '#687f52', '#71875a'],
+    verge: '#7f9164',
+    trees: ['#2b4630', '#72854c', '#35522f', '#808f58', '#3f6035', '#28402c'],
+    round: 0.42,
+    woods: 1.8,
+    tall: 1.3,
+    hills: ['#4f6a50', '#5b7556', '#46604a'],
+    relief: 0.65,
+  },
+  /** Flat farmland: hedges and round trees, low hills. */
+  lowland: {
+    sky: '#b7cde0',
+    bounce: '#7f8c62',
+    grass: ['#66794a', '#7b8b55', '#6c8350', '#758d58'],
+    verge: '#82945f',
+    trees: ['#3d5733', '#46613a', '#34502f', '#516b3d', '#5d7a42'],
+    round: 0.85,
+    woods: 0.9,
+    tall: 1.05,
+    hills: ['#71866f', '#7a8f76', '#6a7e68'],
+    relief: 0.16,
+  },
+  /** Hot and dry: straw grass, pines and olives, hazy blue mountains. */
+  mediterranean: {
+    sky: '#c9dbe8',
+    bounce: '#8f8460',
+    grass: ['#8a8450', '#a39a62', '#8e8f53', '#9d9b5b'],
+    verge: '#a7a069',
+    trees: ['#4b6436', '#3f5a31', '#5b7040', '#6a7a46'],
+    round: 0.7,
+    woods: 0.8,
+    tall: 1,
+    hills: ['#8d9cab', '#8394a5', '#97a5b2'],
+    relief: 0.75,
+  },
+  /** Oak woods on sun-bleached hills. */
+  golden: {
+    sky: '#8fbdeb',
+    bounce: '#a59a7c',
+    grass: ['#8d8a4c', '#b3a466', '#a39a58', '#ab9f60'],
+    verge: '#b0a26a',
+    trees: ['#44602f', '#52703a', '#3a5429', '#5f7a3f', '#4b6533'],
+    round: 0.95,
+    woods: 0.6,
+    tall: 0.95,
+    hills: ['#a39c74', '#989470', '#aea67e'],
+    relief: 0.6,
+  },
+  /** Green meadows and dark spruce under high mountains. */
+  alpine: {
+    sky: '#94c0ea',
+    bounce: '#77805f',
+    grass: ['#648548', '#86a05c', '#6f904c', '#7b9b55'],
+    verge: '#8aa264',
+    trees: ['#24402c', '#2b4a32', '#315437', '#20382a'],
+    round: 0.08,
+    woods: 1.5,
+    tall: 1.35,
+    hills: ['#4d6b52', '#587659', '#44614b'],
+    relief: 1,
+  },
+  /** Thick forest: spruce with maples and birches in front. */
+  forest: {
+    sky: '#b7c8d8',
+    bounce: '#66734d',
+    grass: ['#4f6d38', '#5d7a42', '#5f7f3f', '#6a8a45'],
+    verge: '#7c8f59',
+    trees: ['#27402b', '#2f4c32', '#355638', '#446b34', '#578040'],
+    round: 0.35,
+    woods: 2.4,
+    tall: 1.35,
+    hills: ['#3d5a45', '#456350', '#374f3e'],
+    relief: 0.42,
+  },
+  /** Level ground, green grass burnt yellow in places, a few low trees and a deep blue sky. */
+  highveld: {
+    sky: '#8fbce4',
+    bounce: '#94805a',
+    grass: ['#7b8f48', '#a09c58', '#82954b', '#8b9a50'],
+    verge: '#a39c62',
+    trees: ['#4a6a35', '#56763b', '#3f5d30', '#647f43'],
+    round: 1,
+    woods: 0.55,
+    tall: 0.9,
+    hills: ['#8f9f8c', '#96a592', '#869684'],
+    relief: 0.22,
+  },
+  /** Hot, wet and very green. */
+  tropical: {
+    sky: '#a9d2ea',
+    bounce: '#7f8c58',
+    grass: ['#5f8038', '#84964c', '#6c8c42', '#769646'],
+    verge: '#8a9a56',
+    trees: ['#3f6236', '#4a6f3d', '#37572f', '#557a45'],
+    round: 1,
+    woods: 1,
+    tall: 1.1,
+    hills: ['#7f9b8c', '#88a394', '#769183'],
+    relief: 0.3,
+  },
+} satisfies Record<string, Palette>;
+
+/** Something that stands at one place beside the lap. */
+export interface Extra {
+  what: 'timbered-house' | 'old-pits' | 'farmhouse' | 'church' | 'ferris-wheel' | 'cows' | 'floodlights' | 'palms';
+  /** Metres from the start line, or for the last three a stretch of the lap. */
+  at: number | [from: number, to: number];
+  side: 'left' | 'right';
+  /** Metres between the barrier and the front of it, at least. */
+  gap: number;
+  /** Metres. How long it is, how high floodlights are, or how far apart palms stand. */
+  size: number;
+}
+
+/** What stands on the horizon besides hills. Bearings are in degrees, clockwise from north. */
+export interface Horizon {
+  /** Snowy peaks up to this high (m). */
+  peaks?: { height: number; from: number; to: number };
+  volcano?: number;
+  /** The towers of a city. */
+  city?: { bearing: number; spread: number; towers: number; height: number };
+}
+
+export interface Look {
+  palette: Palette;
+  /** Kerbs and tyre walls. */
+  kerbs: readonly [string, string];
+  /** Flags and the cloths on the stands. */
+  colours: readonly string[];
+  /** How many corners have a stand, and how many of those a big one. */
+  stands: readonly [all: number, big: number];
+  /** Where the footbridge is, as metres from the start line. Without it there is none. */
+  bridge?: number;
+  horizon?: Horizon;
+  extras?: readonly Extra[];
+}
+
+const RED = '#c93434';
+const WHITE = '#efeee9';
+const YELLOW = '#f0bd1c';
+const BLUE = '#1f56a8';
+const GREEN = '#2f7d46';
+const NAVY = '#1b2b4a';
+
+const { ardennes, lowland, mediterranean, golden, alpine, forest, highveld, tropical } = PALETTES;
+
+const DEFAULT: Look = { palette: lowland, kerbs: [RED, WHITE], colours: [NAVY, RED, WHITE], stands: [6, 3] };
+
+const german = { ...DEFAULT, palette: ardennes, colours: ['#26272a', RED, YELLOW] };
+const spanish = { ...DEFAULT, palette: mediterranean, kerbs: [RED, YELLOW] as const, colours: [RED, YELLOW, RED, NAVY] };
+const american = { ...DEFAULT, colours: [RED, WHITE, BLUE] };
+const canadian = { ...DEFAULT, palette: forest, colours: [RED, WHITE] };
+const flat = { ...lowland, relief: 0.05 };
+
+const daytona: Look = { ...american, palette: { ...tropical, relief: 0, woods: 0.7 }, stands: [2, 0] };
+const indianapolis: Look = {
+  ...american,
+  palette: { ...flat, woods: 0.7 },
+  stands: [4, 2],
+  horizon: { city: { bearing: 115, spread: 14, towers: 22, height: 170 } },
+};
+const watkinsGlen: Look = { ...american, palette: { ...forest, relief: 0.5 }, stands: [5, 2] };
+
+const LOOKS: Record<string, Look> = {
+  barcelona: { ...spanish, bridge: 4400 },
+  valencia: { ...spanish, palette: { ...mediterranean, woods: 0.4 }, stands: [9, 8] },
+  spa: {
+    ...DEFAULT,
+    palette: ardennes,
+    kerbs: [RED, YELLOW],
+    colours: ['#26272a', YELLOW, RED],
+    bridge: 2050,
+    extras: [
+      { what: 'old-pits', at: 560, side: 'right', gap: 3, size: 153 },
+      { what: 'timbered-house', at: 860, side: 'left', gap: 12, size: 15 },
+    ],
+  },
+  monza: {
+    ...DEFAULT,
+    palette: { ...lowland, woods: 2.2, tall: 1.35 },
+    colours: [GREEN, WHITE, RED],
+    bridge: 2950,
+    horizon: { peaks: { height: 420, from: -70, to: 60 } },
+  },
+  mugello: {
+    ...DEFAULT,
+    palette: { ...mediterranean, grass: ['#7c8a4c', '#95995a', '#7d9147', '#8a9a50'], verge: '#8f9c5c', woods: 1.4 },
+    colours: [GREEN, WHITE, RED],
+    extras: [{ what: 'church', at: 2520, side: 'left', gap: 90, size: 20 }],
+  },
+  'red-bull-ring': {
+    ...DEFAULT,
+    palette: { ...alpine, relief: 0.6 },
+    colours: [RED, WHITE, NAVY],
+    horizon: { peaks: { height: 640, from: -180, to: 180 } },
+    extras: [
+      { what: 'farmhouse', at: 700, side: 'left', gap: 45, size: 14 },
+      { what: 'farmhouse', at: 1750, side: 'left', gap: 40, size: 16 },
+      { what: 'farmhouse', at: 2600, side: 'left', gap: 40, size: 13 },
+      { what: 'church', at: 1250, side: 'left', gap: 90, size: 20 },
+      { what: 'cows', at: [1500, 2100], side: 'left', gap: 10, size: 0 },
+      { what: 'cows', at: [600, 1000], side: 'left', gap: 10, size: 0 },
+    ],
+  },
+  fuji: {
+    ...DEFAULT,
+    palette: { ...ardennes, sky: '#a9cbe6', relief: 0.4 },
+    colours: [RED, WHITE],
+    horizon: { volcano: 285 },
+  },
+  'le-mans': {
+    ...DEFAULT,
+    palette: { ...lowland, woods: 1.6 },
+    colours: [BLUE, WHITE, RED],
+    stands: [10, 4],
+    bridge: 760,
+    extras: [{ what: 'ferris-wheel', at: 13_420, side: 'right', gap: 70, size: 50 }],
+  },
+  silverstone: { ...DEFAULT, palette: flat, colours: [NAVY, RED, WHITE], stands: [10, 6], bridge: 4560 },
+  hockenheim: { ...german, palette: { ...lowland, woods: 1.8 }, stands: [7, 5] },
+  nurburgring: { ...german, stands: [7, 4] },
+  norisring: { ...german, palette: { ...flat, woods: 1.4 }, stands: [3, 1] },
+  sachsenring: { ...german, palette: { ...ardennes, relief: 0.3, woods: 1.1 } },
+  portimao: { ...DEFAULT, palette: { ...mediterranean, relief: 0.4 }, colours: [GREEN, RED, YELLOW] },
+  montreal: {
+    ...canadian,
+    palette: { ...forest, relief: 0.1, woods: 1.8 },
+    horizon: { city: { bearing: 300, spread: 34, towers: 46, height: 210 } },
+  },
+  mosport: { ...canadian, stands: [3, 0] },
+  'watkins-glen-long': watkinsGlen,
+  'watkins-glen-short': watkinsGlen,
+  'laguna-seca': { ...american, palette: golden, stands: [4, 1], bridge: 3420 },
+  daytona: {
+    ...daytona,
+    extras: [
+      { what: 'palms', at: [500, 2200], side: 'left', gap: 8, size: 60 },
+      { what: 'floodlights', at: [4150, 5600], side: 'right', gap: 30, size: 40 },
+      { what: 'floodlights', at: [2350, 3800], side: 'right', gap: 30, size: 40 },
+    ],
+  },
+  'daytona-oval': {
+    ...daytona,
+    extras: [
+      { what: 'floodlights', at: [0, 4000], side: 'right', gap: 30, size: 40 },
+      { what: 'palms', at: [1500, 2500], side: 'left', gap: 40, size: 60 },
+    ],
+  },
+  indianapolis,
+  'indianapolis-oval': indianapolis,
+  interlagos: {
+    ...DEFAULT,
+    palette: { ...tropical, relief: 0.25 },
+    kerbs: [YELLOW, '#2f7d46'],
+    colours: [GREEN, YELLOW, BLUE],
+    horizon: { city: { bearing: 0, spread: 170, towers: 170, height: 95 } },
+    extras: [{ what: 'palms', at: [1450, 2100], side: 'right', gap: 8, size: 45 }],
+  },
+  chang: {
+    ...DEFAULT,
+    palette: { ...tropical, relief: 0.12 },
+    colours: [RED, WHITE, NAVY],
+    extras: [
+      { what: 'palms', at: [500, 1000], side: 'right', gap: 6, size: 24 },
+      { what: 'palms', at: [2500, 4000], side: 'right', gap: 10, size: 50 },
+    ],
+  },
+  kyalami: { ...DEFAULT, palette: highveld, colours: [GREEN, YELLOW, RED, BLUE] },
+};
+
+export const lookOf = (trackId: string): Look => LOOKS[trackId] ?? DEFAULT;

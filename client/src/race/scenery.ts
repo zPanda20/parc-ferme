@@ -1,17 +1,17 @@
 /**
- * What stands around the engine's plain track model: the pit lane's walls and garages, kerbs, a mown verge, barriers,
- * a chequered line and trees. Flat-shaded.
+ * What stands around the engine's plain track model: the pit lane's walls and garages, kerbs, a mown verge, barriers
+ * and a chequered line. Flat-shaded. trackside/ builds what stands behind the barriers.
  */
 import { barriersOf, roadLift, type Side, type Track } from 'race-manager-3d-engine';
 import type { Solid } from 'race-manager-3d-engine/director';
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { apronBeside, runoff } from '../../../rules/openwheel/runoff';
-import { createRng } from '../../../shared/rng';
+import { plainGrass } from './ground';
 import { buildPitLane } from './pitLane';
+import { lookOf } from './trackside/looks';
+import { Room } from './trackside/room';
+import { buildTrackside, tyreWalls } from './trackside/trackside';
 
-export const GRASS = '#66794f';
-const VERGE = '#7f8c62';
 const APRON = '#5b5e62';
 /** The verge drops to the level of the ground over this distance. The engine has cars drop with it. */
 const VERGE_BEND = 4;
@@ -32,9 +32,6 @@ const KERB_RADIUS = 130;
 const KERB_REACH = 16;
 /** The engine draws the lap this far above the ground. */
 const ROAD = roadLift('main');
-/** Trees grow this far around the circuit, and keep this far from the road (metres). */
-const WOODS = 420;
-const CLEARING = 24;
 
 export interface Scenery {
   group: THREE.Group;
@@ -43,6 +40,7 @@ export interface Scenery {
 }
 
 export function buildScenery(track: Track): Scenery {
+  const { palette, kerbs } = lookOf(track.def.id);
   const { main } = track.paths;
   const half = (s: number) => main.halfAt(main.wrap(s));
   const others = track.routes.filter((id) => id !== 'main').map((id) => track.paths[id]!);
@@ -53,10 +51,10 @@ export function buildScenery(track: Track): Scenery {
   };
   const group = new THREE.Group();
 
-  // Grass to the horizon, under the ground the engine draws.
+  // Grass to the horizon, under the ground the engine draws, in the middle of its shades: from high up, its edge would show.
   const land = new THREE.Mesh(
     new THREE.PlaneGeometry(40_000, 40_000).rotateX(-Math.PI / 2),
-    new THREE.MeshStandardMaterial({ color: GRASS, roughness: 1 }),
+    new THREE.MeshStandardMaterial({ color: plainGrass(palette.grass), roughness: 1 }),
   );
   land.name = 'Land';
   land.renderOrder = -2;
@@ -67,15 +65,17 @@ export function buildScenery(track: Track): Scenery {
       lowest = Math.min(lowest, track.heightAt(...main.pointAt(at, lateral)));
   land.position.y = lowest - 1;
 
-  /** Red or white in a corner, null elsewhere. */
+  /** The two colours of the kerbs in turn in a corner, null elsewhere. */
   const kerb = (s: number) => {
     let turn = 0;
     for (let d = -KERB_REACH; d <= KERB_REACH; d += 2) turn += main.ks[main.indexAt(main.wrap(s + d))]!;
     if (Math.abs(turn) / (KERB_REACH + 1) < 1 / KERB_RADIUS) return null;
-    return Math.floor(s / KERB_LENGTH) % 2 ? '#c93434' : '#efeee9';
+    return Math.floor(s / KERB_LENGTH) % 2 ? kerbs[0] : kerbs[1];
   };
   // Where the race stops cars, so that they never hit anything people can't see.
   const barriers = barriersOf(track, runoff.width);
+  const room = new Room(track, barriers);
+  const tyres = tyreWalls(track, room, KERB_LENGTH);
   const beside = (side: Side): THREE.Mesh[] => {
     const at = side > 0 ? barriers.right : barriers.left;
     const barrier = (s: number) => at[main.indexAt(main.wrap(s))]!;
@@ -92,9 +92,9 @@ export function buildScenery(track: Track): Scenery {
       return false;
     };
     const verge = (s: number) =>
-      crossed(s, side * (edge(s) + 2)) || barrier(s) <= edge(s) || paved(s) ? null : VERGE;
+      crossed(s, side * (edge(s) + 2)) || barrier(s) <= edge(s) || paved(s) ? null : palette.verge;
     const wall = (s: number) =>
-      crossed(s, side * barrier(s), WALL_CLEAR)
+      crossed(s, side * barrier(s), WALL_CLEAR) || tyres(s, side)
         ? null
         : (kerb(s) ?? (Math.floor(s / KERB_LENGTH) % 2 ? CONCRETE : CONCRETE_JOINT));
     return [
@@ -144,18 +144,17 @@ export function buildScenery(track: Track): Scenery {
       ),
     ];
   };
-  const woods = trees(track);
+  const around = buildTrackside(track, room, tyres);
   const pits = buildPitLane(track);
   group.add(
     land,
     ...beside(-1),
     ...beside(1),
     chequers(track),
-    woods,
+    ...around.meshes,
     pits.group,
   );
-  const { position } = woods.geometry.attributes;
-  return { group, solids: [{ positions: position!.array, index: null }, ...pits.solids] };
+  return { group, solids: [...around.solids, ...pits.solids] };
 }
 
 const onRoad = (road: Track['paths']['main'], x: number, z: number): boolean => {
@@ -252,29 +251,4 @@ function chequers(track: Track): THREE.Mesh {
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
   geometry.computeVertexNormals();
   return new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide }));
-}
-
-/** One mesh for all of them: a draw call, and the cameras know what they hide. */
-function trees(track: Track): THREE.Mesh {
-  const rng = createRng(5);
-  const [x0, z0, x1, z1] = track.bounds();
-  const cone = new THREE.ConeGeometry(4, 11, 6).toNonIndexed();
-  const tint = new THREE.Color();
-  const all: THREE.BufferGeometry[] = [];
-  for (let tries = 0; tries < 1500; tries++) {
-    const x = x0 - WOODS + rng() * (x1 - x0 + 2 * WOODS);
-    const z = z0 - WOODS + rng() * (z1 - z0 + 2 * WOODS);
-    const [size, turn, shade] = [0.7 + rng() * 0.9, rng() * 6, rng()];
-    if (track.roadDistance(x, z) < CLEARING) continue;
-    const tree = cone.clone().scale(size, size, size).rotateY(turn).translate(x, track.heightAt(x, z) + 5 * size, z);
-    tint.setHSL(0.29 + shade * 0.05, 0.28, 0.24 + shade * 0.08);
-    const colours = new Float32Array(tree.attributes.position!.count * 3);
-    for (let i = 0; i < colours.length; i += 3) tint.toArray(colours, i);
-    tree.setAttribute('color', new THREE.BufferAttribute(colours, 3));
-    all.push(tree);
-  }
-  return new THREE.Mesh(
-    mergeGeometries(all),
-    new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1 }),
-  );
 }
