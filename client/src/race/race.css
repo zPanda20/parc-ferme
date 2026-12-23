@@ -219,6 +219,7 @@
 }
 .pit-control .mode-buttons {
   align-items: center;
+  flex-wrap: wrap;
 }
 .pit-control button:disabled {
   opacity: 0.45;
