@@ -31,5 +31,6 @@
   {"kind":"corner","path":"main","s":3130,"lateral":11,"height":2.6,"aim":3155},
   {"kind":"corner","path":"main","s":3239.97,"lateral":11,"height":2.6,"aim":3265},
   {"kind":"corner","path":"main","s":3345,"lateral":11,"height":2.6,"aim":3370},
+  {"kind":"corner","path":"main","s":3450,"lateral":11,"height":2.6,"aim":3475},
   {"kind":"corner","path":"main","s":3720,"lateral":-11,"height":2.6,"aim":3745}
 ]

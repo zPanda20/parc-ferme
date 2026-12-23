@@ -5,7 +5,9 @@ import { buildTrackModel } from 'race-manager-3d-engine/render';
 import * as THREE from 'three';
 import { trackDef } from '../../../shared/track';
 import { buildGround } from './ground';
-import { buildScenery, GRASS } from './scenery';
+import { buildScenery } from './scenery';
+import { buildHorizon } from './trackside/horizon';
+import { lookOf, type Palette } from './trackside/looks';
 import { canGetWet } from './weatherLook';
 
 /** Made by `npm run cameras`. */
@@ -15,6 +17,9 @@ export interface World {
   track: Track;
   scene: THREE.Group;
   spots: CameraSpot[];
+  /** What is too far away to get nearer to. It has to move along with the camera. */
+  horizon: ReturnType<typeof buildHorizon>;
+  palette: Palette;
 }
 
 let latest: { id: string; world: World } | null = null;
@@ -30,6 +35,8 @@ export function worldFor(id: string): World {
 
 function build(id: string): World {
   const track = new Track({ ...trackDef(id), cameras: cameras[`../../../tracks/cameras/${id}.json`] ?? [] });
+  const look = lookOf(id);
+  const { palette } = look;
   const scenery = buildScenery(track);
   const scene = new THREE.Group();
   const roads = buildTrackModel(track);
@@ -39,8 +46,11 @@ function build(id: string): World {
   const plain = roads.getObjectByName('Ground') as THREE.Mesh;
   plain.removeFromParent();
   plain.geometry.dispose();
-  scene.add(buildGround(track, GRASS), roads, scenery.group);
-  return { track, scene, spots: buildCameraSpots(track, trackWorld(track, scenery.solids)) };
+  scene.add(buildGround(track, palette.grass), roads, scenery.group);
+  const horizon = buildHorizon(look);
+  horizon.position.y = scenery.group.getObjectByName('Land')!.position.y;
+  scene.add(horizon);
+  return { track, scene, spots: buildCameraSpots(track, trackWorld(track, scenery.solids)), horizon, palette };
 }
 
 /** Gives back what the graphics card holds. The world can be shown again: it is uploaded anew. */
@@ -48,6 +58,7 @@ export function unload({ scene }: World): void {
   scene.removeFromParent();
   scene.traverse((object) => {
     if (!(object instanceof THREE.Mesh)) return;
+    if (object instanceof THREE.InstancedMesh) object.dispose();
     (object.geometry as THREE.BufferGeometry).dispose();
     for (const material of [object.material].flat() as THREE.Material[]) material.dispose();
   });

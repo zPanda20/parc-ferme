@@ -217,6 +217,13 @@ export class WeatherLook {
     this.drops.update(low && !plain ? this.rain : 0, Math.max(0, Math.min(passed, 0.1)), camera);
   }
 
+  /** Keeps what stands on the horizon as far from the camera as ever, and hides it behind the rain. */
+  fade(horizon: THREE.Mesh<THREE.BufferGeometry, THREE.Material>): void {
+    const { x, z } = this.stage.camera.position;
+    horizon.position.set(x, horizon.position.y, z);
+    horizon.material.opacity = 1 - Math.min(1, Math.max(this.rain * 2.5, this.water * 1.2));
+  }
+
   /** The next race here gets the same scenery, so it has to be dry again. */
   dispose(): void {
     for (const { material, dry } of this.grounds) material.color.copy(dry);
