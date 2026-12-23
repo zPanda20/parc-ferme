@@ -5,9 +5,10 @@
 import type { CarResult, CommandBody, RaceEvent, RacePast, RaceSetup, TimelineInfo } from './race';
 import type { Seat } from './roles';
 import type { SeasonState } from './season';
+import type { Weather } from './weather';
 
 /** Raise this when an old client could no longer talk to the server. */
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 5;
 
 export const NAME_MAX = 20;
 export const ROOM_CODE_LENGTH = 4;
@@ -25,6 +26,8 @@ export type ClientMessage =
   | { type: 'pickSeat'; seat: string | null }
   /** Host only, between races. */
   | { type: 'pickTrack'; trackId: string }
+  /** Host only, between races, in a season too: for every race from the next one on. */
+  | { type: 'pickWeather'; weather: Weather }
   /** Host only, in the lobby: the TEAMS_IN_RACE teams that race, by id. */
   | { type: 'pickTeams'; teams: string[] }
   /** Host only. In a season it is the next round, and the season sets the laps. */
@@ -71,6 +74,8 @@ export interface RoomState {
   teams: TeamInfo[];
   /** Where the next race is. */
   trackId: string;
+  /** What the host asked for, and the forecast for the next race: how hard it will rain (0 to 1) at each tenth of it. */
+  weather: { choice: Weather; forecast: number[] };
   /** False while the server is still preparing that track: a race can't start yet. */
   trackReady: boolean;
   /** Every team of the season, for the host to choose from. */

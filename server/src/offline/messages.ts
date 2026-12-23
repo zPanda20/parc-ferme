@@ -1,11 +1,13 @@
 /** What the page tells the offline game's worker. The worker answers with the server's own messages. */
 import type { ClientMessage } from '../../../shared/protocol';
+import type { Weather } from '../../../shared/weather';
 
 /** The first message to the worker. */
 export interface OfflineStart {
   type: 'offlineStart';
   trackId: string;
   laps: number;
+  weather: Weather;
   /** Whose car the player drives; null to watch. */
   driverId: string | null;
   /** Where the track's racing lines are (scripts/offlineLines.ts). null: work them out here. */

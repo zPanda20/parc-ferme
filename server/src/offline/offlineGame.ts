@@ -7,7 +7,7 @@ import type { RaceSim } from '../../../shared/liveRace';
 import type { RoomState, ServerMessage } from '../../../shared/protocol';
 import { racingField, teamInfo, type SeasonData } from '../db/roomStore';
 import { hostRace, type ToRace } from '../race/hostRace';
-import { newRaceSetup } from '../race/setup';
+import { newRaceSetup, newWeather, publicSetup } from '../race/setup';
 import { seatsFor } from '../rooms/seats';
 import { OFFLINE_PLAYER, type OfflineCommand, type OfflineStart } from './messages';
 
@@ -29,7 +29,7 @@ export function newSeason(): SeasonData {
   };
 }
 
-function roomFor({ trackId, driverId }: OfflineStart, season: SeasonData): RoomState {
+function roomFor({ trackId, driverId, weather }: OfflineStart, season: SeasonData): RoomState {
   const field = racingField(season);
   return {
     code: '',
@@ -42,6 +42,7 @@ function roomFor({ trackId, driverId }: OfflineStart, season: SeasonData): RoomS
     roster: season.teams.map(teamInfo),
     trackId,
     trackReady: true,
+    weather: { choice: weather, forecast: [] },
     season: null,
   };
 }
@@ -52,9 +53,9 @@ export async function startOffline(
   start: OfflineStart,
   send: (message: ServerMessage) => void,
 ): Promise<(command: OfflineCommand) => void> {
-  const { trackId, laps, driverId, seed, speed = 1 } = start;
+  const { trackId, laps, weather, driverId, seed, speed = 1 } = start;
   const season = newSeason();
-  const setup = newRaceSetup(racingField(season), trackId, laps, seed);
+  const setup = newRaceSetup(racingField(season), trackId, laps, seed, newWeather(weather, seed));
   let tell: (message: ToRace) => void = () => undefined;
   await hostRace(sim, { setup, speed }, {
     listen: (receive) => (tell = receive),
@@ -65,7 +66,7 @@ export async function startOffline(
           return send({
             type: 'raceStart',
             raceId: `offline-${setup.seed}`,
-            setup,
+            setup: publicSetup(setup),
             info: m.info,
             past: { events: [], firstReach: [] },
             round: null,

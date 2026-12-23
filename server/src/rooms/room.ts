@@ -12,11 +12,12 @@ import {
 import type { CarResult, CommandBody, RaceSetup } from '../../../shared/race';
 import type { Seat } from '../../../shared/roles';
 import { standings, winnerOf, type SeasonRace, type SeasonState } from '../../../shared/season';
+import { forecastBefore, type Weather } from '../../../shared/weather';
 import { DEFAULT_TRACK, isTrack, REAL_TRACKS } from '../../../shared/track';
 import type { RaceStore } from '../db/raceStore';
 import { racingField, teamInfo, type PlayerRow, type RoomRow, type RoomStore, type SeasonData } from '../db/roomStore';
 import { RaceThread } from '../race/raceThread';
-import { newRaceSetup } from '../race/setup';
+import { newRaceSetup, newWeather, publicSetup } from '../race/setup';
 import { cleanName, hashToken, newId, newToken } from './identity';
 import { seatsFor } from './seats';
 
@@ -95,6 +96,9 @@ export class Room {
   private trackId = DEFAULT_TRACK;
   /** The server prepares the default track before it opens. */
   private trackReady = true;
+  /** What the host asked for, and what the next race gets. */
+  private weather: Weather = 'any';
+  private nextWeather = newWeather('any');
   private readonly store: RoomStore;
 
   constructor(
@@ -173,6 +177,7 @@ export class Room {
       roster: this.season.teams.map(teamInfo),
       trackId: this.trackId,
       trackReady: this.trackReady,
+      weather: { choice: this.weather, forecast: forecastBefore(this.nextWeather) },
       season: this.seasonState,
     };
   }
@@ -215,7 +220,7 @@ export class Room {
     this.broadcastState();
     if (this.race) {
       const { id, setup, round, thread, end } = this.race;
-      connection.send({ type: 'raceStart', raceId: id, setup, info: thread.info, past: thread.past, round });
+      connection.send({ type: 'raceStart', raceId: id, setup: publicSetup(setup), info: thread.info, past: thread.past, round });
       for (const message of thread.recent) connection.send(message);
       if (end) connection.send({ type: 'raceEnd', ...end });
     }
@@ -258,6 +263,16 @@ export class Room {
     if (this.seasonOn) throw new Refusal('season-on');
     if (!isTrack(trackId)) throw new Refusal('no-such-track');
     await this.setTrack(trackId);
+  }
+
+  pickWeather(player: Player, weather: Weather): void {
+    this.requireHost(player);
+    if (this.phase === 'racing' || this.starting) throw new Refusal('wrong-phase');
+    // Asking for the same again would be a way to keep drawing until the forecast suits you.
+    if (weather === this.weather) return;
+    this.weather = weather;
+    this.nextWeather = newWeather(weather);
+    this.broadcastState();
   }
 
   /** If it can't be prepared, the room goes back to the track that always works. */
@@ -346,7 +361,7 @@ export class Room {
       const { sim, races, raceSpeed, raceWorker } = this.services;
       const id = newId();
       const round = this.seasonOn ? this.rounds.length : null;
-      const setup = newRaceSetup(this.field, this.trackId, round === null ? laps : this.season.plan!.laps);
+      const setup = newRaceSetup(this.field, this.trackId, round === null ? laps : this.season.plan!.laps, undefined, this.nextWeather);
       const thread = await RaceThread.create({
         setup,
         speed: raceSpeed,
@@ -363,8 +378,9 @@ export class Room {
       if (this.stopped) return thread.stop();
       races.begin(id, this.season.id, sim.id, setup, round);
       this.race = { id, setup, round, thread, end: null };
+      this.nextWeather = newWeather(this.weather);
       this.setPhase('racing');
-      this.broadcast({ type: 'raceStart', raceId: id, setup, info: thread.info, past: thread.past, round });
+      this.broadcast({ type: 'raceStart', raceId: id, setup: publicSetup(setup), info: thread.info, past: thread.past, round });
       thread.start();
       // While this race is on, so that nobody waits after it. If it fails, nextRound() finds out.
       const after = round === null ? undefined : this.season.plan!.tracks[round + 1];

@@ -3,6 +3,7 @@
  *
  *   npm run drama                                       five circuits, 20 races of 5 laps each
  *   npm run drama -- --tracks monza,spa --races 40 --laps 8
+ *   npm run drama -- --weather showers                 or wet, or any (default: dry)
  *
  * The same command always runs the same races, so run it before and after a change and compare.
  * The first run on a circuit also works out its racing lines, which can take a minute.
@@ -14,9 +15,10 @@ import { parseArgs } from 'node:util';
 import type { RaceEvent } from '../shared/race';
 import { racingField } from '../server/src/db/roomStore';
 import { newSeason } from '../server/src/offline/offlineGame';
-import { newRaceSetup } from '../server/src/race/setup';
+import { newRaceSetup, newWeather } from '../server/src/race/setup';
 import { sim } from '../server/src/sim';
 import { isTrack } from '../shared/track';
+import { WEATHERS, type Weather } from '../shared/weather';
 
 const TRACKS = ['monza', 'silverstone', 'barcelona', 'interlagos', 'norisring'];
 /** Someone who had trouble this long ago (s) is easy to pass: that isn't counted as a clean pass. */
@@ -25,6 +27,7 @@ const TROUBLE = 20;
 interface Job {
   trackId: string;
   laps: number;
+  weather: Weather;
   seeds: number[];
 }
 
@@ -45,11 +48,11 @@ interface Tally {
   cars: number;
 }
 
-async function run({ trackId, laps, seeds }: Job): Promise<Tally> {
+async function run({ trackId, laps, weather, seeds }: Job): Promise<Tally> {
   const field = racingField(newSeason());
   const tally: Tally = { races: 0, counts: {}, passes: 0, cleanPasses: 0, placesMoved: 0, margin: 0, bestLap: 0, finished: 0, cars: 0 };
   for (const seed of seeds) {
-    const race = await sim.create(newRaceSetup(field, trackId, laps, seed));
+    const race = await sim.create(newRaceSetup(field, trackId, laps, seed, newWeather(weather, seed)));
     const events: RaceEvent[] = [];
     while (!race.finished) events.push(...race.step([]).events);
     const results = race.results();
@@ -105,11 +108,14 @@ async function main(): Promise<void> {
       tracks: { type: 'string', default: TRACKS.join(',') },
       races: { type: 'string', default: '20' },
       laps: { type: 'string', default: '5' },
+      weather: { type: 'string', default: 'dry' },
     },
   });
   const tracks = values.tracks.split(',');
   const races = Number(values.races);
   const laps = Number(values.laps);
+  const weather = WEATHERS.find((w) => w === values.weather);
+  if (!weather) throw new Error(`--weather must be one of ${WEATHERS.join(', ')}.`);
   const unknown = tracks.filter((id) => !isTrack(id));
   if (unknown.length) throw new Error(`No such circuit: ${unknown.join(', ')}.`);
   if (!(races >= 1 && laps >= 1)) throw new Error('--races and --laps must be 1 or more.');
@@ -121,6 +127,7 @@ async function main(): Promise<void> {
     Array.from({ length: Math.ceil(races / share) }, (_, w) => ({
       trackId,
       laps,
+      weather,
       seeds: Array.from({ length: Math.min(share, races - w * share) }, (_, i) => w * share + i + 1),
     })),
   );
@@ -136,9 +143,9 @@ async function main(): Promise<void> {
   );
 
   const all = tracks.map((id) => totals.get(id)!);
-  const kinds = [...new Set(all.flatMap((t) => Object.keys(t.counts)))].filter((k) => !['lights-out', 'lap', 'finish', 'overtake', 'fastest-lap'].includes(k)).sort();
+  const kinds = [...new Set(all.flatMap((t) => Object.keys(t.counts)))].filter((k) => !['lights-out', 'lap', 'finish', 'overtake', 'fastest-lap', 'weather'].includes(k)).sort();
   const row = (of: (t: Tally) => number, digits = 1) => Object.fromEntries(tracks.map((id, i) => [id, Number(of(all[i]!).toFixed(digits))]));
-  console.log(`${sim.id}: ${races} races of ${laps} laps on each circuit, seeds 1 to ${races}. Per race:`);
+  console.log(`${sim.id}: ${races} races of ${laps} laps (weather: ${weather}) on each circuit, seeds 1 to ${races}. Per race:`);
   console.table({
     'passes after lap 1': row((t) => t.passes / t.races),
     '  on a healthy car': row((t) => t.cleanPasses / t.races),

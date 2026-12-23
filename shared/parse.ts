@@ -1,7 +1,8 @@
 /** Checks everything a client sends before the server acts on it. */
 import { LAPS, TEAMS_IN_RACE, type ClientMessage } from './protocol';
-import { DRY_COMPOUNDS, MODES, type CommandBody } from './race';
+import { COMPOUNDS, MODES, type CommandBody } from './race';
 import { SEASON_RACES } from './season';
+import { WEATHERS } from './weather';
 
 type Fields = Record<string, unknown>;
 
@@ -18,7 +19,7 @@ function parseCommand(v: unknown): CommandBody | null {
     return value ? { type: 'mode', value } : null;
   }
   if (v.type === 'pit') {
-    const value = v.value === 'stay' ? 'stay' : DRY_COMPOUNDS.find((c) => c === v.value);
+    const value = v.value === 'stay' ? 'stay' : COMPOUNDS.find((c) => c === v.value);
     return value ? { type: 'pit', value } : null;
   }
   return null;
@@ -48,6 +49,10 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return Array.isArray(m.teams) && m.teams.length === TEAMS_IN_RACE && m.teams.every((t) => isText(t, 100))
         ? { type: 'pickTeams', teams: m.teams }
         : null;
+    case 'pickWeather': {
+      const weather = WEATHERS.find((w) => w === m.weather);
+      return weather ? { type: 'pickWeather', weather } : null;
+    }
     case 'startRace':
       return isWithin(m.laps, LAPS) ? { type: 'startRace', laps: m.laps } : null;
     case 'startSeason':

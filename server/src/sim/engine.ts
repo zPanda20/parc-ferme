@@ -13,6 +13,7 @@ import {
   type TrackLines,
 } from 'race-manager-3d-engine';
 import { openWheel } from '../../../rules/openwheel';
+import type { WeatherSetup } from '../../../rules/openwheel/weather';
 import type { LiveRace, RaceSim, StepResult } from '../../../shared/liveRace';
 import type { CarResult, RaceCommand, RaceEntry, RaceSetup, TimelineInfo } from '../../../shared/race';
 import { trackDef } from '../../../shared/track';
@@ -33,8 +34,8 @@ class EngineRace implements LiveRace {
   readonly info: TimelineInfo;
   private readonly race: Race;
 
-  constructor(context: RaceContext, { seed, laps, entries }: RaceSetup) {
-    const setup = { seed, laps, entries: entries.map((e) => ({ driver: driverOf(e), calls: null })) };
+  constructor(context: RaceContext, { seed, laps, entries, weather = null }: RaceSetup) {
+    const setup: WeatherSetup = { seed, laps, weatherPlan: weather, entries: entries.map((e) => ({ driver: driverOf(e), calls: null })) };
     this.race = createRace(context, setup, { frames: 'latest' });
     this.info = this.race.info();
   }

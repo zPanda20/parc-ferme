@@ -1,6 +1,6 @@
 /**
  * Parc Fermé's rules for race-manager-3d-engine: one open-wheel car, driving modes, and the end of
- * the race at the winner's flag. Tyres are in tyres.ts and pit stops in pits.ts. Fuel and the safety car are still to come.
+ * the race at the winner's flag. Tyres are in tyres.ts, pit stops in pits.ts and rain in weather.ts. Fuel and the safety car are still to come.
  *
  * Runs in the simulation, so the engine's rules on determinism hold here: random numbers from
  * `race.rng` only, `dmath` instead of Math.sin and friends, all state in `car.ext`.
@@ -29,6 +29,8 @@ import {
 import { grass, recovery, runoff } from './runoff';
 import { leaveRoom } from './spacing';
 import { tyreGrip, wearTyres, type TyreCar } from './tyres';
+import type { RaceWeather } from '../../shared/weather';
+import { gripOn, runWeather, weatherOf } from './weather';
 
 export interface OpenWheelCar extends DamageState {
   mode: Mode;
@@ -40,9 +42,17 @@ export interface OpenWheelCar extends DamageState {
 export interface OpenWheelRace {
   /** Null on a track without a pit lane. */
   pits: PitLane | null;
+  /** Null in a dry race. */
+  weather: RaceWeather | null;
+  /** The last weather report, and when the next is due. */
+  report: string;
+  reportAt: number;
 }
 
 const MODE_PACE: Record<Mode, number> = { push: 1.012, balanced: 1, save: 0.985 };
+
+/** Wheelspin at the start is this many times as likely again on a soaked road. */
+const WET_WHEELSPIN = 1.5;
 
 const knobs: RaceKnobs = {
   startHold: 3,
@@ -76,7 +86,7 @@ const knobs: RaceKnobs = {
 export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
   id: 'openwheel',
   // Change this whenever the same race would come out differently.
-  version: '8',
+  version: '9',
   vehicle: {
     // The size of assets/cars/open-wheel.glb.
     length: 5,
@@ -116,18 +126,21 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
   channels: [MODE_CHANNEL, DAMAGE_CHANNEL, TYRE_CHANNEL, WEAR_CHANNEL, STOPS_CHANNEL, PLAN_CHANNEL],
   branches: PIT_BRANCH,
 
-  createState: ({ track, setup }) => ({ pits: pitLaneOf(track, setup) }),
+  createState: ({ track, setup }) => ({ pits: pitLaneOf(track, setup), weather: weatherOf(track, setup), report: '', reportAt: 0 }),
 
   setupCar: ({ track, setup, entry, rng }) => {
     const { pace, aggression, starts } = entry.driver.ratings;
     const ownPace = { asphalt: 1 + (pace - 75) / 1250, grass: 1 };
+    const water = weatherOf(track, setup)?.waterAt(0) ?? 0;
+    const start = drawStart(knobs, rng, starts, 'normal', 1 + WET_WHEELSPIN * water);
+    const plan = planRace(track, setup, rng);
     return {
       pace: ownPace,
-      grip: { asphalt: 1, grass: 1 },
+      grip: gripOn(plan.tyre.compound, water),
       aggression,
       style: 'balanced',
-      start: drawStart(knobs, rng, starts),
-      ext: { mode: 'balanced', overtaking: newOvertaking(ownPace), damage: noDamage(), punctureT: 0, ...planRace(track, setup, rng) },
+      start,
+      ext: { mode: 'balanced', overtaking: newOvertaking(ownPace), damage: noDamage(), punctureT: 0, ...plan },
     };
   },
 
@@ -142,6 +155,7 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
   },
 
   beforeTick(race, dt) {
+    runWeather(race);
     wearDamage(race, dt);
     for (const car of race.cars) if (race.racing(car)) wearTyres(race, car, dt);
     runPits(race, dt);
