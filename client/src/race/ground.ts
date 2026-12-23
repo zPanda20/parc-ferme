@@ -9,8 +9,10 @@ const COARSE = 24;
 /** Fine squares along the side of a coarse one. */
 const SPLIT = 8;
 const FINE = COARSE / SPLIT;
-/** Ground this near the edge of a road is fine (metres). */
-const NEAR = 14;
+/** Ground this near the edge of a road is fine (metres): past the barriers. */
+const NEAR = 21;
+/** It stays under the verge, which scenery.ts draws as far as the barriers, and comes up behind it. */
+const VERGE = 16;
 /** How far the ground goes past the circuit. */
 const MARGIN = 280;
 /** How far the ground stays under a road, and under everything else. */
@@ -130,6 +132,6 @@ export function buildGround(track: Track, colour: string): THREE.Mesh {
 function dip(roads: RoadPoint[] | undefined, x: number, z: number): number {
   let beside = Infinity;
   for (const [rx, rz, half] of roads ?? []) beside = Math.min(beside, Math.hypot(rx - x, rz - z) - half);
-  const share = THREE.MathUtils.clamp((NEAR - beside) / (NEAR - FINE * 1.5), 0, 1);
+  const share = THREE.MathUtils.clamp((NEAR - beside) / (NEAR - VERGE), 0, 1);
   return UNDER_REST + (UNDER_ROAD - UNDER_REST) * share;
 }

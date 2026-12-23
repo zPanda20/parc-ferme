@@ -7,6 +7,7 @@
  */
 import { drawStart, type RaceKnobs, type RulesPlugin } from 'race-manager-3d-engine';
 import { MODE_CHANNEL, MODES, type Mode } from '../../shared/race';
+import { grass, recovery, runoff } from './runoff';
 
 export interface OpenWheelCar {
   mode: Mode;
@@ -44,7 +45,7 @@ const knobs: RaceKnobs = {
 export const openWheel: RulesPlugin<OpenWheelCar> = {
   id: 'openwheel',
   // Change this whenever the same race would come out differently.
-  version: '3',
+  version: '5',
   vehicle: {
     // The size of assets/cars/open-wheel.glb.
     length: 5,
@@ -68,11 +69,15 @@ export const openWheel: RulesPlugin<OpenWheelCar> = {
       spins: 1,
       outsideLoss: 1,
       insidePass: 0.75,
-      spinDrag: 9,
+      spinDrag: 12,
     },
+    grass,
   },
   // Hills and banking change speed and grip, not just the picture.
   slopes: true,
+  // Cars can leave the road, and a spin costs time.
+  runoff,
+  recovery,
   knobs,
   lapSeconds: 65,
   // A race is called off after this long per lap. Le Mans takes well over the engine's default of 120 s.
@@ -82,8 +87,8 @@ export const openWheel: RulesPlugin<OpenWheelCar> = {
   setupCar: ({ entry, rng }) => {
     const { pace, aggression, starts } = entry.driver.ratings;
     return {
-      pace: { asphalt: 1 + (pace - 75) / 1250 },
-      grip: { asphalt: 1 },
+      pace: { asphalt: 1 + (pace - 75) / 1250, grass: 1 },
+      grip: { asphalt: 1, grass: 1 },
       aggression,
       style: 'balanced',
       start: drawStart(knobs, rng, starts),

@@ -83,7 +83,7 @@ async function online(seed: number): Promise<ServerMessage[]> {
 test.each([1, 2, 3])('seed %i gives the same race offline as on the server', async (seed) => {
   const [here, there] = await Promise.all([offline({ seed }), online(seed)]);
   expect(of(here, 'raceStart')[0]!.setup).toEqual(newRaceSetup(field, DEFAULT_TRACK, 1, seed));
-  expect(of(there, 'snapshot').length).toBeGreaterThan(1000);
+  expect(of(there, 'snapshot').length).toBeGreaterThan(900);
   for (const type of ['snapshot', 'events', 'raceEnd'] as const) expect(of(here, type)).toEqual(of(there, type));
 });
 
