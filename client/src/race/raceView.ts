@@ -3,6 +3,7 @@ import { blankSample, leaderLap, sampleCar, standingsAt, type CarSample } from '
 import type { RoomState, ServerMessage } from '../../../shared/protocol';
 import type { CarResult, CommandBody, RacePast, RaceSetup } from '../../../shared/race';
 import { h } from '../dom';
+import { championText, nextRaceText, standingsTable } from '../lobby/season';
 import { Broadcast, type View } from './broadcast';
 import { buildCars } from './cars';
 import { Feed, lapTime } from './feed';
@@ -24,11 +25,16 @@ const VIEWS: Record<View, string> = {
   circuit: 'Whole circuit',
 };
 
+/** What the results panel shows after a race of a season. */
+const TABS = ['Race', 'Drivers', 'Teams'] as const;
+type Tab = (typeof TABS)[number];
+
 type RaceStart = Extract<ServerMessage, { type: 'raceStart' }>;
 
 export interface RaceActions {
   /** False if there is no connection. */
   command(ref: number, car: number, command: CommandBody): boolean;
+  startRace(laps: number): void;
   backToLobby(): void;
   leave(): void;
 }
@@ -54,6 +60,8 @@ export class RaceView {
   private readonly resultsPanel = h('section', { className: 'results', hidden: true });
   private readonly mine: ReadonlySet<number>;
   private results: CarResult[] | null = null;
+  private readonly inSeason: boolean;
+  private tab: Tab = 'Race';
   private view: View = 'tv';
   /** The car to stay with. null: the action, or the player's own car on the cameras without a director. */
   private picked: number | null = null;
@@ -62,12 +70,13 @@ export class RaceView {
   private lastText = 0;
 
   constructor(
-    { raceId, setup, info, past }: RaceStart,
-    room: RoomState,
+    { raceId, setup, info, past, round }: RaceStart,
+    private room: RoomState,
     private readonly me: string,
-    actions: RaceActions,
+    private readonly actions: RaceActions,
   ) {
     this.raceId = raceId;
+    this.inSeason = round !== null;
     this.setup = setup;
     const world = worldFor(setup.trackId);
     const teams = new Map(room.teams.map((t) => [t.id, t]));
@@ -121,6 +130,8 @@ export class RaceView {
   }
 
   setRoom(room: RoomState): void {
+    this.room = room;
+    if (this.results && !this.resultsPanel.hidden) this.showResults(this.results);
     this.hostButton.hidden = room.hostId !== this.me;
     this.hostButton.textContent = room.phase === 'results' ? 'Back to the lobby' : 'End race';
   }
@@ -202,31 +213,67 @@ export class RaceView {
   }
 
   private showResults(results: CarResult[]): void {
-    const winner = results[0]!;
-    this.resultsPanel.append(
-      h('h2', {}, `${this.setup.entries[winner.car]!.name} wins`),
-      h(
-        'table',
-        {},
-        h('thead', {}, h('tr', {}, ...['', 'Driver', 'Time', 'Best lap'].map((t) => h('th', {}, t)))),
-        h(
-          'tbody',
-          {},
-          ...results.map((r) =>
+    const season = this.inSeason ? this.room.season : null;
+    const heading = `${this.setup.entries[results[0]!.car]!.name} wins`;
+    const next = season && !season.over && this.room.hostId === this.me ? season : null;
+    this.resultsPanel.replaceChildren(
+      h('h2', {}, heading),
+      ...(season
+        ? [
+            h('p', {}, season.over ? championText(season) : `Next: ${nextRaceText(season)}`),
             h(
-              'tr',
-              { className: this.mine.has(r.car) ? 'mine' : '' },
-              h('td', {}, String(r.position)),
-              h('td', {}, this.setup.entries[r.car]!.name),
-              h('td', {}, timeText(r, winner)),
-              h('td', {}, r.bestLap === null ? '' : lapTime(r.bestLap)),
+              'div',
+              { className: 'results-tabs' },
+              ...TABS.map((tab) =>
+                h('button', { className: tab === this.tab ? 'on' : '', onclick: () => this.showTab(tab, results) }, tab),
+              ),
+              next &&
+                h(
+                  'button',
+                  {
+                    className: 'primary',
+                    disabled: !this.room.trackReady,
+                    onclick: () => this.actions.startRace(next.laps),
+                  },
+                  this.room.trackReady ? 'Next race' : 'Preparing the next track…',
+                ),
             ),
+          ]
+        : []),
+      season && this.tab !== 'Race'
+        ? standingsTable(this.room, this.tab === 'Drivers' ? season.drivers : season.teams)
+        : this.raceTable(results),
+    );
+    this.resultsPanel.hidden = false;
+    this.controls.element.hidden = true;
+  }
+
+  private showTab(tab: Tab, results: CarResult[]): void {
+    this.tab = tab;
+    this.showResults(results);
+  }
+
+  private raceTable(results: CarResult[]): HTMLElement {
+    const winner = results[0]!;
+    return h(
+      'table',
+      {},
+      h('thead', {}, h('tr', {}, ...['', 'Driver', 'Time', 'Best lap'].map((t) => h('th', {}, t)))),
+      h(
+        'tbody',
+        {},
+        ...results.map((r) =>
+          h(
+            'tr',
+            { className: this.mine.has(r.car) ? 'mine' : '' },
+            h('td', {}, String(r.position)),
+            h('td', {}, this.setup.entries[r.car]!.name),
+            h('td', {}, timeText(r, winner)),
+            h('td', {}, r.bestLap === null ? '' : lapTime(r.bestLap)),
           ),
         ),
       ),
     );
-    this.resultsPanel.hidden = false;
-    this.controls.element.hidden = true;
   }
 
   dispose(): void {

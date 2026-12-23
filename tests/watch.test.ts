@@ -4,7 +4,8 @@ import { WatchStart } from '../client/src/lobby/watch';
 import type { RoomState } from '../shared/protocol';
 import { DEFAULT_TRACK } from '../shared/track';
 
-const room = (trackId: string, trackReady: boolean) => ({ trackId, trackReady }) as RoomState;
+const room = (trackId: string, trackReady: boolean, season: unknown = null) =>
+  ({ trackId, trackReady, season }) as RoomState;
 
 it('picks the track once, waits for it, then starts once', () => {
   const start = new WatchStart({ trackId: 'spa', laps: 2 });
@@ -20,4 +21,12 @@ it('starts at once on the track the room already has', () => {
     type: 'startRace',
     laps: 1,
   });
+});
+
+it('starts a season once, waits for its first circuit, then starts the race', () => {
+  const start = new WatchStart({ races: 4, laps: 2 });
+  expect(start.next(room(DEFAULT_TRACK, true))).toEqual({ type: 'startSeason', races: 4, laps: 2 });
+  expect(start.next(room(DEFAULT_TRACK, true))).toBeNull();
+  expect(start.next(room('monza', false, {}))).toBeNull();
+  expect(start.next(room('monza', true, {}))).toEqual({ type: 'startRace', laps: 2 });
 });

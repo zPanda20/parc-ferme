@@ -1,0 +1,55 @@
+.season {
+  margin-bottom: 2rem;
+}
+.season h2 {
+  margin: 0 0 0.8rem;
+}
+.season-parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1rem 2rem;
+  align-items: start;
+}
+.season-parts > div {
+  max-height: 24rem;
+  overflow: auto;
+}
+.season-parts h3 {
+  position: sticky;
+  top: 0;
+  padding-bottom: 0.4rem;
+  font-size: 1rem;
+  background: var(--ground);
+}
+.calendar {
+  margin: 0;
+  padding-left: 1.6rem;
+}
+.calendar li {
+  padding: 0.25rem 0;
+}
+.calendar .next {
+  color: var(--accent);
+}
+.standings {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.standings th {
+  text-align: left;
+  font-weight: 400;
+  color: var(--dim);
+}
+.standings th,
+.standings td {
+  padding: 0.2rem 0.8rem 0.2rem 0;
+}
+.standings th:nth-child(n + 3),
+.standings td:nth-child(n + 3) {
+  text-align: right;
+}
+.standings-name {
+  padding-left: 0.6rem !important;
+  border-left: 0.3rem solid var(--team);
+}

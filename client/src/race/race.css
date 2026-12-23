@@ -219,6 +219,15 @@
   color: var(--accent);
 }
 
+.results-tabs {
+  display: flex;
+  gap: 0.35rem;
+  margin-top: 0.6rem;
+}
+.results-tabs .primary {
+  margin-left: auto;
+}
+
 /* Short laptop windows: closer rows, so that all 24 cars fit. */
 @media (max-height: 43rem) {
   .race-title {

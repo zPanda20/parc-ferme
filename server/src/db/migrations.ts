@@ -96,4 +96,11 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE teams ADD COLUMN racing INTEGER NOT NULL DEFAULT 1 CHECK (racing IN (0, 1));
   `,
+
+  // 4: seasons with a calendar (JSON: SeasonPlan), and which round a race was. Without: just races.
+  `
+  ALTER TABLE seasons ADD COLUMN plan TEXT;
+  ALTER TABLE seasons ADD COLUMN ended_at INTEGER;
+  ALTER TABLE races ADD COLUMN round INTEGER;
+  `,
 ];

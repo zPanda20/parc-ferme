@@ -1,4 +1,5 @@
 import type { RoomState, ServerMessage } from '../../shared/protocol';
+import { trackDef } from '../../shared/track';
 import { h } from './dom';
 import { homeScreen, waitingScreen } from './lobby/home';
 import { lobbyScreen } from './lobby/lobby';
@@ -91,8 +92,13 @@ function showRoom(): void {
   if (watching) {
     const next = watching.next(room);
     if (next) connection.send(next);
-    app.replaceChildren(waitingScreen(watching.watch.trackId, () => connection.send({ type: 'leaveRoom' })));
-    return buildAhead(watching.watch.trackId);
+    const { watch } = watching;
+    // The first circuit of a season is known once the server has drawn it.
+    const trackId = 'trackId' in watch ? watch.trackId : room.season && room.trackId;
+    const title = trackId ? trackDef(trackId).name : 'A new season';
+    app.replaceChildren(waitingScreen(title, () => connection.send({ type: 'leaveRoom' })));
+    if (trackId) buildAhead(trackId);
+    return;
   }
   app.replaceChildren(
     lobbyScreen(room, me, {
@@ -100,6 +106,8 @@ function showRoom(): void {
       pickTrack: (trackId) => connection.send({ type: 'pickTrack', trackId }),
       pickTeams: (teams) => connection.send({ type: 'pickTeams', teams }),
       startRace: (laps) => connection.send({ type: 'startRace', laps }),
+      startSeason: (races, laps) => connection.send({ type: 'startSeason', races, laps }),
+      endSeason: () => connection.send({ type: 'endSeason' }),
       removePlayer: (playerId) => connection.send({ type: 'removePlayer', playerId }),
       leave: () => connection.send({ type: 'leaveRoom' }),
     }),
@@ -118,6 +126,7 @@ function showRace(start: Extract<ServerMessage, { type: 'raceStart' }>): void {
   closeRace();
   race = new RaceView(start, room!, me, {
     command: (ref, car, command) => connection.send({ type: 'command', ref, car, command }),
+    startRace: (laps) => connection.send({ type: 'startRace', laps }),
     backToLobby: () => connection.send({ type: 'backToLobby' }),
     leave: () => connection.send({ type: 'leaveRoom' }),
   });

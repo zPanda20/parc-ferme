@@ -24,7 +24,7 @@
 }
 .home-join {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.5rem;
 }
 .code-input {
@@ -40,7 +40,11 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 0.4rem;
 }
+.home-watch button {
+  white-space: nowrap;
+}
 .home-watch select {
+  min-width: 0;
   font: inherit;
   padding: 0.55rem 0.75rem;
   color: var(--text);
@@ -48,7 +52,7 @@
   border: 1px solid var(--line);
   border-radius: 4px;
 }
-.home-watch button {
+.home-watch label:not(:first-of-type) {
   margin-top: 0.8rem;
 }
 .home-places {
@@ -83,7 +87,7 @@
   align-items: center;
   gap: 0.75rem;
 }
-.lobby-top > div {
+.lobby-top > div:first-child {
   margin-right: auto;
 }
 .code {
@@ -96,6 +100,10 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  gap: 0.5rem;
+}
+.start-choices {
+  display: grid;
   gap: 0.5rem;
 }
 .start-race input {

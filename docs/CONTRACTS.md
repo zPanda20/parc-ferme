@@ -23,6 +23,8 @@ One WebSocket at `/ws`, JSON both ways (`shared/protocol.ts`).
 | Pick a role | `pickSeat` | `room` |
 | Pick the track (host) | `pickTrack` | `room` with `trackReady: false`, and again when it is ready |
 | Choose the teams that race (host) | `pickTeams` | `room` |
+| Start a season (host) | `startSeason` | `room`, and again when the first circuit is ready |
+| Stop the season early (host) | `endSeason` | `room` |
 | Start (host) | `startRace` | `raceStart`, `room`, then `snapshot` and `events` |
 | The race finishes | | `raceEnd`, `room` (phase `results`) |
 | Back to the lobby (host) | `backToLobby` | `room` |
@@ -36,6 +38,8 @@ One WebSocket at `/ws`, JSON both ways (`shared/protocol.ts`).
 - **Names** are unique within a room.
 - **Seats** (`shared/roles.ts`): one principal per team, one driver per car, and a few each for sponsors, gamblers, the governing body and WAGs. An empty seat is AI. A player without a seat is a spectator, and there can be any number of them.
 - **Teams.** A season has more teams than race: `room.roster` has all of them, `room.teams` the `TEAMS_IN_RACE` (12) that race. Only those have seats. The host changes them in the lobby, always all twelve at once. Whoever sat at a team that drops out becomes a spectator. A new room starts with `startingTeams` from `data/teams.json`.
+- **A season** (`room.season`, `shared/season.ts`) is a calendar of circuits the server draws, raced in order with the same teams. While it is on, the room moves to the next circuit by itself, `startRace` starts that round with the season's laps, and `pickTrack` and `pickTeams` are refused with `season-on`. A round counts once its race has finished: one that is stopped or breaks is raced again. A circuit that can't be prepared is replaced by the test circuit. The last season's standings stay until another starts.
+- `raceStart.round` is the race's index in the calendar, or null for a race outside a season.
 - Seats can be changed in the lobby and on the results screen, not during a race.
 
 ## 3. The race
@@ -83,6 +87,7 @@ SQLite, through `server/src/db/database.ts`, the only file that knows that. Ever
 - `rooms`, `players`, `roles` (who holds which seat), `seasons`, `teams`, `drivers`, `races`, `race_commands`.
 - A race's row and its `race_commands` are all a replay needs: `RaceStore.load()`, then `replay()` (`server/src/race/replay.ts`).
 - A race that was on when the server stopped is marked `abandoned`, and its room goes back to the lobby.
+- `seasons.plan` is a season's calendar, and `races.round` says which race was which round. The standings are worked out from the finished rounds, not stored. A room's first row in `seasons` has no plan: it holds the teams for separate races.
 - Every room has its own season, with its own copy of the teams and drivers from `data/teams.json`, so a room's world can change as it plays.
 - The schema only changes by adding a step to `migrations.ts`. The server brings its database up to date when it starts.
 

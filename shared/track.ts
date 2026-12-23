@@ -53,6 +53,9 @@ const REAL = [
   watkinsGlenShort,
 ] as unknown as TrackDef[];
 
+/** The circuits a season is drawn from. */
+export const REAL_TRACKS: readonly string[] = REAL.map((t) => t.id);
+
 /** In the order the lobby lists them: the test circuit, then the real ones by name. */
 export const TRACKS: readonly TrackDef[] = [
   testCircuit as unknown as TrackDef,

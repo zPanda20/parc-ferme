@@ -1,10 +1,11 @@
 /** The first screen: create a room, join one, or go back to one. */
 import { LAPS, NAME_MAX, ROOM_CODE_LENGTH } from '../../../shared/protocol';
-import { DEFAULT_TRACK, trackDef } from '../../../shared/track';
+import { SEASON_RACES } from '../../../shared/season';
+import { DEFAULT_TRACK } from '../../../shared/track';
 import { h } from '../dom';
 import { credits } from './credits';
 import type { Place } from '../net/places';
-import { lapsInput, trackSelect } from './raceChoice';
+import { lapsInput, racesInput, trackSelect } from './raceChoice';
 import type { Watch } from './watch';
 
 export interface HomeActions {
@@ -16,7 +17,7 @@ export interface HomeActions {
 }
 
 /** Kept for the next time this screen shows. */
-const choice: Watch = { trackId: DEFAULT_TRACK, laps: LAPS.default };
+const choice = { trackId: DEFAULT_TRACK, laps: LAPS.default as number, races: SEASON_RACES.default as number };
 
 export function homeScreen(places: Place[], inviteCode: string, actions: HomeActions): HTMLElement {
   const name = h('input', {
@@ -53,20 +54,34 @@ export function homeScreen(places: Place[], inviteCode: string, actions: HomeAct
     actions.join(code.value, name.value);
   };
 
+  const laps = lapsInput(choice.laps, (n) => (choice.laps = n));
+  const races = racesInput(choice.races, (n) => (choice.races = n));
+  const watchSeason = () => {
+    if (laps.reportValidity() && races.reportValidity())
+      actions.watch({ laps: choice.laps, races: choice.races }, name.value);
+  };
   const watch = h(
     'form',
     { className: 'home-watch' },
     h('h2', {}, 'Watch on your own'),
     h('p', { className: 'small' }, 'The AI fills every seat. Nobody else has to be here.'),
+    h('label', { htmlFor: 'laps' }, 'Laps in a race'),
+    laps,
     h('label', { htmlFor: 'track' }, 'Track'),
-    trackSelect(choice.trackId, (trackId) => (choice.trackId = trackId)),
-    h('label', { htmlFor: 'laps' }, 'Laps'),
-    lapsInput(choice.laps, (laps) => (choice.laps = laps)),
-    h('button', { type: 'submit' }, 'Watch a race'),
+    h(
+      'div',
+      { className: 'home-join' },
+      trackSelect(choice.trackId, (trackId) => (choice.trackId = trackId)),
+      h('button', { type: 'submit' }, 'Watch a race'),
+    ),
+    h('label', { htmlFor: 'races' }, 'Races in a season, on circuits drawn at random'),
+    h('div', { className: 'home-join' }, races, h('button', { type: 'button', onclick: watchSeason }, 'Watch a season')),
   );
+  // Each button only minds its own fields.
+  watch.noValidate = true;
   watch.onsubmit = (e) => {
     e.preventDefault();
-    actions.watch({ ...choice }, name.value);
+    if (laps.reportValidity()) actions.watch({ laps: choice.laps, trackId: choice.trackId }, name.value);
   };
 
   return h(
@@ -90,11 +105,11 @@ export function homeScreen(places: Place[], inviteCode: string, actions: HomeAct
 }
 
 /** While a race to watch alone is on its way. */
-export const waitingScreen = (trackId: string, leave: () => void): HTMLElement =>
+export const waitingScreen = (title: string, leave: () => void): HTMLElement =>
   h(
     'main',
     { className: 'home' },
-    h('h1', {}, trackDef(trackId).name),
+    h('h1', {}, title),
     h(
       'p',
       { className: 'home-intro', role: 'status' },

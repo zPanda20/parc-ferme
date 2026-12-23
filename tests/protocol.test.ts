@@ -15,6 +15,7 @@ test('valid messages pass, without unknown fields', () => {
   const command = { type: 'command', ref: 1, car: 3, command: { type: 'mode', value: 'push' } };
   expect(parse(command)).toEqual(command);
   expect(parse({ type: 'pickTrack', trackId: 'spa' })).toEqual({ type: 'pickTrack', trackId: 'spa' });
+  expect(parse({ type: 'startSeason', races: 8, laps: 3 })).toEqual({ type: 'startSeason', races: 8, laps: 3 });
   const teams = Array.from({ length: TEAMS_IN_RACE }, (_, i) => `team-${i}`);
   expect(parse({ type: 'pickTeams', teams })).toEqual({ type: 'pickTeams', teams });
   expect(parse({ type: 'pickSeat', seat: null })).toEqual({ type: 'pickSeat', seat: null });
@@ -31,6 +32,8 @@ test('anything else is turned down', () => {
     { type: 'pickTrack' },
     { type: 'pickTeams', teams: ['one'] },
     { type: 'pickTeams', teams: Array(TEAMS_IN_RACE).fill(1) },
+    { type: 'startSeason', races: 1, laps: 3 },
+    { type: 'startSeason', races: 8 },
     { type: 'startRace', laps: 0 },
     { type: 'startRace', laps: 2.5 },
     { type: 'startRace', laps: 1000 },

@@ -1,5 +1,6 @@
 /** The fields for choosing a race: on the home screen and in the lobby. */
 import { LAPS } from '../../../shared/protocol';
+import { SEASON_RACES } from '../../../shared/season';
 import { TRACKS } from '../../../shared/track';
 import { h } from '../dom';
 
@@ -13,17 +14,28 @@ export function trackSelect(trackId: string, changed: (trackId: string) => void)
 }
 
 /** `changed` only hears numbers that are allowed. */
-export function lapsInput(laps: number, changed: (laps: number) => void): HTMLInputElement {
+function numberInput(
+  id: string,
+  { min, max }: { min: number; max: number },
+  value: number,
+  changed: (value: number) => void,
+): HTMLInputElement {
   const input = h('input', {
-    id: 'laps',
+    id,
     type: 'number',
-    min: String(LAPS.min),
-    max: String(LAPS.max),
+    min: String(min),
+    max: String(max),
     required: true,
-    value: String(laps),
+    value: String(value),
     oninput: () => {
       if (input.checkValidity()) changed(input.valueAsNumber);
     },
   });
   return input;
 }
+
+export const lapsInput = (laps: number, changed: (laps: number) => void) => numberInput('laps', LAPS, laps, changed);
+
+/** How many races a season has. */
+export const racesInput = (races: number, changed: (races: number) => void) =>
+  numberInput('races', SEASON_RACES, races, changed);

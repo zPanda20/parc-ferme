@@ -1,12 +1,15 @@
 /** Checks everything a client sends before the server acts on it. */
 import { LAPS, TEAMS_IN_RACE, type ClientMessage } from './protocol';
 import { MODES, type CommandBody } from './race';
+import { SEASON_RACES } from './season';
 
 type Fields = Record<string, unknown>;
 
 const isObject = (v: unknown): v is Fields => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isText = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max;
 const isCount = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
+const isWithin = (v: unknown, { min, max }: { min: number; max: number }): v is number =>
+  isCount(v) && v >= min && v <= max;
 
 function parseCommand(v: unknown): CommandBody | null {
   if (!isObject(v)) return null;
@@ -42,7 +45,13 @@ export function parseClientMessage(raw: string): ClientMessage | null {
         ? { type: 'pickTeams', teams: m.teams }
         : null;
     case 'startRace':
-      return isCount(m.laps) && m.laps >= LAPS.min && m.laps <= LAPS.max ? { type: 'startRace', laps: m.laps } : null;
+      return isWithin(m.laps, LAPS) ? { type: 'startRace', laps: m.laps } : null;
+    case 'startSeason':
+      return isWithin(m.races, SEASON_RACES) && isWithin(m.laps, LAPS)
+        ? { type: 'startSeason', races: m.races, laps: m.laps }
+        : null;
+    case 'endSeason':
+      return { type: 'endSeason' };
     case 'backToLobby':
       return { type: 'backToLobby' };
     case 'removePlayer':

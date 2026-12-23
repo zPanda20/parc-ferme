@@ -37,9 +37,19 @@ export interface DriverRow {
   consistency: number;
 }
 
+/** What the host chose for a season. */
+export interface SeasonPlan {
+  laps: number;
+  /** A circuit for each round. */
+  tracks: string[];
+}
+
 export interface SeasonData {
   id: number;
   number: number;
+  /** null: no season as such, only separate races. */
+  plan: SeasonPlan | null;
+  over: boolean;
   teams: TeamRow[];
   drivers: DriverRow[];
 }
@@ -100,13 +110,16 @@ export class RoomStore {
   }
 
   currentSeason(roomId: number): SeasonData {
-    const season = this.db.get<{ id: number; number: number }>(
-      'SELECT id, number FROM seasons WHERE room_id = ? ORDER BY number DESC LIMIT 1',
+    const season = this.db.get<{ id: number; number: number; plan: string | null; ended_at: number | null }>(
+      'SELECT id, number, plan, ended_at FROM seasons WHERE room_id = ? ORDER BY number DESC LIMIT 1',
       roomId,
     );
     if (!season) throw new Error(`Room ${roomId} has no season.`);
     return {
-      ...season,
+      id: season.id,
+      number: season.number,
+      plan: season.plan === null ? null : (JSON.parse(season.plan) as SeasonPlan),
+      over: season.ended_at !== null,
       teams: this.db.all<TeamRow>(
         `SELECT id, name, short, colour_1 AS colour1, colour_2 AS colour2, racing
          FROM teams WHERE season_id = ? ORDER BY position`,
@@ -118,6 +131,30 @@ export class RoomStore {
         season.id,
       ),
     };
+  }
+
+  /** Starts a season with the teams and drivers as they are now. The one before stays in the database. */
+  beginSeason(roomId: number, plan: SeasonPlan): void {
+    const { id: old, number } = this.currentSeason(roomId);
+    this.db.transaction(() => {
+      const { insertId: id } = this.db.run(
+        'INSERT INTO seasons (room_id, number, started_at, plan) VALUES (?, ?, ?, ?)',
+        ...[roomId, number + 1, Date.now(), JSON.stringify(plan)],
+      );
+      for (const [table, columns] of [
+        ['teams', 'id, position, name, short, colour_1, colour_2, racing'],
+        ['drivers', 'id, team_id, position, name, code, number, pace, consistency'],
+      ])
+        this.db.run(`INSERT INTO ${table} (season_id, ${columns}) SELECT ?, ${columns} FROM ${table} WHERE season_id = ?`, id, old);
+    });
+  }
+
+  setPlan(seasonId: number, plan: SeasonPlan): void {
+    this.db.run('UPDATE seasons SET plan = ? WHERE id = ?', JSON.stringify(plan), seasonId);
+  }
+
+  endSeason(seasonId: number): void {
+    this.db.run('UPDATE seasons SET ended_at = ? WHERE id = ?', Date.now(), seasonId);
   }
 
   setRacing(seasonId: number, teamIds: readonly string[]): void {

@@ -1,4 +1,5 @@
 /** One room while anyone is in it. The database holds everything that has to outlive the server. */
+import { randomInt } from 'node:crypto';
 import type { RaceSim } from '../../../shared/liveRace';
 import {
   TEAMS_IN_RACE,
@@ -11,7 +12,8 @@ import {
 } from '../../../shared/protocol';
 import type { CarResult, CommandBody, RaceSetup } from '../../../shared/race';
 import type { Seat } from '../../../shared/roles';
-import { DEFAULT_TRACK, isTrack } from '../../../shared/track';
+import { standings, winnerOf, type SeasonRace, type SeasonState } from '../../../shared/season';
+import { DEFAULT_TRACK, isTrack, REAL_TRACKS } from '../../../shared/track';
 import type { RaceStore } from '../db/raceStore';
 import { racingField, type PlayerRow, type RoomRow, type RoomStore, type SeasonData, type TeamRow } from '../db/roomStore';
 import { RaceThread } from '../race/raceThread';
@@ -58,9 +60,22 @@ export interface RoomServices {
 interface CurrentRace {
   id: string;
   setup: RaceSetup;
+  /** Its index in the season's calendar, or null if it doesn't count. */
+  round: number | null;
   thread: RaceThread;
   /** Once it has finished. */
   end: { tick: number; results: CarResult[] } | null;
+}
+
+/** Each circuit at most once, unless there are more races than circuits. */
+function drawTracks(races: number): string[] {
+  const drawn: string[] = [];
+  let left: string[] = [];
+  while (drawn.length < races) {
+    if (left.length === 0) left = [...REAL_TRACKS];
+    drawn.push(...left.splice(randomInt(left.length), 1));
+  }
+  return drawn;
 }
 
 const teamInfo = (t: TeamRow): TeamInfo => ({ id: t.id, name: t.name, short: t.short, colours: [t.colour1, t.colour2] });
@@ -70,6 +85,8 @@ export class Room {
   readonly code: string;
   /** With every team, also those that don't race. */
   private season: SeasonData;
+  /** The rounds of the season that have been raced. */
+  private rounds: SeasonRace[] = [];
   private seats: Seat[];
   private phase: RoomPhase;
   /** In the order they joined. */
@@ -101,6 +118,32 @@ export class Room {
       const seat = this.seats.find((s) => s.id === p.seatId);
       if (seat) seat.playerId = p.id;
     }
+    this.rounds = services.races.rounds(this.season.id);
+    void this.nextRound();
+  }
+
+  /** A season with races still to come. */
+  private get seasonOn(): boolean {
+    return this.season.plan !== null && !this.season.over;
+  }
+
+  private get seasonState(): SeasonState | null {
+    const { season, rounds, field } = this;
+    if (!season.plan || (season.over && rounds.length === 0)) return null;
+    // The teams can be changed again once it is over: the standings stay with those that raced.
+    const raced = new Set((rounds[0]?.entries ?? field.drivers).map((d) => d.teamId));
+    return {
+      laps: season.plan.laps,
+      rounds: season.plan.tracks.map((trackId, i) => ({ trackId, winner: rounds[i] ? winnerOf(rounds[i]) : null })),
+      raced: rounds.length,
+      over: season.over,
+      drivers: standings(season.drivers.filter((d) => raced.has(d.teamId)), rounds, (e) => e.driverId),
+      teams: standings(
+        season.teams.filter((t) => raced.has(t.id)).map(({ id, name }) => ({ id, name, teamId: id })),
+        rounds,
+        (e) => e.teamId,
+      ),
+    };
   }
 
   private get field(): SeasonData {
@@ -133,6 +176,7 @@ export class Room {
       roster: this.season.teams.map(teamInfo),
       trackId: this.trackId,
       trackReady: this.trackReady,
+      season: this.seasonState,
     };
   }
 
@@ -173,8 +217,8 @@ export class Room {
     player.connections.add(connection);
     this.broadcastState();
     if (this.race) {
-      const { id, setup, thread, end } = this.race;
-      connection.send({ type: 'raceStart', raceId: id, setup, info: thread.info, past: thread.past });
+      const { id, setup, round, thread, end } = this.race;
+      connection.send({ type: 'raceStart', raceId: id, setup, info: thread.info, past: thread.past, round });
       for (const message of thread.recent) connection.send(message);
       if (end) connection.send({ type: 'raceEnd', ...end });
     }
@@ -214,7 +258,13 @@ export class Room {
   async pickTrack(player: Player, trackId: string): Promise<void> {
     this.requireHost(player);
     if (this.phase === 'racing' || this.starting) throw new Refusal('wrong-phase');
+    if (this.seasonOn) throw new Refusal('season-on');
     if (!isTrack(trackId)) throw new Refusal('no-such-track');
+    await this.setTrack(trackId);
+  }
+
+  /** If it can't be prepared, the room goes back to the track that always works. */
+  private async setTrack(trackId: string): Promise<void> {
     this.trackId = trackId;
     this.trackReady = false;
     this.broadcastState();
@@ -231,10 +281,49 @@ export class Room {
     }
   }
 
+  /** In a season, moves to the circuit of the round that comes next. */
+  private async nextRound(): Promise<void> {
+    const { plan } = this.season;
+    const trackId = plan?.tracks[this.rounds.length];
+    if (!plan || !this.seasonOn || !trackId) return;
+    try {
+      await this.setTrack(trackId);
+    } catch (error) {
+      if (this.stopped) return;
+      console.error(`Round ${this.rounds.length + 1} moves to the test circuit.`, error);
+      plan.tracks[this.rounds.length] = DEFAULT_TRACK;
+      this.store.setPlan(this.season.id, plan);
+      this.broadcastState();
+    }
+  }
+
+  startSeason(player: Player, races: number, laps: number): void {
+    this.requireHost(player);
+    if (this.phase !== 'lobby' || this.starting) throw new Refusal('wrong-phase');
+    if (this.seasonOn) throw new Refusal('season-on');
+    this.store.beginSeason(this.id, { laps, tracks: drawTracks(races) });
+    this.season = this.store.currentSeason(this.id);
+    this.rounds = [];
+    void this.nextRound();
+  }
+
+  endSeason(player: Player): void {
+    this.requireHost(player);
+    if (this.phase === 'racing' || this.starting || !this.seasonOn) throw new Refusal('wrong-phase');
+    this.closeSeason();
+    this.broadcastState();
+  }
+
+  private closeSeason(): void {
+    this.store.endSeason(this.season.id);
+    this.season.over = true;
+  }
+
   /** Who sat at a team that no longer races becomes a spectator. Everyone else keeps their seat. */
   pickTeams(player: Player, teamIds: string[]): void {
     this.requireHost(player);
     if (this.phase !== 'lobby' || this.starting) throw new Refusal('wrong-phase');
+    if (this.seasonOn) throw new Refusal('season-on');
     const picked = new Set(teamIds);
     const known = this.season.teams.filter((t) => picked.has(t.id)).length;
     if (picked.size !== TEAMS_IN_RACE || known !== TEAMS_IN_RACE) throw new Refusal('bad-teams');
@@ -259,7 +348,8 @@ export class Room {
     try {
       const { sim, races, raceSpeed, raceWorker } = this.services;
       const id = newId();
-      const setup = newRaceSetup(this.field, this.trackId, laps);
+      const round = this.seasonOn ? this.rounds.length : null;
+      const setup = newRaceSetup(this.field, this.trackId, round === null ? laps : this.season.plan!.laps);
       const thread = await RaceThread.create({
         setup,
         speed: raceSpeed,
@@ -274,11 +364,14 @@ export class Room {
         },
       });
       if (this.stopped) return thread.stop();
-      races.begin(id, this.season.id, sim.id, setup);
-      this.race = { id, setup, thread, end: null };
+      races.begin(id, this.season.id, sim.id, setup, round);
+      this.race = { id, setup, round, thread, end: null };
       this.setPhase('racing');
-      this.broadcast({ type: 'raceStart', raceId: id, setup, info: thread.info, past: thread.past });
+      this.broadcast({ type: 'raceStart', raceId: id, setup, info: thread.info, past: thread.past, round });
       thread.start();
+      // While this race is on, so that nobody waits after it. If it fails, nextRound() finds out.
+      const after = round === null ? undefined : this.season.plan!.tracks[round + 1];
+      if (after) sim.prepare(after).catch(() => undefined);
     } finally {
       this.starting = false;
     }
@@ -291,6 +384,11 @@ export class Room {
     this.services.races.finish(race.id, tick, results);
     this.setPhase('results');
     this.broadcast({ type: 'raceEnd', tick, results });
+    if (race.round !== null) {
+      this.rounds.push({ entries: race.setup.entries, results });
+      if (this.rounds.length === this.season.plan!.tracks.length) this.closeSeason();
+      else void this.nextRound();
+    }
     this.broadcastState();
     this.services.raceOver(this);
   }

@@ -1,9 +1,11 @@
 /** Who is in the room, and which seat each of them has. */
 import { LAPS, type RoomState, type TeamInfo } from '../../../shared/protocol';
+import { SEASON_RACES, type SeasonState } from '../../../shared/season';
 import { trackDef } from '../../../shared/track';
 import { ROLE_NAMES, type Role, type Seat } from '../../../shared/roles';
 import { h } from '../dom';
-import { lapsInput, trackSelect } from './raceChoice';
+import { nextRaceText, seasonPanel } from './season';
+import { lapsInput, racesInput, trackSelect } from './raceChoice';
 import { teamColours, teamPicker } from './teamPicker';
 
 export interface LobbyActions {
@@ -12,6 +14,8 @@ export interface LobbyActions {
   pickTrack(trackId: string): void;
   pickTeams(teams: string[]): void;
   startRace(laps: number): void;
+  startSeason(races: number, laps: number): void;
+  endSeason(): void;
   leave(): void;
 }
 
@@ -19,11 +23,13 @@ const PADDOCK: Exclude<Role, 'spectator'>[] = ['governing', 'sponsor', 'gambler'
 
 /** Kept while the lobby is redrawn around it. */
 let laps: number = LAPS.default;
+let races: number = SEASON_RACES.default;
 
 export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions): HTMLElement {
   const nameOf = (id: string) => room.players.find((p) => p.id === id)?.name ?? '';
   const seatOf = (id: string) => room.seats.find((s) => s.playerId === id);
   const isHost = room.hostId === me;
+  const seasonOn = room.season && !room.season.over ? room.season : null;
 
   const seatButton = (seat: Seat, label: string) => {
     const mine = seat.playerId === me;
@@ -69,12 +75,14 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
       h('div', {}, h('span', { className: 'small' }, 'Room code'), h('h1', { className: 'code' }, room.code)),
       copy,
       isHost
-        ? startControls(room, actions)
+        ? seasonOn
+          ? seasonControls(room, seasonOn, actions)
+          : startControls(room, actions)
         : h(
             'span',
             { className: 'small' },
             room.trackReady
-              ? `Next race: ${trackDef(room.trackId).name}. Waiting for ${nameOf(room.hostId)} to start it`
+              ? `${seasonOn ? nextRaceText(seasonOn) : `Next race: ${trackDef(room.trackId).name}`}. Waiting for ${nameOf(room.hostId)} to start it`
               : preparing(room),
           ),
       h('button', { className: 'quiet', onclick: actions.leave }, 'Leave room'),
@@ -118,6 +126,7 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
     h(
       'div',
       { className: 'lobby-seats' },
+      room.season && seasonPanel(room, room.season),
       h(
         'p',
         { className: 'lobby-hint' },
@@ -125,7 +134,7 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
           ? `You are ${mySeat.role === 'driver' ? 'driving as' : 'at'} ${mySeat.label}. Click another seat to move, or yours to give it up.`
           : 'Pick a seat, or stay a spectator. The AI runs every seat nobody takes.',
       ),
-      teamPicker(room, isHost, () => room.teams.map(teamCard), actions.pickTeams),
+      teamPicker(room, isHost && !seasonOn, () => room.teams.map(teamCard), actions.pickTeams),
       h('h2', {}, 'Paddock'),
       h(
         'div',
@@ -146,6 +155,21 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
 /** The first time a track is used on a server. */
 const preparing = (room: RoomState) => `Preparing ${trackDef(room.trackId).name}. This can take a minute or two the first time.`;
 
+function seasonControls(room: RoomState, season: SeasonState, actions: LobbyActions): HTMLElement {
+  return h(
+    'div',
+    { className: 'start-race' },
+    h('b', {}, nextRaceText(season)),
+    h(
+      'button',
+      { className: 'primary', disabled: !room.trackReady, onclick: () => actions.startRace(season.laps) },
+      'Start race',
+    ),
+    h('button', { onclick: actions.endSeason }, 'End season'),
+    room.trackReady ? '' : h('span', { className: 'small', role: 'status' }, preparing(room)),
+  );
+}
+
 function startControls(room: RoomState, actions: LobbyActions): HTMLElement {
   const input = lapsInput(laps, (n) => (laps = n));
   const track = trackSelect(room.trackId, actions.pickTrack);
@@ -163,5 +187,16 @@ function startControls(room: RoomState, actions: LobbyActions): HTMLElement {
     e.preventDefault();
     actions.startRace(input.valueAsNumber);
   };
-  return form;
+  const seasonForm = h(
+    'form',
+    { className: 'start-race' },
+    h('label', { htmlFor: 'races' }, 'Races'),
+    racesInput(races, (n) => (races = n)),
+    h('button', { type: 'submit' }, 'Start a season'),
+  );
+  seasonForm.onsubmit = (e) => {
+    e.preventDefault();
+    if (input.reportValidity()) actions.startSeason(races, input.valueAsNumber);
+  };
+  return h('div', { className: 'start-choices' }, form, seasonForm);
 }
