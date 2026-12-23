@@ -1,5 +1,6 @@
 /** Changing a race plan one step at a time. Every step gives a plan that fits the race again. */
 import { COMPOUNDS, type Compound } from '../../../shared/race';
+import type { ForecastLap } from '../../../shared/weather';
 import { MAX_STOPS, type PlannedStop, type Strategy } from '../../../shared/strategy';
 
 /** The laps a plan's stops can be on. */
@@ -57,6 +58,10 @@ export function planSummary({ start, stops }: Strategy): string {
   const count = stops.length === 0 ? 'No stops' : stops.length === 1 ? '1 stop' : `${stops.length} stops`;
   return `${count}: ${[start, ...stops.map((s) => s.tyre)].join(', ')}`;
 }
+
+/** How wet the road will be on each lap after `done` whole laps, as outlook() wants it. `now`: how wet it is on laps the forecast has nothing on. */
+export const waterFrom = (forecast: readonly ForecastLap[], done: number, laps: number, now = 0): number[] =>
+  Array.from({ length: Math.max(0, laps - done) }, (_, i) => forecast.find((f) => f.lap === done + 1 + i)?.water ?? now);
 
 export const TYRE_LETTERS: Record<Compound, string> = { soft: 'S', medium: 'M', hard: 'H', intermediate: 'I', wet: 'W' };
 export const TYRE_CHOICES = COMPOUNDS;

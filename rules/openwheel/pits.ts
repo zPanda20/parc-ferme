@@ -18,7 +18,7 @@ import type { PlannedStop, Strategy } from '../../shared/strategy';
 import { damagePace, repair, repairSeconds, TYRES as TYRE_PARTS } from './damage';
 import type { OpenWheelCar, OpenWheelRace } from './index';
 import { beyondRepair } from './limping';
-import { cornerSpeed, MODE_WEAR, TYRES, waterGrip, waterWear, type TyreCar } from './tyres';
+import { cornerSpeed, MODE_WEAR, TYRES, waterSlows, waterWear, type TyreCar } from './tyres';
 import { measuredAt, weatherOf } from './weather';
 
 type R = Race<OpenWheelCar, OpenWheelRace>;
@@ -158,23 +158,20 @@ interface Stint {
   laps: number;
 }
 
-/**
- * How much longer a lap takes with this much water on the road, as a share. Corner speed goes with
- * the square root of the grip. WATER_SHARE is measured: 0.90 at Monza, 0.95 at the Norisring.
- */
-const waterLoss = (tyre: Compound, water: number): number => WATER_SHARE * (1 / Math.sqrt(waterGrip(tyre, water)) - 1);
-const WATER_SHARE = 0.92;
-
-/** How long a lap takes, and the part of it that the wear of the tyres counts for (s). */
+/** How long a dry lap takes, and the parts of it that count for the wear of the tyres and for their grip on a wet road (s). */
 interface LapTimes {
   lap: number;
   corners: number;
+  rain: number;
 }
 
 function timesOf(track: Track): LapTimes {
-  const { lap, corners } = measuredAt(track);
-  return { lap, corners: lap * corners };
+  const { lap, corners, rain } = measuredAt(track);
+  return { lap, corners: lap * corners, rain: lap * rain };
 }
+
+/** Where worn tyres cost nothing, on a flat-out oval, this has plans share the laps out evenly all the same (s). */
+const TIE = 0.001;
 
 /** Seconds lost over a stint, next to new mediums on a dry road all the way. `rate` is how fast they wear. */
 function stintLoss(tyre: Compound, laps: number, times: LapTimes, wear = 0, water?: Water, rate = 1): number {
@@ -182,22 +179,18 @@ function stintLoss(tyre: Compound, laps: number, times: LapTimes, wear = 0, wate
   for (let lap = 0; lap < laps; lap++) {
     const wet = water?.[lap] ?? 0;
     const worn = (rate * waterWear(tyre, wet)) / TYRES[tyre].life;
-    loss += (1 - cornerSpeed(tyre, wear + worn / 2)) * times.corners + waterLoss(tyre, wet) * times.lap;
+    loss += (1 - cornerSpeed(tyre, wear + worn / 2)) * times.corners + waterSlows(tyre, wet) * times.rain + (wear + worn / 2) * TIE;
     wear += worn;
   }
   return loss;
 }
 
-/** How worn a new tyre is after a stint, driven in balanced mode. */
-const wearAfter = (tyre: Compound, laps: number, water?: Water): number =>
-  Array.from({ length: laps }, (_, lap) => waterWear(tyre, water?.[lap] ?? 0)).reduce((a, b) => a + b, 0) / TYRES[tyre].life;
-
-/** The tyres worth thinking about: within this much of the best (as a share of a lap) on some lap. */
-const WORTH = 0.03;
+/** The tyres worth thinking about: within this much of the best (as a share of the time in corners) on some lap. */
+const WORTH = 0.033;
 function tyresFor(water?: Water): readonly Compound[] {
   if (!water?.length) return DRY_COMPOUNDS;
-  const best = water.map((wet) => Math.min(...COMPOUNDS.map((c) => waterLoss(c, wet))));
-  return COMPOUNDS.filter((c) => water.some((wet, lap) => waterLoss(c, wet) < best[lap]! + WORTH));
+  const best = water.map((wet) => Math.min(...COMPOUNDS.map((c) => waterSlows(c, wet))));
+  return COMPOUNDS.filter((c) => water.some((wet, lap) => waterSlows(c, wet) < best[lap]! + WORTH));
 }
 
 /** What a stop costs (s): through the pit lane instead of past it, and standing still for new tyres. */
@@ -251,6 +244,8 @@ export interface Outlook {
   time: number;
   /** For each set of tyres, the present one first: how worn it is when it comes off (1: worn out). */
   wear: number[];
+  /** The same lap by lap, as [laps done, wear], from now or from when it goes on. */
+  wearing: [lap: number, wear: number][][];
   /** For each stop: the best laps for it, with the others where they are. A plan may well have it on another. */
   windows: { from: number; to: number }[];
 }
@@ -271,8 +266,8 @@ function setsAhead(laps: number, { lap, tyre, wear, mode }: RaceSoFar, stops: re
 
 function secondsLeft(track: Track, laps: number, now: RaceSoFar, stops: readonly PlannedStop[], water?: Water): number {
   const slower = MODE_LAP[now.mode];
-  const { lap, corners } = timesOf(track);
-  const times = { lap: lap * slower, corners: corners * slower };
+  const { lap, corners, rain } = timesOf(track);
+  const times = { lap: lap * slower, corners: corners * slower, rain: rain * slower };
   return setsAhead(laps, now, stops, water).reduce(
     (sum, s) => sum + stintLoss(s.tyre, s.laps, times, s.wear, s.water, MODE_WEAR[now.mode]),
     (laps - now.lap) * times.lap + (stops.length && stops.length * stopCost(track)) + (now.lap === 0 ? START_LOSS : 0),
@@ -293,9 +288,19 @@ export function outlook(track: Track, laps: number, now: RaceSoFar, stops: reado
     const fits = times.map((t) => t <= Math.min(...times) + WINDOW_COST);
     return { from: after + 1 + fits.indexOf(true), to: after + 1 + fits.lastIndexOf(true) };
   };
+  const wearing = setsAhead(laps, now, stops, water).map((s, i) => {
+    let { wear } = s;
+    const line: [number, number][] = [i === 0 ? [now.lap, now.wear] : [s.lap, wear]];
+    for (let lap = 0; lap < s.laps; lap++) {
+      wear += (MODE_WEAR[now.mode] * waterWear(s.tyre, s.water?.[lap] ?? 0)) / TYRES[s.tyre].life;
+      line.push([s.lap + lap + 1, wear]);
+    }
+    return line;
+  });
   return {
     time: secondsLeft(track, laps, now, stops, water),
-    wear: setsAhead(laps, now, stops, water).map((s) => s.wear + MODE_WEAR[now.mode] * wearAfter(s.tyre, s.laps, s.water)),
+    wear: wearing.map((line) => line.at(-1)![1]),
+    wearing,
     windows: stops.map(window),
   };
 }

@@ -1,7 +1,7 @@
 /** The strategy during a race: what each of the player's cars has done and is planned to do, and changing it. */
 import { sampleCar, sampleChannel, type TimelineView, type Track } from 'race-manager-3d-engine';
-import { TYRES, MODE_WEAR } from '../../../rules/openwheel/tyres';
-import { outlook, type RaceSoFar } from '../../../rules/openwheel/pits';
+import { TYRES } from '../../../rules/openwheel/tyres';
+import { outlook, type Outlook, type RaceSoFar } from '../../../rules/openwheel/pits';
 import type { ServerMessage } from '../../../shared/protocol';
 import {
   decodePlan,
@@ -19,11 +19,12 @@ import {
   type RaceSetup,
 } from '../../../shared/race';
 import type { PlannedStop, Strategy } from '../../../shared/strategy';
+import type { ForecastLap, WeatherReport } from '../../../shared/weather';
 import { h } from '../dom';
 import { tyreOf } from '../race/tyreText';
 import { legend, StrategyChart, tyreMark, type ChartSet } from './chart';
 import { drawEditor } from './editor';
-import { moveStop, raceClock, stopsAhead, type Room } from './plans';
+import { moveStop, raceClock, stopsAhead, waterFrom, type Room } from './plans';
 import { fact, lifeText, nameplate, pitTime, windowText, type PlannerCar } from './planner';
 import './strategy.css';
 
@@ -45,6 +46,10 @@ class CarStrategy {
   /** Laps of the next pit window, for the teammate's card. */
   window: { from: number; to: number } | null = null;
   known: readonly PlannedStop[] = [];
+  /** What the weather was, and the forecast. */
+  weather: readonly ForecastLap[] = [];
+  /** Water on the road now. */
+  water = 0;
   private readonly view = new StrategyChart(null);
   private readonly editing: StrategyChart;
   private readonly editor = h('div', { className: 'plan-editor' });
@@ -204,30 +209,30 @@ class CarStrategy {
     return sets.map(({ lap, tyre }, i) => {
       const to = sets[i + 1]?.lap ?? this.laps;
       // As worn as it really was, for someone who saw it.
-      const last = this.trace.at(i - sets.length)?.at(-1);
-      return { tyre, from: lap, to, wear: 0, worn: last?.[1] ?? (to - lap) / TYRES[tyre].life };
+      const seen = this.trace.at(i - sets.length) ?? [[to, (to - lap) / TYRES[tyre].life]];
+      return { tyre, from: lap, to, line: [[lap, 0], ...seen] };
     });
   }
 
+  private outlook(stops: readonly PlannedStop[]): Outlook {
+    const { track, laps, now, weather, water } = this;
+    return outlook(track, laps, now, stops, waterFrom(weather, Math.floor(now.lap), laps, water));
+  }
+
   private draw(chart: StrategyChart, stops: readonly PlannedStop[]): void {
-    const { laps, history, now, track } = this;
-    const { windows } = outlook(track, laps, now, stops);
-    const rate = (tyre: Compound) => MODE_WEAR[now.mode] / TYRES[tyre].life;
+    const { laps, history, now } = this;
+    const { windows, wearing } = this.outlook(stops);
     const past = history.slice(0, -1);
     const on = history.slice(-1).flatMap((set): ChartSet[] => {
       // What is on the car: as it has worn so far, and from there on at the rate of the mode it is in.
       const at = Math.max(set.from, now.lap);
-      const to = Math.max(at, stops[0]?.lap ?? laps);
       return [
-        { ...set, to: at, worn: now.wear },
-        { ...set, from: at, to, wear: now.wear, worn: now.wear + (to - at) * rate(set.tyre), same: true },
+        { ...set, to: at, line: [...set.line, [now.lap, now.wear]] },
+        { ...set, from: at, to: Math.max(at, stops[0]?.lap ?? laps), line: wearing[0]!, same: true },
       ];
     });
-    const ahead = stops.map(({ lap, tyre }, i): ChartSet => {
-      const to = stops[i + 1]?.lap ?? laps;
-      return { tyre, from: lap, to, wear: 0, worn: (to - lap) * rate(tyre) };
-    });
-    chart.draw({ laps, sets: [...past, ...on, ...ahead], stops: [...stops], windows, now: now.lap, trace: this.trace });
+    const ahead = stops.map(({ lap, tyre }, i): ChartSet => ({ tyre, from: lap, to: stops[i + 1]?.lap ?? laps, line: wearing[i + 1]! }));
+    chart.draw({ laps, weather: this.weather, sets: [...past, ...on, ...ahead], stops: [...stops], windows, now: now.lap, trace: this.trace });
   }
 
   /** The race so far takes `elapsed` seconds. */
@@ -235,8 +240,8 @@ class CarStrategy {
   teammate: { name: string; window: { from: number; to: number } | null } | null = null;
 
   private drawFacts(stops: readonly PlannedStop[], over = false): void {
-    const { now, laps, track, teammate } = this;
-    const ahead = outlook(track, laps, now, stops);
+    const { now, track, teammate } = this;
+    const ahead = this.outlook(stops);
     this.window = over ? null : (ahead.windows[0] ?? null);
     const other = teammate?.window;
     const both = this.window && other ? { from: Math.max(this.window.from, other.from), to: Math.min(this.window.to, other.to) } : null;
@@ -253,6 +258,7 @@ class CarStrategy {
 export class RaceStrategy {
   readonly element: HTMLElement;
   private readonly cars = new Map<number, CarStrategy>();
+  private weather: readonly ForecastLap[];
 
   constructor(
     private readonly setup: RaceSetup,
@@ -261,6 +267,7 @@ export class RaceStrategy {
     track: Track,
     command: (car: number, command: CommandBody) => number | null,
   ) {
+    this.weather = Array.from({ length: setup.laps }, (_, i) => ({ lap: i + 1, rain: 0, water: 0 }));
     for (const car of cars) this.cars.set(car, new CarStrategy(car, describe(car), track, setup.laps, command));
     this.element = h(
       'section',
@@ -283,6 +290,13 @@ export class RaceStrategy {
   /** What the server says this player's cars are planned to do. */
   setPlans(strategies: Record<string, Strategy>): void {
     for (const [car, strategy] of this.cars) strategy.known = strategies[this.setup.entries[car]!.driverId]?.stops ?? [];
+  }
+
+  /** The leader's lap and the ones to come are as forecast now. The laps before stay as they were. A dry race has no forecast. */
+  setWeather({ water, forecast }: WeatherReport): void {
+    const from = forecast[0]?.lap ?? Infinity;
+    this.weather = [...this.weather.filter((f) => f.lap < from), ...forecast];
+    for (const car of this.cars.values()) Object.assign(car, { weather: this.weather, water });
   }
 
   answer(result: CommandResult): void {

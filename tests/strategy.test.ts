@@ -7,9 +7,10 @@ import { openWheel, type OpenWheelCar, type OpenWheelRace } from '../rules/openw
 import { breakPart } from '../rules/openwheel/damage';
 import lapTimes from '../rules/openwheel/lapTimes.json';
 import { bestStrategies, outlook } from '../rules/openwheel/pits';
-import { addStop, canAdd, moveStop, stopsAhead } from '../client/src/strategy/plans';
+import { addStop, canAdd, moveStop, stopsAhead, waterFrom } from '../client/src/strategy/plans';
 import { startServer, type RunningServer } from '../server/src/app';
-import { LAPS_WITHOUT_STOP, LATER_CHANNEL } from '../shared/race';
+import type { WeatherSetup } from '../rules/openwheel/weather';
+import { LAPS_WITHOUT_STOP, LATER_CHANNEL, type Compound } from '../shared/race';
 import { MAX_STOPS, strategyProblem, type PlannedStop, type Strategy } from '../shared/strategy';
 import { DEFAULT_TRACK, REAL_TRACKS, trackDef } from '../shared/track';
 import { TestClient } from './helpers';
@@ -120,7 +121,8 @@ test('the outlook says how worn the tyres get, and when else a stop would do', (
   const track = new Track(trackDef('monza'));
   const plan = (lap: number) => outlook(track, 14, fresh('soft'), [{ lap, tyre: 'soft' }]);
   const { time, wear, windows } = plan(7);
-  expect(wear).toEqual([1, 1]);
+  expect(wear).toHaveLength(2);
+  for (const worn of wear) expect(worn).toBeCloseTo(1);
   expect(windows[0]!.from).toBeLessThan(7);
   expect(windows[0]!.to).toBeGreaterThan(7);
   expect(windows[0]!.to).toBeLessThan(13);
@@ -177,6 +179,57 @@ test('the estimate and the wear are close to what a car alone on the road really
   const two = start('balanced', [{ lap: 5, tyre: 'medium' }, { lap: 9, tyre: 'medium' }]).time;
   const say = (...laps: number[]) => outlook(street.track, 14, fresh('medium'), laps.map((lap) => ({ lap, tyre: 'medium' as const }))).time;
   expect(Math.abs(two - one - (say(5, 9) - say(7)))).toBeLessThan(3);
+}, 60_000);
+
+test('the estimate and the plans follow the forecast', () => {
+  const { track } = street;
+  const at = (lap: number, water: number) => ({ lap, rain: water, water });
+  // Rain from lap 8, and then all the way.
+  const water = waterFrom(Array.from({ length: 14 }, (_, i) => at(i + 1, i < 7 ? 0 : 0.8)), 0, 14);
+  const [best] = bestStrategies(track, 14, 1, water);
+  expect(best!.stops).toEqual([{ lap: 7, tyre: 'wet' }]);
+  expect(['soft', 'medium', 'hard']).toContain(best!.start);
+  const plan = (tyre: Compound, wet?: number[]) => outlook(track, 14, fresh('medium'), [{ lap: 7, tyre }], wet);
+  expect(plan('wet', water).time).toBeLessThan(plan('medium', water).time - 60);
+  expect(plan('medium', water).time).toBeGreaterThan(plan('medium').time + 60);
+  expect(plan('wet', water).windows[0]).toEqual({ from: 7, to: 7 });
+  // On a dry road wets don't last, and lap by lap the page can see when that happens.
+  const drying = outlook(track, 14, fresh('wet'), [{ lap: 7, tyre: 'medium' }], [0.8, 0.8, 0.8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  const [wet] = drying.wearing;
+  expect(wet!.map(([lap]) => lap)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+  expect(wet![4]![1] - wet![3]![1]).toBeCloseTo(4 * wet![1]![1]);
+  expect(wet!.at(-1)![1]).toBe(drying.wear[0]);
+});
+
+test('on a flat-out oval, where worn tyres cost nothing, the plans still share out the laps', () => {
+  for (const id of ['daytona-oval', 'indianapolis-oval']) {
+    const [best] = bestStrategies(new Track(trackDef(id)), 14, 1);
+    expect(best!.stops.map((s) => s.lap)).toEqual([7]);
+  }
+});
+
+test('during a race the forecast goes on from the lap a car is on', () => {
+  const forecast = [{ lap: 6, rain: 0, water: 0.2 }, { lap: 7, rain: 0, water: 0.1 }, { lap: 8, rain: 0, water: 0 }];
+  expect(waterFrom(forecast, 5, 8, 0.3)).toEqual([0.2, 0.1, 0]);
+  // A lap down on the leader, whose lap is the first in the forecast.
+  expect(waterFrom(forecast, 4, 8, 0.3)).toEqual([0.3, 0.2, 0.1, 0]);
+  expect(waterFrom([], 6, 8)).toEqual([0, 0]);
+});
+
+/** One car alone on the road. The estimate is for the middle of the field, which loses some 14 s more at the start. */
+test('the estimate is close on a wet road too, also where corners are fast', async () => {
+  const silverstone = createRaceContext(new Track(trackDef('silverstone')), openWheel);
+  const plan: Strategy = { start: 'wet', stops: [] };
+  const said = outlook(silverstone.track, 5, fresh('wet'), [], [0.7, 0.7, 0.7, 0.7, 0.7]);
+  const real = [1, 2, 3].map((seed) => {
+    const driver = { id: 'a', team: 'a', name: 'A', code: 'A', number: 1, ratings: { pace: 77, racecraft: 75, aggression: 60, consistency: 77, starts: 75 } };
+    const setup: WeatherSetup = { seed, laps: 5, weatherPlan: { rain: [[0, 0.7]], water: 0.7, drift: 0 }, entries: [{ driver, calls: plan }] };
+    const race = createRace<OpenWheelCar, OpenWheelRace>(silverstone, setup, { frames: 'none' });
+    while (!race.finished) step(race, []);
+    return raceResults(race)[0]!.totalTime!;
+  });
+  // Of more than ten minutes.
+  expect(Math.abs(said.time - 14 - real.reduce((a, b) => a + b, 0) / 3)).toBeLessThan(10);
 }, 60_000);
 
 test('every circuit has a measured lap time', () => {

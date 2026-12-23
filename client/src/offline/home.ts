@@ -2,6 +2,7 @@
 import teamsFile from '../../../data/teams.json';
 import { LAPS } from '../../../shared/protocol';
 import type { Strategy } from '../../../shared/strategy';
+import { forecastBefore, newWeather, randomSeed } from '../../../server/src/race/weather';
 import { DEFAULT_TRACK } from '../../../shared/track';
 import type { Weather } from '../../../shared/weather';
 import { h } from '../dom';
@@ -13,6 +14,8 @@ export interface OfflineChoice {
   trackId: string;
   laps: number;
   weather: Weather;
+  /** Decides the race, and with it the weather. */
+  seed: number;
   /** null: only watch. */
   driverId: string | null;
   /** Without one the crew makes its own. */
@@ -22,20 +25,21 @@ export interface OfflineChoice {
 const TEAMS = teamsFile.teams.filter((t) => teamsFile.startingTeams.includes(t.id));
 const driversOf = (teamId: string) => teamsFile.drivers.filter((d) => d.team === teamId);
 
-/** Kept for the next time this screen shows. */
-const choice = { trackId: DEFAULT_TRACK, laps: LAPS.default as number, weather: 'any' as Weather, driverId: driversOf(TEAMS[0]!.id)[0]!.id };
+/** Kept for the next time this screen shows, but for the seed. */
+const choice = { trackId: DEFAULT_TRACK, laps: LAPS.default as number, weather: 'any' as Weather, seed: randomSeed(), driverId: driversOf(TEAMS[0]!.id)[0]!.id };
 
 /** The plan made for a race, which is forgotten when anything about that race changes. */
 let plan: { race: string; strategy: Strategy } | null = null;
-const raceName = () => [choice.trackId, choice.laps, choice.driverId].join(' ');
+const raceName = () => [choice.trackId, choice.laps, choice.weather, choice.seed, choice.driverId].join(' ');
 
 function planning(): PlannerRace {
-  const { trackId, laps, driverId } = choice;
+  const { trackId, laps, weather, seed, driverId } = choice;
   const driver = teamsFile.drivers.find((d) => d.id === driverId)!;
   const team = TEAMS.find((t) => t.id === driver.team)!;
   return {
     trackId,
     laps,
+    forecast: forecastBefore(newWeather(weather, seed), trackId, laps),
     cars: [{ driverId, name: driver.name, team: team.name, colours: [team.colours[0]!, team.colours[1]!] }],
     strategies: plan?.race === raceName() ? { [driverId]: plan.strategy } : {},
   };
@@ -50,6 +54,7 @@ function openPlanner(): void {
 }
 
 export function offlineHome(start: (choice: OfflineChoice) => void): HTMLElement {
+  choice.seed = randomSeed();
   const driver = h(
     'select',
     { id: 'driver', onchange: () => (choice.driverId = driver.value) },
