@@ -30,11 +30,10 @@ export function buildGround(track: Track, colour: string): THREE.Mesh {
 
   /** The road points near each fine square of the coarse grid; the other squares aren't in it. */
   const roads = new Map<number, RoadPoint[]>();
-  for (const id of track.routes) {
-    const path = track.paths[id]!;
-    const half = path.width / 2;
-    const reach = half + NEAR;
+  for (const path of [...track.routes.map((id) => track.paths[id]!), ...Object.values(track.otherRoads)]) {
     for (let i = 0; i < path.count; i++) {
+      const half = path.halves[i]!;
+      const reach = half + NEAR;
       const [x, z] = [path.xs[i]!, path.zs[i]!];
       const from = [Math.floor((x - reach - left) / COARSE), Math.floor((z - reach - top) / COARSE)] as const;
       const to = [Math.floor((x + reach - left) / COARSE), Math.floor((z + reach - top) / COARSE)] as const;

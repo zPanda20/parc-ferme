@@ -6,16 +6,19 @@ import { barriersOf, roadLift, type Side, type Track } from 'race-manager-3d-eng
 import type { Solid } from 'race-manager-3d-engine/director';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { runoff } from '../../../rules/openwheel/runoff';
+import { apronBeside, runoff } from '../../../rules/openwheel/runoff';
 import { createRng } from '../../../shared/rng';
 import { buildPitLane } from './pitLane';
 
 export const GRASS = '#66794f';
 const VERGE = '#7f8c62';
+const APRON = '#5b5e62';
 /** The verge drops to the level of the ground over this distance. The engine has cars drop with it. */
 const VERGE_BEND = 4;
 /** From there to the barrier it follows the ground in this many strips. */
 const VERGE_STRIPS = 4;
+/** Barriers stand no further from the middle of the road than this (m). */
+const VERGE_REACH = 24;
 const BARRIER_HEIGHT = 0.95;
 const BARRIER_THICKNESS = 0.4;
 /** A barrier is drawn up to this near another road (m). The engine keeps them 0.6 m from the pit lane. */
@@ -41,7 +44,7 @@ export interface Scenery {
 
 export function buildScenery(track: Track): Scenery {
   const { main } = track.paths;
-  const half = main.width / 2;
+  const half = (s: number) => main.halfAt(main.wrap(s));
   const others = track.routes.filter((id) => id !== 'main').map((id) => track.paths[id]!);
   /** Where another road, such as the pit lane, runs over the edge of the lap, or this near it (m). */
   const crossed = (s: number, lateral: number, near = 1) => {
@@ -58,7 +61,10 @@ export function buildScenery(track: Track): Scenery {
   land.name = 'Land';
   land.renderOrder = -2;
   let lowest = Infinity;
-  for (let i = 0; i < main.count; i += 10) lowest = Math.min(lowest, track.heightAt(main.xs[i]!, main.zs[i]!));
+  // The inside of a steep bank is metres below the middle of the road.
+  for (let at = 0; at < main.length; at += 10)
+    for (const lateral of [-VERGE_REACH, -VERGE_REACH / 2, 0, VERGE_REACH / 2, VERGE_REACH])
+      lowest = Math.min(lowest, track.heightAt(...main.pointAt(at, lateral)));
   land.position.y = lowest - 1;
 
   /** Red or white in a corner, null elsewhere. */
@@ -73,8 +79,20 @@ export function buildScenery(track: Track): Scenery {
   const beside = (side: Side): THREE.Mesh[] => {
     const at = side > 0 ? barriers.right : barriers.left;
     const barrier = (s: number) => at[main.indexAt(main.wrap(s))]!;
-    const bend = (s: number) => Math.min(half + VERGE_BEND, barrier(s));
-    const verge = (s: number) => (crossed(s, side * (half + 2)) || barrier(s) <= half ? null : VERGE);
+    /** Where the tarmac ends: past the apron, if there is one. */
+    const edge = (s: number) => Math.min(half(s) + apronBeside(track, main.wrap(s), side), barrier(s));
+    const bend = (s: number) => Math.min(edge(s) + VERGE_BEND, barrier(s));
+    /** Is there tarmac that isn't raced on here, such as the rest of an oval that the lap turns off? */
+    const paved = (s: number) => {
+      const roads = Object.values(track.otherRoads);
+      for (let lateral = edge(s) + 0.5; roads.length > 0 && lateral <= barrier(s); lateral += 2) {
+        const [x, z] = main.pointAt(main.wrap(s), side * lateral);
+        if (roads.some((road) => onRoad(road, x, z))) return true;
+      }
+      return false;
+    };
+    const verge = (s: number) =>
+      crossed(s, side * (edge(s) + 2)) || barrier(s) <= edge(s) || paved(s) ? null : VERGE;
     const wall = (s: number) =>
       crossed(s, side * barrier(s), WALL_CLEAR)
         ? null
@@ -88,18 +106,27 @@ export function buildScenery(track: Track): Scenery {
             side * (from + ((to - from) * i) / VERGE_STRIPS),
             0,
           ]);
-          return [[side * half, ROAD - 0.02], ...across];
+          return [[side * edge(s), ROAD - 0.02], ...across];
         },
         verge,
         KERB_LENGTH,
       ),
       band(
         track,
-        () => [
-          [side * half, ROAD],
-          [side * (half + KERB_WIDTH), ROAD],
+        (s) => [
+          [side * half(s), ROAD - 0.01],
+          [side * edge(s), ROAD - 0.02],
         ],
-        (s) => (crossed(s, side * half) ? null : kerb(s)),
+        (s) => (edge(s) > half(s) && !crossed(s, side * half(s)) ? APRON : null),
+        KERB_LENGTH,
+      ),
+      band(
+        track,
+        (s) => [
+          [side * half(s), ROAD],
+          [side * (half(s) + KERB_WIDTH), ROAD],
+        ],
+        (s) => (crossed(s, side * half(s)) ? null : kerb(s)),
       ),
       band(
         track,
@@ -130,6 +157,11 @@ export function buildScenery(track: Track): Scenery {
   const { position } = woods.geometry.attributes;
   return { group, solids: [{ positions: position!.array, index: null }, ...pits.solids] };
 }
+
+const onRoad = (road: Track['paths']['main'], x: number, z: number): boolean => {
+  const { s, dist } = road.project(x, z);
+  return dist < road.halfAt(s);
+};
 
 /** An edge of a strip: metres right of the centreline, and metres above the ground. */
 type Edge = [lateral: number, up: number];
@@ -202,7 +234,7 @@ function onLap(track: Track, s: number, [lateral, up]: Edge): [number, number, n
 
 function chequers(track: Track): THREE.Mesh {
   const { main } = track.paths;
-  const squares = Math.round(main.width);
+  const squares = Math.round(main.halfAt(0) * 2);
   const paint = ['#f4f3ee', '#17181a'].map((c) => new THREE.Color(c));
   const positions: number[] = [];
   const colours: number[] = [];

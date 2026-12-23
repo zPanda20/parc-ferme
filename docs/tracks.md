@@ -23,8 +23,10 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 | `montreal` | Grand Prix | 4,364 m | 4,361 m | 5.2 m | laser survey, 2 m grid | laser survey |
 | `mosport` | Grand Prix, 10 corners | 3,949 m | 3,957 m | 50.8 m | laser survey, 2 m grid | laser survey |
 | `laguna-seca` | 11 corners | 3,600 m | 3,602 m | 54.9 m | laser survey, 1 m grid | laser survey |
-| `daytona` | 24-hour road course | 5,758 m | 5,729 m | 6.7 m | laser survey, 1 m grid | laser survey |
-| `indianapolis` | Grand Prix road course, 14 corners | 3,919 m | 3,925 m | 3.7 m | laser survey, 1 m grid | laser survey |
+| `daytona` | 24-hour road course | 5,752 m | 5,729 m | 5.1 m | laser survey, 1 m grid | laser survey |
+| `daytona-oval` | tri-oval, 4 turns | 4,009 m | 4,023 m | 4.2 m | laser survey, 1 m grid | laser survey |
+| `indianapolis` | Grand Prix road course, 14 corners | 3,918 m | 3,925 m | 3.9 m | laser survey, 1 m grid | laser survey |
+| `indianapolis-oval` | 4 turns | 4,068 m | 4,023 m | 4.4 m | laser survey, 1 m grid | laser survey |
 | `interlagos` | Grand Prix | 4,302 m | 4,309 m | 43.4 m | laser survey, about 1.5 points per m² | laser survey |
 | `fuji` | Grand Prix, 16 corners | 4,555 m | 4,563 m | 37.2 m | laser survey, 1 m grid | laser survey |
 | `chang` | 12 corners | 4,554 m | 4,554 m | 13.2 m | satellite, 30 m grid: **approximate** | **estimated** |
@@ -85,6 +87,17 @@ The largest gaps are mostly on steep climbs and drops, where a 10 m error in a c
 | Autódromo José Carlos Pace (Interlagos) | Senna S 4.2, 2: 0.1, Curva do Sol 4.2, Descida do Lago 3.2, 5: 3.3, Ferradura 2.5, Laranjinha 3.7, 8: 2.8, Pinheirinho 3.3, Bico de Pato 4.2, Mergulho 6.1, Junção 2.2, 13: 0.9, Subida dos Boxes 7.3, Arquibancadas 7.5 |
 | Fuji Speedway | TGR Corner 1.1, 2: 1.3, Coca-Cola 1.4, 100R 1.3, 5: 2.3, Hairpin 3.9, 7: 4.1, 8: 1.1, 300R 1.5, Dunlop 1.7, 11: 1.4, 12: -0.1, 13: 1.8, 14: 3.6, 15: 1.4, Panasonic 3.3 |
 
+**Ovals.** Daytona and Indianapolis each have two tracks: the road course, which also shows the whole oval, and the oval itself, raced anticlockwise.
+
+![The ovals and their road courses](screenshots/ovals.jpg)
+
+- *Middle of the road:* OpenStreetMap gives the way round, but its points wander by a metre or two. The laser survey shows both edges of the banked surface, so the middle comes from there and is smoothed. The road courses use the same line wherever they run on the oval. This took out a kink on Daytona's back straight, where two pieces of the map's road met, and the waves in the tri-oval.
+- *Width:* Daytona is 40 ft (12.2 m) all the way round. Indianapolis is 50 ft (15.2 m) on the straights and 60 ft (18.3 m) in the turns. These are the published widths, and at Daytona the survey agrees (about 12 to 13 m between the edges).
+- *Daytona's apron* is flat tarmac inside the banking, and cars can run onto it. Its width, 7.5 m, is an **estimate** from the area repaved in 2010 (36,000 square yards).
+- *Walls:* 1 m outside the edge of the road, an **estimate**.
+- *Lap length:* ovals are officially measured nearer the inside. The middle of the road is 1.1% longer at Indianapolis.
+- *Pit lanes:* Daytona's is the real one. Indianapolis's has the real entry after turn 4 and comes out along the warm-up lane inside turns 1 and 2, onto the back straight. Boxes and speed limits are estimates.
+
 **Pit lanes.** Every lane follows the real one: the route, the side of the lap and the places where it leaves and joins come from OpenStreetMap, and match the lanes drawn on Luke's maps (Norisring's is drawn by hand). The last metres at each end are smoothed, because the map joins the roads with a kink. Two lanes differ from the map: Monza has the longer exit used since 2024, and Indianapolis runs through the Speedway's own pit lane.
 
 Where F1 has raced recently, the row of boxes and the speed limit lines come from the cars' own pit stops (2025, 2020 and 2019). The cars' tracks through the lane match the built lanes to within 1 to 2 m. Hockenheim 2019 has no positions in the pits, so its places come from the cars' speed, good to about 15 m. For the others the boxes stand along the real garages, where the map has them (not at Le Mans, Norisring, Daytona and Indianapolis), and the limit is assumed to start 100 m before the first box and end 60 m after the last. The real rows are shared out over 12 teams, at least 15 m apart.
@@ -112,8 +125,10 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 | Circuit Gilles-Villeneuve | 861 m | 54 to 515 m | 236 to 440 m | F1 cars |
 | Canadian Tire Motorsport Park (Mosport) | 736 m | 78 to 402 m | 178 to 343 m | estimate |
 | WeatherTech Raceway Laguna Seca | 1049 m | 154 to 478 m | 252 to 418 m | estimate |
-| Daytona International Speedway (road course) | 1174 m | 132 to 566 m | 232 to 508 m | estimate |
-| Indianapolis Motor Speedway (road course) | 1402 m | 408 to 854 m | 504 to 778 m | estimate |
+| Daytona International Speedway (road course) | 1174 m | 134 to 568 m | 234 to 510 m | estimate |
+| Daytona International Speedway (oval) | 705 m | 134 to 569 m | 234 to 509 m | estimate |
+| Indianapolis Motor Speedway (road course) | 1404 m | 408 to 854 m | 504 to 778 m | estimate |
+| Indianapolis Motor Speedway (oval) | 2129 m | 244 to 826 m | 366 to 756 m | estimate |
 | Autódromo José Carlos Pace (Interlagos) | 1454 m | 320 to 794 m | 478 to 698 m | F1 cars |
 | Fuji Speedway | 1329 m | 568 to 947 m | 668 to 887 m | estimate |
 | Chang International Circuit | 1291 m | 460 to 791 m | 560 to 730 m | estimate |
@@ -125,14 +140,14 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 - *Mugello's survey* is from 2006 and 2007, so newer resurfacing doesn't show in the banking. The heights still match the 2020 F1 cars.
 - *Chang heights and banking:* no open survey was found. The satellite data was collected from 2010 to 2015 and the circuit opened in 2014, so it may show the land from before the track was built. Treat the 13 m fall to turn 3 as a guess. Banking as at Monza.
 - *Short gaps in the survey:* where a ditch or stream runs under the road or a bridge stands beside it, height and tilt are carried straight across (60 m at Hockenheim, 50 m at Norisring, 66 m at Montreal).
-- *Road width* is one number for the whole lap (11 or 12 m; the pit lane 9 m), because the engine has one per route.
+- *Road width* is one number for the whole lap (11 or 12 m; the pit lane 9 m), except on the ovals.
 - *The land* more than about 15 m from the road follows the real hills to within 1 to 3 m on average.
 
 **Notes on the layouts.**
 - *Portimão:* Luke's map has the lap with the extra bend at turn 2 (4,684 m, the length the FIA lists). Formula 1 cut it out in 2020 and ran 4,653 m.
 - *Norisring:* the lap is on public streets that OpenStreetMap doesn't mark as a race track, so it was drawn by hand over the streets and the survey, using the centre line in TUM's racetrack-database (LGPL 3.0) as a guide to where cars run. Luke's map, from 2006, gives 2,170 m and the FIA lists 2,162 m, but the corners are the same as today's 2,300 m lap. The built lap is 16 m (0.7%) short of that.
 - *Montreal:* the map is from 2008. The 2025 F1 cars drove the same lap.
-- *Daytona:* the built lap is 0.5% long, probably because the oval is measured along the middle of the banked road.
+- *Daytona:* the built lap is 0.4% long, probably because the oval is measured along the middle of the banked road.
 - *Fuji:* runs clockwise, as the arrow on the map shows.
 
 **Left out.** The crown of the public roads at Le Mans (the engine has no crowned roads).
@@ -148,6 +163,7 @@ Beyond the engine's own fields, `data` has:
 | `pitBoxes` | `{ from, spacing, side, count }`: one box per team, by distance along `pit` |
 | `pitLimit` | `{ from, to }`: where the pit speed limit starts and ends, by distance along `pit` |
 | `pitStops` | where `pitBoxes` and `pitLimit` come from: `f1` or `estimate` |
+| `oval` | on the ovals and their road courses: `{ outside, apron, runs }`, the side of the wall, the apron's width on the other side, and where the lap is on the oval |
 | `safetyCarLines` | distances along the lap where the pit lane leaves and joins |
 | `altitude` | metres above sea level at the start line. Heights in the file count from there |
 
