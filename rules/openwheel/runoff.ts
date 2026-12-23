@@ -2,7 +2,7 @@
  * What happens to cars that leave the road: the grass, how far away the barriers are, and how long a
  * spin costs. The race view draws the barriers from `roomBeside` too, so cars hit the ones people see.
  */
-import type { RecoveryRules, RunoffRules, RunoffWidth, SurfaceDef } from 'race-manager-3d-engine';
+import type { RecoveryRules, RunoffRules, RunoffWidth, SurfaceDef, Track } from 'race-manager-3d-engine';
 
 /** Metres from the road's edge to the barrier, where nothing below says otherwise. */
 const ROOM = 15;
@@ -30,15 +30,6 @@ const WALLS: Record<string, { room?: number; walls?: Wall[] }> = {
       { from: 4010, to: 4180, side: 'right', room: 1.2 },
     ],
   },
-  // The road course joins the banked oval, which has a wall along the outside.
-  daytona: {
-    walls: [
-      { from: 2520, to: 3780, side: 'right', room: 1.5 },
-      { from: 4080, to: 330, side: 'right', room: 1.5 },
-    ],
-  },
-  // The main straight and the oval's first turn, driven the other way round.
-  indianapolis: { walls: [{ from: 3300, to: 560, side: 'left', room: 2 }] },
   // Public roads between barriers from Tertre Rouge to the Porsche curves, which have walls of their own.
   'le-mans': {
     walls: [
@@ -48,15 +39,37 @@ const WALLS: Record<string, { room?: number; walls?: Wall[] }> = {
   },
 };
 
+/** The part of a lap that runs on an oval (docs/tracks.md): a wall right along the outside, perhaps a paved apron inside. */
+interface Oval {
+  outside: 'left' | 'right';
+  apron: number;
+  runs: [from: number, to: number][];
+}
+/** The laser survey shows the bank ending about this far past the edge of the road (m). */
+const OVAL_WALL = 1;
+
+/** Null where the lap isn't on an oval. */
+function ovalAt(track: Track, s: number): Oval | null {
+  const oval = track.def.data?.oval as Oval | undefined;
+  return oval?.runs.some(([from, to]) => within(s, from, to)) ? oval : null;
+}
+
 const within = (s: number, from: number, to: number): boolean => (from <= to ? s >= from && s <= to : s >= from || s <= to);
 
 export const roomBeside: RunoffWidth = (track, s, side) => {
   const circuit = WALLS[track.def.id];
-  let room = circuit?.room ?? ROOM;
+  const oval = ovalAt(track, s);
+  let room = oval && (oval.outside === 'right') === side > 0 ? OVAL_WALL : (circuit?.room ?? ROOM);
   for (const wall of circuit?.walls ?? [])
     if ((wall.side === 'both' || (wall.side === 'right') === side > 0) && within(s, wall.from, wall.to))
       room = Math.min(room, wall.room);
   return room;
+};
+
+/** Metres of tarmac beside the road: an oval's apron. */
+export const apronBeside: RunoffWidth = (track, s, side) => {
+  const oval = ovalAt(track, s);
+  return oval && (oval.outside === 'right') !== side > 0 ? oval.apron : 0;
 };
 
 /** Grass and dirt: little grip, and clouds of dust. */
@@ -79,6 +92,7 @@ export const grass: SurfaceDef = {
 export const runoff: RunoffRules = {
   surface: 'grass',
   width: roomBeside,
+  paved: apronBeside,
   kerb: 0.6,
   speed: 35,
   mistakes: { share: 0.5, from: 1, to: 6 },

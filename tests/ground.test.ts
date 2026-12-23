@@ -39,11 +39,10 @@ test.each(TRACKS.map((t) => [t.id, t] as const))('the ground stays under the roa
   const track = new Track(def);
   const groundAt = heights(buildGround(track, '#000'));
   let highest = -Infinity;
-  for (const id of track.routes) {
-    const path = track.paths[id]!;
+  for (const [id, path] of [...track.routes.map((id) => [id, track.paths[id]!] as const), ...Object.entries(track.otherRoads)]) {
     for (let s = 0; s < path.length; s += 3)
       for (const side of [-0.5, -0.25, 0, 0.25, 0.5]) {
-        const [x, z] = path.pointAt(s, side * path.width);
+        const [x, z] = path.pointAt(s, side * 2 * path.halfAt(s));
         highest = Math.max(highest, groundAt(x, z) - track.heightOn(id, s, x, z) - roadLift(id));
       }
   }
