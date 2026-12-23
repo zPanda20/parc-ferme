@@ -9,13 +9,14 @@ interface TrackFile {
   paths: Record<'main' | 'pit', { closed: boolean; width: number; points: Point[] }>;
   elevation: { profiles: Record<'main' | 'pit', number[]>; banks: Record<string, number>[] };
   grid: { slots: number; frontRowGap: number; rowSpacing: number; perRow: number };
-  data: { officialLength: number; turns: { s: number }[]; pitBoxes: { from: number; spacing: number; count: number }; safetyCarLines: [number, number] };
+  data: { officialLength: number; turns: { s: number }[]; pitBoxes: { from: number; spacing: number; count: number }; pitLimit: { from: number; to: number }; pitStops: string; safetyCarLines: [number, number] };
 }
 
 const files = readdirSync('tracks').filter((f) => f.endsWith('.json') && f !== 'test-circuit.json');
 // Laps that may differ more from the official length: Norisring is drawn by hand, Daytona is measured mid-banking.
 const LENGTH_WITHIN: Record<string, number> = { norisring: 0.008, daytona: 0.006 };
 const STEEP: Record<string, number> = { daytona: 36 }; // degrees; its oval turns are banked at 31
+const PIT_ANGLE: Record<string, number> = { spa: 22 }; // degrees; Spa's lane leaves in the middle of the chicane
 const gap = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const lengthOf = (points: Point[]) => points.slice(1).reduce((sum, p, i) => sum + gap(points[i]!, p), 0);
 
@@ -87,6 +88,26 @@ describe.each(files)('%s', (file) => {
     expect(count).toBe(12);
     expect(from).toBeGreaterThan(0);
     expect(from + spacing * (count - 1)).toBeLessThan(pitLength);
+  });
+
+  test('has pit boxes far enough apart, inside the speed limit lines', () => {
+    const { pitBoxes, pitLimit, pitStops } = track.data;
+    expect(pitBoxes.spacing).toBeGreaterThanOrEqual(15);
+    expect(pitLimit.from).toBeGreaterThan(0);
+    expect(pitLimit.from).toBeLessThan(pitBoxes.from);
+    expect(pitLimit.to).toBeGreaterThan(pitBoxes.from + pitBoxes.spacing * (pitBoxes.count - 1));
+    expect(pitLimit.to).toBeLessThan(pitLength);
+    expect(['f1', 'estimate']).toContain(pitStops);
+  });
+
+  test('has a pit lane that runs almost along the lap where they meet', () => {
+    const heading = (a: Point, b: Point) => Math.atan2(b[1] - a[1], b[0] - a[0]);
+    for (const [a, b, end] of [[pit.points[0]!, pit.points[1]!, 0], [pit.points.at(-2)!, pit.points.at(-1)!, 1]] as const) {
+      const i = main.points.reduce((best, p, j) => (gap(p, [a, b][end]!) < gap(main.points[best]!, [a, b][end]!) ? j : best), 0);
+      const lapHeading = heading(main.points.at(i - 1)!, main.points[(i + 1) % main.points.length]!);
+      const turn = Math.abs(Math.atan2(Math.sin(heading(a, b) - lapHeading), Math.cos(heading(a, b) - lapHeading)));
+      expect((turn * 180) / Math.PI).toBeLessThan(PIT_ANGLE[track.id] ?? 8);
+    }
   });
 
   test('has a grid for 24 cars, and its corners in order', () => {

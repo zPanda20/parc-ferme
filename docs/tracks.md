@@ -85,6 +85,39 @@ The largest gaps are mostly on steep climbs and drops, where a 10 m error in a c
 | Autódromo José Carlos Pace (Interlagos) | Senna S 4.2, 2: 0.1, Curva do Sol 4.2, Descida do Lago 3.2, 5: 3.3, Ferradura 2.5, Laranjinha 3.7, 8: 2.8, Pinheirinho 3.3, Bico de Pato 4.2, Mergulho 6.1, Junção 2.2, 13: 0.9, Subida dos Boxes 7.3, Arquibancadas 7.5 |
 | Fuji Speedway | TGR Corner 1.1, 2: 1.3, Coca-Cola 1.4, 100R 1.3, 5: 2.3, Hairpin 3.9, 7: 4.1, 8: 1.1, 300R 1.5, Dunlop 1.7, 11: 1.4, 12: -0.1, 13: 1.8, 14: 3.6, 15: 1.4, Panasonic 3.3 |
 
+**Pit lanes.** Every lane follows the real one: the route, the side of the lap and the places where it leaves and joins come from OpenStreetMap, and match the lanes drawn on Luke's maps (Norisring's is drawn by hand). The last metres at each end are smoothed, because the map joins the roads with a kink. Two lanes differ from the map: Monza has the longer exit used since 2024, and Indianapolis runs through the Speedway's own pit lane.
+
+Where F1 has raced recently, the row of boxes and the speed limit lines come from the cars' own pit stops (2025, 2020 and 2019). The cars' tracks through the lane match the built lanes to within 1 to 2 m. Hockenheim 2019 has no positions in the pits, so its places come from the cars' speed, good to about 15 m. For the others the boxes stand along the real garages, where the map has them (not at Le Mans, Norisring, Daytona and Indianapolis), and the limit is assumed to start 100 m before the first box and end 60 m after the last. The real rows are shared out over 12 teams, at least 15 m apart.
+
+![Pit lanes in the race view](screenshots/pit-lanes.jpg)
+
+| Circuit | Pit lane | Speed limit | Boxes, first to last | Boxes and limit from |
+|---|---|---|---|---|
+| Circuit de Barcelona-Catalunya | 1061 m | 354 to 752 m | 494 to 722 m | F1 cars |
+| Circuit de Spa-Francorchamps | 806 m | 210 to 678 m | 306 to 540 m | F1 cars |
+| Autodromo Nazionale Monza | 836 m | 172 to 602 m | 304 to 500 m | F1 cars |
+| Watkins Glen International (long circuit) | 860 m | 236 to 562 m | 336 to 501 m | estimate |
+| Watkins Glen International (short circuit) | 860 m | 236 to 562 m | 336 to 501 m | estimate |
+| Kyalami Grand Prix Circuit | 608 m | 100 to 478 m | 198 to 418 m | estimate |
+| Circuit des 24 Heures du Mans | 1127 m | 416 to 872 m | 516 to 812 m | estimate |
+| Circuit Ricardo Tormo | 988 m | 264 to 754 m | 364 to 694 m | estimate |
+| Silverstone Circuit | 1066 m | 246 to 832 m | 520 to 774 m | F1 cars |
+| Autódromo Internacional do Algarve | 914 m | 238 to 708 m | 396 to 648 m | F1 cars |
+| Nürburgring Grand Prix circuit | 1036 m | 414 to 830 m | 574 to 800 m | F1 cars |
+| Hockenheimring | 905 m | 330 to 665 m | 450 to 615 m | F1 cars |
+| Autodromo Internazionale del Mugello | 1115 m | 204 to 606 m | 348 to 530 m | F1 cars |
+| Red Bull Ring | 1038 m | 328 to 734 m | 496 to 686 m | F1 cars |
+| Sachsenring | 826 m | 180 to 532 m | 280 to 472 m | estimate |
+| Norisring | 596 m | 84 to 410 m | 184 to 350 m | estimate |
+| Circuit Gilles-Villeneuve | 861 m | 54 to 515 m | 236 to 440 m | F1 cars |
+| Canadian Tire Motorsport Park (Mosport) | 736 m | 78 to 402 m | 178 to 343 m | estimate |
+| WeatherTech Raceway Laguna Seca | 1049 m | 154 to 478 m | 252 to 418 m | estimate |
+| Daytona International Speedway (road course) | 1174 m | 132 to 566 m | 232 to 508 m | estimate |
+| Indianapolis Motor Speedway (road course) | 1402 m | 408 to 854 m | 504 to 778 m | estimate |
+| Autódromo José Carlos Pace (Interlagos) | 1454 m | 320 to 794 m | 478 to 698 m | F1 cars |
+| Fuji Speedway | 1329 m | 568 to 947 m | 668 to 887 m | estimate |
+| Chang International Circuit | 1291 m | 460 to 791 m | 560 to 730 m | estimate |
+
 **Estimates.**
 - *Monza banking:* the only open survey has a 5 m grid, too coarse to see across the road. Corners get up to 2 degrees, about what Spa and Barcelona have.
 - *Kyalami heights and banking:* no open survey was found. The satellite data includes trees and buildings, so it was smoothed: the climbs and drops are real, but any one spot may be a few metres out. Banking as at Monza.
@@ -113,6 +146,8 @@ Beyond the engine's own fields, `data` has:
 | `heights`, `banking` | `survey`, `f1`, `satellite` or `estimate` |
 | `turns` | `{ number?, name?, s }` in lap order, as on Luke's maps |
 | `pitBoxes` | `{ from, spacing, side, count }`: one box per team, by distance along `pit` |
+| `pitLimit` | `{ from, to }`: where the pit speed limit starts and ends, by distance along `pit` |
+| `pitStops` | where `pitBoxes` and `pitLimit` come from: `f1` or `estimate` |
 | `safetyCarLines` | distances along the lap where the pit lane leaves and joins |
 | `altitude` | metres above sea level at the start line. Heights in the file count from there |
 
@@ -120,7 +155,7 @@ The start line is where the grid starts. At Spa, Barcelona and Monza the real fi
 
 ## For the race and the server
 
-- **Hills and banking are only drawn in engine v0.1.0.** Cars pitch and roll with the road, but gradient and banking don't change speed or grip.
+- **Hills and banking count.** With engine v0.2.0 and `slopes: true` in `rules/openwheel/`, climbs, descents, banking, dips and crests change speed and grip, so the estimates above affect lap times too.
 - **Set `maxLapSeconds` in the rules.** The engine calls a race off after 120 s a lap by default, which is less than a lap of Le Mans.
 - **Preparing a track is slow.** `createRaceContext` takes about 10 s for Valencia, 18 s for Monza, 28 s for Spa and 100 s for Le Mans, because the time grows with the square of the length. It blocks the server, so do it ahead of the race and off the main thread until the engine is faster.
 
