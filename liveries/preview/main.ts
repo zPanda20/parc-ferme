@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { type Livery, prepareCar, type PlateStyle, RaceCar } from 'race-manager-3d-engine/render';
 import carData from '../../assets/cars/open-wheel.glb?inline';
 import { OPEN_WHEEL } from '../../assets/cars/openWheel';
+import { type Compound, setTyres, TYRE_COLOURS } from '../../assets/cars/tyres';
 import { teams } from '../../data/teams.json';
 import { LAYOUT } from '../layout';
 import { LIVERIES, toLivery, wearLivery } from '../liveries';
@@ -139,6 +140,11 @@ for (const { short, colours } of teams) {
   choose.prepend(chip);
   $('teams').append(choose);
 }
+
+const tyres = $<HTMLSelectElement>('tyres');
+for (const compound of Object.keys(TYRE_COLOURS)) tyres.add(new Option(compound[0]!.toUpperCase() + compound.slice(1), compound, compound === 'medium'));
+tyres.value = 'medium';
+tyres.onchange = () => setTyres(car, tyres.value as Compound);
 
 // A PNG from outside.
 async function useFile(file: File | undefined): Promise<void> {
