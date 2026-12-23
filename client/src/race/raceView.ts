@@ -7,15 +7,22 @@ import { h } from '../dom';
 import { championText, nextRaceText, standingsTable } from '../lobby/season';
 import { RaceStrategy } from '../strategy/raceStrategy';
 import type { Strategy } from '../../../shared/strategy';
+import { lookClass, lookFor } from '../theme/theme';
 import { Broadcast, type View } from './broadcast';
+import { CarHead } from './carHead';
 import { buildCars, loadParts } from './cars';
+import './display.css';
+import { RaceDisplay } from './display';
+import { everything } from './displayChoices';
 import { DiveControl } from './diveControl';
 import { Feed, lapTime } from './feed';
+import { GapRibbon } from './gapRibbon';
 import { MiniMap } from './miniMap';
 import { ModeControls } from './modeControls';
 import { PitControls } from './pitControls';
 import { Playback } from './playback';
 import './race.css';
+import './modern.css';
 import { Tower } from './tower';
 import { forecastText, weatherNews, weatherNow, wetAhead } from './weatherText';
 import { worldFor } from './world';
@@ -59,6 +66,8 @@ export class RaceView {
   private readonly broadcast: Broadcast;
   private readonly map: MiniMap;
   private readonly tower: Tower;
+  private readonly ribbon: GapRibbon;
+  private readonly heads = new Map<number, CarHead>();
   private readonly controls: ModeControls;
   private readonly dives: DiveControl[] = [];
   private readonly pits: PitControls[] = [];
@@ -70,6 +79,7 @@ export class RaceView {
   private report: WeatherReport | null = null;
   private readonly weather = h('div', { className: 'weather', hidden: true });
   private readonly lap = h('b', { className: 'lap' });
+  private lapShown = '';
   private readonly labels: HTMLElement[];
   private readonly views = new Map<View, HTMLButtonElement>();
   /** Shows which car the picture stays with, and lets go of it. */
@@ -109,15 +119,16 @@ export class RaceView {
       (error: unknown) => console.error('The car model did not load.', error),
     );
     this.map = new MiniMap(world.track, colours);
-    this.tower = new Tower(setup, colours, this.mine, (car) =>
-      this.pick(car === this.picked ? null : car),
-    );
+    const follow = (car: number) => this.pick(car === this.picked ? null : car);
+    this.tower = new Tower(setup, colours, this.mine, follow);
+    this.ribbon = new GapRibbon(setup, colours, this.mine, follow);
     this.hasPits = world.track.branch('pit') !== undefined;
     const send = (car: number, command: CommandBody) => {
       const ref = this.nextRef++;
       return actions.command(ref, car, command) ? ref : null;
     };
-    this.controls = new ModeControls(setup, this.mine, send);
+    for (const car of this.mine) this.heads.set(car, new CarHead(car, setup, world.track.lapLength));
+    this.controls = new ModeControls([...this.heads].map(([car, head]) => [car, head.element] as const), send);
     for (const [car, panel] of this.controls.panels) {
       const pits = new PitControls(car, setup.laps, this.hasPits, send);
       const dive = new DiveControl(car, send);
@@ -133,35 +144,45 @@ export class RaceView {
       world.track,
       send,
     );
-    if (this.mine.size > 0)
-      this.controls.element.append(h('button', { className: 'strategy-button', onclick: () => this.strategy.toggle() }, 'Strategy'));
     this.feed = new Feed(setup);
     this.labels = setup.entries.map((e, car) =>
       h('span', { className: 'car-label', style: { '--team': colours[car]![0] } }, e.code),
     );
     for (const [view, name] of Object.entries(VIEWS) as [View, string][])
-      this.views.set(view, h('button', { onclick: () => this.setView(view) }, name));
+      this.views.set(view, h('button', { className: 'camera', onclick: () => this.setView(view) }, name));
     this.hostButton = h('button', { onclick: actions.backToLobby });
 
-    this.element = h(
-      'main',
-      { className: 'race' },
+    const look = lookFor(room.seats.find((s) => s.playerId === me)?.role);
+    this.element = h('main', { className: `race ${lookClass(look)}` });
+    const display = new RaceDisplay(this.element, everything(look === 'plain' ? 'full' : 'short'), this.mine.size > 0);
+    this.element.append(
       this.broadcast.canvas,
       h('div', { className: 'car-labels' }, ...this.labels),
-      h('div', { className: 'race-left' }, h('div', { className: 'race-title' }, h('span', {}, world.track.def.name), this.lap), this.tower.element),
-      h('div', { className: 'race-right' }, this.weather, this.map.canvas, this.feed.element),
+      h('div', { className: 'race-left' }, h('div', { className: 'race-title' }, h('span', {}, world.track.def.name), this.lap), look === 'modern' ? this.ribbon.element : null, this.tower.element),
+      h('div', { className: 'race-right' }, h('div', { className: 'race-glance' }, this.weather, this.map.canvas), this.feed.element),
       h(
         'div',
         { className: 'race-bottom' },
         this.controls.element,
-        h('div', { className: 'race-cameras' }, this.letGo, ...this.views.values()),
         h(
           'div',
-          { className: 'race-exits' },
-          this.hostButton,
-          h('button', { className: 'quiet', onclick: actions.leave }, actions.leaveText ?? 'Leave room'),
+          { className: 'race-bar' },
+          h('div', { className: 'race-cameras' }, this.letGo, ...this.views.values()),
+          h(
+            'div',
+            { className: 'race-display' },
+            this.mine.size > 0 && h('button', { className: 'strategy-button', onclick: () => this.strategy.toggle() }, 'Strategy'),
+            ...display.buttons,
+          ),
+          h(
+            'div',
+            { className: 'race-exits' },
+            this.hostButton,
+            h('button', { className: 'quiet', onclick: actions.leave }, actions.leaveText ?? 'Leave room'),
+          ),
         ),
       ),
+      display.menu,
       this.strategy.element,
       this.resultsPanel,
     );
@@ -234,7 +255,8 @@ export class RaceView {
     }
     const { buffer, time } = this.playback;
     this.cars.forEach((sample, car) => sampleCar(buffer, time, car, sample));
-    const order = standingsAt(buffer, time).map((s) => s.car);
+    const standings = standingsAt(buffer, time);
+    const order = standings.map((s) => s.car);
     const picked = this.view === 'tv' ? this.picked : this.subject;
     const shown = this.broadcast.draw(buffer, time, picked, order[0]!, Math.min(0.1, (now - this.lastTime) / 1000));
     this.lastTime = now;
@@ -243,12 +265,14 @@ export class RaceView {
     if (now - this.lastText < TEXT_EVERY) return;
     this.lastText = now;
     this.map.draw(this.cars, order, shown);
-    this.tower.update(buffer, time, shown);
+    this.tower.update(buffer, time, standings, shown);
+    this.ribbon.update(standings);
+    for (const head of this.heads.values()) head.update(buffer, time, standings);
     this.controls.update(buffer, time);
     this.strategy.update(buffer, time);
     for (const d of this.dives) d.update(buffer, time);
     for (const p of this.pits) p.update(buffer, time);
-    this.lap.textContent = this.lapText();
+    this.showLap(this.lapText());
     if (this.playback.ended && this.results && this.resultsPanel.hidden) this.showResults(this.results);
   };
 
@@ -262,6 +286,13 @@ export class RaceView {
     this.weather.replaceChildren(h('b', {}, weatherNow(report)), h('span', { className: 'small' }, forecastText(report.rain, report.forecast)));
     this.weather.hidden = false;
     if (wetAhead(report)) for (const p of this.pits) p.offerWetTyres();
+  }
+
+  private showLap(text: string): void {
+    if (text === this.lapShown) return;
+    this.lapShown = text;
+    const [, before, lap, after] = /^(Lap )(\d+)(.*)$/.exec(text) ?? [];
+    this.lap.replaceChildren(...(lap ? [h('span', {}, before), h('strong', {}, lap), after!] : [text]));
   }
 
   private lapText(): string {
