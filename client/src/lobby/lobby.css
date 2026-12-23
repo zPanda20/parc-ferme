@@ -34,6 +34,23 @@
 .home-create {
   margin-top: 0.8rem;
 }
+.home-watch {
+  margin: 2.5rem 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.4rem;
+}
+.home-watch select {
+  font: inherit;
+  padding: 0.55rem 0.75rem;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.home-watch button {
+  margin-top: 0.8rem;
+}
 .home-places {
   margin-top: 2.5rem;
   display: grid;
