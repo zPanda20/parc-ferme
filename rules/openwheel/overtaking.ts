@@ -185,10 +185,8 @@ function keepDiving(race: OvertakingRace, car: OvertakingCar, dive: Dive, target
     race.event('spin', [car.idx], car.lap, 'dive bomb');
     return;
   }
-  car.passSide = 0;
+  const [least, most] = DIVE_BOMB.wideOff;
+  race.runWide(car, out, least! + rng() * (most! - least!), DIVE_BOMB.wideLoss);
   car.passTarget = -1;
-  car.mistakeTimer = DIVE_BOMB.wideTime;
-  car.mistakeDir = out;
-  car.mistakeLoss = DIVE_BOMB.wideLoss;
   race.event('mistake', [car.idx], car.lap, 'dive bomb');
 }

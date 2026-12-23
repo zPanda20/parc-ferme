@@ -54,7 +54,7 @@ test('no tow in the pit lane, or behind a car that is there', () => {
 
 test('drivers dive, and some dives work and some go wrong, but nobody dives while saving the car', () => {
   const run = (mode: Mode) => {
-    const counts = { dives: 0, wrong: 0 };
+    const counts = { dives: 0, wrong: 0, off: 0 };
     for (const seed of [1, 2, 3, 4]) {
       const race = newRace(16, seed);
       const orders = race.cars.map((car) => ({ type: 'mode', value: mode, car: car.idx }));
@@ -63,12 +63,15 @@ test('drivers dive, and some dives work and some go wrong, but nobody dives whil
       while (!race.finished) events = events.concat(step(race).events);
       counts.dives += events.filter((e) => e.type === 'dive').length;
       counts.wrong += events.filter((e) => e.note === 'dive bomb').length;
+      const wide = events.filter((e) => e.type === 'mistake' && e.note === 'dive bomb');
+      counts.off += wide.filter((m) => events.some((e) => e.type === 'off' && e.cars[0] === m.cars[0] && e.t > m.t && e.t < m.t + 8)).length;
     }
     return counts;
   };
-  const { dives, wrong } = run('push');
+  const { dives, wrong, off } = run('push');
   expect(DIVE_BOMB.modes.save).toBe(0);
   expect(wrong).toBeGreaterThan(0);
   expect(dives).toBeGreaterThan(wrong);
-  expect(run('save')).toEqual({ dives: 0, wrong: 0 });
+  expect(off).toBeGreaterThan(0);
+  expect(run('save')).toEqual({ dives: 0, wrong: 0, off: 0 });
 });
