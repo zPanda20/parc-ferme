@@ -109,7 +109,7 @@ function updatePlanner(): void {
 
 /** On the whole page, so that dialogs and notices get the look too. */
 function showLook(): void {
-  document.body.className = lookClass(lookFor(room?.seats.find((s) => s.playerId === me)?.role));
+  document.body.className = lookClass(room ? lookFor(room.seats.find((s) => s.playerId === me)?.role) : 'plain');
 }
 
 function showRoom(): void {

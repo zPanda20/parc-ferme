@@ -21,11 +21,13 @@ import { GapRibbon } from './gapRibbon';
 import { MiniMap } from './miniMap';
 import { ModeControls } from './modeControls';
 import { PitControls } from './pitControls';
+import { Captions } from './captions';
 import { popover } from './popover';
 import { Playback } from './playback';
 import './race.css';
 import './modern.css';
 import './club.css';
+import './retro.css';
 import { Tower } from './tower';
 import { forecastText, weatherNews, weatherNow, wetAhead } from './weatherText';
 import { worldFor } from './world';
@@ -78,6 +80,8 @@ export class RaceView {
   private readonly hasPits: boolean;
   private nextRef = 1;
   private readonly feed: Feed;
+  /** Only in the retro look. */
+  private readonly captions: Captions | null;
   /** The latest weather report that playback has reached. */
   private report: WeatherReport | null = null;
   private readonly weather = h('div', { className: 'weather', hidden: true });
@@ -151,6 +155,7 @@ export class RaceView {
       send,
     );
     this.feed = new Feed(setup);
+    this.captions = look === 'retro' ? new Captions(setup) : null;
     this.labels = setup.entries.map((e, car) =>
       h('span', { className: 'car-label', style: { '--team': colours[car]![0] } }, teamLogo(e.teamId), e.code),
     );
@@ -194,6 +199,7 @@ export class RaceView {
           ),
         ),
       ),
+      ...(this.captions ? [this.captions.battle, this.captions.fastest] : []),
       display.menu,
       this.strategy.element,
       this.resultsPanel,
@@ -265,6 +271,7 @@ export class RaceView {
     for (const event of events) {
       if (event.type === 'weather') this.showWeather(event);
       else this.feed.add(event);
+      this.captions?.add(event);
     }
     const { buffer, time } = this.playback;
     this.cars.forEach((sample, car) => sampleCar(buffer, time, car, sample));
@@ -280,6 +287,7 @@ export class RaceView {
     this.map.draw(this.cars, order, shown);
     this.tower.update(buffer, time, standings, shown);
     this.ribbon.update(standings);
+    this.captions?.update(standings, shown);
     for (const head of this.heads.values()) head.update(buffer, time, standings);
     this.controls.update(buffer, time);
     this.strategy.update(buffer, time);

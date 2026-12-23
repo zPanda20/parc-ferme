@@ -5,14 +5,14 @@ import { prepareCar, RaceCar } from 'race-manager-3d-engine/render';
 import carData from '../../assets/cars/open-wheel.glb?inline';
 import { OPEN_WHEEL } from '../../assets/cars/openWheel';
 import { setTyres } from '../../assets/cars/tyres';
-import { drivers, teams } from '../../data/teams.json';
+import { drivers, startingTeams, teams } from '../../data/teams.json';
 import { LAYOUT } from '../layout';
 import { findLivery, toLivery, wearLivery } from '../liveries';
 import { SHOTS, type Shot } from './shots';
 
 declare global {
   interface Window {
-    pictures: { shots: string[]; teams: string[]; take(shot: string, team: string): Promise<string> };
+    pictures: { shots: { name: string; teams: string[] }[]; take(shot: string, team: string): Promise<string> };
   }
 }
 
@@ -23,9 +23,9 @@ const bytes = Uint8Array.from(atob(carData.slice(carData.indexOf(',') + 1)), (c)
 const model = await new GLTFLoader().parseAsync(bytes.buffer, '');
 const template = prepareCar(model.scene, { ...OPEN_WHEEL, layout: LAYOUT });
 
-async function dress(teamId: string, { car: pose, roughness, shine }: Shot): Promise<THREE.Object3D> {
+async function dress(teamId: string, { car: pose, roughness, shine }: Shot, second = false): Promise<THREE.Object3D> {
   const team = teams.find((t) => t.id === teamId)!;
-  const driver = drivers.find((d) => d.team === teamId)!;
+  const driver = drivers.filter((d) => d.team === teamId)[second ? 1 : 0]!;
   const car = new RaceCar(template);
   await wearLivery(car, toLivery(findLivery({ driverId: driver.id, teamId }), team.colours as [string, string]), driver.number);
   setTyres(car, 'soft');
@@ -70,7 +70,14 @@ async function take(shotName: string, teamId: string): Promise<string> {
   scene.environment = reflections(shot);
   if (shot.background) scene.background = new THREE.Color(shot.background);
   if (shot.fog) scene.fog = new THREE.Fog(...shot.fog);
-  scene.add(await dress(teamId, shot));
+  if (shot.grid) {
+    for (const [i, team] of startingTeams.entries())
+      for (const second of [false, true]) {
+        const car = await dress(team, shot, second);
+        car.position.set(second ? 1.9 : -1.9, 0, -8.4 * i - (second ? 4.2 : 0));
+        scene.add(car);
+      }
+  } else scene.add(await dress(teamId, shot));
 
   const mirrored = new THREE.Group();
   if (shot.floor) {
@@ -91,9 +98,10 @@ async function take(shotName: string, teamId: string): Promise<string> {
     }
   }
   if (shot.wall) {
-    const { colour, at, shine } = shot.wall;
+    const { colour, at, shine, turn = 0 } = shot.wall;
     const wall = new THREE.Mesh(new THREE.PlaneGeometry(200, 60), new THREE.MeshStandardMaterial({ color: colour, roughness: 1, envMapIntensity: shine }));
     wall.position.set(...at);
+    wall.rotation.y = turn;
     wall.receiveShadow = true;
     scene.add(wall);
   }
@@ -102,6 +110,12 @@ async function take(shotName: string, teamId: string): Promise<string> {
     blind.position.set(...at);
     blind.castShadow = true;
     scene.add(blind);
+  }
+  for (const { colour, brightness, angle, at, lookAt } of shot.spots ?? []) {
+    const spot = new THREE.SpotLight(colour, brightness, 0, angle, 1, 1.2);
+    spot.position.set(...at);
+    spot.target.position.set(...lookAt);
+    scene.add(spot, spot.target);
   }
   const reach = shot.shadowsTo ?? 6;
   const lights = shot.lights.map((of) => {
@@ -148,4 +162,5 @@ async function take(shotName: string, teamId: string): Promise<string> {
   return canvas.toDataURL('image/webp', 0.86);
 }
 
-window.pictures = { shots: Object.keys(SHOTS), teams: teams.map((t) => t.id), take };
+const everyTeam = teams.map((t) => t.id);
+window.pictures = { shots: Object.entries(SHOTS).map(([name, { grid }]) => ({ name, teams: grid ? ['start'] : everyTeam })), take };
