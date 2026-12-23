@@ -38,8 +38,8 @@
   top: 1rem;
   width: 13.5rem;
   max-height: calc(100% - 2rem);
-  background: rgb(21 23 26 / 0.92);
-  border-radius: 4px;
+  background: var(--glass);
+  border-radius: var(--round);
   overflow: auto;
 }
 .race-title {
@@ -136,8 +136,8 @@
   flex-direction: column;
   margin-bottom: 0.5rem;
   padding: 0.4rem 0.6rem;
-  background: rgb(21 23 26 / 0.92);
-  border-radius: 4px;
+  background: var(--glass);
+  border-radius: var(--round);
   font-size: 0.88rem;
 }
 .weather[hidden] {
@@ -145,8 +145,8 @@
 }
 .mini-map {
   display: block;
-  background: rgb(21 23 26 / 0.92);
-  border-radius: 4px;
+  background: var(--glass);
+  border-radius: var(--round);
 }
 .feed {
   list-style: none;
@@ -194,8 +194,8 @@
   margin-right: auto;
 }
 .mode-control {
-  background: rgb(21 23 26 / 0.92);
-  border-radius: 4px;
+  background: var(--glass);
+  border-radius: var(--round);
   padding: 0.55rem 0.7rem 0.7rem;
 }
 .mode-buttons {
@@ -233,17 +233,20 @@
 .tyre-button {
   border-bottom: 3px solid var(--tyre);
 }
-.strategy-button {
-  align-self: flex-end;
-  background: rgb(21 23 26 / 0.92);
+.race-display button {
+  background: var(--glass);
+}
+.race-bar {
+  display: contents;
 }
 .race-cameras,
+.race-display,
 .race-exits {
   display: flex;
   gap: 0.35rem;
 }
 .race-exits .quiet {
-  background: rgb(21 23 26 / 0.92);
+  background: var(--glass);
 }
 
 .results {
@@ -291,6 +294,36 @@
 }
 .results-tabs .primary {
   margin-left: auto;
+}
+
+.car-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 0.75rem;
+}
+.car-head > div {
+  display: flex;
+  flex-direction: column;
+}
+.life-curve {
+  flex-basis: 100%;
+}
+.life-curve path {
+  fill: none;
+}
+.life-used {
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.life-ahead {
+  stroke: var(--dim);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 4;
+}
+.life-now {
+  fill: var(--text);
 }
 
 /* Short laptop windows: closer rows, so that all 24 cars fit. */

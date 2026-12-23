@@ -1,11 +1,14 @@
 /** The timing tower: everyone in race order. Click a car to follow it. */
-import { sampleChannel, standingsAt, type Standing, type TimelineView } from 'race-manager-3d-engine';
+import { sampleChannel, type Standing, type TimelineView } from 'race-manager-3d-engine';
 import { TYRE_COLOURS } from '../../../assets/cars/tyres';
 import { DAMAGE_CHANNEL, decodeDamage } from '../../../shared/damage';
 import { MODE_CHANNEL, MODES, type Mode, type RaceSetup } from '../../../shared/race';
 import { h } from '../dom';
 import { brokenParts } from './damageText';
 import { TYRE_NAMES, tyreOf, wearText } from './tyreText';
+
+/** The short order has this many cars, and the player's own. */
+const SHORT = 6;
 
 const MODE_LETTER: Record<Mode, string> = { push: 'P', balanced: 'B', save: 'S' };
 
@@ -25,7 +28,7 @@ export class Tower {
   constructor(
     setup: RaceSetup,
     colours: readonly (readonly [string, string])[],
-    mine: ReadonlySet<number>,
+    private readonly mine: ReadonlySet<number>,
     follow: (car: number) => void,
   ) {
     this.rows = setup.entries.map((entry, car) => {
@@ -55,14 +58,15 @@ export class Tower {
     this.element = h('div', { className: 'tower' }, ...this.rows.map((r) => r.row));
   }
 
-  update(race: TimelineView, time: number, followed: number): void {
-    standingsAt(race, time).forEach((standing, i) => {
+  update(race: TimelineView, time: number, order: readonly Standing[], followed: number): void {
+    order.forEach((standing, i) => {
       const { car } = standing;
       const { row, place, gap, damage, mode, tyre } = this.rows[car]!;
       const current = MODES[sampleChannel(race, time, car, MODE_CHANNEL)]!;
       row.style.order = String(i);
       row.classList.toggle('followed', car === followed);
       row.classList.toggle('out', standing.retired);
+      row.classList.toggle('far', i >= SHORT && !this.mine.has(car));
       place.textContent = String(i + 1);
       gap.textContent = gapText(standing);
       const { worst, text } = brokenParts(decodeDamage(sampleChannel(race, time, car, DAMAGE_CHANNEL)));

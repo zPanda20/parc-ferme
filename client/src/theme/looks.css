@@ -1,0 +1,58 @@
+/* Every look sets the same variables. Change a look here first, and only then in a screen's own file. */
+@import '@fontsource-variable/geist';
+
+.look-plain {
+  /* Panels that lie over the race. */
+  --glass: rgb(21 23 26 / 0.92);
+  /* The same, for a menu that has to read well on top of the others. */
+  --glass-deep: rgb(21 23 26 / 0.98);
+  --glass-blur: none;
+  --glass-edge: none;
+  --round: 4px;
+}
+
+/* Hyper-modern: dark glass, thin type, and colour that runs from cold (fresh) to hot (worn). */
+.look-modern {
+  --ground: #0b1118;
+  --panel: rgb(255 255 255 / 0.1);
+  --line: rgb(255 255 255 / 0.16);
+  --text: #fff;
+  --dim: #c3cfd9;
+  --accent: #ffa36b;
+  --on-accent: #1c0d06;
+  --glass: linear-gradient(165deg, rgb(32 45 60 / 0.72), rgb(8 12 18 / 0.74));
+  --glass-deep: linear-gradient(165deg, rgb(30 42 56 / 0.92), rgb(8 12 18 / 0.94));
+  --glass-blur: blur(14px) saturate(1.4);
+  --glass-edge: inset 0 1px 0 rgb(255 255 255 / 0.28), inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  --round: 20px;
+  --hot: linear-gradient(100deg, #ffd9a8, #ff8a4d 60%, #ff6a3d);
+  --life-fresh: #79d8ff;
+  --life-used: #ffd48a;
+  --life-worn: #ff5a36;
+  color: var(--text);
+  font-family: 'Geist Variable', 'Segoe UI', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.look-modern :is(button, input) {
+  border-color: transparent;
+  border-radius: 999px;
+}
+.look-modern button:hover:not(:disabled, .on, .primary) {
+  background-color: rgb(255 255 255 / 0.2);
+}
+.look-modern button.on {
+  background: #fff;
+  color: var(--ground);
+}
+.look-modern button.primary {
+  background: var(--hot);
+  color: var(--on-accent);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .look-modern {
+    --glass: #131c26;
+    --glass-deep: #131c26;
+    --glass-blur: none;
+  }
+}

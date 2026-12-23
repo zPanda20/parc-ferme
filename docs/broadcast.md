@@ -9,10 +9,23 @@
 | `broadcast.ts` | Puts the engine's stage, cars, effects, cameras and director together |
 | `directorConfig.ts` | How our TV director differs from the engine's |
 | `cars.ts` | Loads the car once and dresses one per driver (`liveries/`) |
+| `display.ts`, `displayChoices.ts`, `display.css` | What is shown around the picture, and the Display menu that switches it |
+| `gapRibbon.ts` | The short running order in the hyper-modern look: every car on a line, by gap |
+| `gaps.ts` | Works out the ribbon's marks and the nearest car |
+| `carHead.ts` | The top of a car's panel: place, the nearest car and tyre life lap by lap |
+| `modern.css` | Where everything goes in the hyper-modern look |
 | `damageText.ts` | What is broken on a car, in words, for the tower and the news |
 | `world.ts` | The track, its scenery and its cameras. Built while people are in the lobby |
 | `ground.ts` | The ground, fine along the road so that hills stay under it |
 | `scenery.ts` | Kerbs, verges, the chequered line and trees |
+
+## Looks
+
+Each role has a look. `client/src/theme/theme.ts` says which role gets which, and `client/src/theme/looks.css` holds each look's colours, type and panels as variables. Principals and drivers have `modern`; everyone else still has `plain`, the first look. To change a look, start with its variables. `--glass-blur` is the part that costs the most to draw: `none` turns the blur off.
+
+## Showing and hiding
+
+**Full order** switches between the short order and all the cars. **Display** opens a menu for the running order (off, short or full), the player's cars, the track map, the lap and weather, the news and the names on the cars. This works in every look and the browser remembers it. **Hide all** leaves the picture and those buttons. Each choice is a class on the race's element, so a new piece needs a line in `PIECES` in `displayChoices.ts` and one in `display.css`.
 
 ## Cameras
 
