@@ -196,7 +196,6 @@
   background: var(--green);
 }
 .look-club .results {
-  z-index: 2;
   background: var(--paper);
   box-shadow: var(--glass-edge);
 }

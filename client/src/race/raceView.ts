@@ -28,6 +28,7 @@ import './race.css';
 import './modern.css';
 import './club.css';
 import './retro.css';
+import './glam.css';
 import { Tower } from './tower';
 import { forecastText, weatherNews, weatherNow, wetAhead } from './weatherText';
 import { worldFor } from './world';

@@ -5,8 +5,8 @@
 import type { Role } from '../../../shared/roles';
 import './looks.css';
 
-/** `plain` is the game's first look, until a role has its own. `club` is old money, `retro` the old Formula 1 broadcasts. */
-export type Look = 'plain' | 'modern' | 'club' | 'retro';
+/** `plain` is for the screens outside a room. `club` is old money, `retro` the old Formula 1 broadcasts. */
+export type Look = 'plain' | 'modern' | 'club' | 'retro' | 'glam';
 
 const LOOKS: Record<Role, Look> = {
   principal: 'modern',
@@ -14,7 +14,7 @@ const LOOKS: Record<Role, Look> = {
   sponsor: 'club',
   gambler: 'retro',
   governing: 'club',
-  wag: 'plain',
+  wag: 'glam',
   spectator: 'retro',
 };
 

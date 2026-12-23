@@ -265,7 +265,12 @@
   background: var(--glass);
 }
 .look-retro .results {
-  background: rgb(0 0 0 / 0.86);
+  background: rgb(0 0 0 / 0.9);
+  white-space: nowrap;
+}
+/* The results say it all. */
+.look-retro:has(.results:not([hidden])) :is(.feed, .battle, .fastest) {
+  display: none;
 }
 .look-retro .results td {
   color: var(--dim);

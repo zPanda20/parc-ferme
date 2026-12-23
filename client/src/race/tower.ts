@@ -71,6 +71,8 @@ export class Tower {
       row.classList.toggle('followed', car === followed);
       row.classList.toggle('out', standing.retired);
       row.classList.toggle('far', i >= SHORT && !this.mine.has(car));
+      // The shortest order of all: only the three leaders.
+      row.classList.toggle('off-podium', i >= 3);
       place.textContent = String(i + 1);
       gap.textContent = gapText(standing);
       const { worst, text } = brokenParts(decodeDamage(sampleChannel(race, time, car, DAMAGE_CHANNEL)));
