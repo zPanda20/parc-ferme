@@ -1,0 +1,43 @@
+/**
+ * How cars overtake: every number to tune is here. Change one, run `npm run drama` before and after,
+ * and raise `version` in rules/openwheel/index.ts, because the same race now comes out differently.
+ */
+
+/** The tow behind another car on a straight. */
+export const SLIPSTREAM = {
+  /** Extra top speed right behind another car at full speed. 0.16 is 16%. Most tows give half of it or less. 0 switches it off. */
+  strength: 0.16,
+  /** How much stronger it is at higher speeds. 1: half the speed, half the tow. 2: a quarter. 3: an eighth. Whole numbers only. */
+  speedPower: 2,
+  /** How far behind another car the tow reaches (metres). It fades evenly over this distance. */
+  reach: 120,
+  /** How far to the side it reaches (metres). It fades evenly over this distance. */
+  width: 3,
+  /** How long a car keeps its tow after pulling out to pass (seconds). */
+  fade: 2.5,
+};
+
+/** Braking far too late to get up the inside at the next corner. */
+export const DIVE_BOMB = {
+  /** Chance that a driver who could try it at a corner does. 0 switches it off. */
+  chance: 0.2,
+  /** The chance is multiplied by this for the driving mode. */
+  modes: { push: 2, balanced: 1, save: 0 },
+  /** Only from this close behind (metres, from the middle of one car to the middle of the other). */
+  reach: 20,
+  /** Only where cars slow down to less than this share of their speed. */
+  slowsTo: 0.7,
+  /** How much later the driver brakes (metres). */
+  brakeLater: 30,
+  /** Chance of making the corner, right behind the other car and from as far back as `reach`. */
+  successClose: 0.8,
+  successFar: 0.5,
+  /** When it works: the other driver gives way, and slows by this share for so many seconds. */
+  giveWay: 0.2,
+  giveWayTime: 1.5,
+  /** When it fails: the chance of losing the car altogether. Otherwise it runs wide. */
+  spinShare: 0.15,
+  /** Running wide costs this share of its speed for so many seconds. */
+  wideLoss: 0.35,
+  wideTime: 2,
+};

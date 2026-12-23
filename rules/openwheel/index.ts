@@ -10,6 +10,7 @@ import { DAMAGE_CHANNEL, encodeDamage, noDamage } from '../../shared/damage';
 import { MODE_CHANNEL, MODES, PLAN_CHANNEL, STOPS_CHANNEL, TYRE_CHANNEL, WEAR_CHANNEL, type Mode } from '../../shared/race';
 import { onContact } from './contact';
 import { damagedSpeed, wearDamage, type DamageState } from './damage';
+import { drive as driveToPass, newOvertaking, slipstream, type Overtaking } from './overtaking';
 import {
   callPit,
   comesIn,
@@ -30,6 +31,7 @@ import { tyreGrip, wearTyres, type TyreCar } from './tyres';
 
 export interface OpenWheelCar extends DamageState {
   mode: Mode;
+  overtaking: Overtaking;
   tyre: TyreCar;
   pit: PitCar;
 }
@@ -49,7 +51,8 @@ const knobs: RaceKnobs = {
   mistakeSpinShare: 0.05,
   overtakeAttemptPerSecond: 1,
   defendChance: 0.4,
-  slipstream: 0.02,
+  // Ours is in overtaking.ts.
+  slipstream: 0,
   offLinePenaltyInside: 0.04,
   offLinePenaltyOutside: 0.04,
   // Contact is in contact.ts, which measures every touch itself. These four are not used.
@@ -72,7 +75,7 @@ const knobs: RaceKnobs = {
 export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
   id: 'openwheel',
   // Change this whenever the same race would come out differently.
-  version: '5',
+  version: '6',
   vehicle: {
     // The size of assets/cars/open-wheel.glb.
     length: 5,
@@ -112,13 +115,14 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
 
   setupCar: ({ track, setup, entry, rng }) => {
     const { pace, aggression, starts } = entry.driver.ratings;
+    const ownPace = { asphalt: 1 + (pace - 75) / 1250 };
     return {
-      pace: { asphalt: 1 + (pace - 75) / 1250 },
+      pace: ownPace,
       grip: { asphalt: 1 },
       aggression,
       style: 'balanced',
       start: drawStart(knobs, rng, starts),
-      ext: { mode: 'balanced', damage: noDamage(), punctureT: 0, ...planRace(track, setup, rng) },
+      ext: { mode: 'balanced', overtaking: newOvertaking(ownPace), damage: noDamage(), punctureT: 0, ...planRace(track, setup, rng) },
     };
   },
 
@@ -136,11 +140,14 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
     wearDamage(race, dt);
     for (const car of race.cars) if (race.racing(car)) wearTyres(race, car, dt);
     runPits(race, dt);
+    slipstream(race, dt);
   },
 
   drive(race, car, target) {
     target.v = damagedSpeed(car, target.v * MODE_PACE[car.ext.mode] * tyreGrip(race, car), race.rules.vehicle.maxSpeed);
-    target.v = leaveRoom(race, car, target.v);
+    driveToPass(race, car, target);
+    // A diving driver doesn't lift for the car they are diving past.
+    target.v = leaveRoom(race, car, target.v, car.ext.overtaking.dive?.target);
     driveInPits(race, car, target);
   },
   mayPass: (race, car) => !race.onBranch(car),
