@@ -41,6 +41,7 @@ One WebSocket at `/ws`, JSON both ways (`shared/protocol.ts`).
 - **Names** are unique within a room.
 - **Seats** (`shared/roles.ts`): one principal per team, one driver per car, and a few each for sponsors, gamblers, the governing body and WAGs. An empty seat is AI. A player without a seat is a spectator, and there can be any number of them.
 - **Teams.** A season has more teams than race: `room.roster` has all of them, `room.teams` the `TEAMS_IN_RACE` (12) that race. Only those have seats. The host changes them in the lobby, always all twelve at once. Whoever sat at a team that drops out becomes a spectator. A new room starts with `startingTeams` from `data/teams.json`.
+- **Drivers.** `room.drivers` has the drivers of those teams with their skills and traits (`shared/drivers.ts`), which everybody may see. A `RaceEntry` has them too.
 - **A season** (`room.season`, `shared/season.ts`) is a calendar of circuits the server draws, raced in order with the same teams. While it is on, the room moves to the next circuit by itself, `startRace` starts that round with the season's laps, and `pickTrack` and `pickTeams` are refused with `season-on`. A round counts once its race has finished: one that is stopped or breaks is raced again. A circuit that can't be prepared is replaced by the test circuit. The last season's standings stay until another starts.
 - **Strategies** (`shared/strategy.ts`): the starting tyres and the stops, for the next race. Whoever may command a car may plan its race. A plan must fit the track and the laps (`strategyProblem`), and is dropped when it no longer does or nobody at the team is a player. **Plans are secret:** they go out in `strategies`, a driver's own to them and both cars' to the principal, and `raceStart` comes without them. The tyres and the next stop of every car can be seen in the race, as before.
 - `raceStart.round` is the race's index in the calendar, or null for a race outside a season.
@@ -123,6 +124,7 @@ SQLite, through `server/src/db/database.ts`, the only file that knows that. Ever
 - A race that was on when the server stopped is marked `abandoned`, and its room goes back to the lobby.
 - `seasons.plan` is a season's calendar, and `races.round` says which race was which round. The standings are worked out from the finished rounds, not stored. A room's first row in `seasons` has no plan: it holds the teams for separate races.
 - Every room has its own season, with its own copy of the teams and drivers from `data/teams.json`, so a room's world can change as it plays.
+- `drivers.skills` and `drivers.traits` are JSON (`shared/drivers.ts`). Drivers in rooms from before there were any get skills from their old `pace` and `consistency`; read them through `RoomStore`.
 - The schema only changes by adding a step to `migrations.ts`. The server brings its database up to date when it starts.
 
 ## 5. The simulation

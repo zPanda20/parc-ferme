@@ -5,6 +5,7 @@
  */
 import type { WeatherPlan } from './weather';
 import { BASE_STRIDE, F, type CarResult, type RaceEvent as EngineEvent, type TimelineInfo } from 'race-manager-3d-engine';
+import type { Skills, Trait } from './drivers';
 import type { PlannedStop, Strategy } from './strategy';
 
 export { FLAG, TICK_RATE } from 'race-manager-3d-engine';
@@ -53,9 +54,8 @@ export interface RaceEntry {
   /** Three-letter code for the timing tower. */
   code: string;
   number: number;
-  /** 0 to 100. */
-  pace: number;
-  consistency: number;
+  skills: Skills;
+  traits: Trait[];
   /** A player's plan. Without one the crew makes its own. Clients never see it: it would tell their rivals. */
   strategy?: Strategy;
 }

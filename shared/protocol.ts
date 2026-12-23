@@ -2,6 +2,7 @@
  * Messages between the client and the server: JSON over one WebSocket at /ws.
  * The explanation is in docs/CONTRACTS.md. Keep the two in step.
  */
+import type { Skills, Trait } from './drivers';
 import type { CarResult, CommandBody, RaceEvent, RacePast, RaceSetup, TimelineInfo } from './race';
 import type { Seat } from './roles';
 import type { SeasonState } from './season';
@@ -9,7 +10,7 @@ import type { ForecastLap, Weather } from './weather';
 import type { Strategy } from './strategy';
 
 /** Raise this when an old client could no longer talk to the server. */
-export const PROTOCOL_VERSION = 6;
+export const PROTOCOL_VERSION = 7;
 
 export const NAME_MAX = 20;
 export const ROOM_CODE_LENGTH = 4;
@@ -68,6 +69,15 @@ export interface TeamInfo {
   colours: [string, string];
 }
 
+export interface DriverInfo {
+  id: string;
+  teamId: string;
+  name: string;
+  number: number;
+  skills: Skills;
+  traits: Trait[];
+}
+
 export interface RoomState {
   code: string;
   phase: RoomPhase;
@@ -77,6 +87,8 @@ export interface RoomState {
   seats: Seat[];
   /** The teams that race. */
   teams: TeamInfo[];
+  /** Their drivers. */
+  drivers: DriverInfo[];
   /** Where the next race is. */
   trackId: string;
   /** How long it is. */

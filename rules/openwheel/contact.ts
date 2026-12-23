@@ -2,6 +2,7 @@
 import { dmath as D, type BarrierInfo, type Car, type ContactInfo, type Race } from 'race-manager-3d-engine';
 import type { DamagePart } from '../../shared/damage';
 import { breakPart, type DamageState } from './damage';
+import { spinRisk, type DriverState } from './drivers';
 
 type Damaged = Car<DamageState>;
 
@@ -126,7 +127,7 @@ export function takeHit(race: Race, car: Damaged, along: number, across: number,
   car.damage += speed * 0.08;
 }
 
-export function onContact(race: Race<DamageState>, { hitter: a, victim: b }: ContactInfo<DamageState>): void {
+export function onContact(race: Race<DamageState>, { hitter: a, victim: b }: ContactInfo<DamageState & { driver: DriverState }>): void {
   const { length, width } = race.rules.vehicle;
   const { speed, nx, nz, x, z } = meet(a, b, length, width);
   if (speed < CONTACT.minSpeed) return;
@@ -147,9 +148,8 @@ export function onContact(race: Race<DamageState>, { hitter: a, victim: b }: Con
   }
 
   // A tap on a rear corner turns a car round.
-  const consistency = victim.entry.driver.ratings.consistency;
   const turned = along < REAR_AXLE && Math.abs(across) > 0.4;
-  const chance = CONTACT.spin * hard * (turned ? 1 : CONTACT.spinElsewhere) * (1.2 - consistency / 250);
+  const chance = CONTACT.spin * hard * (turned ? 1 : CONTACT.spinElsewhere) * 0.9 * spinRisk(victim);
   const [luck, side, rate] = [race.rng(), race.rng(), race.rng()];
   if (victim.state === 'drive' && luck < chance) {
     // The tail goes away from the blow.

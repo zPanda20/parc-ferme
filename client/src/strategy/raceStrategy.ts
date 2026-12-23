@@ -25,7 +25,7 @@ import { tyreOf } from '../race/tyreText';
 import { legend, StrategyChart, tyreMark, type ChartSet } from './chart';
 import { drawEditor } from './editor';
 import { moveStop, raceClock, stopsAhead, waterFrom, type Room } from './plans';
-import { fact, lifeText, nameplate, pitTime, windowText, type PlannerCar } from './planner';
+import { driverWear, fact, lifeText, nameplate, pitTime, windowText, type PlannerCar } from './planner';
 import './strategy.css';
 
 type CommandResult = Extract<ServerMessage, { type: 'commandResult' }>;
@@ -63,6 +63,7 @@ class CarStrategy {
   private draft: PlannedStop[] | null = null;
   private pending: Pending | null = null;
   private room: Room = { first: 1, last: 0, required: 0 };
+  private readonly driverWear: number;
   private now: RaceSoFar = { lap: 0, tyre: 'medium', wear: 0, mode: 'balanced' };
   private history: ChartSet[] = [];
   private readonly trace: [number, number][][] = [[]];
@@ -75,6 +76,7 @@ class CarStrategy {
     private readonly laps: number,
     private readonly command: (car: number, command: CommandBody) => number | null,
   ) {
+    this.driverWear = driverWear(who);
     this.editing = new StrategyChart({
       move: (stop, lap) => {
         if (this.draft) this.change(moveStop(this.draft, stop, lap, this.room));
@@ -152,6 +154,7 @@ class CarStrategy {
       tyre: tyreOf(race, time, car) as Compound,
       wear: sampleChannel(race, time, car, WEAR_CHANNEL),
       mode: MODES[sampleChannel(race, time, car, MODE_CHANNEL)]!,
+      driverWear: this.driverWear,
     };
     if (this.pending?.tick != null && time * TICK_RATE > this.pending.tick + 8) this.pending = null;
     const later = sampleChannel(race, time, car, LATER_CHANNEL);

@@ -5,6 +5,7 @@
  */
 import type { Car, Race } from 'race-manager-3d-engine';
 import type { Compound, Mode } from '../../shared/race';
+import { wearRate } from './drivers';
 import type { OpenWheelCar, OpenWheelRace } from './index';
 
 export interface TyreCar {
@@ -84,7 +85,7 @@ export function tyreGrip(race: Race<OpenWheelCar, OpenWheelRace>, car: Car<OpenW
 
 /** After the start: until then the cars stand still. */
 export function wearTyres(race: Race<OpenWheelCar, OpenWheelRace>, car: Car<OpenWheelCar>, dt: number): void {
-  const { tyre, mode } = car.ext;
+  const { tyre, mode, driver } = car.ext;
   const water = race.state.weather?.waterAt(race.t) ?? 0;
-  tyre.wear += ((car.v * dt) / race.lapLength / TYRES[tyre.compound].life) * MODE_WEAR[mode] * waterWear(tyre.compound, water);
+  tyre.wear += ((car.v * dt) / race.lapLength / TYRES[tyre.compound].life) * MODE_WEAR[mode] * wearRate(driver.skills, driver.traits) * waterWear(tyre.compound, water);
 }

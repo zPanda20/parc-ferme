@@ -91,7 +91,7 @@ async function run({ trackId, laps, weather, seeds }: Job): Promise<Tally> {
     const secondLap = events.find((e) => e.type === 'lap' && e.value === 2)?.t ?? Infinity;
     const trouble = new Map<number, number>();
     for (const { t, type, cars, note } of events) {
-      const kind = type === 'failure' ? `failure: ${note}` : type;
+      const kind = type === 'failure' || note === 'under pressure' ? `${type}: ${note}` : type;
       tally.counts[kind] = (tally.counts[kind] ?? 0) + 1;
       if (type === 'overtake' && t > secondLap) {
         tally.passes++;

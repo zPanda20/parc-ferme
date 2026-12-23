@@ -3,10 +3,11 @@
  * for the server: the same race code, and the same messages (shared/protocol.ts) to the race view.
  */
 import teamsFile from '../../../data/teams.json';
+import type { Trait } from '../../../shared/drivers';
 import type { RaceSim } from '../../../shared/liveRace';
 import type { RoomState, ServerMessage } from '../../../shared/protocol';
 import type { Strategy } from '../../../shared/strategy';
-import { racingField, teamInfo, type SeasonData } from '../db/roomStore';
+import { driverInfo, racingField, teamInfo, type SeasonData } from '../db/roomStore';
 import { hostRace, type ToRace } from '../race/hostRace';
 import { newRaceSetup, publicSetup } from '../race/setup';
 import { newWeather } from '../race/weather';
@@ -27,7 +28,7 @@ export function newSeason(): SeasonData {
       colour2: colours[1]!,
       racing: racing.has(team.id) ? 1 : 0,
     })),
-    drivers: teamsFile.drivers.map(({ team, ...driver }) => ({ ...driver, teamId: team })),
+    drivers: teamsFile.drivers.map(({ team, ...driver }) => ({ ...driver, traits: driver.traits as Trait[], teamId: team })),
   };
 }
 
@@ -41,6 +42,7 @@ function roomFor({ trackId, laps, driverId, weather }: OfflineStart, season: Sea
     players: [{ id: OFFLINE_PLAYER, name: 'You', connected: true }],
     seats: seatsFor(field).map((s) => (driverId && s.driverId === driverId ? { ...s, playerId: OFFLINE_PLAYER } : s)),
     teams: field.teams.map(teamInfo),
+    drivers: field.drivers.map(driverInfo),
     roster: season.teams.map(teamInfo),
     trackId,
     laps,

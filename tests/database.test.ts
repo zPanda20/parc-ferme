@@ -5,6 +5,7 @@ import { expect, test } from 'vitest';
 import { Database } from '../server/src/db/database';
 import { MIGRATIONS } from '../server/src/db/migrations';
 import { racingField, RoomStore } from '../server/src/db/roomStore';
+import { averageSkills } from '../shared/drivers';
 import { TEAMS_IN_RACE } from '../shared/protocol';
 
 const file = () => join(mkdtempSync(join(tmpdir(), 'parc-ferme-')), 'test.sqlite');
@@ -54,5 +55,23 @@ test('a room keeps its players, seats and season after a restart', () => {
 
   store.removePlayer('p1');
   expect(db.all('SELECT * FROM roles')).toEqual([]);
+  db.close();
+});
+
+test('drivers from before there were skills are as good at everything as their pace was', () => {
+  const path = file();
+  const old = new Database(path, MIGRATIONS.slice(0, 4));
+  old.run("INSERT INTO rooms (id, code, phase, created_at) VALUES (1, 'ABCD', 'lobby', 0)");
+  old.run('INSERT INTO seasons (id, room_id, number, started_at) VALUES (1, 1, 1, 0)');
+  old.run("INSERT INTO teams (season_id, id, position, name, short, colour_1, colour_2) VALUES (1, 't', 0, 'T', 'T', '#000000', '#ffffff')");
+  old.run("INSERT INTO drivers (season_id, id, team_id, position, name, code, number, pace, consistency) VALUES (1, 'd', 't', 0, 'D', 'D', 7, 80, 90)");
+  old.close();
+  const db = new Database(path);
+  const store = new RoomStore(db);
+  const [driver] = store.currentSeason(1).drivers;
+  expect(driver).toEqual({ id: 'd', teamId: 't', name: 'D', code: 'D', number: 7, skills: averageSkills(16, 18), traits: [] });
+  // And they still are in the next season.
+  store.beginSeason(1, { laps: 3, tracks: ['monza'] });
+  expect(store.currentSeason(1).drivers).toEqual([driver]);
   db.close();
 });
