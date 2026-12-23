@@ -52,7 +52,6 @@ const DEAD_LOSS = 0.16;
 
 export const MODE_WEAR: Record<Mode, number> = { push: 1.35, balanced: 1, save: 0.7 };
 
-
 /** Speed through corners on a tyre, next to a new medium. */
 export const cornerSpeed = (compound: Compound, wear: number): number =>
   TYRES[compound].grip - WORN_LOSS * Math.min(1, wear) - DEAD_LOSS * Math.max(0, wear - 1);
@@ -65,6 +64,9 @@ export function waterGrip(compound: Compound, water: number): number {
   const [[a, from], [b, to]] = [points[next - 1]!, points[next]!];
   return from + ((to - from) * (water - a)) / (b - a);
 }
+
+/** How much longer a corner takes with this much water on the road, as a share: its speed goes with the square root of the grip. */
+export const waterSlows = (compound: Compound, water: number): number => 1 / Math.sqrt(waterGrip(compound, water)) - 1;
 
 /** How many times as fast a tyre wears with this much water on the road. */
 export function waterWear(compound: Compound, water: number): number {

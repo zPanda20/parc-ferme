@@ -5,12 +5,15 @@
 
 /** The tow behind another car on a straight. */
 export const SLIPSTREAM = {
-  /** Extra top speed right behind another car at full speed. 0.16 is 16%. Most tows give half of it or less. 0 switches it off. */
-  strength: 0.16,
-  /** How much stronger it is at higher speeds. 1: half the speed, half the tow. 2: a quarter. 3: an eighth. Whole numbers only. */
+  /** Extra top speed right behind another car at full speed. 0.17 is 17%. Most tows give half of it or less. 0 switches it off. */
+  strength: 0.17,
+  /** How much stronger it is the faster the car ahead goes. 1: half the speed, half the tow. 2: a quarter. 3: an eighth. Whole numbers only. */
   speedPower: 2,
-  /** How far behind another car the tow reaches (metres). It fades evenly over this distance. */
-  reach: 120,
+  /** How far behind the car ahead the tow reaches (seconds). There it is nothing. */
+  reach: 2,
+  /** It fades slowly up to this far behind (seconds), where `atKnee` of it is left, and steeply from there on. */
+  knee: 1,
+  atKnee: 0.5,
   /** How far to the side it reaches (metres). It fades evenly over this distance. */
   width: 3,
   /** How long a car keeps its tow after pulling out to pass (seconds). */
@@ -34,8 +37,13 @@ export const DIVE_BOMB = {
   orderSlowsTo: 0.85,
   /** Only where cars slow down to less than this share of their speed. */
   slowsTo: 0.7,
-  /** How much later the driver brakes (metres). */
-  brakeLater: 40,
+  /**
+   * How much later the driver brakes (metres). The brakes are no better than anyone's, so a car that
+   * brakes much later than this also gets to the corner much too fast. It never speeds up to pass.
+   */
+  brakeLater: 25,
+  /** A dive that works is back to normal at the corner: it makes up for the late braking over this distance (metres). */
+  brakeHarder: 60,
   /** Chance of making the corner, right behind the other car and from as far back as `reach`. */
   successClose: 0.8,
   successFar: 0.5,
