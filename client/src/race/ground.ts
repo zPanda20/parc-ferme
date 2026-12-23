@@ -4,6 +4,7 @@
  */
 import type { Track } from 'race-manager-3d-engine';
 import * as THREE from 'three';
+import { hash2 } from './trackside/build';
 
 const COARSE = 24;
 /** Fine squares along the side of a coarse one. */
@@ -22,7 +23,8 @@ const UNDER_REST = 0.05;
 /** A point on a road's centreline, with half the road's width. */
 type RoadPoint = [x: number, z: number, half: number];
 
-export function buildGround(track: Track, colour: string): THREE.Mesh {
+/** @param grass its shades, which run into each other from triangle to triangle */
+export function buildGround(track: Track, grass: readonly string[]): THREE.Mesh {
   const [x0, z0, x1, z1] = track.bounds();
   const [left, top] = [x0 - MARGIN, z0 - MARGIN];
   const columns = Math.ceil((x1 + MARGIN - left) / COARSE);
@@ -118,13 +120,37 @@ export function buildGround(track: Track, colour: string): THREE.Mesh {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setIndex(index);
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(patches(positions, grass), 3));
   geometry.computeVertexNormals();
-  const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: colour, roughness: 1 }));
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+  // One colour for a whole triangle, without giving every triangle corners of its own.
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('#include <color_pars_vertex>', 'flat varying vec4 vColor;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <color_pars_fragment>', 'flat varying vec4 vColor;');
+  };
+  const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'Ground';
   // Before what stands on it: see setView() in broadcast.ts.
   mesh.renderOrder = -1;
   mesh.receiveShadow = true;
   return mesh;
+}
+
+/** A colour per corner. The patches come from RallyX Manager (terrainColour() in src/track/trackScene.ts). */
+function patches(positions: readonly number[], grass: readonly string[]): Float32Array {
+  const shades = grass.map((c) => new THREE.Color(c));
+  const colours = new Float32Array(positions.length);
+  const c = new THREE.Color();
+  for (let i = 0; i < positions.length; i += 3) {
+    const [x, z] = [positions[i]!, positions[i + 2]!];
+    const patch = 0.5 + 0.5 * Math.sin(x / 53 + Math.cos(z / 41) * 2);
+    const grain = hash2(Math.round(x * 4), Math.round(z * 4));
+    const shade = THREE.MathUtils.clamp(patch * 0.8 + grain * 0.2, 0, 0.999) * (shades.length - 1);
+    const i0 = Math.floor(shade);
+    c.lerpColors(shades[i0]!, shades[i0 + 1]!, shade - i0).multiplyScalar(0.98 + grain * 0.04);
+    c.toArray(colours, i);
+  }
+  return colours;
 }
 
 /** How far under the real ground the mesh is at (x, z): most under a road, easing off beside it. */
