@@ -1,6 +1,7 @@
 /** The strategy planner before a race: several plans for each of the player's cars, and which one it races to. */
 import { Track } from 'race-manager-3d-engine';
-import { bestStrategies, outlook } from '../../../rules/openwheel/pits';
+import { bestStrategies, outlook, stopCost } from '../../../rules/openwheel/pits';
+import { TYRES } from '../../../rules/openwheel/tyres';
 import type { RoomState } from '../../../shared/protocol';
 import { LAPS_WITHOUT_STOP } from '../../../shared/race';
 import type { Strategy } from '../../../shared/strategy';
@@ -57,7 +58,10 @@ export function plannedCars(room: RoomState, me: string): PlannerCar[] {
 }
 
 export const setsOf = ({ start, stops }: Strategy, laps: number): ChartSet[] =>
-  [{ lap: 0, tyre: start }, ...stops].map(({ lap, tyre }, i) => ({ tyre, from: lap, to: stops[i]?.lap ?? laps, wear: 0 }));
+  [{ lap: 0, tyre: start }, ...stops].map(({ lap, tyre }, i) => {
+    const to = stops[i]?.lap ?? laps;
+    return { tyre, from: lap, to, wear: 0, worn: (to - lap) / TYRES[tyre].life };
+  });
 
 /** Whose card it is, in the team's colours. */
 export const nameplate = ({ name, team, colours }: Omit<PlannerCar, 'driverId'>): HTMLElement => {
@@ -189,7 +193,7 @@ export class Planner {
     const car = cars.find((c) => c.driverId === this.selected)!;
     // For the crew's: the kind of plan it will make.
     const plan = draft.chosen === null ? bestStrategies(track, laps, 1)[0]! : draft.plans[draft.chosen]!;
-    const ahead = outlook(track, laps, { lap: 0, tyre: plan.start, wear: 0 }, plan.stops);
+    const ahead = outlook(track, laps, { lap: 0, tyre: plan.start, wear: 0, mode: 'balanced' }, plan.stops);
     this.title.textContent = `${track.def.name}, ${laps} ${laps === 1 ? 'lap' : 'laps'}`;
     this.tabs.replaceChildren(
       ...(cars.length < 2 ? [] : cars).map((c) =>
@@ -221,15 +225,17 @@ export class Planner {
   private drawFacts(plan: Strategy, { time, windows, wear }: ReturnType<typeof outlook>): void {
     const { track, race } = this;
     const best = bestStrategies(track, race.laps, 1)[0]!;
-    const slower = time - outlook(track, race.laps, { lap: 0, tyre: best.start, wear: 0 }, best.stops).time;
+    const slower = time - outlook(track, race.laps, { lap: 0, tyre: best.start, wear: 0, mode: 'balanced' }, best.stops).time;
     this.facts.replaceChildren(
       fact('Estimated race time', h('b', { className: 'plan-time' }, raceClock(time))),
+      ...(plan.stops.length ? [fact('Of that, in the pits', pitTime(track, plan.stops.length))] : []),
       fact('Against the quickest plan', slower < 0.5 ? 'As quick' : `${Math.round(slower)} s slower`),
       ...plan.stops.map((stop, i) => fact(`Pit window${plan.stops.length > 1 ? ` ${i + 1}` : ''}`, `${windowText(windows[i]!)} `, tyreMark(stop.tyre))),
       ...setsOf(plan, race.laps).map(({ tyre, from, to }, i) =>
         fact(`${TYRE_NAMES[tyre]}, after ${to - from} ${to - from === 1 ? 'lap' : 'laps'}`, lifeText(wear[i]!)),
       ),
     );
+    this.facts.append(h('p', { className: 'small' }, 'For balanced driving. Pushing wears tyres 35% faster, saving 30% slower.'));
     if (!hasPitLane(track.def)) this.facts.append(h('p', { className: 'small' }, 'This circuit has no pit lane, so you only choose the starting tyres.'));
   }
 
@@ -275,5 +281,8 @@ export class Planner {
     this.draw();
   }
 }
+
+/** "2 × 24 s": the way through the pit lane and the stop itself. */
+export const pitTime = (track: Track, stops: number): string => `${stops > 1 ? `${stops} × ` : ''}${Math.round(stopCost(track))} s`;
 
 export const lifeText = (wear: number): string => (wear > 1.005 ? 'Worn out' : `${Math.round((1 - wear) * 100)}% life`);

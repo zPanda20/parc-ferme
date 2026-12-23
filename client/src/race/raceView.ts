@@ -8,6 +8,7 @@ import { RaceStrategy } from '../strategy/raceStrategy';
 import type { Strategy } from '../../../shared/strategy';
 import { Broadcast, type View } from './broadcast';
 import { buildCars, loadParts } from './cars';
+import { DiveControl } from './diveControl';
 import { Feed, lapTime } from './feed';
 import { MiniMap } from './miniMap';
 import { ModeControls } from './modeControls';
@@ -57,6 +58,7 @@ export class RaceView {
   private readonly map: MiniMap;
   private readonly tower: Tower;
   private readonly controls: ModeControls;
+  private readonly dives: DiveControl[] = [];
   private readonly pits: PitControls[] = [];
   private readonly strategy: RaceStrategy;
   private readonly hasPits: boolean;
@@ -113,7 +115,9 @@ export class RaceView {
     this.controls = new ModeControls(setup, this.mine, send);
     for (const [car, panel] of this.controls.panels) {
       const pits = new PitControls(car, setup.laps, this.hasPits, send);
-      panel.append(pits.element);
+      const dive = new DiveControl(car, send);
+      this.dives.push(dive);
+      panel.append(dive.element, pits.element);
       this.pits.push(pits);
     }
     const driverTeam = (car: number) => teams.get(setup.entries[car]!.teamId)?.name ?? '';
@@ -181,6 +185,7 @@ export class RaceView {
       case 'commandResult':
         this.controls.answer(message);
         this.strategy.answer(message);
+        this.dives.forEach((d) => d.answer(message));
         return this.pits.forEach((p) => p.answer(message));
       case 'raceEnd':
         this.playback.end(message.results);
@@ -193,6 +198,7 @@ export class RaceView {
     this.playback.addEvents(past.events);
     this.controls.forgetUnanswered();
     this.strategy.forgetUnanswered();
+    for (const d of this.dives) d.forgetUnanswered();
     for (const p of this.pits) p.forgetUnanswered();
   }
 
@@ -232,6 +238,7 @@ export class RaceView {
     this.tower.update(buffer, time, shown);
     this.controls.update(buffer, time);
     this.strategy.update(buffer, time);
+    for (const d of this.dives) d.update(buffer, time);
     for (const p of this.pits) p.update(buffer, time);
     this.lap.textContent = this.lapText();
     if (this.playback.ended && this.results && this.resultsPanel.hidden) this.showResults(this.results);

@@ -14,6 +14,14 @@ Settings: `rules/openwheel/runoff.ts`.
 - **Walls close to the road** are listed per circuit in `WALLS`: the Norisring, Montreal (with the Wall of Champions), Daytona's oval, Indianapolis and the public roads of Le Mans. These distances are **estimates**, not measurements.
 - **Spins** end at a standstill. The car waits 1 to 2.5 s, turns round, looks for a gap of 2.5 s in the traffic (for 8 s at most) and drives back to the road near where it stopped.
 
+## Passing
+
+Settings: `config/overtaking.ts`. Code: `rules/openwheel/overtaking.ts`.
+
+- **The slipstream** gives a car more speed behind another on a straight, more the faster it goes.
+- **A dive bomb** is braking far too late to get up the inside. When it works, the other car gives way. When it doesn't, the car runs wide onto the grass or spins.
+- **A player** can order one. The driver goes at the next corner with a car close enough ahead, also where they wouldn't on their own. About a third of ordered dives gain the place.
+
 ## Tyres
 
 `tyres.ts` has the tyres and `pits.ts` the stops. The numbers to tune are the constants at the top of each.
@@ -28,12 +36,19 @@ Settings: `rules/openwheel/runoff.ts`.
 - Wear is counted in laps, not kilometres, so a soft means the same on every circuit. Push wears them 35% faster and save 30% slower.
 - **Intermediate and wet** tyres have names and wall colours (`COMPOUNDS`), but can't be fitted: they need rain. That means weather in the race setup that can change during a race, water on the road that changes the grip of each tyre, a forecast for the crews, and rain in the picture. They then get their numbers in `TYRES`.
 
+## Damaged cars
+
+- **A bent car races on.** It is put right at a stop if that pays off in the laps that are left.
+- **A broken car limps to the pits**: a broken wing, a flat tyre or broken suspension (`limping.ts`). It goes slower, keeps to the side of the road where the pit lane leaves it, and neither attacks nor defends. The others move over before they reach it, and nobody passes or dives just behind it. On the last lap it limps to the finish instead. A player can tell it to stay out for three laps.
+- **Broken suspension can't be repaired.** The car drives to its box, retires there and is pushed into the garage. Where there is no pit lane it stops beside the road.
+- **A damaged front wing makes a car understeer**: it drifts wide in bends and now and then runs off. **A damaged rear wing makes it oversteer**: the tail steps out, and sometimes comes round (`handling.ts`).
+
 ## Pit stops
 
 - **Races of 12 laps or more need one stop**, on every track with a pit lane (all but the test circuit). Finishing without one costs 60 s.
-- A stop takes about 2.3 to 3.2 s, and now and then 3.5 s more. Damage is repaired as well if that pays off in the laps that are left; `damage.ts` says how long it takes.
+- A stop takes about 2.3 to 3.2 s, and now and then 3.5 s more. The tyres are changed during a repair: a front wing takes 5 to 7 s in all, a rear wing 9 to 15 s, bent suspension 5 to 7 s (`REPAIR` in `damage.ts`).
 - The limit in the pit lane is 80 km/h. Each team has one box, so a second car waits for its teammate.
-- **The crew** plans the tyres and the stop before the start, from all the sensible strategies, with some luck so that teams differ. It comes in early for a puncture, for damage that costs more than a stop, or for tyres that won't last. It won't bring both cars in at once unless it has to.
+- **The crew** plans the tyres and the stop before the start, from all the sensible strategies, with some luck so that teams differ. It comes in early for a broken car, for damage that costs more than a stop, or for tyres that won't last. It won't bring both cars in at once unless it has to.
 - **A player's plan** (below) says the starting tyres and every stop. The crew follows it exactly, even if both cars come in at once, and only takes over after damage that needs a stop.
 - **A player** can also call the car in for the tyres they want, or tells it to stay out. The crew goes on from there, so nobody has to do anything.
 - Cars on the lap make room where the pit lane leaves and joins. Next to its box a car passes through others: the engine's cars can't turn as sharply as real ones do there.
@@ -45,9 +60,10 @@ Players plan their race on a page of its own (`client/src/strategy/`), from the 
 ![Planning before the race](screenshots/strategy-planner.jpg)
 ![The same during the race](screenshots/strategy-race.jpg)
 
-- **The chart** has the laps across and tyre life down, for balanced mode. Below 0% a tyre goes off quickly.
+- **The chart** has the laps across and tyre life down. Below 0% a tyre goes off quickly. Before the race it assumes balanced driving. During the race it shows the real wear so far, and goes on from there at the rate of the car's present mode (`MODE_WEAR`: pushing wears tyres 35% faster, saving 30% slower). The real rate is within a few percent of the chart's.
 - **The pit window** of a stop holds the laps that cost at most 1 s more than the best one, with the other stops where they are (`WINDOW_COST` in `pits.ts`).
-- **The estimated race time** is the circuit's usual lap time, plus what the tyres and stops cost. In races of 3 to 14 laps on six circuits, cars without trouble mostly took 0 to 25 s longer: traffic isn't counted. The lap times are measured: `npm run lap-times` races every circuit and writes `rules/openwheel/lapTimes.json`. Run it after a change that makes the cars clearly faster or slower, and for a new circuit.
+- **The estimated race time** is the circuit's lap time, what the start and the tyres cost, and for every planned stop the way through the pit lane and the time standing (`stopCost()`). Repairs aren't counted. A car alone on the road finishes within about 3 s of it, start aside. In full races of 12 and 14 laps on five circuits, the middle one of the cars without trouble was 1 to 4 s slower on four of them and 13 s quicker on the fifth. Single cars differ by up to 35 s: traffic, mistakes and the driver count too.
+- **The numbers per circuit** are measured: `npm run lap-times` drives a car alone on every circuit and writes `rules/openwheel/lapTimes.json`, with the lap time, the part of it that tyres count for, and what the pit lane costs. Run it after a change that makes the cars clearly faster or slower, and for a new circuit or pit lane.
 - `outlook()` in `pits.ts` works all of this out, for the page and from any point in a race. `bestStrategies()` gives the plans to start from.
 - **Calling the car in** during the race takes the place of its next planned stop. The ones after it stay.
 

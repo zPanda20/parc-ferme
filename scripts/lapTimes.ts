@@ -1,6 +1,11 @@
 /**
- * Races the whole field on every circuit and writes down a usual lap time for each, in
- * rules/openwheel/lapTimes.json. The crews' plans and the strategy page reckon with them.
+ * Sends one car round every circuit on its own and writes down, in rules/openwheel/lapTimes.json:
+ *
+ *   lap      a lap on new mediums, in balanced mode (s)
+ *   corners  how much of a lap the tyres count for: 0.5 if tyres that grip 2% less cost 1% of a lap
+ *   pit      what going through the pit lane costs, next to driving past it, without the time standing still (s)
+ *
+ * The crews' plans and the strategy page reckon with them.
  *
  *   npm run lap-times                      every circuit
  *   npm run lap-times -- monza spa         only these
@@ -9,42 +14,85 @@
  */
 import { fork } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { racingField } from '../server/src/db/roomStore';
-import { newSeason } from '../server/src/offline/offlineGame';
-import { newRaceSetup } from '../server/src/race/setup';
+import { cornerSpeed } from '../rules/openwheel/tyres';
 import { sim } from '../server/src/sim';
-import { TRACKS } from '../shared/track';
+import { F, TICK_RATE, WEAR_CHANNEL } from '../shared/race';
+import type { PlannedStop } from '../shared/strategy';
+import { hasPitLane, trackDef, TRACKS } from '../shared/track';
 
-const FILE = fileURLToPath(new URL('../rules/openwheel/lapTimes.json', import.meta.url));
-const LAPS = 6;
-const SEEDS = [1, 2];
-/** Circuits at once: each has racing lines to work out first. */
-const AT_ONCE = 3;
-
-/** The middle one of all laps from the third on: the field has spread out by then. */
-async function usualLap(trackId: string): Promise<number> {
-  const laps: number[] = [];
-  for (const seed of SEEDS) {
-    const race = await sim.create(newRaceSetup(racingField(newSeason()), trackId, LAPS, seed));
-    const last = new Map<number, number>();
-    while (!race.finished)
-      for (const { type, t, cars, value } of race.step([]).events) {
-        if (type !== 'lap' && type !== 'finish') continue;
-        const car = cars[0]!;
-        const before = last.get(car);
-        if (before !== undefined && (type === 'finish' || value! > 3)) laps.push(t - before);
-        last.set(car, t);
-      }
-    race.dispose();
-  }
-  return laps.sort((a, b) => a - b)[Math.floor(laps.length / 2)]!;
+interface Measured {
+  lap: number;
+  corners: number;
+  pit?: number;
 }
 
-const inChild = (trackId: string): Promise<number> =>
+const FILE = fileURLToPath(new URL('../rules/openwheel/lapTimes.json', import.meta.url));
+const SEEDS = [1, 2, 3];
+/** Enough for mediums to go off. */
+const LONG = 20;
+const SHORT = 6;
+const STOP_AT = 3;
+const TROUBLE = ['mistake', 'spin', 'off', 'failure', 'damage'];
+
+interface Lap {
+  seconds: number;
+  /** Halfway. */
+  wear: number;
+  trouble: boolean;
+}
+
+/** One car alone, as good as the average driver. Gives its laps, the first one left out. */
+async function drive(trackId: string, laps: number, stops: PlannedStop[], seed: number): Promise<{ laps: Lap[]; standing: number }> {
+  const entry = { driverId: 'a', teamId: 'a', name: 'A', code: 'AAA', number: 1, pace: 77, consistency: 77 };
+  const race = await sim.create({ seed, trackId, laps, entries: [{ ...entry, strategy: { start: 'medium', stops } }] });
+  const { stride, channels } = race.info;
+  const frame = new Float32Array(stride);
+  const wearAt = stride - channels.length + channels.indexOf(WEAR_CHANNEL);
+  const done: Lap[] = [];
+  let [lap, since, wear, trouble, standing] = [0, 0, 0, false, 0];
+  while (!race.finished) {
+    const { events } = race.step([]);
+    trouble ||= events.some((e) => TROUBLE.includes(e.type));
+    standing += events.find((e) => e.type === 'pit-stop')?.value ?? 0;
+    if (race.tick % 2) continue;
+    race.writeFrame(frame);
+    const over = events.some((e) => e.type === 'finish');
+    if (frame[F.lap] === lap && !over) continue;
+    const now = race.tick / TICK_RATE;
+    if (lap > 1) done.push({ seconds: now - since, wear: (wear + frame[wearAt]!) / 2, trouble });
+    [lap, since, wear, trouble] = [frame[F.lap]!, now, frame[wearAt]!, false];
+    if (over || lap > laps) break;
+  }
+  race.dispose();
+  return { laps: done, standing };
+}
+
+const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
+
+async function measure(trackId: string): Promise<Measured> {
+  const long = (await Promise.all(SEEDS.map((seed) => drive(trackId, LONG, [], seed)))).flatMap((r) => r.laps).filter((l) => !l.trouble);
+  // A straight line through them: the time against the corner speed lost.
+  const lost = long.map((l) => 1 - cornerSpeed('medium', l.wear));
+  const [x, y] = [mean(lost), mean(long.map((l) => l.seconds))];
+  const slope = mean(long.map((l, i) => (lost[i]! - x) * (l.seconds - y))) / mean(lost.map((v) => (v - x) ** 2));
+  const lap = y - slope * x;
+  const result: Measured = { lap: Number(lap.toFixed(2)), corners: Number((slope / lap).toFixed(3)) };
+  if (!hasPitLane(trackDef(trackId))) return result;
+  const pits: number[] = [];
+  for (let seed = 11; pits.length < 3 && seed < 30; seed++) {
+    const { laps, standing } = await drive(trackId, SHORT, [{ lap: STOP_AT, tyre: 'medium' }], seed);
+    if (laps.some((l) => l.trouble) || !standing) continue;
+    pits.push(laps.reduce((sum, l) => sum + l.seconds - lap - slope * (1 - cornerSpeed('medium', l.wear)), -standing));
+  }
+  return { ...result, pit: Number(mean(pits).toFixed(1)) };
+}
+
+const inChild = (trackId: string): Promise<Measured> =>
   new Promise((done, fail) => {
     const child = fork(fileURLToPath(import.meta.url), { execArgv: process.execArgv });
-    child.once('message', (seconds) => done(seconds as number));
+    child.once('message', (result) => done(result as Measured));
     child.once('error', fail);
     child.once('exit', (code) => fail(new Error(`The races at ${trackId} stopped (${code}).`)));
     child.send(trackId);
@@ -52,19 +100,20 @@ const inChild = (trackId: string): Promise<number> =>
 
 if (process.send) {
   process.once('message', (trackId) => {
-    void usualLap(trackId as string).then((seconds) => process.send!(seconds, () => process.disconnect()));
+    void measure(trackId as string).then((result) => process.send!(result, () => process.disconnect()));
   });
 } else {
   const wanted = process.argv.slice(2);
   const jobs = TRACKS.map((t) => t.id).filter((id) => wanted.length === 0 || wanted.includes(id));
-  const times = JSON.parse(readFileSync(FILE, 'utf8')) as Record<string, number>;
+  const times = JSON.parse(readFileSync(FILE, 'utf8')) as Record<string, Measured>;
   await Promise.all(
-    Array.from({ length: AT_ONCE }, async () => {
+    Array.from({ length: Math.max(1, availableParallelism() - 1) }, async () => {
       for (let id = jobs.shift(); id; id = jobs.shift()) {
-        times[id] = Number((await inChild(id)).toFixed(1));
-        console.log(`${id}: ${times[id]} s`);
+        times[id] = await inChild(id);
+        console.log(id, times[id]);
       }
     }),
   );
-  writeFileSync(FILE, `${JSON.stringify(times, Object.keys(times).sort(), 2)}\n`);
+  const rows = Object.keys(times).sort().map((id) => `  ${JSON.stringify(id)}: ${JSON.stringify(times[id])}`);
+  writeFileSync(FILE, `{\n${rows.join(',\n')}\n}\n`);
 }

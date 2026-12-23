@@ -1,5 +1,6 @@
 /** The strategy during a race: what each of the player's cars has done and is planned to do, and changing it. */
 import { sampleCar, sampleChannel, type TimelineView, type Track } from 'race-manager-3d-engine';
+import { TYRES, MODE_WEAR } from '../../../rules/openwheel/tyres';
 import { outlook, type RaceSoFar } from '../../../rules/openwheel/pits';
 import type { ServerMessage } from '../../../shared/protocol';
 import {
@@ -7,6 +8,8 @@ import {
   FLAG,
   LAPS_WITHOUT_STOP,
   LATER_CHANNEL,
+  MODE_CHANNEL,
+  MODES,
   PLAN_CHANNEL,
   STOPS_CHANNEL,
   TICK_RATE,
@@ -21,7 +24,7 @@ import { tyreOf } from '../race/tyreText';
 import { legend, StrategyChart, tyreMark, type ChartSet } from './chart';
 import { drawEditor } from './editor';
 import { moveStop, raceClock, stopsAhead, type Room } from './plans';
-import { fact, lifeText, nameplate, windowText, type PlannerCar } from './planner';
+import { fact, lifeText, nameplate, pitTime, windowText, type PlannerCar } from './planner';
 import './strategy.css';
 
 type CommandResult = Extract<ServerMessage, { type: 'commandResult' }>;
@@ -55,7 +58,7 @@ class CarStrategy {
   private draft: PlannedStop[] | null = null;
   private pending: Pending | null = null;
   private room: Room = { first: 1, last: 0, required: 0 };
-  private now: RaceSoFar = { lap: 0, tyre: 'medium', wear: 0 };
+  private now: RaceSoFar = { lap: 0, tyre: 'medium', wear: 0, mode: 'balanced' };
   private history: ChartSet[] = [];
   private readonly trace: [number, number][][] = [[]];
   private tracedTo = -Infinity;
@@ -139,7 +142,12 @@ class CarStrategy {
     if (!visible) return;
     const sample = sampleCar(race, time, car);
     const lap = Math.max(0, sample.progress / track.lapLength);
-    this.now = { lap: Math.min(laps, lap), tyre: tyreOf(race, time, car) as DryCompound, wear: sampleChannel(race, time, car, WEAR_CHANNEL) };
+    this.now = {
+      lap: Math.min(laps, lap),
+      tyre: tyreOf(race, time, car) as DryCompound,
+      wear: sampleChannel(race, time, car, WEAR_CHANNEL),
+      mode: MODES[sampleChannel(race, time, car, MODE_CHANNEL)]!,
+    };
     if (this.pending?.tick != null && time * TICK_RATE > this.pending.tick + 8) this.pending = null;
     const later = sampleChannel(race, time, car, LATER_CHANNEL);
     const next = decodePlan(sampleChannel(race, time, car, PLAN_CHANNEL));
@@ -193,15 +201,33 @@ class CarStrategy {
     // Someone who joined after the first stop doesn't know what the car started on.
     const start = !stops[0] || race.from < stops[0].t ? (tyreOf(race, Math.max(0, race.from), this.car) as DryCompound) : null;
     const sets = [...(start ? [{ lap: 0, tyre: start }] : []), ...stops];
-    return sets.map(({ lap, tyre }, i) => ({ tyre, from: lap, to: sets[i + 1]?.lap ?? this.laps, wear: 0 }));
+    return sets.map(({ lap, tyre }, i) => {
+      const to = sets[i + 1]?.lap ?? this.laps;
+      // As worn as it really was, for someone who saw it.
+      const last = this.trace.at(i - sets.length)?.at(-1);
+      return { tyre, from: lap, to, wear: 0, worn: last?.[1] ?? (to - lap) / TYRES[tyre].life };
+    });
   }
 
   private draw(chart: StrategyChart, stops: readonly PlannedStop[]): void {
     const { laps, history, now, track } = this;
     const { windows } = outlook(track, laps, now, stops);
-    const past = history.map((set, i) => (i === history.length - 1 ? { ...set, to: stops[0]?.lap ?? laps } : set));
-    const ahead = stops.map(({ lap, tyre }, i): ChartSet => ({ tyre, from: lap, to: stops[i + 1]?.lap ?? laps, wear: 0 }));
-    chart.draw({ laps, sets: [...past, ...ahead], stops: [...stops], windows, now: now.lap, trace: this.trace });
+    const rate = (tyre: DryCompound) => MODE_WEAR[now.mode] / TYRES[tyre].life;
+    const past = history.slice(0, -1);
+    const on = history.slice(-1).flatMap((set): ChartSet[] => {
+      // What is on the car: as it has worn so far, and from there on at the rate of the mode it is in.
+      const at = Math.max(set.from, now.lap);
+      const to = Math.max(at, stops[0]?.lap ?? laps);
+      return [
+        { ...set, to: at, worn: now.wear },
+        { ...set, from: at, to, wear: now.wear, worn: now.wear + (to - at) * rate(set.tyre), same: true },
+      ];
+    });
+    const ahead = stops.map(({ lap, tyre }, i): ChartSet => {
+      const to = stops[i + 1]?.lap ?? laps;
+      return { tyre, from: lap, to, wear: 0, worn: (to - lap) * rate(tyre) };
+    });
+    chart.draw({ laps, sets: [...past, ...on, ...ahead], stops: [...stops], windows, now: now.lap, trace: this.trace });
   }
 
   /** The race so far takes `elapsed` seconds. */
@@ -217,6 +243,7 @@ class CarStrategy {
     this.facts.replaceChildren(
       fact('Tyres now', `${lifeText(now.wear)} `, tyreMark(now.tyre)),
       ...(over ? [] : [fact('Estimated race time', h('b', { className: 'plan-time' }, raceClock(this.elapsed + ahead.time)))]),
+      ...(over || !stops.length ? [] : [fact('Of that, stops to come', pitTime(track, stops.length))]),
       ...(over ? [] : [this.window ? fact('Next pit window', `${windowText(this.window)} `, tyreMark(stops[0]!.tyre)) : fact('Next pit window', 'No stop planned')]),
       ...(both && both.from <= both.to ? [fact(`Same window as ${teammate!.name}`, windowText(both))] : []),
     );

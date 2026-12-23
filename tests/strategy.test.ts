@@ -1,7 +1,7 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createRace, createRaceContext, initPhysics, step, Track, type Command, type RaceContext, type RaceEvent } from 'race-manager-3d-engine';
+import { createRace, createRaceContext, initPhysics, raceResults, step, Track, type Command, type RaceContext, type RaceEvent } from 'race-manager-3d-engine';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { openWheel, type OpenWheelCar, type OpenWheelRace } from '../rules/openwheel';
 import { breakPart } from '../rules/openwheel/damage';
@@ -102,7 +102,7 @@ test('a plan must fit the race', () => {
   expect(strategyProblem(plan(3), DEFAULT_TRACK, long)).toBe('no-pit-lane');
 });
 
-const fresh = (tyre: Strategy['start']) => ({ lap: 0, tyre, wear: 0 });
+const fresh = (tyre: Strategy['start']) => ({ lap: 0, tyre, wear: 0, mode: 'balanced' as const });
 
 test('the suggested plans fit the race on every circuit, best first', () => {
   for (const id of [DEFAULT_TRACK, ...REAL_TRACKS]) {
@@ -126,10 +126,58 @@ test('the outlook says how worn the tyres get, and when else a stop would do', (
   expect(windows[0]!.to).toBeLessThan(13);
   expect(plan(13).time).toBeGreaterThan(time + 5);
   // Half way, with tyres as worn as they should be, only the rest is left.
-  const later = outlook(track, 14, { lap: 3.5, tyre: 'soft', wear: 0.5 }, [{ lap: 7, tyre: 'soft' }]);
+  const later = outlook(track, 14, { lap: 3.5, tyre: 'soft', wear: 0.5, mode: 'balanced' }, [{ lap: 7, tyre: 'soft' }]);
   expect(later.wear[0]).toBeCloseTo(1);
   expect(later.time).toBeLessThan(time * 0.8);
+  const pushing = outlook(track, 14, { ...fresh('soft'), mode: 'push' }, [{ lap: 7, tyre: 'soft' }]);
+  expect(pushing.wear[0]).toBeCloseTo(1.35);
 });
+
+test('the estimate and the wear are close to what a car alone on the road really does', async () => {
+  const once = (mode: string, stops: PlannedStop[], seed: number) => {
+    const race = createRace<OpenWheelCar, OpenWheelRace>(
+      street,
+      {
+        seed,
+        laps: 14,
+        entries: [
+          {
+            driver: { id: 'a', team: 'a', name: 'A', code: 'A', number: 1, ratings: { pace: 77, racecraft: 75, aggression: 60, consistency: 77, starts: 75 } },
+            calls: { start: 'medium', stops } satisfies Strategy,
+          },
+        ],
+      },
+      { frames: 'none' },
+    );
+    const car = race.cars[0]!;
+    let commands: Command[] = [{ car: 0, type: 'mode', value: mode }];
+    let worn = 0;
+    while (!race.finished) {
+      step(race, commands);
+      commands = [];
+      if (car.lap === 7 && car.path === 'main') worn = car.ext.tyre.wear;
+    }
+    return { worn, time: raceResults(race)[0]!.totalTime! };
+  };
+  // The mean of a few races: one mistake of the driver costs seconds.
+  const start = (mode: string, stops: PlannedStop[]) => {
+    const runs = [1, 2, 3, 4].map((seed) => once(mode, stops, seed));
+    const mean = (of: 'worn' | 'time') => runs.reduce((sum, one) => sum + one[of], 0) / runs.length;
+    return { worn: mean('worn'), time: mean('time') };
+  };
+  for (const mode of ['push', 'balanced', 'save'] as const) {
+    const said = outlook(street.track, 14, { ...fresh('medium'), mode }, [{ lap: 7, tyre: 'hard' }]);
+    const real = start(mode, [{ lap: 7, tyre: 'hard' }]);
+    expect(Math.abs(real.worn - said.wear[0]!)).toBeLessThan(0.05);
+    // The estimate is for the middle of the field, which loses some 14 s more at the start.
+    expect(Math.abs(said.time - 14 - real.time)).toBeLessThan(3);
+  }
+  // One stop more is that much longer, in the estimate and on the road.
+  const one = start('balanced', [{ lap: 7, tyre: 'medium' }]).time;
+  const two = start('balanced', [{ lap: 5, tyre: 'medium' }, { lap: 9, tyre: 'medium' }]).time;
+  const say = (...laps: number[]) => outlook(street.track, 14, fresh('medium'), laps.map((lap) => ({ lap, tyre: 'medium' as const }))).time;
+  expect(Math.abs(two - one - (say(5, 9) - say(7)))).toBeLessThan(3);
+}, 60_000);
 
 test('every circuit has a measured lap time', () => {
   expect(Object.keys(lapTimes).sort()).toEqual([DEFAULT_TRACK, ...REAL_TRACKS].sort());
