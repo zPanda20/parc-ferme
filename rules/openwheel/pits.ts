@@ -170,13 +170,16 @@ function timesOf(track: Track): LapTimes {
   return { lap, corners: lap * corners, rain: lap * rain };
 }
 
+/** Where worn tyres cost nothing, on a flat-out oval, this has plans share the laps out evenly all the same (s). */
+const TIE = 0.001;
+
 /** Seconds lost over a stint, next to new mediums on a dry road all the way. `rate` is how fast they wear. */
 function stintLoss(tyre: Compound, laps: number, times: LapTimes, wear = 0, water?: Water, rate = 1): number {
   let loss = 0;
   for (let lap = 0; lap < laps; lap++) {
     const wet = water?.[lap] ?? 0;
     const worn = (rate * waterWear(tyre, wet)) / TYRES[tyre].life;
-    loss += (1 - cornerSpeed(tyre, wear + worn / 2)) * times.corners + waterSlows(tyre, wet) * times.rain;
+    loss += (1 - cornerSpeed(tyre, wear + worn / 2)) * times.corners + waterSlows(tyre, wet) * times.rain + (wear + worn / 2) * TIE;
     wear += worn;
   }
   return loss;

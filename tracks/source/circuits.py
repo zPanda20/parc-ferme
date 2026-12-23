@@ -631,6 +631,8 @@ CIRCUITS = {
         'country': 'United States',
         'data': 'daytona',
         'box': (-81.085, 29.176, -81.055, 29.2),
+        'oval_of': 'daytona-oval',
+        'stiff': 600,  # the map's points are a little wavy in the bends here
         'length': 5729,
         'width': 12,
         'heights': 'survey',
@@ -641,7 +643,6 @@ CIRCUITS = {
         'boxes': [(-145, 18), (-307, -205)],
         'limit': [(-86, 99), (-342, -253)],
         'stops': 'estimate',
-        'bank_width': (11, 12),  # steep enough that the ground beside the road has to tilt with it
         'pit_unnamed': True,
         'turns': [
             (1, '', (-348, -460)),
@@ -663,6 +664,8 @@ CIRCUITS = {
         'country': 'United States',
         'data': 'indianapolis',
         'box': (-86.246, 39.784, -86.224, 39.806),
+        'oval_of': 'indianapolis-oval',
+        'stiff': 600,  # the map's points are a little wavy in the bends here
         'length': 3925,
         'width': 12,
         'heights': 'survey',
@@ -790,6 +793,60 @@ CIRCUITS = {
             (10, '', (35, 426)),
             (11, '', (94, 278)),
             (12, '', (111, -165)),
+        ],
+    },
+    # 'oval': widths in metres on the straights and in the turns, and where the turns are (into and out of each).
+    # A road course with 'oval_of' runs on the same tarmac, wherever it is within a few metres of it.
+    'daytona-oval': {
+        'name': 'Daytona International Speedway (oval)',
+        'country': 'United States',
+        'data': 'daytona',
+        'box': (-81.085, 29.176, -81.055, 29.2),
+        'length': 4023,
+        'width': 12.2,  # 40 feet all the way round
+        'oval': {'turns': 12.2, 'apron': 7.5},
+        'heights': 'survey',
+        'banking': 'survey',
+        'start': (-272, -32),
+        'via': [(-385, -310), (-460, -560), (-463, -831), (-300, -1010), (0, -980), (200, -740), (440, -410), (585, -215), (700, -40), (720, 150), (600, 335), (420, 390), (200, 310), (-100, 120)],
+        'pit': [(-18, 172), (-100, 80), (-360, -280), (-389, -323)],
+        'boxes': [(-145, 18), (-307, -205)],
+        'limit': [(-86, 99), (-342, -253)],
+        'stops': 'estimate',
+        'bank_width': (6.5, 10),
+        'pit_unnamed': True,
+        'turns': [
+            (1, '', (-455, -870)),
+            (2, '', (-85, -1025)),
+            (3, '', (725, 85)),
+            (4, '', (530, 370)),
+        ],
+    },
+    'indianapolis-oval': {
+        'name': 'Indianapolis Motor Speedway (oval)',
+        'country': 'United States',
+        'data': 'indianapolis',
+        'box': (-86.246, 39.784, -86.224, 39.806),
+        'length': 4023,
+        'width': 15.2,  # 50 feet, and 60 in the turns
+        'oval': {'turns': 18.3, 'apron': 0},
+        'heights': 'survey',
+        'banking': 'survey',
+        'start': (-330, -203),
+        'via': [(-333, -400), (-300, -640), (-100, -765), (150, -765), (350, -650), (395, -300), (390, 300), (350, 600), (200, 750), (-100, 765), (-300, 650), (-335, 300)],
+        'roads': 'Indianapolis Motor Speedway - ',
+        # In at the real entry after turn 4, and out along the warm-up lane inside turns 1 and 2.
+        'pit': [(-339, 436), (-322, 206), (-318, -172), (-314, -474), (-308, -548), (-54, -749), (298, -686), (392, -357), (398, -251)],
+        'boxes': [(-321, 60), (-316, -330)],
+        'limit': [(-322, 180), (-315, -400)],
+        'stops': 'estimate',
+        'bank_width': (9.5, 16),
+        'pit_unnamed': True,
+        'turns': [
+            (1, '', (-260, -690)),
+            (2, '', (310, -690)),
+            (3, '', (310, 690)),
+            (4, '', (-260, 690)),
         ],
     },
 }

@@ -2,7 +2,7 @@
  * Sends one car round every circuit on its own and writes down, in rules/openwheel/lapTimes.json:
  *
  *   lap      a lap on new mediums, in balanced mode (s)
- *   corners  how much of a lap the tyres count for: 0.5 if tyres that grip 2% less cost 1% of a lap
+ *   corners  how much of a lap the tyres count for: 0.5 if tyres that grip 2% less cost 1% of a lap (0 on a flat-out oval)
  *   rain     how much of a lap grip counts for on a wet road: 1 if a lap is as much slower as corners with that grip
  *   pit      what going through the pit lane costs, next to driving past it, without the time standing still (s)
  *
@@ -87,7 +87,8 @@ async function measure(trackId: string): Promise<Measured> {
   // A straight line through them: the time against the corner speed lost.
   const lost = long.map((l) => 1 - cornerSpeed('medium', l.wear));
   const [x, y] = [mean(lost), mean(long.map((l) => l.seconds))];
-  const slope = mean(long.map((l, i) => (lost[i]! - x) * (l.seconds - y))) / mean(lost.map((v) => (v - x) ** 2));
+  // Never below 0: on an oval that is flat out all the way round, worn tyres cost nothing.
+  const slope = Math.max(0, mean(long.map((l, i) => (lost[i]! - x) * (l.seconds - y))) / mean(lost.map((v) => (v - x) ** 2)));
   const lap = y - slope * x;
   const wet = (await Promise.all(SEEDS.map((seed) => drive(trackId, SHORT, [], seed, true)))).flatMap((r) => r.laps).filter((l) => !l.trouble);
   const rain = mean(wet.map((l) => l.seconds - lap - slope * (1 - cornerSpeed(RAIN.tyre, l.wear)))) / lap / waterSlows(RAIN.tyre, RAIN.water);

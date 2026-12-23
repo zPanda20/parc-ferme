@@ -201,6 +201,13 @@ test('the estimate and the plans follow the forecast', () => {
   expect(wet!.at(-1)![1]).toBe(drying.wear[0]);
 });
 
+test('on a flat-out oval, where worn tyres cost nothing, the plans still share out the laps', () => {
+  for (const id of ['daytona-oval', 'indianapolis-oval']) {
+    const [best] = bestStrategies(new Track(trackDef(id)), 14, 1);
+    expect(best!.stops.map((s) => s.lap)).toEqual([7]);
+  }
+});
+
 test('during a race the forecast goes on from the lap a car is on', () => {
   const forecast = [{ lap: 6, rain: 0, water: 0.2 }, { lap: 7, rain: 0, water: 0.1 }, { lap: 8, rain: 0, water: 0 }];
   expect(waterFrom(forecast, 5, 8, 0.3)).toEqual([0.2, 0.1, 0]);

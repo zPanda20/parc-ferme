@@ -3,9 +3,11 @@ import type { TrackDef } from 'race-manager-3d-engine';
 import barcelona from '../tracks/barcelona.json';
 import chang from '../tracks/chang.json';
 import daytona from '../tracks/daytona.json';
+import daytonaOval from '../tracks/daytona-oval.json';
 import fuji from '../tracks/fuji.json';
 import hockenheim from '../tracks/hockenheim.json';
 import indianapolis from '../tracks/indianapolis.json';
+import indianapolisOval from '../tracks/indianapolis-oval.json';
 import interlagos from '../tracks/interlagos.json';
 import kyalami from '../tracks/kyalami.json';
 import lagunaSeca from '../tracks/laguna-seca.json';
@@ -30,9 +32,11 @@ const REAL = [
   barcelona,
   chang,
   daytona,
+  daytonaOval,
   fuji,
   hockenheim,
   indianapolis,
+  indianapolisOval,
   interlagos,
   kyalami,
   lagunaSeca,
