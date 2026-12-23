@@ -1,10 +1,12 @@
 /** The latest news of the race, newest first. */
 import type { RaceEvent, RaceSetup } from '../../../shared/race';
+import type { DamagePart } from '../../../shared/damage';
 import { h } from '../dom';
+import { damageNews } from './damageText';
 
 const KEEP = 7;
 /** Contact slower than this (m/s) isn't news. */
-const HARD_HIT = 3;
+const HARD_HIT = 5;
 
 export const lapTime = (seconds: number): string => {
   const ms = Math.round(seconds * 1000);
@@ -28,6 +30,10 @@ function describe(event: RaceEvent, setup: RaceSetup): string | null {
       return (event.value ?? 0) >= HARD_HIT ? `${name(0)} hits the barrier` : null;
     case 'contact':
       return (event.value ?? 0) >= HARD_HIT ? `${name(0)} hits ${name(1)}` : null;
+    case 'damage': {
+      const news = damageNews(event.note as DamagePart, event.value ?? 0);
+      return news && `${name(0)}: ${news}`;
+    }
     case 'failure':
       return `${name(0)}: ${FAILURES[event.note ?? ''] ?? 'trouble'}`;
     case 'penalty':

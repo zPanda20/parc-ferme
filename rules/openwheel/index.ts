@@ -6,10 +6,14 @@
  * `race.rng` only, `dmath` instead of Math.sin and friends, all state in `car.ext`.
  */
 import { drawStart, type RaceKnobs, type RulesPlugin } from 'race-manager-3d-engine';
+import { DAMAGE_CHANNEL, encodeDamage, noDamage } from '../../shared/damage';
 import { MODE_CHANNEL, MODES, type Mode } from '../../shared/race';
 import { grass, recovery, runoff } from './runoff';
+import { onContact } from './contact';
+import { damagedSpeed, wearDamage, type DamageState } from './damage';
+import { leaveRoom } from './spacing';
 
-export interface OpenWheelCar {
+export interface OpenWheelCar extends DamageState {
   mode: Mode;
 }
 
@@ -26,10 +30,11 @@ const knobs: RaceKnobs = {
   slipstream: 0.02,
   offLinePenaltyInside: 0.04,
   offLinePenaltyOutside: 0.04,
-  contactSpeedLoss: 0.2,
-  contactMinClosing: 1,
-  spinChance: 0.4,
-  contactPunctureChance: 0.1,
+  // Contact is in contact.ts, which measures every touch itself. These four are not used.
+  contactSpeedLoss: 0,
+  contactMinClosing: -Infinity,
+  spinChance: 0,
+  contactPunctureChance: 0,
   failureRate: 0.01,
   damageFailureFactor: 0.02,
   reactionBase: 0.18,
@@ -45,7 +50,7 @@ const knobs: RaceKnobs = {
 export const openWheel: RulesPlugin<OpenWheelCar> = {
   id: 'openwheel',
   // Change this whenever the same race would come out differently.
-  version: '5',
+  version: '7',
   vehicle: {
     // The size of assets/cars/open-wheel.glb.
     length: 5,
@@ -82,7 +87,7 @@ export const openWheel: RulesPlugin<OpenWheelCar> = {
   lapSeconds: 65,
   // A race is called off after this long per lap. Le Mans takes well over the engine's default of 120 s.
   maxLapSeconds: 400,
-  channels: [MODE_CHANNEL],
+  channels: [MODE_CHANNEL, DAMAGE_CHANNEL],
 
   setupCar: ({ entry, rng }) => {
     const { pace, aggression, starts } = entry.driver.ratings;
@@ -92,7 +97,7 @@ export const openWheel: RulesPlugin<OpenWheelCar> = {
       aggression,
       style: 'balanced',
       start: drawStart(knobs, rng, starts),
-      ext: { mode: 'balanced' },
+      ext: { mode: 'balanced', damage: noDamage(), punctureT: 0 },
     };
   },
 
@@ -104,12 +109,17 @@ export const openWheel: RulesPlugin<OpenWheelCar> = {
     return true;
   },
 
-  drive(_race, car, target) {
-    target.v *= MODE_PACE[car.ext.mode];
+  beforeTick: wearDamage,
+
+  drive(race, car, target) {
+    target.v = damagedSpeed(car, target.v * MODE_PACE[car.ext.mode], race.rules.vehicle.maxSpeed);
+    target.v = leaveRoom(race, car, target.v);
   },
+
+  onContact,
 
   /** Once the winner is home, everyone else finishes the next time they cross the line. */
   isFinished: (race, car) => car.lap >= race.setup.laps || race.cars.some((other) => other.finished),
 
-  channelValues: (_race, car) => [MODES.indexOf(car.ext.mode)],
+  channelValues: (_race, car) => [MODES.indexOf(car.ext.mode), encodeDamage(car.ext.damage)],
 };
