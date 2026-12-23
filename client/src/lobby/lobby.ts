@@ -10,11 +10,12 @@ import { forecastBefore } from '../race/weatherText';
 import { driverCard, openDrivers } from '../drivers/drivers';
 import { teamLogo } from '../teams/teamLogo';
 import { plannedCars } from '../strategy/planner';
-import { carFromAbove, carPicture } from './carPictures';
+import { heroPicture, teamPicture } from './carPictures';
 import { championText, roundText, seasonPanel } from './season';
 import { lapsInput, racesInput, trackSelect, weatherSelect } from './raceChoice';
 import { teamColours, teamPicker } from './teamPicker';
 import './modern.css';
+import './club.css';
 
 export interface LobbyActions {
   pickSeat(seat: string | null): void;
@@ -65,7 +66,7 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
     h(
       'section',
       { className: `team${team.id === mySeat?.teamId ? ' my-team' : ''}`, style: teamColours(team) },
-      look === 'modern' && carFromAbove(team),
+      teamPicture(look, team),
       h('h3', { title: team.name }, teamLogo(team.id, look === 'plain' ? 'badge' : 'bare'), look === 'modern' ? team.short : team.name),
       ...room.seats
         .filter((s) => s.teamId === team.id)
@@ -180,10 +181,9 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
   );
 }
 
-/** The player's own car, for the looks that have a picture of it. */
+/** The player's own car, or else the first team's, for the looks that have a picture of it. */
 function hero(look: Look, room: RoomState, seat: Seat | undefined): HTMLElement | null {
-  const team = room.teams.find((t) => t.id === seat?.teamId);
-  return team ? carPicture(look, team) : null;
+  return heroPicture(look, room.teams.find((t) => t.id === seat?.teamId) ?? room.teams[0]!);
 }
 
 /** The first time a track is used on a server. */

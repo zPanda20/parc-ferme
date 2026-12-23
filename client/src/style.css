@@ -8,6 +8,9 @@
   --dim: #a3a7ad;
   --accent: #f5d13c;
   --on-accent: #17150a;
+  --map-road: #f1efe9;
+  --map-mark: #f5d13c;
+  --map-edge: #15171a;
   font: 16px/1.45 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
 }
 

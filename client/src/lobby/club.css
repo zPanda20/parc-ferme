@@ -1,0 +1,245 @@
+/* The lobby in the old money look: late sun on a car in a panelled room, and a printed programme under it. */
+.look-club .lobby {
+  --side: clamp(1rem, 4.5vw, 4rem);
+  display: block;
+  position: relative;
+  max-width: none;
+  padding: 0 var(--side) 4rem;
+}
+.look-club :is(.lobby-top, .lobby-race) {
+  --text: #f6efdf;
+  --dim: #e2dac6;
+  color: var(--text);
+  text-shadow: 0 1px 14px rgb(10 20 14 / 0.6);
+}
+.look-club .lobby-top {
+  position: absolute;
+  z-index: 1;
+  left: var(--side);
+  right: var(--side);
+  top: 1.25rem;
+}
+.look-club .lobby-top button {
+  border-color: transparent;
+}
+.look-club :is(.lobby-top, .lobby-race) button:hover:not(:disabled) {
+  border-color: var(--text);
+  color: var(--text);
+}
+.look-club .lobby-code b {
+  font-weight: 400;
+}
+
+/* The race */
+.look-club .lobby-race {
+  position: relative;
+  isolation: isolate;
+  align-content: start;
+  gap: 1rem;
+  min-height: max(38rem, 50vw);
+  margin: 0 calc(-1 * var(--side)) 2.25rem;
+  padding: 5rem var(--side) 2rem;
+}
+.look-club .lobby-car {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 60% 100%;
+}
+.look-club .lobby-race h1 {
+  font-size: min(10vw, 170vw / var(--letters), 10rem);
+  line-height: 1;
+  letter-spacing: -0.015em;
+}
+.look-club :is(.lobby-round, .lobby-wait, .lobby-race .lobby-hint) {
+  font-size: 1.15rem;
+  font-style: italic;
+}
+.look-club .lobby-race .lobby-hint b {
+  font-weight: 400;
+}
+.look-club .start-choices {
+  gap: 1rem;
+}
+.look-club .start-race {
+  gap: 0.75rem 1.75rem;
+}
+.look-club .field {
+  align-items: baseline;
+  font-size: 1.15rem;
+  font-style: italic;
+}
+.look-club .field :is(input, select) {
+  padding: 0.3rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--text);
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+}
+.look-club .field input {
+  width: 3.2rem;
+  color-scheme: dark;
+}
+.look-club .field select {
+  max-width: 14rem;
+}
+.look-club .field option {
+  background: #f1eadb;
+  color: #23291f;
+}
+.look-club .lobby-race button {
+  min-height: 3rem;
+  padding-inline: 1.5rem;
+  border-color: var(--text);
+  background: rgb(16 30 22 / 0.4);
+}
+.look-club .start-race .small {
+  flex-basis: 100%;
+}
+
+/* The people in one line */
+.look-club .lobby-people {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 2rem;
+  margin-bottom: 1rem;
+}
+.look-club .lobby-people ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2rem;
+  margin: 0;
+}
+.look-club .lobby-people li {
+  padding: 0;
+  border: 0;
+}
+.look-club .lobby-people b {
+  font-weight: 400;
+}
+.look-club .tag {
+  font-style: italic;
+}
+.look-club .remove {
+  display: block;
+}
+.look-club .lobby-hint {
+  font-style: italic;
+}
+
+/* The teams, each with its car from the side */
+.look-club .teams-head {
+  margin-top: 2.5rem;
+}
+.look-club .teams {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2.25rem 2.5rem;
+}
+.look-club .team {
+  background: none;
+  border-radius: 0;
+  overflow: visible;
+}
+.look-club .team-car {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: 0.6rem;
+}
+.look-club .team h3 {
+  gap: 0.6rem;
+  padding: 0 0 0.35rem;
+  background: none;
+  color: var(--text);
+  font: 400 1.5rem/1.15 var(--title);
+}
+.look-club .team h3 .team-logo {
+  --logo-size: 1.6rem;
+  margin: 0;
+}
+.look-club .seat {
+  min-height: 2.25rem;
+  align-items: center;
+  padding: 0.2rem 0;
+  border-color: #d5ccb6;
+}
+.look-club .seat:hover:not(:disabled) {
+  background: none;
+  border-color: #d5ccb6;
+  text-decoration: underline;
+  text-underline-offset: 0.3rem;
+}
+/* The line above the seats says who runs these. */
+.look-club .seat.free .seat-who {
+  position: absolute;
+  clip-path: inset(50%);
+}
+.look-club .seat.mine,
+.look-club .seat.mine:hover:not(:disabled) {
+  background: none;
+  color: var(--accent);
+}
+.look-club .seat:is(.mine, .taken) .seat-who {
+  color: var(--accent);
+  font-style: italic;
+  font-weight: 400;
+}
+
+.look-club .driver-card {
+  border-radius: 0;
+}
+.look-club .season {
+  margin-top: 2.5rem;
+}
+.look-club .season-parts h3 {
+  background: var(--paper);
+  font-weight: 400;
+  font-style: italic;
+}
+
+/* Choosing the teams */
+.look-club .teams-head.choosing {
+  background: var(--paper);
+}
+.look-club .team-option,
+.look-club .team-option[aria-pressed='true'] {
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  color: var(--dim);
+  font-weight: 400;
+}
+.look-club .team-option[aria-pressed='true'] {
+  border-color: var(--green);
+  box-shadow: inset 0 0 0 1px var(--green);
+  color: var(--text);
+}
+
+@media (max-width: 62rem) {
+  .look-club .teams {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.75rem 1.25rem;
+  }
+}
+@media (max-width: 50rem) {
+  .look-club .lobby-top {
+    position: static;
+    margin: 0 calc(-1 * var(--side));
+    padding: 1rem var(--side) 0.5rem;
+    background: #1a251d;
+  }
+  .look-club .lobby-race {
+    min-height: 0;
+    padding-top: 1.5rem;
+    padding-bottom: 52vw;
+  }
+  .look-club .lobby-race h1 {
+    font-size: min(17vw, max(170vw / var(--letters), 2.6rem));
+  }
+}

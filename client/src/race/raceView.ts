@@ -8,7 +8,7 @@ import { championText, nextRaceText, standingsTable } from '../lobby/season';
 import { RaceStrategy } from '../strategy/raceStrategy';
 import type { Strategy } from '../../../shared/strategy';
 import { teamLogo } from '../teams/teamLogo';
-import { lookClass, lookFor } from '../theme/theme';
+import { isSpare, lookClass, lookFor } from '../theme/theme';
 import { Broadcast, type View } from './broadcast';
 import { CarHead } from './carHead';
 import { buildCars, loadParts } from './cars';
@@ -21,9 +21,11 @@ import { GapRibbon } from './gapRibbon';
 import { MiniMap } from './miniMap';
 import { ModeControls } from './modeControls';
 import { PitControls } from './pitControls';
+import { popover } from './popover';
 import { Playback } from './playback';
 import './race.css';
 import './modern.css';
+import './club.css';
 import { Tower } from './tower';
 import { forecastText, weatherNews, weatherNow, wetAhead } from './weatherText';
 import { worldFor } from './world';
@@ -85,6 +87,8 @@ export class RaceView {
   private readonly views = new Map<View, HTMLButtonElement>();
   /** Shows which car the picture stays with, and lets go of it. */
   private readonly letGo = h('button', { className: 'follow', hidden: true, onclick: () => this.pick(null) });
+  /** Opens the cameras, in a look that has them behind one button. */
+  private readonly cameraButton = h('button', { className: 'camera-open' });
   private readonly hostButton: HTMLButtonElement;
   private readonly resultsPanel = h('section', { className: 'results', hidden: true });
   private readonly mine: ReadonlySet<number>;
@@ -105,6 +109,7 @@ export class RaceView {
     private readonly actions: RaceActions,
   ) {
     this.raceId = raceId;
+    const look = lookFor(room.seats.find((s) => s.playerId === me)?.role);
     this.inSeason = round !== null;
     this.setup = setup;
     const world = worldFor(setup.trackId);
@@ -121,7 +126,7 @@ export class RaceView {
     );
     this.map = new MiniMap(world.track, colours);
     const follow = (car: number) => this.pick(car === this.picked ? null : car);
-    this.tower = new Tower(setup, colours, this.mine, follow);
+    this.tower = new Tower(setup, colours, this.mine, follow, isSpare(look));
     this.ribbon = new GapRibbon(setup, colours, this.mine, follow);
     this.hasPits = world.track.branch('pit') !== undefined;
     const send = (car: number, command: CommandBody) => {
@@ -153,9 +158,15 @@ export class RaceView {
       this.views.set(view, h('button', { className: 'camera', onclick: () => this.setView(view) }, name));
     this.hostButton = h('button', { onclick: actions.backToLobby });
 
-    const look = lookFor(room.seats.find((s) => s.playerId === me)?.role);
     this.element = h('main', { className: `race ${lookClass(look)}` });
     const display = new RaceDisplay(this.element, everything(look === 'plain' ? 'full' : 'short'), this.mine.size > 0);
+    const cameras = h('div', { className: 'race-cameras' }, this.letGo);
+    if (isSpare(look)) {
+      const list = h('div', { className: 'camera-list' }, ...this.views.values());
+      cameras.append(this.cameraButton, list);
+      const menu = popover(this.element, this.cameraButton, list);
+      list.addEventListener('click', menu.close);
+    } else cameras.append(...this.views.values());
     this.element.append(
       this.broadcast.canvas,
       h('div', { className: 'car-labels' }, ...this.labels),
@@ -168,7 +179,7 @@ export class RaceView {
         h(
           'div',
           { className: 'race-bar' },
-          h('div', { className: 'race-cameras' }, this.letGo, ...this.views.values()),
+          cameras,
           h(
             'div',
             { className: 'race-display' },
@@ -232,6 +243,7 @@ export class RaceView {
   private setView(view: View): void {
     this.view = view;
     this.broadcast.setView(view);
+    this.cameraButton.textContent = view === 'tv' ? 'TV camera' : VIEWS[view];
     for (const [name, button] of this.views) button.classList.toggle('on', name === view);
   }
 

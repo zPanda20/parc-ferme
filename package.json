@@ -25,6 +25,8 @@
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource/libre-caslon-display": "^5.3.1",
+    "@fontsource/libre-caslon-text": "^5.3.1",
     "race-manager-3d-engine": "github:zPanda20/race-manager-3d-engine#v0.4.0",
     "three": "^0.188.0",
     "tsx": "^4.23.16",
