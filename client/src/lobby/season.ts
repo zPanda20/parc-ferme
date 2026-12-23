@@ -3,6 +3,7 @@ import type { RoomState } from '../../../shared/protocol';
 import type { SeasonState, Standing } from '../../../shared/season';
 import { trackDef } from '../../../shared/track';
 import { h } from '../dom';
+import { teamLogo } from '../teams/teamLogo';
 import './season.css';
 
 /** "Race 3 of 8: Monza" */
@@ -30,7 +31,7 @@ export function standingsTable(room: RoomState, rows: readonly Standing[]): HTML
           'tr',
           {},
           h('td', {}, String(i + 1)),
-          h('td', { className: 'standings-name', style: { '--team': colour(s.teamId) } }, s.name),
+          h('td', { className: 'standings-name', style: { '--team': colour(s.teamId) } }, h('span', { className: 'with-logo' }, teamLogo(s.teamId), s.name)),
           h('td', {}, s.wins ? String(s.wins) : ''),
           h('td', {}, String(s.points)),
         ),
