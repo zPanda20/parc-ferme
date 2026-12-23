@@ -7,13 +7,14 @@
  */
 import { drawStart, type RaceKnobs, type RulesPlugin } from 'race-manager-3d-engine';
 import { DAMAGE_CHANNEL, encodeDamage, noDamage } from '../../shared/damage';
-import { MODE_CHANNEL, MODES, PLAN_CHANNEL, STOPS_CHANNEL, TYRE_CHANNEL, WEAR_CHANNEL, type Mode } from '../../shared/race';
+import { LATER_CHANNEL, MODE_CHANNEL, MODES, PLAN_CHANNEL, STOPS_CHANNEL, TYRE_CHANNEL, WEAR_CHANNEL, type Mode } from '../../shared/race';
 import type { Strategy } from '../../shared/strategy';
 import { onContact } from './contact';
 import { damagedSpeed, wearDamage, type DamageState } from './damage';
 import { drive as driveToPass, newOvertaking, slipstream, type Overtaking } from './overtaking';
 import {
   callPit,
+  changePlan,
   comesIn,
   driveInPits,
   enterPits,
@@ -114,7 +115,7 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
   lapSeconds: 65,
   // A race is called off after this long per lap. Le Mans takes well over the engine's default of 120 s.
   maxLapSeconds: 400,
-  channels: [MODE_CHANNEL, DAMAGE_CHANNEL, TYRE_CHANNEL, WEAR_CHANNEL, STOPS_CHANNEL, PLAN_CHANNEL],
+  channels: [MODE_CHANNEL, DAMAGE_CHANNEL, TYRE_CHANNEL, WEAR_CHANNEL, STOPS_CHANNEL, PLAN_CHANNEL, LATER_CHANNEL],
   branches: PIT_BRANCH,
 
   createState: ({ track, setup }) => ({ pits: pitLaneOf(track, setup) }),
@@ -135,6 +136,7 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
   command(race, car, { type, value }) {
     if (!car) return 'say which car';
     if (type === 'pit') return callPit(race, car, value);
+    if (type === 'strategy') return changePlan(race, car, value);
     if (type !== 'mode') return 'no such command';
     const mode = MODES.find((m) => m === value);
     if (!mode) return 'no such mode';

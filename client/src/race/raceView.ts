@@ -4,6 +4,8 @@ import type { RoomState, ServerMessage } from '../../../shared/protocol';
 import type { CarResult, CommandBody, RacePast, RaceSetup } from '../../../shared/race';
 import { h } from '../dom';
 import { championText, nextRaceText, standingsTable } from '../lobby/season';
+import { RaceStrategy } from '../strategy/raceStrategy';
+import type { Strategy } from '../../../shared/strategy';
 import { Broadcast, type View } from './broadcast';
 import { buildCars, loadParts } from './cars';
 import { Feed, lapTime } from './feed';
@@ -40,6 +42,8 @@ export interface RaceActions {
   leave(): void;
   /** What the button for that says, if there is no room to leave. */
   leaveText?: string;
+  /** Opens the planner for the next race of a season. */
+  planStrategy?(): void;
 }
 
 export class RaceView {
@@ -54,6 +58,7 @@ export class RaceView {
   private readonly tower: Tower;
   private readonly controls: ModeControls;
   private readonly pits: PitControls[] = [];
+  private readonly strategy: RaceStrategy;
   private readonly hasPits: boolean;
   private nextRef = 1;
   private readonly feed: Feed;
@@ -111,6 +116,16 @@ export class RaceView {
       panel.append(pits.element);
       this.pits.push(pits);
     }
+    const driverTeam = (car: number) => teams.get(setup.entries[car]!.teamId)?.name ?? '';
+    this.strategy = new RaceStrategy(
+      setup,
+      this.mine,
+      (car) => ({ ...setup.entries[car]!, team: driverTeam(car), colours: colours[car]! }),
+      world.track,
+      send,
+    );
+    if (this.mine.size > 0)
+      this.controls.element.append(h('button', { className: 'strategy-button', onclick: () => this.strategy.toggle() }, 'Strategy'));
     this.feed = new Feed(setup);
     this.labels = setup.entries.map((e, car) =>
       h('span', { className: 'car-label', style: { '--team': colours[car]![0] } }, e.code),
@@ -138,6 +153,7 @@ export class RaceView {
           h('button', { className: 'quiet', onclick: actions.leave }, actions.leaveText ?? 'Leave room'),
         ),
       ),
+      this.strategy.element,
       this.resultsPanel,
     );
     this.setView('tv');
@@ -152,6 +168,10 @@ export class RaceView {
     this.hostButton.textContent = room.phase === 'results' ? 'Back to the lobby' : 'End race';
   }
 
+  setStrategies(strategies: Record<string, Strategy>): void {
+    this.strategy.setPlans(strategies);
+  }
+
   receive(message: ServerMessage): void {
     switch (message.type) {
       case 'snapshot':
@@ -160,6 +180,7 @@ export class RaceView {
         return this.playback.addEvents(message.events);
       case 'commandResult':
         this.controls.answer(message);
+        this.strategy.answer(message);
         return this.pits.forEach((p) => p.answer(message));
       case 'raceEnd':
         this.playback.end(message.results);
@@ -171,6 +192,7 @@ export class RaceView {
   reconnected(past: RacePast): void {
     this.playback.addEvents(past.events);
     this.controls.forgetUnanswered();
+    this.strategy.forgetUnanswered();
     for (const p of this.pits) p.forgetUnanswered();
   }
 
@@ -209,6 +231,7 @@ export class RaceView {
     this.map.draw(this.cars, order, shown);
     this.tower.update(buffer, time, shown);
     this.controls.update(buffer, time);
+    this.strategy.update(buffer, time);
     for (const p of this.pits) p.update(buffer, time);
     this.lap.textContent = this.lapText();
     if (this.playback.ended && this.results && this.resultsPanel.hidden) this.showResults(this.results);
@@ -246,6 +269,7 @@ export class RaceView {
               ...TABS.map((tab) =>
                 h('button', { className: tab === this.tab ? 'on' : '', onclick: () => this.showTab(tab, results) }, tab),
               ),
+              season && !season.over && this.mine.size > 0 && this.actions.planStrategy && h('button', { onclick: this.actions.planStrategy }, 'Plan the next race'),
               next &&
                 h(
                   'button',
@@ -265,6 +289,7 @@ export class RaceView {
     );
     this.resultsPanel.hidden = false;
     this.controls.element.hidden = true;
+    this.strategy.element.hidden = true;
   }
 
   private showTab(tab: Tab, results: CarResult[]): void {

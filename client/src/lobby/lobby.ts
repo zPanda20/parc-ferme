@@ -4,6 +4,7 @@ import { SEASON_RACES, type SeasonState } from '../../../shared/season';
 import { trackDef } from '../../../shared/track';
 import { ROLE_NAMES, type Role, type Seat } from '../../../shared/roles';
 import { h } from '../dom';
+import { plannedCars } from '../strategy/planner';
 import { nextRaceText, seasonPanel } from './season';
 import { lapsInput, racesInput, trackSelect } from './raceChoice';
 import { teamColours, teamPicker } from './teamPicker';
@@ -14,6 +15,7 @@ export interface LobbyActions {
   pickTrack(trackId: string): void;
   pickTeams(teams: string[]): void;
   pickLaps(laps: number): void;
+  planStrategy(): void;
   startRace(laps: number): void;
   startSeason(races: number, laps: number): void;
   endSeason(): void;
@@ -127,6 +129,8 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
       'div',
       { className: 'lobby-seats' },
       room.season && seasonPanel(room, room.season),
+      plannedCars(room, me).length > 0 &&
+        h('button', { className: 'plan-open', onclick: actions.planStrategy }, 'Plan your race strategy'),
       h(
         'p',
         { className: 'lobby-hint' },

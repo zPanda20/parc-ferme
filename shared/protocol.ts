@@ -118,7 +118,7 @@ export type ServerMessage =
   | { type: 'joined'; code: string; playerId: string; token: string }
   /** The whole room, sent after every change. */
   | { type: 'room'; room: RoomState }
-  /** Follows every 'room' for someone at a team: the plans they may see, by driver id. */
+  /** Follows every 'room' for someone at a team: the plans they may see, by driver id. During a race, that race's. */
   | { type: 'strategies'; strategies: Record<string, Strategy> }
   /** A race is on. Also sent when you join or rejoin during one, with what has happened so far. `round`: its index in the season, or null. */
   | { type: 'raceStart'; raceId: string; setup: RaceSetup; info: TimelineInfo; past: RacePast; round: number | null }

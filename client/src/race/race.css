@@ -214,6 +214,10 @@
 .tyre-button {
   border-bottom: 3px solid var(--tyre);
 }
+.strategy-button {
+  align-self: flex-end;
+  background: rgb(21 23 26 / 0.92);
+}
 .race-cameras,
 .race-exits {
   display: flex;

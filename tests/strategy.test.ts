@@ -5,10 +5,12 @@ import { createRace, createRaceContext, initPhysics, step, Track, type Command, 
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { openWheel, type OpenWheelCar, type OpenWheelRace } from '../rules/openwheel';
 import { breakPart } from '../rules/openwheel/damage';
-import { bestStrategies, estimateStrategy } from '../rules/openwheel/pits';
+import lapTimes from '../rules/openwheel/lapTimes.json';
+import { bestStrategies, outlook } from '../rules/openwheel/pits';
+import { addStop, canAdd, moveStop, stopsAhead } from '../client/src/strategy/plans';
 import { startServer, type RunningServer } from '../server/src/app';
-import { LAPS_WITHOUT_STOP } from '../shared/race';
-import { strategyProblem, type Strategy } from '../shared/strategy';
+import { LAPS_WITHOUT_STOP, LATER_CHANNEL } from '../shared/race';
+import { MAX_STOPS, strategyProblem, type PlannedStop, type Strategy } from '../shared/strategy';
 import { DEFAULT_TRACK, REAL_TRACKS, trackDef } from '../shared/track';
 import { TestClient } from './helpers';
 
@@ -100,22 +102,83 @@ test('a plan must fit the race', () => {
   expect(strategyProblem(plan(3), DEFAULT_TRACK, long)).toBe('no-pit-lane');
 });
 
+const fresh = (tyre: Strategy['start']) => ({ lap: 0, tyre, wear: 0 });
+
 test('the suggested plans fit the race on every circuit, best first', () => {
-  for (const id of [DEFAULT_TRACK, ...REAL_TRACKS])
+  for (const id of [DEFAULT_TRACK, ...REAL_TRACKS]) {
+    const track = new Track(trackDef(id));
     for (const laps of [1, 5, LAPS_WITHOUT_STOP + 1, 20]) {
-      const best = bestStrategies(new Track(trackDef(id)), laps, 3);
-      expect(best.map((b) => strategyProblem(b.strategy, id, laps))).toEqual(best.map(() => null));
-      expect(best).toHaveLength(3);
-      expect(best[0]!.loss).toBe(0);
-      best.forEach((b, i) => expect(b.loss).toBeGreaterThan((best[i - 1]?.loss ?? 0) - 1e-6));
+      const best = bestStrategies(track, laps, 3);
+      expect(best.map((plan) => strategyProblem(plan, id, laps))).toEqual([null, null, null]);
+      const times = best.map(({ start, stops }) => outlook(track, laps, fresh(start), stops).time);
+      times.forEach((time, i) => expect(time).toBeGreaterThan((times[i - 1] ?? 0) - 1e-6));
     }
+  }
 });
 
-test('an estimate says what a plan costs and what is left of the tyres', () => {
+test('the outlook says how worn the tyres get, and when else a stop would do', () => {
   const track = new Track(trackDef('monza'));
-  const { loss, wear } = estimateStrategy(track, 14, { start: 'soft', stops: [{ lap: 13, tyre: 'hard' }] });
-  expect(loss).toBeGreaterThan(5);
-  expect(wear.map((w) => Number(w.toFixed(2)))).toEqual([1.86, 0.05]);
+  const plan = (lap: number) => outlook(track, 14, fresh('soft'), [{ lap, tyre: 'soft' }]);
+  const { time, wear, windows } = plan(7);
+  expect(wear).toEqual([1, 1]);
+  expect(windows[0]!.from).toBeLessThan(7);
+  expect(windows[0]!.to).toBeGreaterThan(7);
+  expect(windows[0]!.to).toBeLessThan(13);
+  expect(plan(13).time).toBeGreaterThan(time + 5);
+  // Half way, with tyres as worn as they should be, only the rest is left.
+  const later = outlook(track, 14, { lap: 3.5, tyre: 'soft', wear: 0.5 }, [{ lap: 7, tyre: 'soft' }]);
+  expect(later.wear[0]).toBeCloseTo(1);
+  expect(later.time).toBeLessThan(time * 0.8);
+});
+
+test('every circuit has a measured lap time', () => {
+  expect(Object.keys(lapTimes).sort()).toEqual([DEFAULT_TRACK, ...REAL_TRACKS].sort());
+});
+
+test('the plan can be changed during the race, or left to the crew again', () => {
+  const race = newRace(8, { 0: twoStops });
+  const car = race.cars[0]!;
+  const ask = (value: unknown) => step(race, [{ car: 0, type: 'strategy', value }]).rejected.map((r) => r.reason);
+  const channels = () => openWheel.channelValues!(race, car);
+  const later = openWheel.channels!.indexOf(LATER_CHANNEL);
+  run(race, () => car.lap === 3 && car.s > 300 && car.path === 'main');
+  expect(ask([{ lap: 2, tyre: 'soft' }])).toEqual(['too late for that stop']);
+  expect(ask([{ lap: 8, tyre: 'soft' }])).toEqual(['too late for that stop']);
+  expect(ask([{ lap: 4, tyre: 'medium' }, { lap: 6, tyre: 'soft' }])).toEqual([]);
+  expect(channels()[later]).toBe(1);
+  expect(run(race, () => car.lap === 7)(0)).toEqual([[4, 'medium'], [6, 'soft']]);
+  expect(channels()[later]).toBe(0);
+  expect(ask(null)).toEqual([]);
+  expect(channels()[later]).toBe(-1);
+}, 60_000);
+
+test('a race that needs a stop keeps one in the plan', () => {
+  const race = newRace(LAPS_WITHOUT_STOP + 1, {});
+  expect(step(race, [{ car: 0, type: 'strategy', value: [] }]).rejected.map((r) => r.reason)).toEqual(['a stop is required']);
+});
+
+test('changing a plan on the page always gives one that fits', () => {
+  const room = { first: 1, last: 11, required: 1 };
+  const stops: PlannedStop[] = [{ lap: 4, tyre: 'hard' }, { lap: 8, tyre: 'soft' }];
+  const laps = (list: PlannedStop[]) => list.map((s) => s.lap);
+  expect(laps(moveStop(stops, 0, 9, room))).toEqual([7, 8]);
+  expect(laps(moveStop(stops, 1, 99, room))).toEqual([4, 11]);
+  expect(laps(moveStop(stops, 0, -5, room))).toEqual([1, 8]);
+  let more = stops;
+  while (canAdd(more, room)) more = addStop(more, room);
+  expect(more).toHaveLength(MAX_STOPS);
+  expect(strategyProblem({ start: 'soft', stops: more }, 'monza', 12)).toBeNull();
+  expect(canAdd([], { first: 1, last: 0, required: 0 })).toBe(false);
+  expect(addStop([], { first: 1, last: 1, required: 0 })).toHaveLength(1);
+});
+
+test('the page puts a plan together from what the race shows', () => {
+  const known: PlannedStop[] = [{ lap: 4, tyre: 'hard' }, { lap: 8, tyre: 'soft' }, { lap: 10, tyre: 'soft' }];
+  expect(stopsAhead(known[0]!, 2, known)).toEqual(known);
+  // A call has replaced the first stop, or the crew has taken over.
+  expect(stopsAhead({ lap: 3, tyre: 'medium' }, 2, known)).toEqual([{ lap: 3, tyre: 'medium' }, ...known.slice(1)]);
+  expect(stopsAhead(known[1]!, -1, known)).toEqual([known[1]]);
+  expect(stopsAhead(null, 0, known)).toEqual([]);
 });
 
 test('players plan for their own cars, and rivals never see it', async () => {
@@ -165,6 +228,11 @@ test('players plan for their own cars, and rivals never see it', async () => {
     wire[setup.entries.findIndex((e) => e.driverId === id) * info.stride + info.stride - info.channels.length + info.channels.indexOf('tyre')]! / 1000;
   expect([tyreOf(cars[0]), tyreOf(cars[1])]).toEqual([2, 0]);
   expect(await refused(driver, { type: 'setStrategy', driverId: cars[0], strategy })).toBe('wrong-phase');
+  // Nobody hears of a change but the team.
+  driver.send({ type: 'command', ref: 1, car: setup.entries.findIndex((e) => e.driverId === cars[0]), command: { type: 'strategy', value: null } });
+  await driver.next('strategies', (m) => !(cars[0] in m.strategies));
+  await rival.next('snapshot');
+  expect(rival.log.filter((m) => m.type === 'events' && m.events.some((e) => e.type === 'command'))).toEqual([]);
   expect(JSON.stringify(rival.log)).not.toContain('"start":');
   for (const client of [boss, driver, rival]) client.close();
 }, 60_000);

@@ -1,0 +1,411 @@
+/* The strategy planner, before a race and during it. */
+.planner {
+  width: min(76rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  padding: 1.2rem 1.4rem 1.5rem;
+  color: var(--text);
+  background: var(--ground);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.planner::backdrop {
+  background: rgb(0 0 0 / 0.65);
+}
+.plan-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1rem;
+}
+.plan-head h2 {
+  font-size: 1.4rem;
+  line-height: 1.2;
+}
+.plan-head > :last-child {
+  margin-left: auto;
+}
+.plan-tabs {
+  display: flex;
+  gap: 0.35rem;
+}
+.plan-tabs .on,
+.tyre-choice .on {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--ground);
+}
+.plan-body,
+.race-plan {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 17.5rem;
+  gap: 1rem;
+  align-items: start;
+}
+
+.plan-card {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr);
+  background: var(--panel);
+  border-radius: 6px;
+}
+.plan-name {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 100%;
+  padding: 0.8rem;
+  line-height: 1.25;
+  color: var(--ink);
+  background: linear-gradient(160deg, var(--team-2) 22%, var(--team) 22.5%);
+  border-radius: 6px 0 0 6px;
+}
+.plan-name b {
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.plan-team {
+  margin-top: 0.3rem;
+  font-size: 0.8rem;
+}
+.plan-main {
+  min-width: 0;
+  padding: 0.9rem 1.2rem 0.8rem 0.7rem;
+}
+
+.plan-chart {
+  display: grid;
+  grid-template-columns: 2.8rem minmax(0, 1fr);
+  column-gap: 0.4rem;
+}
+.plan-chart > :nth-child(n + 3) {
+  grid-column: 2;
+}
+/* 0% life is where the drop-off zone starts: 1 / 1.4 of the way down (chart.ts, DEEPEST). */
+.plan-life {
+  height: 71.4%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: right;
+  font-size: 0.75rem;
+  line-height: 1;
+}
+.plan-plot {
+  position: relative;
+  height: 11rem;
+  background: var(--ground);
+  touch-action: none;
+}
+.plan-plot svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.plan-plot line,
+.plan-plot polyline {
+  vector-effect: non-scaling-stroke;
+  fill: none;
+}
+.plan-grid {
+  stroke: var(--line);
+}
+.plan-area {
+  opacity: 0.62;
+}
+.plan-dropoff {
+  fill: #fff;
+  opacity: 0.13;
+}
+.plan-window {
+  fill: #2fd9b4;
+  opacity: 0.28;
+}
+.plan-trace {
+  stroke: #fff;
+  stroke-width: 2;
+}
+.plan-now {
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-dasharray: 3 3;
+}
+.plan-stop {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  margin-left: -1.5px;
+  background: #2fd9b4;
+}
+.plan-stop.movable {
+  width: 21px;
+  margin-left: -10.5px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(90deg, transparent 9px, #2fd9b4 9px 12px, transparent 12px);
+  cursor: ew-resize;
+  touch-action: none;
+}
+/* The grip. */
+.plan-stop.movable::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 50%;
+  width: 13px;
+  height: 26px;
+  margin-top: -13px;
+  background: #2fd9b4;
+  border-radius: 3px;
+}
+.crew .plan-stop.movable {
+  pointer-events: none;
+}
+.crew .plan-stop.movable::after {
+  display: none;
+}
+
+.plan-axis {
+  position: relative;
+  height: 1.3rem;
+  font-size: 0.8rem;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+.plan-axis span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+.plan-axis .axis-name {
+  left: 0;
+  transform: none;
+}
+
+.plan-strip {
+  position: relative;
+  height: 1.5rem;
+}
+.strip-set {
+  position: absolute;
+  top: 0;
+  height: 100%;
+}
+.strip-set::before {
+  content: '';
+  position: absolute;
+  inset: calc(50% - 2px) 0;
+  background: var(--tyre);
+}
+.tyre-mark {
+  position: relative;
+  display: inline-block;
+  width: 1.4rem;
+  height: 1.4rem;
+  border: 3px solid var(--tyre);
+  border-radius: 50%;
+  background: var(--ground);
+  color: var(--text);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.05rem;
+  text-align: center;
+}
+.strip-set .tyre-mark {
+  position: absolute;
+  left: -0.7rem;
+  top: 0.05rem;
+}
+.strip-flag {
+  position: absolute;
+  right: -0.3rem;
+  top: 0.4rem;
+  width: 0.7rem;
+  height: 0.7rem;
+  background: repeating-conic-gradient(#fff 0 25%, #111 0 50%) 0 0 / 0.35rem 0.35rem;
+}
+
+.plan-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1.2rem;
+}
+.plan-main .plan-legend {
+  margin: 0.6rem 0 0 3.2rem;
+}
+.plan-legend i {
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  margin-right: 0.4rem;
+  vertical-align: -0.08rem;
+}
+.key-window {
+  background: #2fd9b4;
+}
+.key-dropoff {
+  background: #55585d;
+}
+.plan-legend .key-trace {
+  height: 2px;
+  vertical-align: 0.25rem;
+  background: #fff;
+}
+
+.plan-facts {
+  grid-row: span 2;
+  margin: 0;
+  padding: 0.5rem 1rem;
+  background: var(--panel);
+  border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.plan-fact {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.45rem 0;
+}
+.plan-fact + .plan-fact {
+  border-top: 1px solid var(--line);
+}
+.plan-fact dt {
+  color: var(--dim);
+  font-size: 0.88rem;
+}
+.plan-fact dd {
+  margin: 0;
+  text-align: right;
+}
+.plan-fact .tyre-mark {
+  margin-left: 0.3rem;
+}
+.plan-time {
+  font-size: 1.25rem;
+}
+
+.plan-editor {
+  grid-column: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.plan-set {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.6rem 0.8rem 0.7rem;
+  background: var(--panel);
+  border-radius: 6px;
+}
+.plan-when {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-variant-numeric: tabular-nums;
+}
+.plan-when b {
+  margin-right: 0.3rem;
+}
+.plan-when .quiet {
+  margin-left: auto;
+  padding: 0.1rem 0.2rem;
+  font-size: 0.85rem;
+}
+.step {
+  width: 1.9rem;
+  padding: 0.1rem 0;
+}
+.tyre-choice {
+  display: flex;
+  gap: 0.35rem;
+}
+.tyre-choice button {
+  padding: 0.35rem 0.7rem;
+  border-bottom: 3px solid var(--tyre);
+}
+.planner button:disabled,
+.race-strategy button:disabled {
+  opacity: 0.45;
+}
+.plan-add {
+  align-self: center;
+  border-style: dashed;
+}
+
+.plan-list {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0.35rem;
+  justify-items: start;
+}
+.plan-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5rem;
+  gap: 0.35rem;
+  width: 100%;
+}
+.plan-pick {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+  padding: 0.45rem 1.4rem 0.45rem 0.9rem;
+  text-align: left;
+}
+.plan-pick.on {
+  border-color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--text);
+}
+
+/* Over the race, which goes on behind it. */
+.race-strategy {
+  position: absolute;
+  z-index: 2;
+  left: 15.5rem;
+  right: 1rem;
+  top: 1rem;
+  max-height: calc(100% - 2rem);
+  overflow: auto;
+  padding: 0.9rem 1rem 1rem;
+  background: rgb(21 23 26 / 0.94);
+  border-radius: 6px;
+}
+.race-strategy .plan-plot {
+  height: 8rem;
+}
+.race-plan + .race-plan {
+  margin-top: 1.2rem;
+}
+.plan-buttons {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+@media (max-width: 62rem) {
+  .plan-body,
+  .race-plan {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .plan-facts {
+    grid-row: auto;
+  }
+  .race-strategy {
+    left: 0.5rem;
+    right: 0.5rem;
+  }
+}
+@media (max-width: 40rem) {
+  .plan-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .plan-name {
+    border-radius: 6px 6px 0 0;
+  }
+}

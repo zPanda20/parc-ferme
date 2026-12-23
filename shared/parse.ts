@@ -12,6 +12,24 @@ const isCount = (v: unknown): v is number => Number.isSafeInteger(v) && (v as nu
 const isWithin = (v: unknown, { min, max }: { min: number; max: number }): v is number =>
   isCount(v) && v >= min && v <= max;
 
+const parseTyre = (v: unknown) => DRY_COMPOUNDS.find((c) => c === v);
+
+/** Whether the stops fit the race is for the room or the rules to say. */
+function parseStops(v: unknown): PlannedStop[] | null {
+  if (!Array.isArray(v) || v.length > MAX_STOPS) return null;
+  const stops = v.flatMap((s: unknown): PlannedStop[] => {
+    const tyre = isObject(s) && parseTyre(s.tyre);
+    return tyre && isCount(s.lap) ? [{ lap: s.lap, tyre }] : [];
+  });
+  return stops.length === v.length ? stops : null;
+}
+
+function parseStrategy(v: unknown): Strategy | null {
+  const start = isObject(v) && parseTyre(v.start);
+  const stops = isObject(v) && parseStops(v.stops);
+  return start && stops ? { start, stops } : null;
+}
+
 function parseCommand(v: unknown): CommandBody | null {
   if (!isObject(v)) return null;
   if (v.type === 'mode') {
@@ -22,20 +40,11 @@ function parseCommand(v: unknown): CommandBody | null {
     const value = v.value === 'stay' ? 'stay' : DRY_COMPOUNDS.find((c) => c === v.value);
     return value ? { type: 'pit', value } : null;
   }
+  if (v.type === 'strategy') {
+    const value = parseStops(v.value);
+    return value || v.value === null ? { type: 'strategy', value } : null;
+  }
   return null;
-}
-
-const parseTyre = (v: unknown) => DRY_COMPOUNDS.find((c) => c === v);
-
-/** Whether the stops fit the race is for the room to say. */
-function parseStrategy(v: unknown): Strategy | null {
-  if (!isObject(v) || !Array.isArray(v.stops) || v.stops.length > MAX_STOPS) return null;
-  const start = parseTyre(v.start);
-  const stops = v.stops.flatMap((s: unknown): PlannedStop[] => {
-    const tyre = isObject(s) && parseTyre(s.tyre);
-    return tyre && isCount(s.lap) ? [{ lap: s.lap, tyre }] : [];
-  });
-  return start && stops.length === v.stops.length ? { start, stops } : null;
 }
 
 /** The message, holding only the known fields, or null if it isn't a valid one. */

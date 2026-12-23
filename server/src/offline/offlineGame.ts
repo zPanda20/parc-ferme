@@ -5,6 +5,7 @@
 import teamsFile from '../../../data/teams.json';
 import type { RaceSim } from '../../../shared/liveRace';
 import type { RoomState, ServerMessage } from '../../../shared/protocol';
+import type { Strategy } from '../../../shared/strategy';
 import { racingField, teamInfo, type SeasonData } from '../db/roomStore';
 import { hostRace, type ToRace } from '../race/hostRace';
 import { newRaceSetup } from '../race/setup';
@@ -57,13 +58,14 @@ export async function startOffline(
   const season = newSeason();
   const setup = newRaceSetup(racingField(season), trackId, laps, seed, new Map(driverId && strategy ? [[driverId, strategy]] : []));
   let tell: (message: ToRace) => void = () => undefined;
+  const sendPlan = (plan: Strategy | undefined) => send({ type: 'strategies', strategies: driverId && plan ? { [driverId]: plan } : {} });
   await hostRace(sim, { setup, speed }, {
     listen: (receive) => (tell = receive),
     post(m) {
       switch (m.type) {
         case 'ready':
           send({ type: 'room', room: roomFor(start, season) });
-          return send({
+          send({
             type: 'raceStart',
             raceId: `offline-${setup.seed}`,
             setup,
@@ -71,9 +73,14 @@ export async function startOffline(
             past: { events: [], firstReach: [] },
             round: null,
           });
+          return sendPlan(strategy);
         case 'send':
           return send(m.message);
         case 'command':
+          if (m.command?.type === 'strategy') {
+            const { value: stops } = m.command;
+            sendPlan(stops ? { start: strategy?.start ?? 'medium', stops } : undefined);
+          }
           return send(
             m.command
               ? { type: 'commandResult', ref: m.ref, ok: true, tick: m.command.tick }
