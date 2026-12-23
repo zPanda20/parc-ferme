@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from scipy.ndimage import gaussian_filter1d, median_filter
+from scipy.ndimage import gaussian_filter1d, maximum_filter1d, median_filter
 from scipy.sparse import coo_matrix, diags
 from scipy.sparse.linalg import spsolve
 from scipy.spatial import cKDTree
@@ -225,19 +225,59 @@ def points_of(line, closed):
     if closed and (len(line) - out[-1]) * STEP < 4:
         out.pop()
     if not closed:
-        if (len(line) - 1 - out[-1]) * STEP < 4:
+        if (len(line) - 1 - out[-1]) * STEP < 6:  # a short last gap bends the end
             out.pop()
         out.append(len(line) - 1)
     return [[round(float(x), 2), round(float(z), 2)] for x, z in line[out]]
 
 
-def straightest(line, need):
-    """Where the pit boxes go: the straightest stretch of pit lane, nearest its middle."""
-    k = np.abs(gaussian_filter1d(curvature(line, False), 4))
-    n, w = len(line), round(need / STEP)
-    margin = round(40 / STEP)
-    cost = [k[a : a + w].max() + 1e-5 * abs(a + w / 2 - n / 2) for a in range(margin, n - w - margin)]
-    return (margin + int(np.argmin(cost))) * STEP
+def merged(pit, lap, into=None, out=None):
+    """The pit lane with ends that ease off and onto the lap, where the map has kinks.
+
+    From where the lane is `apart` metres from the middle of the lap's road, it runs beside the lap and
+    closes in over `over` metres. Takes the gentlest change to the map that is smooth enough, unless given for the
+    way `into` the lane or `out` of it.
+    """
+    lap_k = np.abs(gaussian_filter1d(curvature(lap, True), 4, mode='wrap'))
+    t = tangents(lap, True)
+    right = np.column_stack([-t[:, 1], t[:, 0]])
+    n = len(lap)
+    tree = cKDTree(lap)
+
+    def leaving(line, direction, apart, over):
+        """`line` from its start on the lap. `direction` is 1 if it runs the way of the lap from there, else -1."""
+        d, j = tree.query(line)
+        a = int(np.argmax(d > apart))
+        side = ((line - lap[j]) * right[j]).sum(1)
+        ahead = a + 5
+        run = max(1.0, ((j[ahead] - j[a]) * direction % n) * STEP)
+        slope = np.clip((side[ahead] - side[a]) / run, -0.35, 0.35)
+        m = round(over / STEP)
+        u = np.linspace(0, 1, m + 1)[:-1]
+        lateral = side[a] * (3 * u**2 - 2 * u**3) + slope * over * (u**3 - u**2)
+        i = (j[a] + direction * np.arange(-m, 0)) % n
+        whole = np.r_[lap[i] + right[i] * lateral[:, None], line[a:]]
+        whole, _ = resample(whole, round(np.hypot(*np.diff(whole, axis=0).T).sum() / STEP) + 1, False)
+        # Round off what is left of the corner where the two meet, but keep the start on the lap.
+        soft = np.column_stack([gaussian_filter1d(whole[:, c], 5, mode='nearest') for c in (0, 1)])
+        w = np.interp(np.arange(len(whole)), [0, 10, m + 20, m + 40], [0, 1, 1, 0])[:, None]
+        whole = w * soft + (1 - w) * whole
+        k = np.abs(gaussian_filter1d(curvature(whole, False), 2))[2 : m + 12]
+        beside = maximum_filter1d(lap_k, 21, mode='wrap')[tree.query(whole[2 : m + 12])[1]]
+        return whole, float(np.max(k / np.maximum(1 / 250, 1.25 * beside)))
+
+    def best(line, direction, wish):
+        if wish:
+            return leaving(line, direction, *wish)[0]
+        tries = []
+        for apart in (4, 5, 6, 8, 10, 12):
+            for over in range(40, 170, 10):
+                whole, sharp = leaving(line, direction, apart, over)
+                tries.append((max(sharp, 1), apart * 5 + over, whole))
+        return min(tries, key=lambda x: x[:2])[2]
+
+    pit = best(pit, 1, into)
+    return best(pit[::-1], -1, out)[::-1]
 
 
 def build(track_id):
@@ -252,8 +292,13 @@ def build(track_id):
     lap = smooth(net.points[route], mapped, True)
     first = cKDTree(lap).query(c['start'])[1]
     lap = np.roll(lap, -first, 0)
-    way = net.route(c['pit'], lambda road: road in PIT_ROADS or c.get('pit_unnamed', False), closed=False)
-    pit = smooth(net.points[way], net.vertex[way], False)
+    legs = [net.route(leg, lambda road: road in PIT_ROADS or c.get('pit_unnamed', False), closed=False) for leg in (c['pit'], c.get('pit_after_gap')) if leg]
+    pit, mapped = net.points[legs[0]], net.vertex[legs[0]]
+    for leg in legs[1:]:  # straight over the gap
+        to = net.points[leg]
+        gap = np.linspace(pit[-1], to[0], round(np.hypot(*(to[0] - pit[-1])) / 3) + 1)[1:-1]
+        pit, mapped = np.r_[pit, gap, to], np.r_[mapped, np.zeros(len(gap), bool), net.vertex[leg]]
+    pit = smooth(pit, mapped, False)
 
     # Track coordinates: x east, z south, from the start line.
     origin = lap[0].copy()
@@ -264,6 +309,9 @@ def build(track_id):
     ends = cKDTree(lap)
     pit = to_track(pit)
     pit[0], pit[-1] = lap[ends.query(pit[0])[1]], lap[ends.query(pit[-1])[1]]
+    pit_length = np.hypot(*np.diff(pit, axis=0).T).sum()
+    pit, _ = resample(pit, round(pit_length / STEP) + 1, False)
+    pit = merged(pit, lap, c.get('pit_in'), c.get('pit_out'))
     pit_length = np.hypot(*np.diff(pit, axis=0).T).sum()
     pit, pit_length = resample(pit, round(pit_length / STEP) + 1, False)
 
@@ -326,8 +374,11 @@ def build(track_id):
         at = int(ends.query(to_track(np.array(place, float)))[1])
         turns.append({**({'number': number} if number else {}), **({'name': name} if name else {}), 's': at * STEP})
     boxes = CARS // 2
-    spacing = min(15, (pit_length - 160) // (boxes + 1))
-    box_from = straightest(pit, spacing * (boxes - 1))
+    along_pit = lambda p: round(float(cKDTree(pit).query(to_track(np.array(p, float)))[1]) * pit_length / (len(pit) - 1))
+    first, last = (along_pit(p) for p in c['boxes'])
+    spacing = max(15, round((last - first) / (boxes - 1), 1))
+    box_from = round((first + last - spacing * (boxes - 1)) / 2)
+    limit_from, limit_to = (along_pit(p) for p in c['limit'])
     out_s, in_s = (int(ends.query(p)[1]) * STEP for p in (pit[0], pit[-1]))
     middle = len(pit) // 2
     side = 1 if lateral[middle] > 0 else -1
@@ -366,6 +417,8 @@ def build(track_id):
             'banking': c['banking'],
             'turns': turns,
             'pitBoxes': {'from': box_from, 'spacing': spacing, 'side': 2.4 * side, 'count': boxes},
+            'pitLimit': {'from': limit_from, 'to': limit_to},
+            'pitStops': c['stops'],
             'safetyCarLines': [out_s, in_s],
         },
     }
