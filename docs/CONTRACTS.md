@@ -62,18 +62,26 @@ One WebSocket at `/ws`, JSON both ways (`shared/protocol.ts`).
 
 Because clients show the race about 1.5 s behind, a player sees their command take effect about 1.5 s after sending it. Show it as pending until then.
 
+| Command | Value | What it does |
+|---|---|---|
+| `mode` | `push`, `balanced`, `save` | Pace against tyre wear |
+| `pit` | `soft`, `medium`, `hard` | Come in at the end of this lap for these tyres (the next lap, if it is too late to brake) |
+| `pit` | `stay` | Call off the next stop. The crew asks again three laps later |
+
 Adding a command: a case in `CommandBody` (`shared/race.ts`), one in `parseCommand` (`shared/parse.ts`), and the `command` hook in `rules/openwheel/`.
 
 ### Snapshots
 
 - Every `SNAPSHOT_TICKS` (4) ticks, so 15 a second.
 - `cars` holds `info.stride` whole numbers per car: the engine's values in the order of `F`, then the channels our rules add (`info.channels`). Always read it with `decodeFrame`.
+- Our channels, read with the engine's `sampleChannel`: `mode`, `damage` (`decodeDamage`), `tyre` (an index into `COMPOUNDS`), `wear` (0 new, 1 worn out, and on from there), `stops`, and `plan` (the next stop: `decodePlan`).
 - Each one is complete. A client can start from any snapshot.
 - `raceStart` carries `info` (what a client needs to read the snapshots) and `past` (every event so far, and the times the gaps are measured with). Joining during a race gives you that and then the last few seconds of snapshots, so the picture starts at once with the right gaps. Some events come twice then: ignore ticks you already have.
 
 ### Events
 
 - `{ t, tick, type, cars, value?, note? }`, sent as they happen. `tick` is when the race knew; `t` is when it happened, in seconds. A pass only counts once it has held, so its `t` is a few seconds before its `tick`.
+- Pit stops: `pit-in` (value: the lap), `pit-stop` (value: how long it takes in seconds, note: the new tyres), `pit-out` (value: the place).
 - Show an event when playback reaches its tick, not when it arrives. The gap is what lets the director cut to a moment before it happens.
 
 ### Damage

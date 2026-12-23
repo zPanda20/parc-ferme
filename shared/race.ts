@@ -15,8 +15,21 @@ export const SNAPSHOT_TICKS = 4;
 export const MODES = ['push', 'balanced', 'save'] as const;
 export type Mode = (typeof MODES)[number];
 
-/** What a player asks for. Later lanes add more kinds here (pit, tyres, attack/defend...). */
-export type CommandBody = { type: 'mode'; value: Mode };
+/** Dry tyres, softest first: the softer, the quicker and the sooner worn out. */
+export const DRY_COMPOUNDS = ['soft', 'medium', 'hard'] as const;
+export type DryCompound = (typeof DRY_COMPOUNDS)[number];
+/** Every tyre. Nobody can fit the last two until races have rain. */
+export const COMPOUNDS = [...DRY_COMPOUNDS, 'intermediate', 'wet'] as const;
+export type Compound = (typeof COMPOUNDS)[number];
+
+/** Races longer than this many laps need a pit stop, on tracks with a pit lane. */
+export const LAPS_WITHOUT_STOP = 11;
+
+/**
+ * What a player asks for. Later lanes add more kinds here (attack/defend...).
+ * `pit`: come in as soon as possible for these tyres, or 'stay' to call off a stop.
+ */
+export type CommandBody = { type: 'mode'; value: Mode } | { type: 'pit'; value: DryCompound | 'stay' };
 export type CommandType = CommandBody['type'];
 
 /** A command in the race's log. It is applied at the start of the step that produces `tick`. */
@@ -61,8 +74,30 @@ export interface RacePast {
   firstReach: number[];
 }
 
-/** The value our rules add to each car's frame: an index into MODES. */
+/** The values our rules add to each car's frame. An index into MODES: */
 export const MODE_CHANNEL = 'mode';
+/** An index into COMPOUNDS: the tyres it is on. */
+export const TYRE_CHANNEL = 'tyre';
+/** How worn they are: 0 new, 1 worn out, and on from there. */
+export const WEAR_CHANNEL = 'wear';
+/** Pit stops made. */
+export const STOPS_CHANNEL = 'stops';
+/** The next stop, read with `decodePlan`. */
+export const PLAN_CHANNEL = 'plan';
+
+/** The next stop: at the end of `lap`, for `tyre`. `called`: a player asked for it. */
+export interface PitPlan {
+  lap: number;
+  tyre: DryCompound;
+  called: boolean;
+}
+
+/** As one whole number. 0: no stop planned. */
+export const encodePlan = (plan: PitPlan | null): number =>
+  plan ? plan.lap * 8 + DRY_COMPOUNDS.indexOf(plan.tyre) * 2 + (plan.called ? 1 : 0) : 0;
+
+export const decodePlan = (value: number): PitPlan | null =>
+  value ? { lap: Math.floor(value / 8), tyre: DRY_COMPOUNDS[Math.floor((value % 8) / 2)]!, called: value % 2 === 1 } : null;
 
 /** How much each value is multiplied by before rounding to a whole number for the wire. */
 const WIRE_SCALE = new Array<number>(BASE_STRIDE).fill(1000);

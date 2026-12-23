@@ -12,10 +12,12 @@ import {
 } from 'race-manager-3d-engine/render';
 import * as THREE from 'three';
 import { DamageView, type CarParts } from '../../../assets/cars/damage';
+import { setTyres } from '../../../assets/cars/tyres';
 import { DAMAGE_CHANNEL, decodeDamage } from '../../../shared/damage';
 import { h } from '../dom';
 import { TV } from './directorConfig';
 import { lapBand } from './scenery';
+import { tyreOf } from './tyreText';
 import { unload, type World } from './world';
 
 /** `tv` leaves the choice to the director. `circuit` shows all of it from above. */
@@ -128,6 +130,7 @@ export class Broadcast {
       field.update(race, time, passed);
     }
 
+    field.cars.forEach((car, i) => setTyres(car, tyreOf(race, time, i)));
     this.damage.forEach((view, i) => view.show(decodeDamage(sampleChannel(race, time, i, DAMAGE_CHANNEL))));
 
     this.director ??= new LiveDirector(race, this.world.track, this.world.spots, [...this.mine], TV);

@@ -1,0 +1,467 @@
+/**
+ * Pit stops: who comes in when and for which tyres, the pit lane itself, and the stop.
+ *
+ * Every car has a plan made before the start by its crew (the AI). A player can call the car in, or
+ * call a stop off. Once they stop calling, the crew carries on, so nobody waits for a player.
+ */
+import type { BranchRules, Car, DriveTarget, Race, RaceSetup, Rng, Track } from 'race-manager-3d-engine';
+import {
+  COMPOUNDS,
+  DRY_COMPOUNDS,
+  encodePlan,
+  LAPS_WITHOUT_STOP,
+  type DryCompound,
+  type PitPlan,
+} from '../../shared/race';
+import { damagePace, repair, repairSeconds, TYRES as TYRE_PARTS } from './damage';
+import type { OpenWheelCar, OpenWheelRace } from './index';
+import { cornerSpeed, TYRES, type TyreCar } from './tyres';
+
+type R = Race<OpenWheelCar, OpenWheelRace>;
+type C = Car<OpenWheelCar>;
+
+export interface PitCar {
+  /** The next stop, or null for none. */
+  plan: PitPlan | null;
+  /** Seconds of work left in the box. Null before the stop. */
+  work: number | null;
+  /** Damage is being repaired too, not only the tyres changed. */
+  repairing: boolean;
+  stops: number;
+}
+
+/** The pit lane of a track. Distances are along it (m). */
+export interface PitLane {
+  /** Each team's box: the first team on the grid has the first one. */
+  boxes: Record<string, number>;
+  /** Where cars stand in front of their box (m across), and where they drive past the others. */
+  side: number;
+  lane: number;
+  /** The speed limit applies from here to here. */
+  from: number;
+  to: number;
+  /** Where the pit lane leaves the lap and joins it again (m along the lap). */
+  split: number;
+  merge: number;
+  /** The side of the lap it leaves on, and the one it joins from: 1 right, -1 left. */
+  entrySide: number;
+  exitSide: number;
+  /** Every car must stop this often. */
+  required: number;
+}
+
+/** How the engine handles the pit lane: asked this far before the split, lined up this far before it. */
+export const PIT_BRANCH: Record<string, BranchRules> = { pit: { decideAt: 500, lineUpAt: 180, catches: false } };
+
+/** Pit lane speed limit (m/s): 80 km/h. */
+export const PIT_LIMIT = 22.2;
+/** Seconds to change the tyres, the spread between a good and a bad stop, and a slow one now and then. */
+const STOP = 2.3;
+const STOP_SPREAD = 0.9;
+const FUMBLE_CHANCE = 0.05;
+const FUMBLE = 3.5;
+/** For finishing without the stop the rules ask for (s). Well over what a stop costs. */
+export const NO_STOP_PENALTY = 60;
+
+/** A car is let go when nobody is coming past within this distance (m): it needs about 3 s to get up to speed. */
+const RELEASE_GAP = 60;
+
+/** Cars pull over to their box this far before it (m), and wait this far behind a teammate who is in it. */
+const TURN_IN = 28;
+const QUEUE_GAP = 6.5;
+
+/** Where a track doesn't say, the limit starts this far before the first box and ends this far after the last (m). */
+const LIMIT_BEFORE = 60;
+const LIMIT_AFTER = 40;
+
+// --- The pit lane --------------------------------------------------------------------
+
+interface BoxData {
+  from: number;
+  spacing: number;
+  side: number;
+  count: number;
+}
+
+/** The real speed limit lines, where the track has them. */
+const limitData = (track: Track) => track.def.data?.pitLimit as { from: number; to: number } | undefined;
+
+const boxData = (track: Track): BoxData | undefined => track.def.data?.pitBoxes as BoxData | undefined;
+
+function limitOf(track: Track, { from, spacing, count }: BoxData): { from: number; to: number } {
+  const last = from + (count - 1) * spacing;
+  // A box is always inside.
+  const limit = limitData(track) ?? { from: from - LIMIT_BEFORE, to: last + LIMIT_AFTER };
+  return {
+    from: Math.max(0, Math.min(limit.from, from - TURN_IN)),
+    to: Math.min(track.branch('pit')!.path.length, Math.max(limit.to, last + LIMIT_AFTER / 2)),
+  };
+}
+
+const stopsRequired = (track: Track, laps: number) => (boxData(track) && laps > LAPS_WITHOUT_STOP ? 1 : 0);
+
+export function pitLaneOf(track: Track, setup: RaceSetup): PitLane | null {
+  const data = boxData(track);
+  const branch = track.branch('pit');
+  if (!data || !branch) return null;
+  const { path } = branch;
+  const { main } = track.paths;
+  /** Which side of the lap the pit lane is on at `s` along it, beside `at` on the lap. */
+  const sideOf = (s: number, at: number) => {
+    const [x, z] = path.pointAt(s);
+    return Math.sign(main.project(x, z, at, 40).lateral) || 1;
+  };
+  const boxes: Record<string, number> = {};
+  for (const { driver } of setup.entries) boxes[driver.team] ??= data.from + (Object.keys(boxes).length % data.count) * data.spacing;
+  return {
+    boxes,
+    side: data.side,
+    lane: -0.5 * data.side,
+    ...limitOf(track, data),
+    split: branch.out.mainS,
+    merge: branch.in.mainS,
+    entrySide: sideOf(60, branch.out.mainS + 60),
+    exitSide: sideOf(path.length - 60, branch.in.mainS - 60),
+    required: stopsRequired(track, setup.laps),
+  };
+}
+
+const boxOf = (pits: PitLane, car: C) => pits.boxes[car.entry.driver.team]!;
+
+// --- Plans -----------------------------------------------------------------------------
+
+/** For working out plans only: average speed of a lap (m/s), how much of a lap corner speed decides. */
+const LAP_SPEED = 58;
+const CORNER_SHARE = 0.6;
+/** Plans up to this much slower than the best (s) get used too, so that not everyone does the same. */
+const PLAN_SPREAD = 5;
+
+/** About what stopping earlier than planned costs (s): tyres that have to last longer. */
+const EARLY_COST = 5;
+
+interface Stint {
+  tyre: DryCompound;
+  laps: number;
+}
+
+/** Seconds lost over a stint, next to new mediums all the way. */
+function stintLoss(tyre: DryCompound, laps: number, lapTime: number, wear = 0): number {
+  let loss = 0;
+  for (let lap = 0; lap < laps; lap++) loss += 1 - cornerSpeed(tyre, wear + (lap + 0.5) / TYRES[tyre].life);
+  return loss * lapTime * CORNER_SHARE;
+}
+
+const lapTimeOf = (track: Track) => track.lapLength / LAP_SPEED;
+
+/** What driving through the pit lane and stopping costs (s). */
+function stopCost(track: Track): number {
+  const { from, to } = limitOf(track, boxData(track)!);
+  const limited = to - from;
+  return limited / PIT_LIMIT - limited / 75 + STOP + 6;
+}
+
+/** Every sensible way to do `laps` laps with `stops` stops, the best split of laps for each choice of tyres. */
+function* strategies(laps: number, stops: number, lapTime: number): Generator<{ stints: Stint[]; loss: number }> {
+  for (const tyre of DRY_COMPOUNDS) {
+    if (stops === 0) {
+      yield { stints: [{ tyre, laps }], loss: stintLoss(tyre, laps, lapTime) };
+      continue;
+    }
+    // Which later stints go with this first one, and when to change to them.
+    const best = new Map<string, { stints: Stint[]; loss: number }>();
+    for (let first = 1; first <= laps - stops; first++) {
+      const loss = stintLoss(tyre, first, lapTime);
+      for (const rest of strategies(laps - first, stops - 1, lapTime)) {
+        const key = rest.stints.map((s) => s.tyre).join();
+        const total = loss + rest.loss;
+        if (total < (best.get(key)?.loss ?? Infinity)) best.set(key, { stints: [{ tyre, laps: first }, ...rest.stints], loss: total });
+      }
+    }
+    yield* best.values();
+  }
+}
+
+/** A car's tyres and first stop, before the start. Always draws two random numbers. */
+export function planRace(track: Track, { laps }: RaceSetup, rng: Rng): { tyre: TyreCar; pit: PitCar } {
+  const pick = rng();
+  const early = rng();
+  const lapTime = lapTimeOf(track);
+  const required = stopsRequired(track, laps);
+  const plans = [...strategies(laps, required, lapTime)];
+  if (boxData(track) && laps > required + 1)
+    for (const { stints, loss } of strategies(laps, required + 1, lapTime)) plans.push({ stints, loss: loss + stopCost(track) });
+  plans.sort((a, b) => a.loss - b.loss);
+  const good = plans.filter((p) => p.loss <= plans[0]!.loss + PLAN_SPREAD);
+  // The better plans more often.
+  const { stints } = good[Math.floor(pick * pick * good.length)]!;
+  const [start, next] = stints;
+  const lap = next ? Math.max(1, Math.min(laps - 1, start!.laps + Math.floor(early * 3) - 1)) : 0;
+  return {
+    tyre: { compound: start!.tyre, wear: 0 },
+    pit: { plan: next ? { lap, tyre: next.tyre, called: false } : null, work: null, repairing: false, stops: 0 },
+  };
+}
+
+/** What to fit for the laps that are left, and when to stop again. */
+function planRest(race: R, laps: number, stops: number): { tyre: DryCompound; after: number | null; then: DryCompound } {
+  const lapTime = lapTimeOf(race.track);
+  const plans = [...strategies(laps, Math.min(stops, laps - 1), lapTime)];
+  if (laps > stops + 1)
+    for (const { stints, loss } of strategies(laps, stops + 1, lapTime)) plans.push({ stints, loss: loss + stopCost(race.track) });
+  const { stints } = plans.reduce((a, b) => (b.loss < a.loss ? b : a));
+  return { tyre: stints[0]!.tyre, after: stints[1] ? stints[0]!.laps : null, then: (stints[1] ?? stints[0]!).tyre };
+}
+
+/** A player's call. */
+export function callPit(race: R, car: C, value: unknown): true | string {
+  const { pits } = race.state;
+  const { pit } = car.ext;
+  if (!pits) return 'no pit lane here';
+  if (!race.racing(car)) return 'out of the race';
+  if (car.path === 'pit') return 'already in the pits';
+  if (value === 'stay') {
+    if (!pit.plan) return 'no stop planned';
+    // The crew asks again later, or never if the race is nearly over.
+    const lap = Math.max(car.lap, pit.plan.lap) + 3;
+    const last = race.setup.laps - 1;
+    pit.plan = lap <= last || (pit.stops < pits.required && car.lap < last) ? { ...pit.plan, lap: Math.min(lap, last), called: false } : null;
+    race.planBranch(car, null);
+    return true;
+  }
+  const tyre = DRY_COMPOUNDS.find((c) => c === value);
+  if (!tyre) return 'no such tyres';
+  // The grid counts as lap 0, and the pit lane opens on lap 1.
+  const lap = Math.max(1, car.s > pits.split ? car.lap + 1 : car.lap);
+  if (lap >= race.setup.laps) return 'too late to stop';
+  pit.plan = { lap, tyre, called: true };
+  // It may be past the point where it is usually asked.
+  race.planBranch(car, null);
+  delete car.branchDecided.pit;
+  return true;
+}
+
+/** Asked once a lap, and again after a call: into the pits at the end of this one? */
+export function comesIn(race: R, car: C): boolean {
+  const { pits } = race.state;
+  const { pit, tyre } = car.ext;
+  const left = race.setup.laps - car.lap;
+  if (!pits || left < 1) return false;
+  // Too late to brake for it: next time round.
+  const toLimit = (pits.split - car.s + race.lapLength) % race.lapLength + pits.from;
+  if (car.v > race.brakingSpeed(car, toLimit, PIT_LIMIT) * 1.1) {
+    if (pit.plan && pit.plan.lap <= car.lap) pit.plan.lap = car.lap + 1;
+    return false;
+  }
+  if (pit.plan?.called) return pit.plan.lap <= car.lap;
+
+  const lapTime = lapTimeOf(race.track);
+  // Until its next stop, or the end: what damage costs, and tyres that won't last.
+  const until = pit.plan ? Math.max(0, pit.plan.lap - car.lap) : left;
+  const slow = (1 - damagePace(car)) * lapTime * until;
+  const worn = stintLoss(tyre.compound, until, lapTime, tyre.wear) - Math.min(...DRY_COMPOUNDS.map((c) => stintLoss(c, until, lapTime)));
+  // A planned stop only moves forward, which costs a little. An extra one costs all of it.
+  const cost = pit.plan ? EARLY_COST : stopCost(race.track) + repairSeconds(car);
+  const unplanned = slow + worn > cost + 3;
+  const due = pit.plan !== null && pit.plan.lap <= car.lap;
+  if (!unplanned && !due) return false;
+  // Never make a teammate wait for this one, unless there is no choice.
+  const waits = race.cars.some((o) => o !== car && o.entry.driver.team === car.entry.driver.team && onItsWay(o));
+  if (waits && left > 1 && !car.puncture) {
+    if (pit.plan && due) pit.plan.lap = car.lap + 1;
+    return false;
+  }
+  if (!due) {
+    const { tyre: next } = planRest(race, left, 0);
+    pit.plan = { lap: car.lap, tyre: next, called: false };
+  }
+  return true;
+}
+
+/** In the pits before its stop, or about to come in. */
+const onItsWay = (car: C) => (car.path === 'pit' ? !(car.ext.pit.work !== null && car.ext.pit.work <= 0) : car.branch === 'pit' && car.branchLap === car.lap);
+
+// --- In the pit lane -------------------------------------------------------------------
+
+export function enterPits(race: R, car: C): void {
+  car.ext.pit.work = null;
+  race.event('pit-in', [car.idx], car.lap);
+}
+
+export function leavePits(race: R, car: C): void {
+  car.ext.pit.work = null;
+  race.event('pit-out', [car.idx], race.positionOf(car.idx) + 1);
+}
+
+/** The speed limit, the box, and braking for both. */
+export function driveInPits(race: R, car: C, target: DriveTarget): void {
+  const { pits } = race.state;
+  if (!pits || car.finished) return;
+  if (car.path !== 'pit') {
+    if (car.path === 'main' && car.lap > 0) giveRoom(race, pits, car, target);
+    // The limit can start soon after the split: brake for it on the lap.
+    if (car.branch !== 'pit' || car.branchLap !== car.lap) return;
+    const toLimit = pits.split - car.s + pits.from;
+    if (toLimit > 0) target.v = Math.min(target.v, race.brakingSpeed(car, toLimit, PIT_LIMIT));
+    return;
+  }
+  const { work } = car.ext.pit;
+  if (car.s < pits.to) target.v = Math.min(target.v, race.brakingSpeed(car, pits.from - car.s, PIT_LIMIT));
+  if (car.s > pits.to) {
+    if (car.s > race.pathOf(car).length - MERGE_BEFORE) {
+      target.d = pits.exitSide * (race.pathOf(car).width / 2 - 1.6);
+      target.follow = false;
+    }
+    return;
+  }
+  if (car.s < pits.from) return;
+  target.follow = false;
+  target.d = pits.lane;
+  if (work !== null && work <= 0) return;
+  const box = boxOf(pits, car);
+  if (car.s > box - TURN_IN) target.d = pits.side;
+  // Behind its teammate, if that one is still there.
+  const stop = work === null && boxTaken(race, pits, car) ? box - QUEUE_GAP : box;
+  target.v = Math.min(target.v, car.s > stop - 0.3 ? 0 : Math.max(1.5, race.brakingSpeed(car, stop - car.s)));
+}
+
+const boxTaken = (race: R, pits: PitLane, car: C) =>
+  race.cars.some((o) => o !== car && o.path === 'pit' && o.ext.pit.work !== null && o.ext.pit.work > 0 && boxOf(pits, o) === boxOf(pits, car));
+
+/**
+ * Cars on the lap pass on the other side of one that slows down for the pits.
+ * Where the pit lane joins, a car leaving the pits stays on its own side until it is up to speed,
+ * and the cars on the lap keep to the other.
+ */
+function giveRoom(race: R, pits: PitLane, car: C, target: DriveTarget): void {
+  const lap = race.lapLength;
+  const comingIn = car.branch === 'pit' && car.branchLap === car.lap;
+  const toSplit = (pits.split - car.s + lap) % lap;
+  if (!comingIn && toSplit < ENTRY_ROOM && target.d * pits.entrySide > -1.5) {
+    const slowing = race.cars.some((o) => {
+      if (o === car || !race.racing(o)) return false;
+      if (o.path === 'pit') return o.s < 30;
+      const ahead = toSplit - ((pits.split - o.s + lap) % lap);
+      return o.path === 'main' && o.branch === 'pit' && o.branchLap === o.lap && ahead > -5 && ahead < 150;
+    });
+    if (slowing) {
+      target.d = -1.5 * pits.entrySide;
+      target.follow = false;
+    }
+  }
+  const past = ((car.s - pits.merge + MERGE_BEFORE + lap) % lap) - MERGE_BEFORE;
+  if (past > MERGE_AFTER) return;
+  const edge = race.pathOf(car).width / 2 - 1.6;
+  if (car.rejoining === 'pit') {
+    target.d = pits.exitSide * edge;
+    target.follow = false;
+  } else if (target.d * pits.exitSide > -1.5 && race.cars.some((o) => o !== car && leaving(race, o) && fromMerge(race, pits, o) > past - 5)) {
+    // A car whose line is over there already is left on it: in a bend it holds that better.
+    target.d = -1.5 * pits.exitSide;
+    target.follow = false;
+  }
+}
+
+/** This far before the split (m). */
+const ENTRY_ROOM = 300;
+/** Room is made from here to here around the merge (m). */
+const MERGE_BEFORE = 180;
+const MERGE_AFTER = 150;
+
+/** On its way out of the pits, or only just back on the lap. */
+const leaving = (race: R, o: C) => race.racing(o) && (o.path === 'pit' ? o.s > race.state.pits!.to : o.rejoining === 'pit');
+
+/** How far past the merge a car leaving the pits is (m, negative before it). */
+const fromMerge = (race: R, pits: PitLane, o: C) =>
+  o.path === 'pit' ? o.s - race.pathOf(o).length : (o.s - pits.merge + race.lapLength) % race.lapLength;
+
+/** Is it worth staying in the box longer to put everything right? Broken tyres are changed anyway. */
+const worthRepairing = (race: R, car: C) =>
+  (1 - damagePace(car)) * lapTimeOf(race.track) * (lapsLeft(race, car) - 0.5) > repairSeconds(car);
+
+/** Whole laps after this one. The lap counter goes up in the pit lane, before or after the box. */
+const lapsLeft = (race: R, car: C) => race.setup.laps - (car.overLine ? car.lap - 1 : car.lap);
+
+export function runPits(race: R, dt: number): void {
+  const { pits } = race.state;
+  if (!pits) return;
+  for (const car of race.cars) {
+    const { pit } = car.ext;
+    if (car.path !== 'pit' || !race.racing(car)) {
+      car.parked = false;
+      continue;
+    }
+    const atBox = Math.abs(boxOf(pits, car) - car.s) < TURN_IN;
+    // The engine's cars can't turn as sharply as real ones do around a pit box, and would clip the
+    // neighbours. So a car going into or out of its box passes through others, as in a jam.
+    if (atBox) car.phaseT = Math.max(car.phaseT, 2 * dt);
+    if (pit.work === null) {
+      const toBox = boxOf(pits, car) - car.s;
+      // Standing behind its teammate is no traffic jam.
+      car.parked = toBox > 1 && toBox < QUEUE_GAP + 1 && boxTaken(race, pits, car);
+      if (car.v < 0.2 && Math.abs(toBox) < 1) {
+        car.parked = true;
+        pit.repairing = worthRepairing(race, car);
+        pit.work = STOP + race.rng() * STOP_SPREAD + (race.rng() < FUMBLE_CHANCE ? FUMBLE : 0) + (pit.repairing ? repairSeconds(car) : 0);
+        race.event('pit-stop', [car.idx], pit.work, pit.plan?.tyre ?? car.ext.tyre.compound);
+      }
+    } else if (pit.work > 0) {
+      pit.work = Math.max(0.001, pit.work - dt);
+      if (pit.work === 0.001 && clear(race, car)) {
+        pit.work = 0;
+        car.parked = false;
+        finishStop(race, car);
+      }
+    }
+  }
+}
+
+/** Nobody is about to come past on the way to a box further on, or to the exit. */
+function clear(race: R, car: C): boolean {
+  const pits = race.state.pits!;
+  return !race.cars.some((o) => {
+    const behind = car.s - o.s;
+    if (o === car || o.path !== 'pit' || o.v < 5 || behind < -3 || behind > RELEASE_GAP) return false;
+    const stopsBefore = (o.ext.pit.work === null || o.ext.pit.work > 0) && boxOf(pits, o) < car.s - 1;
+    return !stopsBefore;
+  });
+}
+
+function finishStop(race: R, car: C): void {
+  const { pit, tyre } = car.ext;
+  tyre.compound = pit.plan?.tyre ?? tyre.compound;
+  tyre.wear = 0;
+  if (pit.repairing) repair(race, car);
+  else repair(race, car, TYRE_PARTS);
+  pit.repairing = false;
+  pit.stops++;
+  // A stint this long, and then perhaps another stop.
+  const left = lapsLeft(race, car);
+  const lap = race.setup.laps - left;
+  const { after, then } = left > 1 ? restAfter(race, tyre.compound, left) : { after: null, then: tyre.compound };
+  pit.plan = after === null ? null : { lap: lap + after, tyre: then, called: false };
+}
+
+/** On these tyres with this many laps to go: is another stop worth it, and when? */
+function restAfter(race: R, tyre: DryCompound, laps: number): { after: number | null; then: DryCompound } {
+  const lapTime = lapTimeOf(race.track);
+  let best = { after: null as number | null, then: tyre, loss: stintLoss(tyre, laps, lapTime) };
+  for (let after = 1; after < laps; after++)
+    for (const then of DRY_COMPOUNDS) {
+      const loss = stintLoss(tyre, after, lapTime) + stintLoss(then, laps - after, lapTime) + stopCost(race.track);
+      if (loss < best.loss) best = { after, then, loss };
+    }
+  return best;
+}
+
+/** The race asks for a stop, and it never made one. */
+export function missedStop(race: R, car: C): void {
+  if (race.state.pits && car.ext.pit.stops < race.state.pits.required) race.addPenalty(car, NO_STOP_PENALTY, 'no pit stop');
+}
+
+/** Tyre, wear, stops and plan: the order of the channels in index.ts. */
+export const pitChannels = ({ ext: { tyre, pit } }: C): number[] => [
+  COMPOUNDS.indexOf(tyre.compound),
+  tyre.wear,
+  pit.stops,
+  encodePlan(pit.plan),
+];

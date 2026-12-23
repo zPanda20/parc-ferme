@@ -12,7 +12,11 @@ function fromAbove({ cams, ...kind }: KindTuning): KindTuning {
   return { ...kind, cams: { ...rest, heli, top: heli * TOP_SHARE } };
 }
 
+/** A stop is worth a look, but not more than a fight on the track. */
+const PIT_STOP: KindTuning = { score: 4, lead: 2, tail: 4, cams: { pit: 1, chase: 0.6, heli: 0.5 } };
+
 export const TV: DirectorConfig = {
   ...DIRECTOR,
-  moments: Object.fromEntries(Object.entries(DIRECTOR.moments).map(([name, kind]) => [name, fromAbove(kind)])),
+  events: { ...DIRECTOR.events, 'pit-stop': (event, add) => add('pit-stop', event.t, event.cars[0]!) },
+  moments: Object.fromEntries(Object.entries({ ...DIRECTOR.moments, 'pit-stop': PIT_STOP }).map(([name, kind]) => [name, fromAbove(kind)])),
 };

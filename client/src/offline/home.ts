@@ -45,7 +45,7 @@ export function offlineHome(start: (choice: OfflineChoice) => void): HTMLElement
     lapsInput(choice.laps, (laps) => (choice.laps = laps)),
     h('button', { className: 'primary', type: 'submit' }, 'Watch a race'),
     h('h2', { className: 'offline-drive' }, 'Or drive in it'),
-    h('p', { className: 'small' }, 'Pick a driver. During the race you tell the car to push, stay balanced or save.'),
+    h('p', { className: 'small' }, 'Pick a driver. During the race you tell the car to push, stay balanced or save, and when to stop for tyres.'),
     h('label', { htmlFor: 'driver' }, 'Driver'),
     h('div', { className: 'home-join' }, driver, h('button', { type: 'button', onclick: drive }, 'Drive')),
   );
