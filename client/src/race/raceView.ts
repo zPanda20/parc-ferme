@@ -5,7 +5,7 @@ import type { CarResult, CommandBody, RacePast, RaceSetup } from '../../../share
 import { h } from '../dom';
 import { championText, nextRaceText, standingsTable } from '../lobby/season';
 import { Broadcast, type View } from './broadcast';
-import { buildCars, loadParts } from './cars';
+import { buildCars } from './cars';
 import { Feed, lapTime } from './feed';
 import { MiniMap } from './miniMap';
 import { ModeControls } from './modeControls';
@@ -88,8 +88,8 @@ export class RaceView {
 
     this.mine = carsOf(room, me, setup);
     this.broadcast = new Broadcast(world, [...this.mine]);
-    void Promise.all([buildCars(setup, colours), loadParts()]).then(
-      ([cars, parts]) => this.broadcast.setCars(cars, parts),
+    void buildCars(setup, colours).then(
+      (cars) => this.broadcast.setCars(cars),
       (error: unknown) => console.error('The car model did not load.', error),
     );
     this.map = new MiniMap(world.track, colours);

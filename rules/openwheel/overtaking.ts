@@ -1,0 +1,194 @@
+/** The slipstream and the dive bomb. The numbers to tune are in config/overtaking.ts. */
+import type { Car, DriveTarget, Race } from 'race-manager-3d-engine';
+import { DIVE_BOMB, SLIPSTREAM } from '../../config/overtaking';
+import type { Mode } from '../../shared/race';
+
+/** One car's part of this in `car.ext`. */
+export interface Overtaking {
+  /** Its own pace, without a tow. */
+  pace: Record<string, number>;
+  /** Extra speed from the tow it is in, as a share. */
+  tow: number;
+  dive: Dive | null;
+  /** The last corner it thought about diving into: lap and apex. */
+  thoughtAt: string;
+  /** Giving way to a car that dived past, until then (race time). */
+  giveWayUntil: number;
+}
+
+interface Dive {
+  target: number;
+  /** Samples of the lap's line where cars brake for the corner, and its slowest point. */
+  brake: number;
+  apex: number;
+  works: boolean;
+  until: number;
+}
+
+type OvertakingRace = Race<{ mode: Mode; overtaking: Overtaking }>;
+type OvertakingCar = Car<{ mode: Mode; overtaking: Overtaking }>;
+
+/** A bend gentler than this (1/m) is a straight. */
+const STRAIGHT = 1 / 250;
+/** Look this far ahead (m) for the end of the straight, and for a corner to dive into. */
+const NEAR_BRAKING = 25;
+const LOOK_AHEAD = 320;
+/** Seconds a driver needs to pull out before braking. */
+const PULL_OUT = 1.4;
+/** No dive if there is another car this close ahead of the one to pass (m): there would be nowhere to go. */
+const ROOM = 14;
+/** No dives in the scrum after the start (s). */
+const SETTLE = 12;
+
+export const newOvertaking = (pace: Record<string, number>): Overtaking => ({
+  pace: { ...pace },
+  tow: 0,
+  dive: null,
+  thoughtAt: '',
+  giveWayUntil: 0,
+});
+
+/** On the lap and driving: not in the pit lane, spinning or home. */
+const onLap = (car: OvertakingCar) => car.path === 'main' && car.state === 'drive' && !car.finished;
+
+/** How far `other` is ahead of the car and to its right (m), as the road runs here. */
+function from(car: OvertakingCar, other: OvertakingCar): { along: number; across: number } {
+  const x = other.x - car.x;
+  const z = other.z - car.z;
+  return { along: x * car.tx + z * car.tz, across: z * car.tx - x * car.tz };
+}
+
+/** Before every tick: how much of a tow each car is in. */
+export function slipstream(race: OvertakingRace, dt: number): void {
+  const { length, maxSpeed } = race.rules.vehicle;
+  for (const car of race.cars) {
+    const own = car.ext.overtaking;
+    let tow = 0;
+    if (onLap(car) && Math.abs(race.line(car).k[car.i]!) < STRAIGHT) {
+      for (const other of race.cars) {
+        if (other === car || !onLap(other) || race.apart(car, other)) continue;
+        const { along, across } = from(car, other);
+        if (along <= length / 2) continue;
+        const behind = 1 - Math.max(0, along - length) / SLIPSTREAM.reach;
+        const inLine = 1 - Math.abs(across) / SLIPSTREAM.width;
+        if (behind > 0 && inLine > 0) tow = Math.max(tow, behind * inLine);
+      }
+      tow *= SLIPSTREAM.strength;
+      // Not Math.pow, which may differ between browsers.
+      for (let p = 0; p < SLIPSTREAM.speedPower; p++) tow *= Math.min(1, car.v / maxSpeed);
+    }
+    own.tow = Math.max(tow, own.tow - (SLIPSTREAM.strength * dt) / SLIPSTREAM.fade);
+    for (const surface of Object.keys(own.pace)) car.pace[surface] = own.pace[surface]! * (1 + own.tow);
+  }
+}
+
+/** In `drive`: what a car aims for because of a tow or a dive. */
+export function drive(race: OvertakingRace, car: OvertakingCar, target: DriveTarget): void {
+  const own = car.ext.overtaking;
+  if (!onLap(car)) {
+    own.dive = null;
+    return;
+  }
+  const { vCap, k, path } = race.line(car);
+  // The tow is for the straight: it doesn't get a car round a corner any faster.
+  const slowing = vCap[path.indexAt(car.s + NEAR_BRAKING)]! < vCap[car.i]! * 0.98;
+  if (own.tow > 0 && (slowing || Math.abs(k[car.i]!) >= STRAIGHT)) target.v /= 1 + own.tow;
+
+  if (race.t < own.giveWayUntil) target.v *= 1 - DIVE_BOMB.giveWay;
+  if (own.dive) keepDiving(race, car, own.dive, target);
+  else considerDive(race, car);
+}
+
+function considerDive(race: OvertakingRace, car: OvertakingCar): void {
+  if (race.t < race.startTime + SETTLE || car.mistakeTimer > 0 || car.puncture || car.engine) return;
+  let victim: OvertakingCar | null = null;
+  let gap = DIVE_BOMB.reach;
+  for (const other of race.cars) {
+    if (other === car || !onLap(other) || race.apart(car, other)) continue;
+    const { along, across } = from(car, other);
+    if (along > race.rules.vehicle.length / 2 && along < gap && Math.abs(across) < SLIPSTREAM.width) {
+      victim = other;
+      gap = along;
+    }
+  }
+  if (!victim) return;
+  const corner = cornerAhead(race, car);
+  if (!corner) return;
+  for (const other of race.cars) {
+    if (other === car || other === victim || !race.racing(other) || race.apart(car, other)) continue;
+    const { along } = from(car, other);
+    if (along > 0 && along < gap + ROOM) return;
+  }
+  const own = car.ext.overtaking;
+  const thought = `${car.lap}/${corner.apex}`;
+  if (own.thoughtAt === thought) return;
+  own.thoughtAt = thought;
+
+  const { rng } = race;
+  const wants = rng() < DIVE_BOMB.chance * DIVE_BOMB.modes[car.ext.mode] * (0.4 + car.aggr / 100);
+  const far = gap / DIVE_BOMB.reach;
+  const works = rng() < DIVE_BOMB.successClose + (DIVE_BOMB.successFar - DIVE_BOMB.successClose) * far;
+  if (!wants) return;
+  own.dive = { target: victim.idx, brake: corner.brake, apex: corner.apex, works, until: race.t + 8 };
+  car.passSide = corner.dir;
+  car.passTarget = victim.idx;
+  car.passTimer = 6;
+  race.event('dive', [car.idx, victim.idx], car.lap);
+}
+
+/** The corner the car is about to brake for, if it is a slow enough one. */
+function cornerAhead(race: OvertakingRace, car: OvertakingCar): { brake: number; apex: number; dir: number } | null {
+  const { vCap, k, path } = race.line(car);
+  const at = (distance: number) => path.indexAt(car.s + distance);
+  const pullOut = car.v * PULL_OUT;
+  let brake = 0;
+  while (brake < pullOut && vCap[at(brake)]! > car.v) brake++;
+  // Already braking, or not near enough yet.
+  if (brake < pullOut * 0.7 || brake >= pullOut) return null;
+  let apex = brake;
+  while (apex < LOOK_AHEAD && vCap[at(apex + 1)]! < vCap[at(apex)]!) apex++;
+  if (vCap[at(apex)]! > car.v * DIVE_BOMB.slowsTo) return null;
+  return { brake: at(brake), apex: at(apex), dir: Math.sign(k[at(apex)]!) };
+}
+
+function keepDiving(race: OvertakingRace, car: OvertakingCar, dive: Dive, target: DriveTarget): void {
+  const own = car.ext.overtaking;
+  const { vCap, path } = race.line(car);
+  const past = (index: number) => {
+    const d = car.s - path.ss[index]!;
+    return d < -path.length / 2 ? d + path.length : d > path.length / 2 ? d - path.length : d;
+  };
+  const victim = race.cars[dive.target]!;
+  const committed = past(dive.brake) > 0;
+  // The gap closed before the braking started, or it took too long: think better of it.
+  if ((!committed && car.passSide === 0) || race.t > dive.until || !race.racing(victim)) {
+    own.dive = null;
+    return;
+  }
+  if (past(dive.apex) < 0) {
+    target.v *= Math.max(1, vCap[path.indexAt(car.s - DIVE_BOMB.brakeLater)]! / vCap[car.i]!);
+    return;
+  }
+
+  // At the apex: did it work?
+  own.dive = null;
+  const { along } = from(car, victim);
+  if (dive.works) {
+    // There is only a place to give up if it got alongside.
+    if (along < 1.5 * race.rules.vehicle.length) victim.ext.overtaking.giveWayUntil = race.t + DIVE_BOMB.giveWayTime;
+    return;
+  }
+  const { rng } = race;
+  const out = -Math.sign(race.line(car).k[dive.apex]!);
+  if (rng() < DIVE_BOMB.spinShare) {
+    race.startSpin(car, -out * (3 + rng() * 2));
+    race.event('spin', [car.idx], car.lap, 'dive bomb');
+    return;
+  }
+  car.passSide = 0;
+  car.passTarget = -1;
+  car.mistakeTimer = DIVE_BOMB.wideTime;
+  car.mistakeDir = out;
+  car.mistakeLoss = DIVE_BOMB.wideLoss;
+  race.event('mistake', [car.idx], car.lap, 'dive bomb');
+}

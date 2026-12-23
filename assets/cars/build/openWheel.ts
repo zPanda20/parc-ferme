@@ -26,11 +26,11 @@ export type Detail = 'near' | 'far';
 
 /** The shapes below are drawn from the middle of the wheelbase. The car's origin is this much further forward, in the middle of the car. */
 const CENTRE = 0.14;
-export const WHEEL_RADIUS = 0.33;
-export const FRONT = { x: 0.835, z: 1.5, width: 0.31 };
-export const REAR = { x: 0.795, z: -1.42, width: 0.4 };
+const WHEEL_RADIUS = 0.33;
+const FRONT = { x: 0.835, z: 1.5, width: 0.31 };
+const REAR = { x: 0.795, z: -1.42, width: 0.4 };
 
-export const SIDES = [1, -1] as const;
+const SIDES = [1, -1] as const;
 type Point = readonly [x: number, y: number];
 
 /** Half an outline, bottom to top, mirrored into a whole ring. Point i's mirror image is point (2n - 1 - i). */
@@ -79,7 +79,7 @@ const SIDEPOD: { z: number; rake: number; out: number; shoulder: number; top: nu
 ];
 
 /** A wing section, leading edge first: a wedge with a rounded nose. Angle in radians, tail up. */
-export function aerofoil(near: boolean, x: number, y: number, front: number, chord: number, thick: number, angle: number): Vec3[] {
+function aerofoil(near: boolean, x: number, y: number, front: number, chord: number, thick: number, angle: number): Vec3[] {
   const outline: Point[] = near ? [[0, 0], [0.12, 0.5], [0.45, 0.45], [1, 0.08], [0.4, -0.5]] : [[0, 0], [0.3, 0.5], [1, 0]];
   return outline.map(([along, up]) => {
     const [a, b] = [along * chord, up * thick];
@@ -88,7 +88,7 @@ export function aerofoil(near: boolean, x: number, y: number, front: number, cho
 }
 
 /** An upright plate standing along the car: its outline as [z, y], and where it is. */
-export function plate(part: Part, material: string, x: number, thick: number, outline: readonly Point[], lean = 0): void {
+function plate(part: Part, material: string, x: number, thick: number, outline: readonly Point[], lean = 0): void {
   const at = (side: number) => outline.map(([z, y]): Vec3 => [x + side * (thick / 2) + lean * (y - outline[0]![1]), y, z]);
   part.slab(material, at(-1), at(1));
 }
@@ -109,7 +109,7 @@ function loft(part: Part, sections: [number, Point[]][], material: (length: numb
   return rings;
 }
 
-export function tub(part: Part, near: boolean): void {
+function tub(part: Part, near: boolean): void {
   // Going round a ring: 0 lower side, 1 side, 2 shoulder, 3 top, 4 to 6 the same on the right, 7 underneath.
   const rings = loft(part, TUB, (length, side) => {
     if (side === 7) return near ? 'Trim' : null;
@@ -140,7 +140,7 @@ export function tub(part: Part, near: boolean): void {
   }
 }
 
-export function driver(part: Part, near: boolean): void {
+function driver(part: Part, near: boolean): void {
   const round = near ? 10 : 5;
   const centre: Vec3 = [0, 0.785, 0.09];
   // Chin, jaw, visor bottom, visor top, crown: height, radius, and how far forward.
@@ -165,7 +165,7 @@ export function driver(part: Part, near: boolean): void {
   box(part, 'Trim', [0, 0.605, 0.43], [0.24, 0.12, 0.03]);
 }
 
-export function engineCover(part: Part, near: boolean): void {
+function engineCover(part: Part, near: boolean): void {
   const sections = near ? ENGINE_COVER : ENGINE_COVER.filter((_, i) => i !== 1 && i !== 4);
   // Side 9 is underneath, inside the tub.
   const rings = loft(part, sections, (_, side) => (side === 9 ? null : side >= 3 && side <= 5 ? 'Paint2' : 'Paint'));
@@ -195,7 +195,7 @@ function hole(part: Part, edge: Vec3[], back: number): void {
   part.cap('Trim', end, [0, 0, 1]);
 }
 
-export function sidepod(part: Part, s: 1 | -1, near: boolean): void {
+function sidepod(part: Part, s: 1 | -1, near: boolean): void {
   const ring = ({ z, rake, out, shoulder, top, inner }: (typeof SIDEPOD)[number]): Vec3[] => [
     [s * inner, 0.08, z],
     [s * (out - 0.03), 0.08, z],
@@ -219,7 +219,7 @@ export function sidepod(part: Part, s: 1 | -1, near: boolean): void {
   hole(part, inner, 0.16);
 }
 
-export function floor(part: Part, near: boolean): void {
+function floor(part: Part, near: boolean): void {
   const outline: Point[] = [[0.3, 0.62], [0.7, 0.42], [0.77, 0.0], [0.77, -0.85], [0.52, -1.08], [0.5, -1.72]];
   const level = (y: number): Vec3[] => [
     ...outline.map(([x, z]): Vec3 => [x, y, z]),
@@ -254,20 +254,15 @@ export function floor(part: Part, near: boolean): void {
   }
 }
 
-export const FRONT_ENDPLATE: Point[] = [[2.64, 0.06], [2.62, 0.17], [2.4, 0.27], [1.99, 0.35], [1.95, 0.32], [1.98, 0.06]];
-export const NOSE_PILLAR: Point[] = [[2.5, 0.11], [2.42, 0.26], [2.14, 0.26], [2.28, 0.11]];
-export const REAR_ENDPLATE: Point[] = [[-1.82, 0.42], [-1.8, 0.93], [-1.88, 0.99], [-2.34, 1.05], [-2.36, 0.62], [-2.24, 0.4]];
-export const WING_PILLAR: Point[] = [[-1.95, 0.32], [-1.95, 0.5], [-2.12, 0.55], [-2.12, 0.32]];
-
 function frontWing(part: Part, near: boolean): void {
   part.slab('Paint2', aerofoil(near, -0.94, 0.1, 2.6, 0.36, 0.035, 0.08), aerofoil(near, 0.94, 0.1, 2.6, 0.36, 0.035, 0.08));
   for (const s of SIDES) {
     // The flaps are deeper towards the endplates.
     part.slab('Paint', aerofoil(near, s * 0.17, 0.15, 2.28, 0.12, 0.018, 0.3), aerofoil(near, s * 0.94, 0.15, 2.28, 0.22, 0.02, 0.42));
     if (near) part.slab('Paint2', aerofoil(near, s * 0.3, 0.2, 2.17, 0.07, 0.014, 0.5), aerofoil(near, s * 0.94, 0.245, 2.08, 0.11, 0.016, 0.75));
-    plate(part, 'Paint2', s * 0.95, 0.022, FRONT_ENDPLATE);
+    plate(part, 'Paint2', s * 0.95, 0.022, [[2.64, 0.06], [2.62, 0.17], [2.4, 0.27], [1.99, 0.35], [1.95, 0.32], [1.98, 0.06]]);
     // What holds it to the nose.
-    if (near) plate(part, 'Trim', s * 0.055, 0.02, NOSE_PILLAR);
+    if (near) plate(part, 'Trim', s * 0.055, 0.02, [[2.5, 0.11], [2.42, 0.26], [2.14, 0.26], [2.28, 0.11]]);
   }
 }
 
@@ -279,46 +274,35 @@ function rearWing(part: Part, near: boolean): void {
   across('Paint2', 0.5, -1.92, 0.26, 0.03, 0.25);
   if (near) across('Trim', 0.57, -2.14, 0.12, 0.02, 0.6);
   for (const s of SIDES) {
-    plate(part, 'Paint', s * 0.51, 0.024, REAR_ENDPLATE);
-    if (near) plate(part, 'Trim', s * 0.05, 0.018, WING_PILLAR);
+    plate(part, 'Paint', s * 0.51, 0.024, [[-1.82, 0.42], [-1.8, 0.93], [-1.88, 0.99], [-2.34, 1.05], [-2.36, 0.62], [-2.24, 0.4]]);
+    if (near) plate(part, 'Trim', s * 0.05, 0.018, [[-1.95, 0.32], [-1.95, 0.5], [-2.12, 0.55], [-2.12, 0.32]]);
   }
-}
-
-const ROD = [0.045, 0.022] as const;
-
-export function frontArms(part: Part, s: 1 | -1): void {
-  const f = (y: number, z = FRONT.z): Vec3 => [s * 0.72, y, z];
-  part.bar('Trim', [s * 0.17, 0.42, 1.78], f(0.43), ...ROD);
-  part.bar('Trim', [s * 0.2, 0.46, 1.22], f(0.43), ...ROD);
-  part.bar('Trim', [s * 0.13, 0.2, 1.82], f(0.2), ...ROD);
-  part.bar('Trim', [s * 0.18, 0.17, 1.2], f(0.2), ...ROD);
-  part.bar('Trim', [s * 0.17, 0.44, 1.56], f(0.22), 0.03, 0.03); // push rod
-  part.bar('Trim', [s * 0.16, 0.36, 1.66], f(0.35, 1.62), 0.025, 0.02); // track rod
-}
-
-export function rearArms(part: Part, s: 1 | -1): void {
-  const r = (y: number, z = REAR.z): Vec3 => [s * 0.64, y, z];
-  part.bar('Trim', [s * 0.13, 0.4, -1.2], r(0.45), ...ROD);
-  part.bar('Trim', [s * 0.07, 0.36, -1.8], r(0.45), ...ROD);
-  part.bar('Trim', [s * 0.13, 0.16, -1.2], r(0.19), ...ROD);
-  part.bar('Trim', [s * 0.07, 0.22, -1.85], r(0.19), ...ROD);
-  part.bar('Metal', [s * 0.1, 0.3, -1.45], r(0.33), 0.06, 0.06); // driveshaft
-}
-
-/** Just inside the front wheels. */
-export function brakeDuct(part: Part, s: 1 | -1): void {
-  box(part, 'Trim', [s * 0.675, 0.31, FRONT.z + 0.03], [0.05, 0.22, 0.2]);
 }
 
 function suspension(part: Part): void {
+  const ROD = [0.045, 0.022] as const;
   for (const s of SIDES) {
-    frontArms(part, s);
-    rearArms(part, s);
-    brakeDuct(part, s);
+    const f = (y: number, z = FRONT.z): Vec3 => [s * 0.72, y, z];
+    part.bar('Trim', [s * 0.17, 0.42, 1.78], f(0.43), ...ROD);
+    part.bar('Trim', [s * 0.2, 0.46, 1.22], f(0.43), ...ROD);
+    part.bar('Trim', [s * 0.13, 0.2, 1.82], f(0.2), ...ROD);
+    part.bar('Trim', [s * 0.18, 0.17, 1.2], f(0.2), ...ROD);
+    part.bar('Trim', [s * 0.17, 0.44, 1.56], f(0.22), 0.03, 0.03); // push rod
+    part.bar('Trim', [s * 0.16, 0.36, 1.66], f(0.35, 1.62), 0.025, 0.02); // track rod
+
+    const r = (y: number, z = REAR.z): Vec3 => [s * 0.64, y, z];
+    part.bar('Trim', [s * 0.13, 0.4, -1.2], r(0.45), ...ROD);
+    part.bar('Trim', [s * 0.07, 0.36, -1.8], r(0.45), ...ROD);
+    part.bar('Trim', [s * 0.13, 0.16, -1.2], r(0.19), ...ROD);
+    part.bar('Trim', [s * 0.07, 0.22, -1.85], r(0.19), ...ROD);
+    part.bar('Metal', [s * 0.1, 0.3, -1.45], r(0.33), 0.06, 0.06); // driveshaft
+
+    // Brake ducts, just inside the wheels.
+    box(part, 'Trim', [s * 0.675, 0.31, FRONT.z + 0.03], [0.05, 0.22, 0.2]);
   }
 }
 
-export function trimmings(part: Part): void {
+function trimmings(part: Part): void {
   for (const s of SIDES) {
     // Mirrors.
     part.bar('Trim', [s * 0.29, 0.6, 0.55], [s * 0.42, 0.7, 0.52], 0.03, 0.015);
@@ -347,11 +331,6 @@ function body(detail: Detail): Part {
     suspension(part);
     trimmings(part);
   }
-  return centred(part);
-}
-
-/** From the drawing's origin to the car's. */
-export function centred(part: Part): Part {
   for (const { positions } of part.faces.values()) for (let i = 2; i < positions.length; i += 3) positions[i]! -= CENTRE;
   return part;
 }
@@ -403,7 +382,7 @@ function wheel(s: 1 | -1, width: number, detail: Detail): Part {
 }
 
 /** The flat or dished band between two rings round the same axle, seen from outside (s = 1) or inside. */
-export function disc(part: Part, material: string | ((side: number) => string), a: Vec3[], b: Vec3[], s: number): void {
+function disc(part: Part, material: string | ((side: number) => string), a: Vec3[], b: Vec3[], s: number): void {
   a.forEach((p, i) => {
     const j = (i + 1) % a.length;
     part.quad(typeof material === 'string' ? material : material(i), p, a[j]!, b[j]!, b[i]!, [s, 0, 0]);

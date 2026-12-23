@@ -3,11 +3,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { type Livery, prepareCar, type PlateStyle, RaceCar } from 'race-manager-3d-engine/render';
-import partsData from '../../assets/cars/open-wheel-parts.glb?inline';
 import carData from '../../assets/cars/open-wheel.glb?inline';
-import { type CarDamage, DamageView, type DamageLevel, type DamagePart, loadCarParts } from '../../assets/cars/damage';
 import { OPEN_WHEEL } from '../../assets/cars/openWheel';
-import { type Compound, setTyres, TYRE_COLOURS } from '../../assets/cars/tyres';
 import { teams } from '../../data/teams.json';
 import { LAYOUT } from '../layout';
 import { LIVERIES, toLivery, wearLivery } from '../liveries';
@@ -97,9 +94,9 @@ function button(text: string, onclick: () => void): HTMLButtonElement {
 const OWN_FILE = 'file';
 const PLAIN = 'plain';
 let ownFile: string | null = null;
-// The models are inside the page, not fetched, so that the built page also works where fetching isn't allowed.
-const bytes = (data: string) => Uint8Array.from(atob(data.slice(data.indexOf(',') + 1)), (c) => c.charCodeAt(0)).buffer;
-const model = await new GLTFLoader().parseAsync(bytes(carData), '');
+// The model is inside the page, not fetched, so that the built page also works where fetching isn't allowed.
+const bytes = Uint8Array.from(atob(carData.slice(carData.indexOf(',') + 1)), (c) => c.charCodeAt(0));
+const model = await new GLTFLoader().parseAsync(bytes.buffer, '');
 const car = new RaceCar(prepareCar(model.scene, { ...OPEN_WHEEL, layout: LAYOUT }));
 car.object.traverse((o) => {
   if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true;
@@ -142,52 +139,6 @@ for (const { short, colours } of teams) {
   choose.prepend(chip);
   $('teams').append(choose);
 }
-
-const tyres = $<HTMLSelectElement>('tyres');
-for (const compound of Object.keys(TYRE_COLOURS)) tyres.add(new Option(compound[0]!.toUpperCase() + compound.slice(1), compound, compound === 'medium'));
-tyres.value = 'medium';
-tyres.onchange = () => setTyres(car, tyres.value as Compound);
-
-// Every click makes a part one step worse, and then whole again.
-const damageView = new DamageView(car, await loadCarParts(bytes(partsData)));
-const PARTS: [text: string, part: DamagePart, looks: string[]][] = [
-  ['Front wing, left', 'frontWingLeft', ['fine', 'bent', 'gone']],
-  ['Front wing, right', 'frontWingRight', ['fine', 'bent', 'gone']],
-  ['Rear wing', 'rearWing', ['fine', 'loose', 'gone']],
-  ...(['FL', 'FR', 'RL', 'RR'] as const).flatMap((corner): typeof PARTS => {
-    const text = { FL: 'front left', FR: 'front right', RL: 'rear left', RR: 'rear right' }[corner];
-    return [
-      [`Suspension, ${text}`, `suspension${corner}`, ['fine', 'bent', 'broken']],
-      [`Tyre, ${text}`, `tyre${corner}`, ['fine', '', 'flat']], // A slow puncture doesn't show.
-    ];
-  }),
-];
-const broken: CarDamage = {};
-const updates = PARTS.map(([text, part, looks]) => {
-  const step = button('', () => {
-    let next = ((broken[part] ?? 0) + 1) % 3;
-    if (!looks[next]) next++;
-    broken[part] = next as DamageLevel;
-    update();
-    damageView.show(broken);
-  });
-  const state = document.createElement('b');
-  step.append(`${text}: `, state);
-  const update = () => {
-    state.textContent = looks[broken[part] ?? 0]!;
-    step.classList.toggle('broken', (broken[part] ?? 0) > 0);
-  };
-  update();
-  $('damage').append(step);
-  return update;
-});
-$('damage').append(
-  button('Repair everything', () => {
-    for (const [, part] of PARTS) broken[part] = 0;
-    for (const update of updates) update();
-    damageView.show(broken);
-  }),
-);
 
 // A PNG from outside.
 async function useFile(file: File | undefined): Promise<void> {

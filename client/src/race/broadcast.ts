@@ -1,5 +1,5 @@
 /** The race in 3D: the engine's stage, cars, effects, cameras and TV director. */
-import { sampleChannel, type CarSample, type TimelineBuffer } from 'race-manager-3d-engine';
+import type { CarSample, TimelineBuffer } from 'race-manager-3d-engine';
 import { LiveDirector, type Shot } from 'race-manager-3d-engine/director';
 import {
   AdaptiveResolution,
@@ -11,8 +11,6 @@ import {
   type Stage,
 } from 'race-manager-3d-engine/render';
 import * as THREE from 'three';
-import { DamageView, type CarParts } from '../../../assets/cars/damage';
-import { DAMAGE_CHANNEL, decodeDamage } from '../../../shared/damage';
 import { h } from '../dom';
 import { TV } from './directorConfig';
 import { lapBand } from './scenery';
@@ -38,8 +36,6 @@ export class Broadcast {
   private readonly reach: [near: number, far: number];
   private readonly effects = new Effects();
   private readonly field: CarField;
-  /** What is broken on each car, in entry order. */
-  private damage: DamageView[] = [];
   private readonly rig: CameraRig;
   private readonly resolution: AdaptiveResolution;
   /** Needs a first picture to start from. */
@@ -71,11 +67,10 @@ export class Broadcast {
     this.resolution = new AdaptiveResolution(this.stage.renderer);
   }
 
-  /** The cars, in entry order, once they have loaded. `parts`: the pieces of a broken one, if there are any. */
-  setCars(cars: RaceCar[], parts: CarParts | null): void {
+  /** The cars, in entry order, once they have loaded. */
+  setCars(cars: RaceCar[]): void {
     if (this.disposed) return cars.forEach((car) => car.dispose());
     this.field.setCars(cars);
-    this.damage = parts ? cars.map((car) => new DamageView(car, parts)) : [];
     this.scaleCars();
   }
 
@@ -127,8 +122,6 @@ export class Broadcast {
       // The engine throws sparks between two cars that touch, so it has to have them.
       field.update(race, time, passed);
     }
-
-    this.damage.forEach((view, i) => view.show(decodeDamage(sampleChannel(race, time, i, DAMAGE_CHANNEL))));
 
     this.director ??= new LiveDirector(race, this.world.track, this.world.spots, [...this.mine], TV);
     // It always runs, so that going back to it finds it in the middle of a shot.
@@ -188,7 +181,6 @@ export class Broadcast {
     this.disposed = true;
     this.setView('tv'); // The next race here gets the same world.
     this.field.setCars([]);
-    this.damage = [];
     this.band?.removeFromParent();
     this.band?.geometry.dispose();
     unload(this.world);
