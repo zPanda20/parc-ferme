@@ -3,15 +3,17 @@ import * as THREE from 'three';
 import { expect, test } from 'vitest';
 import { buildScenery } from '../client/src/race/scenery';
 import { openWheel } from '../rules/openwheel';
-import { roomBeside } from '../rules/openwheel/runoff';
+import { apronBeside, roomBeside } from '../rules/openwheel/runoff';
 import { trackDef, TRACKS } from '../shared/track';
 
 test.each(TRACKS.map((t) => [t.id, t] as const))('there is room beside the road at %s', (_, def) => {
   const track = new Track(def);
   const { left, right } = barriersOf(track, openWheel.runoff!.width);
-  const half = track.paths.main.width / 2;
-  const room = [...left, ...right].map((r) => r - half);
+  const { halves } = track.paths.main;
+  const room = [left, right].flatMap((at) => [...at].map((r, i) => r - halves[i]!));
   expect(Math.min(...room)).toBeGreaterThanOrEqual(0);
+  // An oval has a wall right along the outside.
+  if (def.id.endsWith('-oval')) return;
   // The pit lane and other parts of the lap take some of it, but not much.
   const least = def.id === 'norisring' ? 2 : 4;
   expect(room.filter((r) => r >= least).length / room.length).toBeGreaterThan(0.6);
@@ -29,7 +31,18 @@ test('walls that run over the start line are there on both sides of it', () => {
   expect(roomBeside(track, 1500, 1)).toBe(15);
 });
 
-test.each(['test-circuit', 'barcelona', 'monza', 'spa', 'norisring'])('the barriers people see stand where cars are stopped at %s', (id) => {
+test('an oval has its wall on the outside and its apron on the inside, whichever way it is driven', () => {
+  const daytona = new Track(trackDef('daytona-oval'));
+  expect(roomBeside(daytona, 1000, 1)).toBe(1);
+  expect(apronBeside(daytona, 1000, 1)).toBe(0);
+  expect(apronBeside(daytona, 1000, -1)).toBe(7.5);
+  // Indianapolis's road course uses its oval the other way round.
+  expect(roomBeside(new Track(trackDef('indianapolis-oval')), 0, 1)).toBe(1);
+  expect(roomBeside(new Track(trackDef('indianapolis')), 0, -1)).toBe(1);
+  expect(apronBeside(new Track(trackDef('daytona')), 1500, -1)).toBe(0);
+});
+
+test.each(['test-circuit', 'daytona', 'indianapolis-oval', 'barcelona', 'monza', 'spa', 'norisring'])('the barriers people see stand where cars are stopped at %s', (id) => {
   const track = new Track(trackDef(id));
   const { group } = buildScenery(track);
   group.updateMatrixWorld(true);

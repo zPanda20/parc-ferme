@@ -37,6 +37,11 @@ export function buildPitLane(track: Track): { group: THREE.Group; solids: Solid[
   if (!lane || !boxes) return { group, solids: [] };
 
   const { main } = track.paths;
+  /** Metres from the edge of the lap's road. */
+  const besideLap = (x: number, z: number) => {
+    const { s, dist } = main.project(x, z);
+    return dist - main.halfAt(s);
+  };
   const side = Math.sign(boxes.side);
   const half = lane.width / 2;
   const lift = roadLift('pit');
@@ -76,7 +81,7 @@ export function buildPitLane(track: Track): { group: THREE.Group; solids: Solid[
     const [s0, s1] = [s - boxes.spacing / 2, s + boxes.spacing / 2];
     band(s0, s1, half, front, APRON, -0.02);
     const corners = [at(s0, front, 0), at(s1, front, 0), at(s1, back, 0), at(s0, back, 0)];
-    if (corners.some(([x, , z]) => main.project(x, z).dist < main.width / 2 + CLEAR)) continue;
+    if (corners.some(([x, , z]) => besideLap(x, z) < CLEAR)) continue;
     const floor = Math.min(...corners.map((c) => c[1])) - 0.6;
     const roof = Math.max(...corners.map((c) => c[1])) + GARAGE.height;
     buildings.block(corners, floor, roof, CONCRETE, ROOF);
