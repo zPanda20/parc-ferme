@@ -120,7 +120,7 @@ export function battle(race: BattlingRace, car: BattlingCar, target: DriveTarget
   const { room, nerve, beaten } = characterOf(car);
   const line = race.line(car);
   const path = race.pathOf(car);
-  const half = path.width / 2 - EDGE;
+  const half = path.halfAt(car.s) - EDGE;
   // Share the road out: everyone takes the line they would, in the part that is left to them.
   const lo = Math.min(half, -half + own.left * room);
   const hi = Math.max(-half, half - own.right * room);
