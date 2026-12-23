@@ -40,6 +40,8 @@ function describe(event: RaceEvent, setup: RaceSetup): string | null {
       return `${name(0)} stalls on the grid`;
     case 'overtake':
       return `${name(0)} passes ${name(1)} for P${event.value}`;
+    case 'dive':
+      return `${name(0)} dives up the inside of ${name(1)}!`;
     case 'fastest-lap':
       return `Fastest lap: ${name(0)}, ${lapTime(event.value ?? 0)}`;
     case 'finish':
