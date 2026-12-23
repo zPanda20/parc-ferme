@@ -124,6 +124,7 @@
   font-weight: 500;
 }
 .look-modern .lobby .remove {
+  display: block;
   min-height: 0;
 }
 
@@ -158,6 +159,15 @@
   color: var(--text);
   font-weight: 500;
   letter-spacing: -0.02em;
+}
+.look-modern .team h3 {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.look-modern .team h3 .team-logo {
+  --logo-size: 1.75rem;
+  margin: 0;
 }
 .look-modern .seat {
   flex-direction: column;
@@ -227,20 +237,12 @@
 
 /* Choosing the teams */
 .look-modern .team-option {
-  position: relative;
-  padding-left: 1.6rem;
+  padding-left: 0.6rem;
   border: 0;
   border-radius: 14px;
 }
-.look-modern .team-option::before {
-  content: '';
-  position: absolute;
-  left: 0.7rem;
-  top: 0.7rem;
-  bottom: 0.7rem;
-  width: 0.3rem;
-  border-radius: 1rem;
-  background: linear-gradient(var(--team) 65%, var(--team-2) 65%);
+.look-modern .team-option .team-logo {
+  --logo-size: 2.4rem;
 }
 .look-modern .team-option[aria-pressed='true'] {
   background: rgb(255 255 255 / 0.2);

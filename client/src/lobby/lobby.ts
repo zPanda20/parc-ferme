@@ -8,6 +8,7 @@ import { h } from '../dom';
 import { type Look, lookFor } from '../theme/theme';
 import { forecastBefore } from '../race/weatherText';
 import { driverCard, openDrivers } from '../drivers/drivers';
+import { teamLogo } from '../teams/teamLogo';
 import { plannedCars } from '../strategy/planner';
 import { carFromAbove, carPicture } from './carPictures';
 import { championText, roundText, seasonPanel } from './season';
@@ -65,7 +66,7 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
       'section',
       { className: `team${team.id === mySeat?.teamId ? ' my-team' : ''}`, style: teamColours(team) },
       look === 'modern' && carFromAbove(team),
-      h('h3', { title: team.name }, look === 'modern' ? team.short : team.name),
+      h('h3', { title: team.name }, teamLogo(team.id, look === 'plain' ? 'badge' : 'bare'), look === 'modern' ? team.short : team.name),
       ...room.seats
         .filter((s) => s.teamId === team.id)
         .map((s) => seatButton(s, s.role === 'principal' ? ROLE_NAMES.principal : s.label)),
@@ -128,7 +129,8 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
             ),
             h(
               'div',
-              { className: 'small' },
+              { className: 'small with-logo' },
+              teamLogo(seat?.teamId),
               !seat
                 ? ROLE_NAMES.spectator
                 : seat.label.startsWith(ROLE_NAMES[seat.role])

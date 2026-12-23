@@ -25,18 +25,24 @@
   position: absolute;
   left: -1.2rem;
   top: -2.6rem;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
   padding: 0 0.35rem;
   font-size: 0.75rem;
   font-weight: 700;
   background: rgb(21 23 26 / 0.85);
   border-bottom: 3px solid var(--team);
 }
+.car-label .team-logo {
+  --logo-size: 1rem;
+}
 
 .race-left {
   position: absolute;
   left: 1rem;
   top: 1rem;
-  width: 13.5rem;
+  width: 15rem;
   max-height: calc(100% - 2rem);
   background: var(--glass);
   border-radius: var(--round);
@@ -55,7 +61,7 @@
 }
 .tower-row {
   display: grid;
-  grid-template-columns: 1.6rem 3rem 0.6rem 1fr 1.15rem 1.3rem;
+  grid-template-columns: 1.6rem 1.25rem 2.9rem 0.6rem 1fr 1.15rem 1.3rem;
   align-items: center;
   gap: 0.35rem;
   padding: 0.16rem 0.5rem 0.16rem 0.3rem;
@@ -66,6 +72,9 @@
   font-size: 0.88rem;
   font-variant-numeric: tabular-nums;
   text-align: left;
+}
+.tower-row .team-logo {
+  --logo-size: 1.25rem;
 }
 .tower-row:focus-visible {
   outline-offset: -2px;
@@ -150,20 +159,23 @@
 }
 .feed {
   list-style: none;
-  margin: 0.5rem 0 0;
+  margin: 0.5rem 0 0 -2rem;
   padding: 0;
   font-size: 0.88rem;
 }
 .feed li {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   gap: 0.5rem;
   padding: 0.35rem 0.6rem;
   margin-bottom: 2px;
   background: rgb(21 23 26 / 0.85);
 }
+.feed .team-logo {
+  --logo-size: 1.25rem;
+}
 .feed .small {
+  margin-left: auto;
   white-space: nowrap;
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
@@ -178,7 +190,7 @@
 
 .race-bottom {
   position: absolute;
-  left: 15.5rem;
+  left: 17rem;
   right: 1rem;
   bottom: 1rem;
   display: flex;
@@ -261,6 +273,7 @@
   border-radius: 4px;
 }
 .results h2 {
+  --logo-size: 2.75rem;
   font-size: 1.5rem;
 }
 .results table {
@@ -300,9 +313,14 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
+  align-items: center;
   gap: 0 0.75rem;
 }
+.car-head .team-logo {
+  --logo-size: 2.5rem;
+}
 .car-head > div {
+  margin-right: auto;
   display: flex;
   flex-direction: column;
 }
