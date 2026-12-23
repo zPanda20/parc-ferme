@@ -6,7 +6,6 @@ import {
   CameraRig,
   CarField,
   createStage,
-  Effects,
   type RaceCar,
   type Stage,
 } from 'race-manager-3d-engine/render';
@@ -19,14 +18,12 @@ import { h } from '../dom';
 import { TV } from './directorConfig';
 import { lapBand } from './scenery';
 import { tyreOf } from './tyreText';
-import { WeatherLook } from './weatherLook';
+import { WeatherLook, WetEffects } from './weatherLook';
 import { unload, type World } from './world';
 
 /** `tv` leaves the choice to the director. `circuit` shows all of it from above. */
 export type View = 'tv' | 'chase' | 'heli' | 'top' | 'circuit';
 
-/** With this much water on the road, cars pull a cloud of spray behind them. */
-const SPRAY = 0.35;
 /** Playback that moves more than this in one picture (s) has jumped. */
 const JUMP = 1;
 const CIRCUIT_FOV = 38;
@@ -42,7 +39,7 @@ export class Broadcast {
   private readonly fog: THREE.Scene['fog'];
   /** How near and far the camera sees, except from high above the whole circuit. */
   private readonly reach: [near: number, far: number];
-  private readonly effects = new Effects();
+  private readonly effects = new WetEffects();
   private readonly field: CarField;
   /** What is broken on each car, in entry order. */
   private damage: DamageView[] = [];
@@ -160,7 +157,8 @@ export class Broadcast {
     }
     this.weather.update(this.sky.rain, this.sky.water, passed, seconds, view === 'circuit');
     const { water } = this.weather.now;
-    field.wetness = water < DAMP ? 'dry' : water < SPRAY ? 'damp' : 'wet';
+    this.effects.water = water;
+    field.wetness = water < DAMP ? 'dry' : 'wet';
     stage.renderer.render(stage.scene, stage.camera);
     return car;
   }

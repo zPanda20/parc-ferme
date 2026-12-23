@@ -154,30 +154,35 @@ interface Stint {
   laps: number;
 }
 
+/**
+ * How much longer a lap takes with this much water on the road, as a share. Corner speed goes with
+ * the square root of the grip. WATER_SHARE is measured: 0.90 at Monza, 0.95 at the Norisring.
+ */
+const waterLoss = (tyre: Compound, water: number): number => WATER_SHARE * (1 / Math.sqrt(waterGrip(tyre, water)) - 1);
+const WATER_SHARE = 0.92;
+
 /** Seconds lost over a stint, next to new mediums on a dry road all the way. */
 function stintLoss(tyre: Compound, laps: number, lapTime: number, wear = 0, water?: Water): number {
   let loss = 0;
   for (let lap = 0; lap < laps; lap++) {
     const wet = water?.[lap] ?? 0;
     const worn = waterWear(tyre, wet) / TYRES[tyre].life;
-    // Corner speed goes with the square root of the grip.
-    loss += 1 - cornerSpeed(tyre, wear + worn / 2) * Math.sqrt(waterGrip(tyre, wet));
+    loss += (1 - cornerSpeed(tyre, wear + worn / 2)) * CORNER_SHARE + waterLoss(tyre, wet);
     wear += worn;
   }
-  return loss * lapTime * CORNER_SHARE;
+  return loss * lapTime;
 }
 
 /** How worn a new tyre is after a stint in balanced mode. */
 const wearAfter = (tyre: Compound, laps: number, water?: Water): number =>
   Array.from({ length: laps }, (_, lap) => waterWear(tyre, water?.[lap] ?? 0)).reduce((a, b) => a + b, 0) / TYRES[tyre].life;
 
-/** The tyres worth thinking about: within this much of the best (as a share of corner speed) on some lap. */
+/** The tyres worth thinking about: within this much of the best (as a share of a lap) on some lap. */
 const WORTH = 0.03;
 function tyresFor(water?: Water): readonly Compound[] {
   if (!water?.length) return DRY_COMPOUNDS;
-  const speed = (tyre: Compound, wet: number) => Math.sqrt(waterGrip(tyre, wet)) * TYRES[tyre].grip;
-  const best = water.map((wet) => Math.max(...COMPOUNDS.map((c) => speed(c, wet))));
-  return COMPOUNDS.filter((c) => water.some((wet, lap) => speed(c, wet) > best[lap]! - WORTH));
+  const best = water.map((wet) => Math.min(...COMPOUNDS.map((c) => waterLoss(c, wet))));
+  return COMPOUNDS.filter((c) => water.some((wet, lap) => waterLoss(c, wet) < best[lap]! + WORTH));
 }
 
 const lapTimeOf = (track: Track) => track.lapLength / LAP_SPEED;

@@ -3,17 +3,17 @@
  * shines and holds puddles, and falling drops. All of it can change during a race. The look and the
  * road's shader come from RallyX Manager, where the weather stays the same.
  */
-import type { Stage } from 'race-manager-3d-engine/render';
+import { Effects, type Stage } from 'race-manager-3d-engine/render';
 import * as THREE from 'three';
 import { Rain, rainClock } from './rain';
 
 const GREY = new THREE.Color('#8f9aa4');
 /** The sun, and the haze (m), when it pours. */
-const SUN_IN_RAIN = 0.75;
+const SUN_IN_RAIN = 1.1;
 const HAZE_IN_RAIN: [near: number, far: number] = [90, 1350];
 /** What is left of the brightness of the road and of everything else once soaked. */
 const WET_ROAD = 0.5;
-const WET_GROUND = 0.7;
+const WET_GROUND = 0.85;
 /** Drops fall around the camera only when it is lower than this above the ground (m). */
 const RAIN_BELOW = 250;
 /** Seconds in which the picture follows a change. */
@@ -133,6 +133,19 @@ void main() {
 
 const lerp = THREE.MathUtils.lerp;
 
+/** The most of the engine's spray that is let through. It was made for 15 rally cars: 24 of ours, at twice the speed, would vanish in it. */
+const SPRAY = 0.3;
+
+/** The engine's particles, with as much spray as there is water on the road. */
+export class WetEffects extends Effects {
+  water = 0;
+
+  override emit(...args: Parameters<Effects['emit']>): void {
+    if (args[0] === 'mist' && Math.random() > SPRAY * Math.min(1, 0.25 + this.water)) return;
+    super.emit(...args);
+  }
+}
+
 export class WeatherLook {
   /** What shows now, on its way to what was asked for. NaN: nothing has been shown yet. */
   private rain = NaN;
@@ -187,7 +200,7 @@ export class WeatherLook {
     this.fog.color.copy(sky);
     this.fog.near = lerp(this.haze[0], HAZE_IN_RAIN[0], this.rain);
     this.fog.far = lerp(this.haze[1], HAZE_IN_RAIN[1], this.rain);
-    for (const { light, intensity } of this.suns) light.intensity = lerp(intensity, SUN_IN_RAIN, cover);
+    for (const { light, intensity } of this.suns) light.intensity = lerp(intensity, SUN_IN_RAIN, plain ? 0 : cover);
     for (const { material, dry } of this.grounds) material.color.copy(dry).multiplyScalar(lerp(1, WET_GROUND, this.water));
 
     road.skyLow.value.copy(sky);

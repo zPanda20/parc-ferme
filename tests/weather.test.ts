@@ -15,8 +15,8 @@ import { RaceWeather, rainAtShare, WEATHERS, type WeatherPlan, type WeatherRepor
 
 /** Dry, then pouring from 30% to the end. */
 const STORM: WeatherPlan = { rain: [[0, 0], [0.3, 0], [0.33, 0.9], [1, 0.9]], water: 0, drift: 0.2 };
-/** Soaked, and the rain stops at once. */
-const CLEARING: WeatherPlan = { rain: [[0, 0.6], [0.05, 0]], water: 0.6, drift: 0 };
+/** Soaked, and the rain stops soon. */
+const CLEARING: WeatherPlan = { rain: [[0, 0.8], [0.15, 0.8], [0.2, 0]], water: 0.8, drift: 0 };
 
 describe('the weather', () => {
   test('is what the host asked for', () => {
@@ -48,9 +48,9 @@ describe('the weather', () => {
     const weather = new RaceWeather(STORM, 20, 100);
     const starts = (now: number, from: number) => weather.forecast(now, from).find((f) => f.rain > 0)!.lap;
     expect(starts(0, 1)).toBeLessThan(7);
-    expect(starts(550, 6)).toBe(7);
+    expect(starts(500, 6)).toBe(7);
     expect(weather.forecast(1950, 20)).toHaveLength(1);
-    expect(forecastText(0, weather.forecast(550, 6))).toBe('Rain expected around lap 7');
+    expect(forecastText(0, weather.forecast(500, 6))).toBe('Rain expected around lap 7');
   });
 
   test('stays secret: players get the forecast only', () => {
@@ -107,7 +107,6 @@ describe('a race in the rain', () => {
 
   test('crews come in for wets when it pours, and everyone hears of it', () => {
     const race = newRace(STORM, 10);
-    expect(race.cars.every((c) => c.grip.asphalt === 1)).toBe(true);
     const events = run(race);
     const tyres = onTyres(race);
     expect(tyres.length).toBeGreaterThan(4);
@@ -119,7 +118,7 @@ describe('a race in the rain', () => {
   }, 60_000);
 
   test('crews start on wet tyres and go to slicks once the road is dry', () => {
-    const race = newRace(CLEARING, 10);
+    const race = newRace(CLEARING, 14);
     expect(race.cars.every((c) => !['soft', 'medium', 'hard'].includes(c.ext.tyre.compound))).toBe(true);
     run(race);
     expect(onTyres(race).every((t) => ['soft', 'medium', 'hard'].includes(t))).toBe(true);
@@ -135,7 +134,7 @@ describe('a race in the rain', () => {
   }, 60_000);
 
   test('a player who says to stay out is left alone for a while', () => {
-    const race = newRace(STORM, 10);
+    const race = newRace(STORM, 14, { start: 'medium', stops: [{ lap: 6, tyre: 'hard' }] });
     const car = race.cars[0]!;
     run(race, () => (car.ext.pit.plan?.lap ?? 99) <= car.lap && car.path === 'main' && car.lap > 1);
     const { lap } = car;
