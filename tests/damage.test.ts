@@ -82,7 +82,8 @@ test('damage costs speed, most of it in corners, until it is repaired', () => {
   expect(damagedSpeed(car, 40, 88) / 40).toBeLessThan(0.9);
   expect(damagedSpeed(car, 88, 88) / 88).toBeGreaterThan(0.99);
   expect(damagePace(car)).toBeLessThan(0.95);
-  expect(repairSeconds(car)).toBe(14);
+  // The rear wing takes longer than the front wing, which is done at the same time.
+  expect([repairSeconds(car, 0), repairSeconds(car, 1)]).toEqual([11, 15]);
   breakPart(race, car, 'tyreFL', 2);
   expect(car.puncture).toBe(true);
   repair(race, car, ['tyreFL']);
@@ -93,7 +94,7 @@ test('damage costs speed, most of it in corners, until it is repaired', () => {
   expect(damagePace(car)).toBe(1);
 });
 
-test('a slow puncture ends in a flat tyre, and collapsed suspension ends the race', () => {
+test('a slow puncture ends in a flat tyre, and without pits broken suspension ends the race', () => {
   const race = newRace();
   const car = race.cars[0]!;
   breakPart(race, car, 'tyreRL', 1);
@@ -103,4 +104,19 @@ test('a slow puncture ends in a flat tyre, and collapsed suspension ends the rac
   expect(car.ext.damage.tyreRL).toBe(2);
   breakPart(race, car, 'suspensionFL', 2);
   expect(car.state).toBe('retired');
+});
+
+test('repairs take as long as they should', () => {
+  const range = (part: DamagePart, level: 1 | 2) => {
+    const race = newRace();
+    breakPart(race, race.cars[0]!, part, level);
+    return [repairSeconds(race.cars[0]!, 0), repairSeconds(race.cars[0]!, 1)] as const;
+  };
+  for (const level of [1, 2] as const) {
+    for (const [part, least, most] of [['frontWingLeft', 5, 7], ['rearWing', 9, 15]] as const) {
+      expect(range(part, level)[0]).toBeGreaterThanOrEqual(least);
+      expect(range(part, level)[1]).toBeLessThanOrEqual(most);
+    }
+  }
+  expect(range('tyreFL', 1)).toEqual([0, 0]);
 });
