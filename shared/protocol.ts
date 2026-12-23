@@ -4,9 +4,10 @@
  */
 import type { CarResult, CommandBody, RaceEvent, RacePast, RaceSetup, TimelineInfo } from './race';
 import type { Seat } from './roles';
+import type { SeasonState } from './season';
 
 /** Raise this when an old client could no longer talk to the server. */
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 
 export const NAME_MAX = 20;
 export const ROOM_CODE_LENGTH = 4;
@@ -26,8 +27,12 @@ export type ClientMessage =
   | { type: 'pickTrack'; trackId: string }
   /** Host only, in the lobby: the TEAMS_IN_RACE teams that race, by id. */
   | { type: 'pickTeams'; teams: string[] }
-  /** Host only. */
+  /** Host only. In a season it is the next round, and the season sets the laps. */
   | { type: 'startRace'; laps: number }
+  /** Host only, in the lobby: a season of this many races, on circuits the server draws. */
+  | { type: 'startSeason'; races: number; laps: number }
+  /** Host only, between races: stop the season here. */
+  | { type: 'endSeason' }
   /** Host only: from the race or its results, back to the lobby. */
   | { type: 'backToLobby' }
   /** `ref` is the client's own number for this command, echoed in the answer. */
@@ -70,6 +75,8 @@ export interface RoomState {
   trackReady: boolean;
   /** Every team of the season, for the host to choose from. */
   roster: TeamInfo[];
+  /** The season that is on, or the last one until another starts. */
+  season: SeasonState | null;
 }
 
 export type ErrorCode =
@@ -86,6 +93,7 @@ export type ErrorCode =
   | 'no-such-track'
   | 'track-not-ready'
   | 'bad-teams'
+  | 'season-on'
   | 'host-only'
   | 'wrong-phase'
   | 'too-fast'
@@ -101,8 +109,8 @@ export type ServerMessage =
   | { type: 'joined'; code: string; playerId: string; token: string }
   /** The whole room, sent after every change. */
   | { type: 'room'; room: RoomState }
-  /** A race is on. Also sent when you join or rejoin during one, with what has happened so far. */
-  | { type: 'raceStart'; raceId: string; setup: RaceSetup; info: TimelineInfo; past: RacePast }
+  /** A race is on. Also sent when you join or rejoin during one, with what has happened so far. `round`: its index in the season, or null. */
+  | { type: 'raceStart'; raceId: string; setup: RaceSetup; info: TimelineInfo; past: RacePast; round: number | null }
   /** Every SNAPSHOT_TICKS ticks. `cars` is a frame in wire form (encodeFrame). */
   | { type: 'snapshot'; tick: number; cars: number[] }
   /** Show each event when playback reaches its tick, not when it arrives. */

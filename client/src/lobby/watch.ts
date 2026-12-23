@@ -1,10 +1,7 @@
-/** Watching on your own: a room is made, the track prepared and the race started without stopping in the lobby. */
+/** Watching on your own: a room is made, the track prepared and the race (or the season's first) started without stopping in the lobby. */
 import type { ClientMessage, RoomState } from '../../../shared/protocol';
 
-export interface Watch {
-  trackId: string;
-  laps: number;
-}
+export type Watch = { laps: number } & ({ trackId: string } | { races: number });
 
 /** The name in the room of someone who didn't type one. */
 export const WATCHER = 'Spectator';
@@ -17,11 +14,14 @@ export class WatchStart {
 
   /** What to send now that the room looks like this. */
   next(room: RoomState): ClientMessage | null {
-    const { trackId, laps } = this.watch;
-    if (room.trackId !== trackId) {
+    const { watch } = this;
+    const { laps } = watch;
+    if ('races' in watch ? !room.season : room.trackId !== watch.trackId) {
       if (this.asked) return null;
       this.asked = true;
-      return { type: 'pickTrack', trackId };
+      return 'races' in watch
+        ? { type: 'startSeason', races: watch.races, laps }
+        : { type: 'pickTrack', trackId: watch.trackId };
     }
     if (!room.trackReady || this.started) return null;
     this.started = true;

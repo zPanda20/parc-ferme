@@ -18,7 +18,7 @@ npm run build
 npm start          # http://localhost:8787
 ```
 
-To watch a race with nobody else there, use **Watch on your own** on the first screen: pick a circuit and the laps, and the AI drives every car.
+To watch a race with nobody else there, use **Watch on your own** on the first screen: pick a circuit for one race, or a number of races for a season with standings. The AI drives every car.
 
 | Command | What it does |
 |---|---|

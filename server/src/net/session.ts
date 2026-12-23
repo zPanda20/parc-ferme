@@ -64,6 +64,10 @@ export class Session implements Connection {
         return room.pickTeams(player, m.teams);
       case 'startRace':
         return room.startRace(player, m.laps);
+      case 'startSeason':
+        return room.startSeason(player, m.races, m.laps);
+      case 'endSeason':
+        return room.endSeason(player);
       case 'backToLobby':
         return room.backToLobby(player);
       case 'command': {
