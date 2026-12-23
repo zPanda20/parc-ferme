@@ -27,6 +27,8 @@ export interface ServerOptions {
   raceSpeed?: number;
   /** Another simulation, for tests. */
   sim?: RaceSim;
+  /** Another file for the race threads to run, for tests. */
+  raceWorker?: string;
 }
 
 export interface RunningServer {
@@ -40,7 +42,8 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   const db = new Database(options.dbPath);
   const races = new RaceStore(db);
   races.abandonUnfinished();
-  const rooms = new RoomRegistry({ store: new RoomStore(db), races, sim, raceSpeed: options.raceSpeed ?? 1 });
+  const { raceSpeed = 1, raceWorker } = options;
+  const rooms = new RoomRegistry({ store: new RoomStore(db), races, sim, raceSpeed, ...(raceWorker && { raceWorker }) });
 
   const http = createServer((req, res) => {
     if (req.url === '/health') {

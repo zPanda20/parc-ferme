@@ -1,4 +1,4 @@
-/** Runs one race in real time: steps it, sends what clients need, and stamps commands. */
+/** Runs one race in real time: steps it, sends what clients need, and stamps commands. It has a thread to itself (raceThread.ts). */
 import type { LiveRace } from '../../../shared/liveRace';
 import type { ServerMessage } from '../../../shared/protocol';
 import {
@@ -8,15 +8,11 @@ import {
   type CarResult,
   type CommandBody,
   type RaceCommand,
-  type RaceEvent,
-  type RacePast,
 } from '../../../shared/race';
 
 const TIMER_MS = 1000 / TICK_RATE;
 /** After a hiccup, catch up at most this much at once. Any more and the race just runs late. */
 const MAX_CATCH_UP_TICKS = TICK_RATE / 2;
-/** What someone who joins in the middle gets to start with. More than a client buffers. */
-const HISTORY_TICKS = 3 * TICK_RATE;
 
 export interface RaceLoopOptions {
   race: LiveRace;
@@ -30,10 +26,7 @@ export interface RaceLoopOptions {
 
 export class RaceLoop {
   private readonly frame: Float32Array;
-  /** Every event so far. */
-  private readonly events: RaceEvent[] = [];
   private pending: RaceCommand[] = [];
-  private history: { tick: number; message: ServerMessage }[] = [];
   private timer: NodeJS.Timeout | null = null;
   private owed = 0;
   private last = 0;
@@ -48,16 +41,6 @@ export class RaceLoop {
 
   get running(): boolean {
     return this.timer !== null;
-  }
-
-  /** Snapshots and events of the last few seconds. */
-  get recent(): ServerMessage[] {
-    return this.history.map((h) => h.message);
-  }
-
-  /** For someone who joins now. */
-  get past(): RacePast {
-    return { events: this.events, firstReach: this.options.race.firstReach() };
   }
 
   start(): void {
@@ -105,8 +88,7 @@ export class RaceLoop {
       .filter((c) => !rejected.some((r) => r.car === c.car && r.type === c.type && r.value === c.value))
       .map(({ tick, car, ...command }) => ({ t: tick / TICK_RATE, tick, type: 'command', cars: [car], command }));
     const news = [...applied, ...events];
-    this.events.push(...news);
-    if (news.length > 0) this.send({ type: 'events', events: news });
+    if (news.length > 0) this.options.send({ type: 'events', events: news });
     if (race.tick % SNAPSHOT_TICKS === 0) this.sendSnapshot();
     if (race.finished) {
       this.stop();
@@ -116,12 +98,6 @@ export class RaceLoop {
 
   private sendSnapshot(): void {
     this.options.race.writeFrame(this.frame);
-    this.send({ type: 'snapshot', tick: this.tick, cars: encodeFrame(this.frame, this.options.race.info.stride) });
-  }
-
-  private send(message: ServerMessage): void {
-    this.history.push({ tick: this.tick, message });
-    while (this.history[0]!.tick < this.tick - HISTORY_TICKS) this.history.shift();
-    this.options.send(message);
+    this.options.send({ type: 'snapshot', tick: this.tick, cars: encodeFrame(this.frame, this.options.race.info.stride) });
   }
 }

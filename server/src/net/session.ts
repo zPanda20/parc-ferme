@@ -34,7 +34,7 @@ export class Session implements Connection {
     }
   }
 
-  private handle(m: ClientMessage): void | Promise<void> {
+  private async handle(m: ClientMessage): Promise<void> {
     switch (m.type) {
       case 'createRoom':
         this.requireOutside();
@@ -67,7 +67,7 @@ export class Session implements Connection {
       case 'backToLobby':
         return room.backToLobby(player);
       case 'command': {
-        const answer = room.command(player, m.car, m.command);
+        const answer = await room.command(player, m.car, m.command);
         return this.send(
           'tick' in answer
             ? { type: 'commandResult', ref: m.ref, ok: true, tick: answer.tick }
