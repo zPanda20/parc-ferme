@@ -5,6 +5,7 @@
   border-radius: 4px;
 }
 .driver-card h3 {
+  --logo-size: 2rem;
   font-size: 1rem;
 }
 .driver-card dl {
@@ -113,6 +114,11 @@
   text-align: left;
   font-weight: 500;
   white-space: nowrap;
+}
+.drivers tbody th .team-logo {
+  --logo-size: 2rem;
+  float: left;
+  margin: 0.25rem 0.6rem 0 0;
 }
 .drivers tbody th .small {
   display: block;

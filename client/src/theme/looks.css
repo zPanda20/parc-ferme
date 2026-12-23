@@ -1,4 +1,8 @@
-/* Every look sets the same variables. Change a look here first, and only then in a screen's own file. */
+/*
+ * Every look sets the same variables. Change a look here first, and only then in a screen's own file.
+ * A look with light panels also has `--logos-on-light: ;` (empty, not missing), for the team logos made for light
+ * backgrounds. A dark panel inside it takes that back with `--logos-on-light: initial;`.
+ */
 @import '@fontsource-variable/geist';
 
 .look-plain {

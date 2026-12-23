@@ -44,7 +44,7 @@ function planning(): PlannerRace {
     trackId,
     laps,
     forecast: forecastBefore(newWeather(weather, seed), trackId, laps),
-    cars: [{ driverId, name: driver.name, team: team.name, colours: [team.colours[0]!, team.colours[1]!], skills: driver.skills, traits: driver.traits }],
+    cars: [{ driverId, name: driver.name, team: team.name, teamId: team.id, colours: [team.colours[0]!, team.colours[1]!], skills: driver.skills, traits: driver.traits }],
     strategies: plan?.race === raceName() ? { [driverId]: plan.strategy } : {},
   };
 }
