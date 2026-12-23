@@ -122,6 +122,8 @@
 }
 .drivers tbody th .small {
   display: block;
+  /* Clear of the logo, so that the column is wide enough for both. */
+  margin-left: 2.6rem;
 }
 .drivers tr.mine {
   background: var(--panel);
