@@ -118,7 +118,10 @@ export class Broadcast {
     if (passed > JUMP) {
       if (field.cars.length > 0) field.preroll(race, time);
       rig.snap();
-    } else field.update(race, time, passed);
+    } else if (field.cars.length > 0) {
+      // The engine throws sparks between two cars that touch, so it has to have them.
+      field.update(race, time, passed);
+    }
 
     this.director ??= new LiveDirector(race, this.world.track, this.world.spots, [...this.mine], TV);
     // It always runs, so that going back to it finds it in the middle of a shot.
