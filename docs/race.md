@@ -28,12 +28,19 @@ Settings: `rules/openwheel/runoff.ts`.
 - Wear is counted in laps, not kilometres, so a soft means the same on every circuit. Push wears them 35% faster and save 30% slower.
 - **Intermediate and wet** tyres have names and wall colours (`COMPOUNDS`), but can't be fitted: they need rain. That means weather in the race setup that can change during a race, water on the road that changes the grip of each tyre, a forecast for the crews, and rain in the picture. They then get their numbers in `TYRES`.
 
+## Damaged cars
+
+- **A bent car races on.** It is put right at a stop if that pays off in the laps that are left.
+- **A broken car limps to the pits**: a broken wing, a flat tyre or broken suspension (`limping.ts`). It goes slower, keeps to the side of the road where the pit lane leaves it, and neither attacks nor defends. The others move over before they reach it, and nobody passes or dives just behind it. On the last lap it limps to the finish instead. A player can tell it to stay out for three laps.
+- **Broken suspension can't be repaired.** The car drives to its box, retires there and is pushed into the garage. Where there is no pit lane it stops beside the road.
+- **A damaged front wing makes a car understeer**: it drifts wide in bends and now and then runs off. **A damaged rear wing makes it oversteer**: the tail steps out, and sometimes comes round (`handling.ts`).
+
 ## Pit stops
 
 - **Races of 12 laps or more need one stop**, on every track with a pit lane (all but the test circuit). Finishing without one costs 60 s.
-- A stop takes about 2.3 to 3.2 s, and now and then 3.5 s more. Damage is repaired as well if that pays off in the laps that are left; `damage.ts` says how long it takes.
+- A stop takes about 2.3 to 3.2 s, and now and then 3.5 s more. The tyres are changed during a repair: a front wing takes 5 to 7 s in all, a rear wing 9 to 15 s, bent suspension 5 to 7 s (`REPAIR` in `damage.ts`).
 - The limit in the pit lane is 80 km/h. Each team has one box, so a second car waits for its teammate.
-- **The crew** plans the tyres and the stop before the start, from all the sensible strategies, with some luck so that teams differ. It comes in early for a puncture, for damage that costs more than a stop, or for tyres that won't last. It won't bring both cars in at once unless it has to.
+- **The crew** plans the tyres and the stop before the start, from all the sensible strategies, with some luck so that teams differ. It comes in early for a broken car, for damage that costs more than a stop, or for tyres that won't last. It won't bring both cars in at once unless it has to.
 - **A player** calls the car in for the tyres they want, or tells it to stay out. The crew goes on from there, so nobody has to do anything.
 - Cars on the lap make room where the pit lane leaves and joins. Next to its box a car passes through others: the engine's cars can't turn as sharply as real ones do there.
 

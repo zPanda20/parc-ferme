@@ -92,7 +92,7 @@ Adding a command: a case in `CommandBody` (`shared/race.ts`), one in `parseComma
 |---|---|---|---|
 | 0 | fine | fine | fine |
 | 1 | bent | bent | slow puncture, flat within 20 to 80 s |
-| 2 | gone | collapsed: the car is out | flat |
+| 2 | gone | broken: the car limps to its garage and retires there | flat |
 
 - **On screen:** every frame has the `damage` channel. Read it with `decodeDamage(sampleChannel(view, t, car, DAMAGE_CHANNEL))`.
 - **As it happens:** a `damage` event, `cars: [car, who did it?]`, `value` the level and `note` the part. A flat tyre is also the engine's `failure` event with note `puncture`.

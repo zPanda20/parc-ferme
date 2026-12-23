@@ -2,6 +2,9 @@
 import type { Car, DriveTarget, Race } from 'race-manager-3d-engine';
 import { DIVE_BOMB, SLIPSTREAM } from '../../config/overtaking';
 import type { Mode } from '../../shared/race';
+import type { DamageState } from './damage';
+import { limpingAhead } from './limping';
+import type { PitLane } from './pits';
 
 /** One car's part of this in `car.ext`. */
 export interface Overtaking {
@@ -25,8 +28,12 @@ interface Dive {
   until: number;
 }
 
-type OvertakingRace = Race<{ mode: Mode; overtaking: Overtaking }>;
-type OvertakingCar = Car<{ mode: Mode; overtaking: Overtaking }>;
+interface OvertakingExt extends DamageState {
+  mode: Mode;
+  overtaking: Overtaking;
+}
+type OvertakingRace = Race<OvertakingExt, { pits: PitLane | null }>;
+type OvertakingCar = Car<OvertakingExt>;
 
 /** A bend gentler than this (1/m) is a straight. */
 const STRAIGHT = 1 / 250;
@@ -100,7 +107,7 @@ export function drive(race: OvertakingRace, car: OvertakingCar, target: DriveTar
 }
 
 function considerDive(race: OvertakingRace, car: OvertakingCar): void {
-  if (race.t < race.startTime + SETTLE || car.mistakeTimer > 0 || car.puncture || car.engine) return;
+  if (race.t < race.startTime + SETTLE || car.mistakeTimer > 0 || car.ext.limp < 1 || car.engine) return;
   let victim: OvertakingCar | null = null;
   let gap = DIVE_BOMB.reach;
   for (const other of race.cars) {
@@ -113,7 +120,8 @@ function considerDive(race: OvertakingRace, car: OvertakingCar): void {
   }
   if (!victim) return;
   const corner = cornerAhead(race, car);
-  if (!corner) return;
+  // A car that limps is easily passed without, and it needs the room.
+  if (!corner || limpingAhead(race, car)) return;
   for (const other of race.cars) {
     if (other === car || other === victim || !race.racing(other) || race.apart(car, other)) continue;
     const { along } = from(car, other);
@@ -161,7 +169,7 @@ function keepDiving(race: OvertakingRace, car: OvertakingCar, dive: Dive, target
   const victim = race.cars[dive.target]!;
   const committed = past(dive.brake) > 0;
   // The gap closed before the braking started, or it took too long: think better of it.
-  if ((!committed && car.passSide === 0) || race.t > dive.until || !race.racing(victim)) {
+  if ((!committed && (car.passSide === 0 || limpingAhead(race, car))) || race.t > dive.until || !race.racing(victim)) {
     own.dive = null;
     return;
   }

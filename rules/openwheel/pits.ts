@@ -4,7 +4,7 @@
  * Every car has a plan made before the start by its crew (the AI). A player can call the car in, or
  * call a stop off. Once they stop calling, the crew carries on, so nobody waits for a player.
  */
-import type { BranchRules, Car, DriveTarget, Race, RaceSetup, Rng, Track } from 'race-manager-3d-engine';
+import { dmath as D, type BranchRules, type Car, type DriveTarget, type Race, type RaceSetup, type Rng, type Track } from 'race-manager-3d-engine';
 import {
   COMPOUNDS,
   DRY_COMPOUNDS,
@@ -15,6 +15,7 @@ import {
 } from '../../shared/race';
 import { damagePace, repair, repairSeconds, TYRES as TYRE_PARTS } from './damage';
 import type { OpenWheelCar, OpenWheelRace } from './index';
+import { beyondRepair } from './limping';
 import { cornerSpeed, TYRES, type TyreCar } from './tyres';
 
 type R = Race<OpenWheelCar, OpenWheelRace>;
@@ -219,12 +220,14 @@ export function callPit(race: R, car: C, value: unknown): true | string {
   if (!pits) return 'no pit lane here';
   if (!race.racing(car)) return 'out of the race';
   if (car.path === 'pit') return 'already in the pits';
+  if (beyondRepair(car.ext.damage)) return 'the car is beyond repair';
   if (value === 'stay') {
     if (!pit.plan) return 'no stop planned';
     // The crew asks again later, or never if the race is nearly over.
     const lap = Math.max(car.lap, pit.plan.lap) + 3;
     const last = race.setup.laps - 1;
     pit.plan = lap <= last || (pit.stops < pits.required && car.lap < last) ? { ...pit.plan, lap: Math.min(lap, last), called: false } : null;
+    if (car.ext.limp < 1) car.ext.stayUntil = lap;
     race.planBranch(car, null);
     return true;
   }
@@ -245,14 +248,22 @@ export function comesIn(race: R, car: C): boolean {
   const { pits } = race.state;
   const { pit, tyre } = car.ext;
   const left = race.setup.laps - car.lap;
-  if (!pits || left < 1) return false;
+  // A wreck comes in even on the last lap. Anything else can limp to the finish.
+  const wreck = beyondRepair(car.ext.damage);
+  if (!pits || (left < 1 && !wreck)) return false;
   // Too late to brake for it: next time round.
   const toLimit = (pits.split - car.s + race.lapLength) % race.lapLength + pits.from;
   if (car.v > race.brakingSpeed(car, toLimit, PIT_LIMIT) * 1.1) {
     if (pit.plan && pit.plan.lap <= car.lap) pit.plan.lap = car.lap + 1;
     return false;
   }
+  if (wreck) return true;
   if (pit.plan?.called) return pit.plan.lap <= car.lap;
+  if (car.ext.limp < 1) {
+    if (car.lap < car.ext.stayUntil) return false;
+    pit.plan = { lap: car.lap, tyre: pit.plan?.tyre ?? planRest(race, left, 0).tyre, called: false };
+    return true;
+  }
 
   const lapTime = lapTimeOf(race.track);
   // Until its next stop, or the end: what damage costs, and tyres that won't last.
@@ -260,13 +271,13 @@ export function comesIn(race: R, car: C): boolean {
   const slow = (1 - damagePace(car)) * lapTime * until;
   const worn = stintLoss(tyre.compound, until, lapTime, tyre.wear) - Math.min(...DRY_COMPOUNDS.map((c) => stintLoss(c, until, lapTime)));
   // A planned stop only moves forward, which costs a little. An extra one costs all of it.
-  const cost = pit.plan ? EARLY_COST : stopCost(race.track) + repairSeconds(car);
+  const cost = pit.plan ? EARLY_COST : stopCost(race.track) + Math.max(0, repairSeconds(car) - STOP);
   const unplanned = slow + worn > cost + 3;
   const due = pit.plan !== null && pit.plan.lap <= car.lap;
   if (!unplanned && !due) return false;
   // Never make a teammate wait for this one, unless there is no choice.
   const waits = race.cars.some((o) => o !== car && o.state !== 'retired' && o.entry.driver.team === car.entry.driver.team && onItsWay(o));
-  if (waits && left > 1 && !car.puncture) {
+  if (waits && left > 1) {
     if (pit.plan && due) pit.plan.lap = car.lap + 1;
     return false;
   }
@@ -376,7 +387,7 @@ const fromMerge = (race: R, pits: PitLane, o: C) =>
 
 /** Is it worth staying in the box longer to put everything right? Broken tyres are changed anyway. */
 const worthRepairing = (race: R, car: C) =>
-  (1 - damagePace(car)) * lapTimeOf(race.track) * (lapsLeft(race, car) - 0.5) > repairSeconds(car);
+  (1 - damagePace(car)) * lapTimeOf(race.track) * (lapsLeft(race, car) - 0.5) > repairSeconds(car) - STOP;
 
 /** Whole laps after this one. The lap counter goes up in the pit lane, before or after the box. */
 const lapsLeft = (race: R, car: C) => race.setup.laps - (car.overLine ? car.lap - 1 : car.lap);
@@ -386,6 +397,7 @@ export function runPits(race: R, dt: number): void {
   if (!pits) return;
   for (const car of race.cars) {
     const { pit } = car.ext;
+    callInDamaged(race, pits, car);
     if (car.path !== 'pit' || !race.racing(car)) {
       car.parked = false;
       continue;
@@ -399,9 +411,15 @@ export function runPits(race: R, dt: number): void {
       // Standing behind its teammate is no traffic jam.
       car.parked = toBox > 1 && toBox < QUEUE_GAP + 1 && boxTaken(race, pits, car);
       if (car.v < 0.2 && Math.abs(toBox) < 1) {
+        if (beyondRepair(car.ext.damage)) {
+          race.fail(car, 'retired');
+          continue;
+        }
         car.parked = true;
-        pit.repairing = worthRepairing(race, car);
-        pit.work = STOP + race.rng() * STOP_SPREAD + (race.rng() < FUMBLE_CHANCE ? FUMBLE : 0) + (pit.repairing ? repairSeconds(car) : 0);
+        pit.repairing = car.ext.limp < 1 || worthRepairing(race, car);
+        const tyres = STOP + race.rng() * STOP_SPREAD + (race.rng() < FUMBLE_CHANCE ? FUMBLE : 0);
+        // The tyres are changed during the repair.
+        pit.work = pit.repairing ? Math.max(tyres, repairSeconds(car, race.rng())) : tyres;
         race.event('pit-stop', [car.idx], pit.work, pit.plan?.tyre ?? car.ext.tyre.compound);
       }
     } else if (pit.work > 0) {
@@ -413,6 +431,44 @@ export function runPits(race: R, dt: number): void {
       }
     }
   }
+}
+
+/** A car that has just been broken comes in as soon as it can. */
+function callInDamaged(race: R, pits: PitLane, car: C): void {
+  const { ext } = car;
+  if (ext.limp === 1) {
+    ext.calledIn = false;
+    return;
+  }
+  if (ext.calledIn || car.path !== 'main' || car.lap < 1) return;
+  ext.calledIn = true;
+  const lap = car.s > pits.split ? car.lap + 1 : car.lap;
+  if (lap >= race.setup.laps && !beyondRepair(ext.damage)) return;
+  const tyre = ext.pit.plan?.tyre ?? planRest(race, Math.max(1, race.setup.laps - lap), 0).tyre;
+  ext.pit.plan = { lap, tyre, called: false };
+  ext.stayUntil = 0;
+  // It may be past the point where it is usually asked.
+  if (car.branch !== 'pit') delete car.branchDecided.pit;
+}
+
+/** Seconds the crew takes to get to a wreck, how fast they turn it (rad/s) and push it (m/s), and how far in (m). */
+const PUSH = { after: 2, turn: 0.5, speed: 1.5, into: 6.5 };
+
+/** After every move: a car that retires at its box is pushed back into the garage, out of its teammate's way. */
+export function intoGarage(race: R, car: C, dt: number): void {
+  const { pits } = race.state;
+  if (car.state !== 'retired' || car.path !== 'pit' || !pits || car.stateT < PUSH.after) return;
+  if (Math.abs(boxOf(pits, car) - car.s) > 1.5) return;
+  const side = Math.sign(pits.side);
+  // Nose to the lane.
+  const nose = D.atan2(side * car.tz, -side * car.tx);
+  const turn = D.atan2(D.sin(nose - car.yaw), D.cos(nose - car.yaw));
+  car.yaw += Math.sign(turn) * Math.min(Math.abs(turn), PUSH.turn * dt);
+  const left = race.pathOf(car).width / 2 + PUSH.into - side * car.d;
+  if (Math.abs(turn) > 0.6 || left <= 0) return;
+  const step = side * Math.min(left, PUSH.speed * dt);
+  car.x -= car.tz * step;
+  car.z += car.tx * step;
 }
 
 /** Nobody is about to come past on the way to a box further on, or to the exit. */
