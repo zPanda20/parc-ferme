@@ -1,6 +1,6 @@
 /**
- * What makes a pit lane look like one: the wall between it and the lap, the garages, a painted box
- * for every team and the speed limit lines. Places come from the track file (docs/tracks.md).
+ * What makes a pit lane look like one: the garages, a painted box for every team and the speed limit
+ * lines. The wall between it and the lap is one of the barriers in scenery.ts. Places come from the track file (docs/tracks.md).
  */
 import { roadLift, type Track } from 'race-manager-3d-engine';
 import type { Solid } from 'race-manager-3d-engine/director';
@@ -9,9 +9,6 @@ import * as THREE from 'three';
 /** Metres. */
 const BOX = { length: 6.4, width: 3.2, line: 0.16 };
 const GARAGE = { depth: 11, height: 5.2, door: 3.4, apron: 3, canopy: 2.4 };
-const WALL = { height: 1.1, thick: 0.24, past: 30 };
-/** The least grass between the lane and the lap that leaves room for a wall. */
-const ROOM_FOR_WALL = 0.3;
 /** The garages keep this far from the lap's road. */
 const CLEAR = 3;
 const STEP = 3;
@@ -22,7 +19,6 @@ const PAINT = '#f4f3ee';
 const LIMIT = '#d8a21f';
 const APRON = '#6d7075';
 const CONCRETE = '#c9c8c2';
-const WALL_TOP = '#b8433a';
 const ROOF = '#e6e5df';
 const DOOR = '#2b3038';
 
@@ -60,7 +56,6 @@ export function buildPitLane(track: Track): { group: THREE.Group; solids: Solid[
       patch(s0 + ((s1 - s0) * i) / steps, s0 + ((s1 - s0) * (i + 1)) / steps, a, b, colour, up);
   };
 
-  const last = boxes.from + boxes.spacing * (boxes.count - 1);
   const middle = Math.abs(boxes.side);
   for (let i = 0; i < boxes.count; i++) {
     const s = boxes.from + i * boxes.spacing;
@@ -95,25 +90,8 @@ export function buildPitLane(track: Track): { group: THREE.Group; solids: Solid[
     buildings.block(eaves, roof - 0.5, roof - 0.1, ROOF, ROOF);
   }
 
-  const wall = new Faces();
-  const from = Math.max(STEP, boxes.from - WALL.past);
-  const to = Math.min(lane.length - STEP, last + WALL.past);
-  /** The middle of the strip between the lane and the lap, or null where they are too close. */
-  const between = (s: number) => {
-    const [x, z] = lane.pointAt(s, -half * side);
-    const grass = main.project(x, z).dist - main.width / 2;
-    return grass < ROOM_FOR_WALL ? null : -half - Math.min(grass / 2, 2);
-  };
-  for (let s = from; s + STEP <= to; s += STEP) {
-    const [a, b] = [between(s), between(s + STEP)];
-    if (a === null || b === null) continue;
-    const t = WALL.thick / 2;
-    const feet = [at(s, a - t, 0), at(s + STEP, b - t, 0), at(s + STEP, b + t, 0), at(s, a + t, 0)];
-    wall.block(feet, null, null, CONCRETE, WALL_TOP);
-  }
-
   const solids: Solid[] = [];
-  for (const faces of [paint, buildings, wall]) {
+  for (const faces of [paint, buildings]) {
     const mesh = faces.mesh();
     mesh.castShadow = faces !== paint;
     group.add(mesh);
@@ -136,16 +114,16 @@ class Faces {
     for (let i = 0; i < 6; i++) this.colours.push(r, g, blue);
   }
 
-  /** Walls and a top over four corners. With no `floor` and `top` it follows the ground, as high as a pit wall. */
-  block(corners: Point[], floor: number | null, top: number | null, walls: string, cover: string): void {
-    const low = corners.map(([x, y, z]): Point => [x, floor ?? y - 0.5, z]);
-    const high = corners.map(([x, y, z]): Point => [x, top ?? y + WALL.height, z]);
+  /** Walls and a top over four corners. */
+  block(corners: Point[], floor: number, top: number, walls: string, cover: string): void {
+    const low = corners.map(([x, , z]): Point => [x, floor, z]);
+    const high = corners.map(([x, , z]): Point => [x, top, z]);
     for (let i = 0; i < 4; i++) {
       const j = (i + 1) % 4;
       this.quad(low[i]!, low[j]!, high[j]!, high[i]!, walls);
     }
     this.quad(high[0]!, high[1]!, high[2]!, high[3]!, cover);
-    if (floor !== null) this.quad(low[0]!, low[1]!, low[2]!, low[3]!, walls);
+    this.quad(low[0]!, low[1]!, low[2]!, low[3]!, walls);
   }
 
   mesh(): THREE.Mesh {

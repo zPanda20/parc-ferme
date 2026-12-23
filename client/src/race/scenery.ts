@@ -1,15 +1,27 @@
-/** What stands around the engine's plain track model: the pit lane's walls and garages, kerbs, a mown verge, a chequered line and trees. Flat-shaded. */
-import { roadLift, type Track } from 'race-manager-3d-engine';
+/**
+ * What stands around the engine's plain track model: the pit lane's walls and garages, kerbs, a mown verge, barriers,
+ * a chequered line and trees. Flat-shaded.
+ */
+import { barriersOf, roadLift, type Side, type Track } from 'race-manager-3d-engine';
 import type { Solid } from 'race-manager-3d-engine/director';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { runoff } from '../../../rules/openwheel/runoff';
 import { createRng } from '../../../shared/rng';
 import { buildPitLane } from './pitLane';
 
 export const GRASS = '#66794f';
 const VERGE = '#7f8c62';
-const VERGE_WIDTH = 9;
+/** The verge drops to the level of the ground over this distance. The engine has cars drop with it. */
 const VERGE_BEND = 4;
+/** From there to the barrier it follows the ground in this many strips. */
+const VERGE_STRIPS = 4;
+const BARRIER_HEIGHT = 0.95;
+const BARRIER_THICKNESS = 0.4;
+/** A barrier is drawn up to this near another road (m). The engine keeps them 0.6 m from the pit lane. */
+const WALL_CLEAR = 0.5;
+const CONCRETE = '#b9bdc0';
+const CONCRETE_JOINT = '#a4a9ad';
 const KERB_WIDTH = 1.4;
 const KERB_LENGTH = 3;
 /** Stretches that are tighter than this radius on average, over this many metres either way, get kerbs. */
@@ -31,10 +43,10 @@ export function buildScenery(track: Track): Scenery {
   const { main } = track.paths;
   const half = main.width / 2;
   const others = track.routes.filter((id) => id !== 'main').map((id) => track.paths[id]!);
-  /** Where another road, such as the pit lane, runs over the edge of the lap. */
-  const crossed = (s: number, lateral: number) => {
+  /** Where another road, such as the pit lane, runs over the edge of the lap, or this near it (m). */
+  const crossed = (s: number, lateral: number, near = 1) => {
     const [x, z] = main.pointAt(main.wrap(s), lateral);
-    return others.some((road) => road.project(x, z).dist < road.width / 2 + 1);
+    return others.some((road) => road.project(x, z).dist < road.width / 2 + near);
   };
   const group = new THREE.Group();
 
@@ -49,23 +61,68 @@ export function buildScenery(track: Track): Scenery {
   for (let i = 0; i < main.count; i += 10) lowest = Math.min(lowest, track.heightAt(main.xs[i]!, main.zs[i]!));
   land.position.y = lowest - 1;
 
+  /** Red or white in a corner, null elsewhere. */
   const kerb = (s: number) => {
     let turn = 0;
     for (let d = -KERB_REACH; d <= KERB_REACH; d += 2) turn += main.ks[main.indexAt(main.wrap(s + d))]!;
     if (Math.abs(turn) / (KERB_REACH + 1) < 1 / KERB_RADIUS) return null;
     return Math.floor(s / KERB_LENGTH) % 2 ? '#c93434' : '#efeee9';
   };
+  // Where the race stops cars, so that they never hit anything people can't see.
+  const barriers = barriersOf(track, runoff.width);
+  const beside = (side: Side): THREE.Mesh[] => {
+    const at = side > 0 ? barriers.right : barriers.left;
+    const barrier = (s: number) => at[main.indexAt(main.wrap(s))]!;
+    const bend = (s: number) => Math.min(half + VERGE_BEND, barrier(s));
+    const verge = (s: number) => (crossed(s, side * (half + 2)) || barrier(s) <= half ? null : VERGE);
+    const wall = (s: number) =>
+      crossed(s, side * barrier(s), WALL_CLEAR)
+        ? null
+        : (kerb(s) ?? (Math.floor(s / KERB_LENGTH) % 2 ? CONCRETE : CONCRETE_JOINT));
+    return [
+      band(
+        track,
+        (s) => {
+          const [from, to] = [bend(s), barrier(s)];
+          const across = Array.from({ length: VERGE_STRIPS + 1 }, (_, i): Edge => [
+            side * (from + ((to - from) * i) / VERGE_STRIPS),
+            0,
+          ]);
+          return [[side * half, ROAD - 0.02], ...across];
+        },
+        verge,
+        KERB_LENGTH,
+      ),
+      band(
+        track,
+        () => [
+          [side * half, ROAD],
+          [side * (half + KERB_WIDTH), ROAD],
+        ],
+        (s) => (crossed(s, side * half) ? null : kerb(s)),
+      ),
+      band(
+        track,
+        (s) => {
+          const [front, back] = [side * barrier(s), side * (barrier(s) + BARRIER_THICKNESS)];
+          return [
+            [front, -0.5],
+            [front, BARRIER_HEIGHT],
+            [back, BARRIER_HEIGHT],
+            [back, -0.5],
+          ];
+        },
+        wall,
+        KERB_LENGTH,
+      ),
+    ];
+  };
   const woods = trees(track);
   const pits = buildPitLane(track);
   group.add(
     land,
-    // In two parts each, to follow the ground.
-    strip(track, [-half - VERGE_WIDTH, 0], [-half - VERGE_BEND, 0], (s) => (crossed(s, -half - 2) ? null : VERGE)),
-    strip(track, [-half - VERGE_BEND, 0], [-half, ROAD - 0.02], (s) => (crossed(s, -half - 2) ? null : VERGE)),
-    strip(track, [half, ROAD - 0.02], [half + VERGE_BEND, 0], (s) => (crossed(s, half + 2) ? null : VERGE)),
-    strip(track, [half + VERGE_BEND, 0], [half + VERGE_WIDTH, 0], (s) => (crossed(s, half + 2) ? null : VERGE)),
-    strip(track, [-half - KERB_WIDTH, ROAD], [-half, ROAD], (s) => (crossed(s, -half) ? null : kerb(s))),
-    strip(track, [half, ROAD], [half + KERB_WIDTH, ROAD], (s) => (crossed(s, half) ? null : kerb(s))),
+    ...beside(-1),
+    ...beside(1),
     chequers(track),
     woods,
     pits.group,
@@ -77,21 +134,40 @@ export function buildScenery(track: Track): Scenery {
 /** An edge of a strip: metres right of the centreline, and metres above the ground. */
 type Edge = [lateral: number, up: number];
 
-/** A band along the lap between two edges, left one first. `colour` null leaves a gap. */
-function strip(track: Track, left: Edge, right: Edge, colour: (s: number) => string | null): THREE.Mesh {
+/**
+ * Bands along the lap, side by side: `edges` gives the lines between them, always as many.
+ * `colour` null leaves a gap.
+ */
+function band(
+  track: Track,
+  edges: (s: number) => Edge[],
+  colour: (s: number) => string | null,
+  length = KERB_LENGTH / 2,
+): THREE.Mesh {
   const { main } = track.paths;
-  const steps = Math.round(main.length / (KERB_LENGTH / 2));
+  const steps = Math.round(main.length / length);
   const positions: number[] = [];
   const colours: number[] = [];
   const c = new THREE.Color();
+  const pointsAt = (s: number) => edges(s).map((edge) => onLap(track, s, edge));
+  /** The points at the end of the last piece, if it was drawn: the next one starts there. */
+  let last: ReturnType<typeof pointsAt> | null = null;
   for (let i = 0; i < steps; i++) {
     const [a, b] = [(i * main.length) / steps, ((i + 1) * main.length) / steps];
     const hex = colour(a);
-    if (!hex) continue;
+    if (!hex) {
+      last = null;
+      continue;
+    }
     c.set(hex);
-    const [p, q, r, t] = [onLap(track, a, left), onLap(track, a, right), onLap(track, b, left), onLap(track, b, right)];
-    positions.push(...p, ...q, ...r, ...r, ...q, ...t);
-    for (let v = 0; v < 6; v++) colours.push(c.r, c.g, c.b);
+    const from = last ?? pointsAt(a);
+    const to = pointsAt(b);
+    for (let k = 0; k + 1 < from.length; k++) {
+      const [p, q, r, t] = [from[k]!, from[k + 1]!, to[k]!, to[k + 1]!];
+      positions.push(...p, ...q, ...r, ...r, ...q, ...t);
+      for (let v = 0; v < 6; v++) colours.push(c.r, c.g, c.b);
+    }
+    last = to;
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -107,7 +183,14 @@ function strip(track: Track, left: Edge, right: Edge, colour: (s: number) => str
 
 /** The lap as one plain band, for the view from so high up that the road itself is too thin to see. */
 export function lapBand(track: Track, width: number): THREE.Mesh {
-  return strip(track, [-width / 2, 6], [width / 2, 6], () => '#23262b');
+  return band(
+    track,
+    () => [
+      [-width / 2, 6],
+      [width / 2, 6],
+    ],
+    () => '#23262b',
+  );
 }
 
 function onLap(track: Track, s: number, [lateral, up]: Edge): [number, number, number] {

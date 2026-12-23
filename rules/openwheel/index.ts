@@ -26,6 +26,7 @@ import {
   type PitCar,
   type PitLane,
 } from './pits';
+import { grass, recovery, runoff } from './runoff';
 import { leaveRoom } from './spacing';
 import { tyreGrip, wearTyres, type TyreCar } from './tyres';
 
@@ -75,7 +76,7 @@ const knobs: RaceKnobs = {
 export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
   id: 'openwheel',
   // Change this whenever the same race would come out differently.
-  version: '6',
+  version: '7',
   vehicle: {
     // The size of assets/cars/open-wheel.glb.
     length: 5,
@@ -99,11 +100,15 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
       spins: 1,
       outsideLoss: 1,
       insidePass: 0.75,
-      spinDrag: 9,
+      spinDrag: 12,
     },
+    grass,
   },
   // Hills and banking change speed and grip, not just the picture.
   slopes: true,
+  // Cars can leave the road, and a spin costs time.
+  runoff,
+  recovery,
   knobs,
   lapSeconds: 65,
   // A race is called off after this long per lap. Le Mans takes well over the engine's default of 120 s.
@@ -115,10 +120,10 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
 
   setupCar: ({ track, setup, entry, rng }) => {
     const { pace, aggression, starts } = entry.driver.ratings;
-    const ownPace = { asphalt: 1 + (pace - 75) / 1250 };
+    const ownPace = { asphalt: 1 + (pace - 75) / 1250, grass: 1 };
     return {
       pace: ownPace,
-      grip: { asphalt: 1 },
+      grip: { asphalt: 1, grass: 1 },
       aggression,
       style: 'balanced',
       start: drawStart(knobs, rng, starts),

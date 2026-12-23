@@ -265,7 +265,7 @@ export function comesIn(race: R, car: C): boolean {
   const due = pit.plan !== null && pit.plan.lap <= car.lap;
   if (!unplanned && !due) return false;
   // Never make a teammate wait for this one, unless there is no choice.
-  const waits = race.cars.some((o) => o !== car && o.entry.driver.team === car.entry.driver.team && onItsWay(o));
+  const waits = race.cars.some((o) => o !== car && o.state !== 'retired' && o.entry.driver.team === car.entry.driver.team && onItsWay(o));
   if (waits && left > 1 && !car.puncture) {
     if (pit.plan && due) pit.plan.lap = car.lap + 1;
     return false;
@@ -325,7 +325,7 @@ export function driveInPits(race: R, car: C, target: DriveTarget): void {
 }
 
 const boxTaken = (race: R, pits: PitLane, car: C) =>
-  race.cars.some((o) => o !== car && o.path === 'pit' && o.ext.pit.work !== null && o.ext.pit.work > 0 && boxOf(pits, o) === boxOf(pits, car));
+  race.cars.some((o) => o !== car && o.path === 'pit' && o.state !== 'retired' && o.ext.pit.work !== null && o.ext.pit.work > 0 && boxOf(pits, o) === boxOf(pits, car));
 
 /**
  * Cars on the lap pass on the other side of one that slows down for the pits.
@@ -420,7 +420,7 @@ function clear(race: R, car: C): boolean {
   const pits = race.state.pits!;
   return !race.cars.some((o) => {
     const behind = car.s - o.s;
-    if (o === car || o.path !== 'pit' || o.v < 5 || behind < -3 || behind > RELEASE_GAP) return false;
+    if (o === car || o.path !== 'pit' || o.state === 'retired' || o.v < 5 || behind < -3 || behind > RELEASE_GAP) return false;
     const stopsBefore = (o.ext.pit.work === null || o.ext.pit.work > 0) && boxOf(pits, o) < car.s - 1;
     return !stopsBefore;
   });

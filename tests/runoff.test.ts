@@ -1,0 +1,56 @@
+import { barriersOf, Track } from 'race-manager-3d-engine';
+import * as THREE from 'three';
+import { expect, test } from 'vitest';
+import { buildScenery } from '../client/src/race/scenery';
+import { openWheel } from '../rules/openwheel';
+import { roomBeside } from '../rules/openwheel/runoff';
+import { trackDef, TRACKS } from '../shared/track';
+
+test.each(TRACKS.map((t) => [t.id, t] as const))('there is room beside the road at %s', (_, def) => {
+  const track = new Track(def);
+  const { left, right } = barriersOf(track, openWheel.runoff!.width);
+  const half = track.paths.main.width / 2;
+  const room = [...left, ...right].map((r) => r - half);
+  expect(Math.min(...room)).toBeGreaterThanOrEqual(0);
+  // The pit lane and other parts of the lap take some of it, but not much.
+  const least = def.id === 'norisring' ? 2 : 4;
+  expect(room.filter((r) => r >= least).length / room.length).toBeGreaterThan(0.6);
+});
+
+test('the Wall of Champions is right beside the road, on the outside only', () => {
+  const track = new Track(trackDef('montreal'));
+  expect(roomBeside(track, 4100, 1)).toBeLessThan(2);
+  expect(roomBeside(track, 4100, -1)).toBe(5);
+});
+
+test('walls that run over the start line are there on both sides of it', () => {
+  const track = new Track(trackDef('daytona'));
+  for (const s of [5700, 10]) expect(roomBeside(track, s, 1)).toBeLessThan(2);
+  expect(roomBeside(track, 1500, 1)).toBe(15);
+});
+
+test.each(['test-circuit', 'barcelona', 'monza', 'spa', 'norisring'])('the barriers people see stand where cars are stopped at %s', (id) => {
+  const track = new Track(trackDef(id));
+  const { group } = buildScenery(track);
+  group.updateMatrixWorld(true);
+  const { main, pit } = track.paths;
+  const { left, right } = barriersOf(track, openWheel.runoff!.width);
+  for (const [side, at] of [[-1, left], [1, right]] as const)
+    for (let s = 20; s < main.length; s += 97) {
+      const stop = at[main.indexAt(s)]!;
+      // There is none where the pit lane splits off or joins.
+      const joins = [-6, 0, 6].some((ds) => {
+        const [px, pz] = main.pointAt(main.wrap(s + ds), side * at[main.indexAt(main.wrap(s + ds))]!);
+        return pit && pit.project(px, pz).dist < pit.width / 2 + 0.55;
+      });
+      if (joins) continue;
+      // Straight down onto the top of the barrier, which is drawn in pieces, so it can be a little to the side.
+      const found = [0.2, -0.2, 0.6].some((off) => {
+        const [x, z] = main.pointAt(s, side * (stop + off));
+        const ground = track.heightOn('main', s, x, z);
+        const down = new THREE.Raycaster(new THREE.Vector3(x, ground + 50, z), new THREE.Vector3(0, -1, 0));
+        return down.intersectObject(group, true).some((hit) => Math.abs(hit.point.y - ground - 0.95) < 0.25);
+      });
+      expect(found, `${side < 0 ? 'left' : 'right'} at ${s} m`).toBe(true);
+    }
+});

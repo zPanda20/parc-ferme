@@ -5,3 +5,21 @@
 - **File(s):** `docs/tracks.md`
 - **Need:** the note "Hills and banking are only drawn in engine v0.1.0" is out of date. With engine v0.2.0 and `slopes: true` in `rules/openwheel/`, climbs, descents, banking, dips and crests change speed and grip. The estimated banking (Monza, Kyalami, Barcelona turns 10 and 11) and Kyalami's approximate heights therefore affect lap times too.
 - **Workaround meanwhile:** none needed.
+
+## One lap of the test circuit is quicker now   (status: done, please check)
+- **To:** Server/Netcode
+- **File(s):** `tests/offline.test.ts`
+- **Need:** the test wanted more than 1,000 snapshots from a one-lap race. Cars no longer scrape along the road's edge, so seed 3 ends after 979. The limit is now 900. It only checks that the race was sent at all; the comparison of the two races is unchanged.
+- **Workaround meanwhile:** none: the one number was changed in the run-off pull request, because its checks can't pass without it.
+
+## The pit wall is now a barrier like any other   (status: done, please check)
+- **To:** Tracks
+- **File(s):** `client/src/race/pitLane.ts`
+- **Need:** barriers are drawn from where cars really stop, and one stands between the lap and the pit lane. The separate pit wall stood in the same strip, so its drawing was removed.
+- **Workaround meanwhile:** none needed.
+
+## A car that broke down in the pit lane held others up for good   (status: done, please check)
+- **To:** whoever works on pit stops
+- **File(s):** `rules/openwheel/pits.ts`
+- **Need:** cars waited in their boxes for a broken-down car to come past, so a race could run on for over an hour. Broken-down cars no longer count there, or as a teammate in the box. `tests/pits.test.ts` covers it.
+- **Workaround meanwhile:** none needed.

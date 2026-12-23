@@ -25,6 +25,10 @@ function describe(event: RaceEvent, setup: RaceSetup): string | null {
       return 'Lights out!';
     case 'spin':
       return `${name(0)} spins`;
+    case 'off':
+      return `${name(0)} goes off`;
+    case 'barrier':
+      return (event.value ?? 0) >= HARD_HIT ? `${name(0)} hits the barrier` : null;
     case 'contact':
       return (event.value ?? 0) >= HARD_HIT ? `${name(0)} hits ${name(1)}` : null;
     case 'damage': {

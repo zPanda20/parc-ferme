@@ -116,6 +116,23 @@ test('a stop repairs the car', () => {
   expect(car.ext.damage).toMatchObject({ frontWingLeft: 0, tyreFL: 0 });
 }, 60_000);
 
+const boxOfTeam = (race: TestRace, c: TestRace['cars'][number]) => race.state.pits!.boxes[c.entry.driver.team]!;
+test('a car that breaks down in the pit lane does not hold up the others for good', () => {
+  const race = newRace(LAPS_WITHOUT_STOP + 1);
+  // It rolls to a stop just short of a car standing in its box, which used to wait for it to come past.
+  run(race, () => {
+    const waiting = race.cars.find((c) => c.path === 'pit' && c.ext.pit.work);
+    const coming = race.cars.find((c) => c.path === 'pit' && c.v > 10 && c.ext.pit.work === null && waiting && c.s < waiting.s - 50 && c.s > waiting.s - 55 && boxOfTeam(race, c) > waiting.s + 5);
+    if (!coming) return false;
+    race.fail(coming, 'retired');
+    return true;
+  });
+  expect(race.cars.filter((c) => c.state === 'retired')).toHaveLength(1);
+  const from = race.t;
+  run(race, () => race.t > from + 60 && !race.cars.some((c) => c.path === 'pit' && c.ext.pit.work && c.ext.pit.work > 0));
+  expect(race.t - from).toBeLessThan(120);
+}, 60_000);
+
 test('softer tyres are quicker when new and slower in the end', () => {
   const worn = (laps: number) => DRY_COMPOUNDS.map((c) => cornerSpeed(c, laps / TYRES[c].life));
   const [soft, medium, hard] = worn(0);
