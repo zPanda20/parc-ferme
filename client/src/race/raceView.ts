@@ -258,6 +258,7 @@ export class RaceView {
     if (news) this.feed.tell(event, news);
     this.report = report;
     this.broadcast.setWeather(report);
+    this.strategy.setWeather(report);
     this.weather.replaceChildren(h('b', {}, weatherNow(report)), h('span', { className: 'small' }, forecastText(report.rain, report.forecast)));
     this.weather.hidden = false;
     if (wetAhead(report)) for (const p of this.pits) p.offerWetTyres();

@@ -3,6 +3,7 @@
  *
  *   lap      a lap on new mediums, in balanced mode (s)
  *   corners  how much of a lap the tyres count for: 0.5 if tyres that grip 2% less cost 1% of a lap
+ *   rain     how much of a lap grip counts for on a wet road: 1 if a lap is as much slower as corners with that grip
  *   pit      what going through the pit lane costs, next to driving past it, without the time standing still (s)
  *
  * The crews' plans and the strategy page reckon with them.
@@ -16,7 +17,7 @@ import { fork } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { cornerSpeed } from '../rules/openwheel/tyres';
+import { cornerSpeed, waterSlows } from '../rules/openwheel/tyres';
 import { sim } from '../server/src/sim';
 import { F, TICK_RATE, WEAR_CHANNEL } from '../shared/race';
 import type { PlannedStop } from '../shared/strategy';
@@ -25,6 +26,7 @@ import { hasPitLane, trackDef, TRACKS } from '../shared/track';
 interface Measured {
   lap: number;
   corners: number;
+  rain: number;
   pit?: number;
 }
 
@@ -34,6 +36,8 @@ const SEEDS = [1, 2, 3];
 const LONG = 20;
 const SHORT = 6;
 const STOP_AT = 3;
+/** What `rain` is measured with: any tyres and water would do. */
+const RAIN = { tyre: 'wet', water: 0.6 } as const;
 const TROUBLE = ['mistake', 'spin', 'off', 'failure', 'damage'];
 
 interface Lap {
@@ -43,10 +47,17 @@ interface Lap {
   trouble: boolean;
 }
 
-/** One car alone, as good as the average driver. Gives its laps, the first one left out. */
-async function drive(trackId: string, laps: number, stops: PlannedStop[], seed: number): Promise<{ laps: Lap[]; standing: number }> {
+/** One car alone, as good as the average driver. Gives its laps, the first one left out. In the rain it is on RAIN's tyres. */
+async function drive(trackId: string, laps: number, stops: PlannedStop[], seed: number, rain = false): Promise<{ laps: Lap[]; standing: number }> {
   const entry = { driverId: 'a', teamId: 'a', name: 'A', code: 'AAA', number: 1, pace: 77, consistency: 77 };
-  const race = await sim.create({ seed, trackId, laps, entries: [{ ...entry, strategy: { start: 'medium', stops } }] });
+  const { tyre, water } = RAIN;
+  const race = await sim.create({
+    seed,
+    trackId,
+    laps,
+    weather: rain ? { rain: [[0, water]], water, drift: 0 } : null,
+    entries: [{ ...entry, strategy: { start: rain ? tyre : 'medium', stops } }],
+  });
   const { stride, channels } = race.info;
   const frame = new Float32Array(stride);
   const wearAt = stride - channels.length + channels.indexOf(WEAR_CHANNEL);
@@ -78,7 +89,9 @@ async function measure(trackId: string): Promise<Measured> {
   const [x, y] = [mean(lost), mean(long.map((l) => l.seconds))];
   const slope = mean(long.map((l, i) => (lost[i]! - x) * (l.seconds - y))) / mean(lost.map((v) => (v - x) ** 2));
   const lap = y - slope * x;
-  const result: Measured = { lap: Number(lap.toFixed(2)), corners: Number((slope / lap).toFixed(3)) };
+  const wet = (await Promise.all(SEEDS.map((seed) => drive(trackId, SHORT, [], seed, true)))).flatMap((r) => r.laps).filter((l) => !l.trouble);
+  const rain = mean(wet.map((l) => l.seconds - lap - slope * (1 - cornerSpeed(RAIN.tyre, l.wear)))) / lap / waterSlows(RAIN.tyre, RAIN.water);
+  const result: Measured = { lap: Number(lap.toFixed(2)), corners: Number((slope / lap).toFixed(3)), rain: Number(rain.toFixed(2)) };
   if (!hasPitLane(trackDef(trackId))) return result;
   const pits: number[] = [];
   for (let seed = 11; pits.length < 3 && seed < 30; seed++) {

@@ -91,7 +91,7 @@ const knobs: RaceKnobs = {
 export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
   id: 'openwheel',
   // Change this whenever the same race would come out differently.
-  version: '13',
+  version: '14',
   vehicle: {
     // The size of assets/cars/open-wheel.glb.
     length: 5,
