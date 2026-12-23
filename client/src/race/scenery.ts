@@ -6,6 +6,7 @@ import { barriersOf, roadLift, type Side, type Track } from 'race-manager-3d-eng
 import type { Solid } from 'race-manager-3d-engine/director';
 import * as THREE from 'three';
 import { apronBeside, runoff } from '../../../rules/openwheel/runoff';
+import { plainGrass } from './ground';
 import { buildPitLane } from './pitLane';
 import { lookOf } from './trackside/looks';
 import { Room } from './trackside/room';
@@ -50,10 +51,10 @@ export function buildScenery(track: Track): Scenery {
   };
   const group = new THREE.Group();
 
-  // Grass to the horizon, under the ground the engine draws.
+  // Grass to the horizon, under the ground the engine draws, in the middle of its shades: from high up, its edge would show.
   const land = new THREE.Mesh(
     new THREE.PlaneGeometry(40_000, 40_000).rotateX(-Math.PI / 2),
-    new THREE.MeshStandardMaterial({ color: palette.grass[2], roughness: 1 }),
+    new THREE.MeshStandardMaterial({ color: plainGrass(palette.grass), roughness: 1 }),
   );
   land.name = 'Land';
   land.renderOrder = -2;

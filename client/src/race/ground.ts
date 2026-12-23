@@ -16,6 +16,8 @@ const NEAR = 21;
 const VERGE = 16;
 /** How far the ground goes past the circuit. */
 const MARGIN = 280;
+/** The shades of grass fade over this far from the edge (m). */
+const EDGE = 180;
 /** How far the ground stays under a road, and under everything else. */
 const UNDER_ROAD = 0.4;
 const UNDER_REST = 0.05;
@@ -120,7 +122,7 @@ export function buildGround(track: Track, grass: readonly string[]): THREE.Mesh 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setIndex(index);
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(patches(positions, grass), 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(patches(positions, grass, plainGrass(grass)), 3));
   geometry.computeVertexNormals();
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
   // One colour for a whole triangle, without giving every triangle corners of its own.
@@ -136,11 +138,23 @@ export function buildGround(track: Track, grass: readonly string[]): THREE.Mesh 
   return mesh;
 }
 
-/** A colour per corner. The patches come from RallyX Manager (terrainColour() in src/track/trackScene.ts). */
-function patches(positions: readonly number[], grass: readonly string[]): Float32Array {
+/** The middle of the shades, for the land all around. */
+export function plainGrass(grass: readonly string[]): THREE.Color {
+  const plain = new THREE.Color(0, 0, 0);
+  for (const shade of grass) plain.add(new THREE.Color(shade).multiplyScalar(1 / grass.length));
+  return plain;
+}
+
+/** A colour per corner, running into the plain one at the edge of the ground. The patches come from RallyX Manager (terrainColour() in src/track/trackScene.ts). */
+function patches(positions: readonly number[], grass: readonly string[], plain: THREE.Color): Float32Array {
   const shades = grass.map((c) => new THREE.Color(c));
   const colours = new Float32Array(positions.length);
   const c = new THREE.Color();
+  let [x0, z0, x1, z1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < positions.length; i += 3) {
+    [x0, x1] = [Math.min(x0, positions[i]!), Math.max(x1, positions[i]!)];
+    [z0, z1] = [Math.min(z0, positions[i + 2]!), Math.max(z1, positions[i + 2]!)];
+  }
   for (let i = 0; i < positions.length; i += 3) {
     const [x, z] = [positions[i]!, positions[i + 2]!];
     const patch = 0.5 + 0.5 * Math.sin(x / 53 + Math.cos(z / 41) * 2);
@@ -148,6 +162,8 @@ function patches(positions: readonly number[], grass: readonly string[]): Float3
     const shade = THREE.MathUtils.clamp(patch * 0.8 + grain * 0.2, 0, 0.999) * (shades.length - 1);
     const i0 = Math.floor(shade);
     c.lerpColors(shades[i0]!, shades[i0 + 1]!, shade - i0).multiplyScalar(0.98 + grain * 0.04);
+    const inside = Math.min(x - x0, x1 - x, z - z0, z1 - z);
+    c.lerp(plain, 1 - Math.min(1, inside / EDGE));
     c.toArray(colours, i);
   }
   return colours;

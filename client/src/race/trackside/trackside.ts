@@ -127,7 +127,7 @@ export function buildTrackside(track: Track, room: Room, tyres: TyreWalls): Trac
       if (what === 'old-pits') {
         oldPits(back(site, LEAN), length - 1, 10, people, rng);
         // No trees where two lengths meet.
-        if (i > 0) room.take(...site.at(side > 0 ? 0 : length, depth / 2), 9);
+        for (const end of [0, length - 1]) room.take(...site.at(end, depth / 2), 14);
       } else if (what === 'timbered-house') around.timberedHouse(site, size, depth);
       else if (what === 'farmhouse') around.farmhouse(site, size, depth);
       else if (what === 'church') around.church(site, size, depth);
