@@ -9,8 +9,10 @@ A low-poly single-seater in the style of mid-1990s F1 and IndyCar. Every team us
 | `open-wheel.glb` | The car: about 3,300 triangles, no textures |
 | `open-wheel-far.glb` | The same shape for far away: about 700 triangles |
 | `openWheel.ts` | What the engine needs to know: team-colour materials, number positions, livery size. How to load it is at the top |
+| `open-wheel-parts.glb` | The same car in pieces, for a damaged one, plus four flat tyres: about 3,000 triangles |
+| `damage.ts` | Shows what is broken, by hiding and bending those pieces. The livery stays on them |
 | `tyres.ts` | The tyre wall colours |
-| `build/` | The code that draws both. Never edit a `.glb` by hand |
+| `build/` | The code that draws all three. Never edit a `.glb` by hand |
 
 To change the shape, change the numbers in `build/openWheel.ts` and run:
 
