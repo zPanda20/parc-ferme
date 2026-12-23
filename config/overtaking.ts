@@ -20,7 +20,7 @@ export const SLIPSTREAM = {
 /** Braking far too late to get up the inside at the next corner. */
 export const DIVE_BOMB = {
   /** Chance that a driver who could try it at a corner does. 0 switches it off. */
-  chance: 0.2,
+  chance: 0.13,
   /** The chance is multiplied by this for the driving mode. */
   modes: { push: 2, balanced: 1, save: 0 },
   /** Only from this close behind (metres, from the middle of one car to the middle of the other). */
@@ -37,7 +37,8 @@ export const DIVE_BOMB = {
   giveWayTime: 1.5,
   /** When it fails: the chance of losing the car altogether. Otherwise it runs wide. */
   spinShare: 0.15,
-  /** Running wide costs this share of its speed for so many seconds. */
-  wideLoss: 0.35,
-  wideTime: 2,
+  /** Running wide takes it across the road and this far past the edge (metres), at least and at most. */
+  wideOff: [1, 4],
+  /** The share of its speed that costs, until it is back on its line. */
+  wideLoss: 0.2,
 };
