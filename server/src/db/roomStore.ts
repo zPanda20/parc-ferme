@@ -1,6 +1,7 @@
 /** Rooms, players, seats and season data in the database. All SQL about them is here. */
 import teamsFile from '../../../data/teams.json';
-import type { RoomPhase, TeamInfo } from '../../../shared/protocol';
+import { averageSkills, paceOf, type Skills, type Trait } from '../../../shared/drivers';
+import type { DriverInfo, RoomPhase, TeamInfo } from '../../../shared/protocol';
 import type { Role } from '../../../shared/roles';
 import type { Database } from './database';
 
@@ -33,9 +34,18 @@ export interface DriverRow {
   name: string;
   code: string;
   number: number;
-  pace: number;
-  consistency: number;
+  skills: Skills;
+  traits: Trait[];
 }
+
+/** As stored. Drivers from before there were skills have none. */
+type StoredDriver = Omit<DriverRow, 'skills' | 'traits'> & { pace: number; consistency: number; skills: string | null; traits: string | null };
+
+const driverRow = ({ pace, consistency, skills, traits, ...driver }: StoredDriver): DriverRow => ({
+  ...driver,
+  skills: skills ? (JSON.parse(skills) as Skills) : averageSkills(pace / 5, consistency / 5),
+  traits: traits ? (JSON.parse(traits) as Trait[]) : [],
+});
 
 /** What the host chose for a season. */
 export interface SeasonPlan {
@@ -62,6 +72,8 @@ export function racingField(season: SeasonData): SeasonData {
 }
 
 export const teamInfo = (t: TeamRow): TeamInfo => ({ id: t.id, name: t.name, short: t.short, colours: [t.colour1, t.colour2] });
+
+export const driverInfo = ({ id, teamId, name, number, skills, traits }: DriverRow): DriverInfo => ({ id, teamId, name, number, skills, traits });
 
 export class RoomStore {
   constructor(private readonly db: Database) {}
@@ -96,9 +108,9 @@ export class RoomStore {
     );
     teamsFile.drivers.forEach((d, i) =>
       this.db.run(
-        `INSERT INTO drivers (season_id, id, team_id, position, name, code, number, pace, consistency)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        ...[season, d.id, d.team, i, d.name, d.code, d.number, d.pace, d.consistency],
+        `INSERT INTO drivers (season_id, id, team_id, position, name, code, number, pace, consistency, skills, traits)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ...[season, d.id, d.team, i, d.name, d.code, d.number, Math.round(paceOf(d.skills) * 5), d.skills.consistency * 5, JSON.stringify(d.skills), JSON.stringify(d.traits)],
       ),
     );
   }
@@ -127,11 +139,13 @@ export class RoomStore {
          FROM teams WHERE season_id = ? ORDER BY position`,
         season.id,
       ),
-      drivers: this.db.all<DriverRow>(
-        `SELECT id, team_id AS teamId, name, code, number, pace, consistency
-         FROM drivers WHERE season_id = ? ORDER BY position`,
-        season.id,
-      ),
+      drivers: this.db
+        .all<StoredDriver>(
+          `SELECT id, team_id AS teamId, name, code, number, pace, consistency, skills, traits
+           FROM drivers WHERE season_id = ? ORDER BY position`,
+          season.id,
+        )
+        .map(driverRow),
     };
   }
 
@@ -145,7 +159,7 @@ export class RoomStore {
       );
       for (const [table, columns] of [
         ['teams', 'id, position, name, short, colour_1, colour_2, racing'],
-        ['drivers', 'id, team_id, position, name, code, number, pace, consistency'],
+        ['drivers', 'id, team_id, position, name, code, number, pace, consistency, skills, traits'],
       ])
         this.db.run(`INSERT INTO ${table} (season_id, ${columns}) SELECT ?, ${columns} FROM ${table} WHERE season_id = ?`, id, old);
     });

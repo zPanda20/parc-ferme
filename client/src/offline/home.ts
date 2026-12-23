@@ -3,9 +3,12 @@ import teamsFile from '../../../data/teams.json';
 import { LAPS } from '../../../shared/protocol';
 import type { Strategy } from '../../../shared/strategy';
 import { DEFAULT_TRACK } from '../../../shared/track';
+import type { Trait } from '../../../shared/drivers';
+import type { DriverInfo } from '../../../shared/protocol';
 import type { Weather } from '../../../shared/weather';
 import { h } from '../dom';
 import { credits } from '../lobby/credits';
+import { driverCard, openDrivers } from '../drivers/drivers';
 import { Planner, type PlannerRace } from '../strategy/planner';
 import { lapsInput, trackSelect, weatherSelect } from '../lobby/raceChoice';
 
@@ -20,7 +23,8 @@ export interface OfflineChoice {
 }
 
 const TEAMS = teamsFile.teams.filter((t) => teamsFile.startingTeams.includes(t.id));
-const driversOf = (teamId: string) => teamsFile.drivers.filter((d) => d.team === teamId);
+const DRIVERS = teamsFile.drivers.map(({ team, ...d }): DriverInfo => ({ ...d, teamId: team, traits: d.traits as Trait[] }));
+const driversOf = (teamId: string) => DRIVERS.filter((d) => d.teamId === teamId);
 
 /** Kept for the next time this screen shows. */
 const choice = { trackId: DEFAULT_TRACK, laps: LAPS.default as number, weather: 'any' as Weather, driverId: driversOf(TEAMS[0]!.id)[0]!.id };
@@ -31,12 +35,12 @@ const raceName = () => [choice.trackId, choice.laps, choice.driverId].join(' ');
 
 function planning(): PlannerRace {
   const { trackId, laps, driverId } = choice;
-  const driver = teamsFile.drivers.find((d) => d.id === driverId)!;
-  const team = TEAMS.find((t) => t.id === driver.team)!;
+  const driver = DRIVERS.find((d) => d.id === driverId)!;
+  const team = TEAMS.find((t) => t.id === driver.teamId)!;
   return {
     trackId,
     laps,
-    cars: [{ driverId, name: driver.name, team: team.name, colours: [team.colours[0]!, team.colours[1]!] }],
+    cars: [{ driverId, name: driver.name, team: team.name, colours: [team.colours[0]!, team.colours[1]!], skills: driver.skills, traits: driver.traits }],
     strategies: plan?.race === raceName() ? { [driverId]: plan.strategy } : {},
   };
 }
@@ -50,9 +54,20 @@ function openPlanner(): void {
 }
 
 export function offlineHome(start: (choice: OfflineChoice) => void): HTMLElement {
+  const card = h('div', { className: 'offline-card' });
+  const showCard = () => card.replaceChildren(driverCard(DRIVERS.find((d) => d.id === choice.driverId)!));
+  showCard();
+  const racing = TEAMS.flatMap((t) => driversOf(t.id));
+  const compare = () => openDrivers(racing, (id) => TEAMS.find((t) => t.id === id)!.name, [choice.driverId]);
   const driver = h(
     'select',
-    { id: 'driver', onchange: () => (choice.driverId = driver.value) },
+    {
+      id: 'driver',
+      onchange: () => {
+        choice.driverId = driver.value;
+        showCard();
+      },
+    },
     ...TEAMS.map((team) =>
       h(
         'optgroup',
@@ -83,6 +98,8 @@ export function offlineHome(start: (choice: OfflineChoice) => void): HTMLElement
     h('p', { className: 'small' }, 'Pick a driver. During the race you tell the car to push, stay balanced or save, when to dive past the car ahead, and when to stop for tyres.'),
     h('label', { htmlFor: 'driver' }, 'Driver'),
     h('div', { className: 'home-join' }, driver, h('button', { type: 'button', onclick: drive }, 'Drive')),
+    card,
+    h('button', { type: 'button', onclick: compare }, 'Compare all drivers'),
     h('button', { type: 'button', onclick: planIt }, 'Plan your race strategy'),
   );
   form.onsubmit = (e) => {

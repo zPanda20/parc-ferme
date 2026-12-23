@@ -1,0 +1,141 @@
+.driver-card {
+  padding: 0.9rem 1rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.driver-card h3 {
+  font-size: 1rem;
+}
+.driver-card dl {
+  margin: 0.6rem 0 0;
+  display: grid;
+  gap: 0.25rem;
+}
+.driver-card dl > div {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  align-items: center;
+  font-size: 0.9rem;
+}
+.driver-card dt {
+  color: var(--dim);
+}
+.driver-card dd {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1.6rem;
+  align-items: center;
+  gap: 0.6rem;
+}
+.driver-card dd b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.skill-bar {
+  height: 6px;
+  background: var(--line);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.skill-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.driver-card ul {
+  margin-top: 0.7rem;
+  list-style: none;
+  font-size: 0.85rem;
+  color: var(--dim);
+}
+.driver-card li b {
+  color: var(--text);
+}
+
+.trait {
+  display: inline-block;
+  padding: 0.05rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.drivers {
+  width: min(78rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  padding: 1.25rem;
+  color: var(--text);
+  background: var(--ground);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.drivers[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.drivers::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+.drivers header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.drivers h2 {
+  font-size: 1.4rem;
+}
+.drivers-table {
+  overflow: auto;
+}
+.drivers table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+.drivers thead th {
+  position: sticky;
+  top: 0;
+  background: var(--ground);
+  color: var(--dim);
+  font-weight: 500;
+}
+.drivers th,
+.drivers td {
+  padding: 0.3rem 0.5rem;
+  text-align: center;
+  border-bottom: 1px solid var(--line);
+}
+.drivers th:first-child {
+  text-align: left;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.drivers tbody th .small {
+  display: block;
+}
+.drivers tr.mine {
+  background: var(--panel);
+  box-shadow: inset 3px 0 var(--accent);
+}
+.drivers .drivers-traits,
+.drivers thead th:last-child {
+  text-align: left;
+  white-space: nowrap;
+}
+.drivers-traits .trait + .trait {
+  margin-left: 0.3rem;
+}
+
+.lobby-drivers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 0.75rem 0;
+}
+.lobby-drivers .driver-card {
+  flex: 0 1 20rem;
+}

@@ -103,4 +103,11 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE seasons ADD COLUMN ended_at INTEGER;
   ALTER TABLE races ADD COLUMN round INTEGER;
   `,
+
+  // 5: drivers' skills (JSON: Skills) and traits (JSON: Trait[]), in place of pace and consistency,
+  // which stay because rooms from before have nothing else.
+  `
+  ALTER TABLE drivers ADD COLUMN skills TEXT;
+  ALTER TABLE drivers ADD COLUMN traits TEXT;
+  `,
 ];

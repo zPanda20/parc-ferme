@@ -18,6 +18,7 @@ import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { cornerSpeed } from '../rules/openwheel/tyres';
 import { sim } from '../server/src/sim';
+import { averageSkills } from '../shared/drivers';
 import { F, TICK_RATE, WEAR_CHANNEL } from '../shared/race';
 import type { PlannedStop } from '../shared/strategy';
 import { hasPitLane, trackDef, TRACKS } from '../shared/track';
@@ -45,7 +46,7 @@ interface Lap {
 
 /** One car alone, as good as the average driver. Gives its laps, the first one left out. */
 async function drive(trackId: string, laps: number, stops: PlannedStop[], seed: number): Promise<{ laps: Lap[]; standing: number }> {
-  const entry = { driverId: 'a', teamId: 'a', name: 'A', code: 'AAA', number: 1, pace: 77, consistency: 77 };
+  const entry = { driverId: 'a', teamId: 'a', name: 'A', code: 'AAA', number: 1, skills: averageSkills(), traits: [] };
   const race = await sim.create({ seed, trackId, laps, entries: [{ ...entry, strategy: { start: 'medium', stops } }] });
   const { stride, channels } = race.info;
   const frame = new Float32Array(stride);

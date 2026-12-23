@@ -1,14 +1,22 @@
 import { Track } from 'race-manager-3d-engine';
 import { lapSecondsOf } from '../../../rules/openwheel/weather';
+import { TRAIT } from '../../../config/drivers';
+import { paceOf } from '../../../shared/drivers';
 import type { RaceSetup } from '../../../shared/race';
 import { DRY, drawWeather, RaceWeather, type ForecastLap, type Weather, type WeatherPlan } from '../../../shared/weather';
 import { createRng } from '../../../shared/rng';
 import type { Strategy } from '../../../shared/strategy';
 import { trackDef } from '../../../shared/track';
-import type { SeasonData } from '../db/roomStore';
+import type { DriverRow, SeasonData } from '../db/roomStore';
 
 /** From the web's own `crypto`, which Node has too: the offline game makes its races in the browser. */
 const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]!;
+
+/** How quick a driver is over the one lap that counts, out of 100, before luck. */
+export const gridPace = ({ skills, traits }: Pick<DriverRow, 'skills' | 'traits'>): number =>
+  paceOf(skills) * 5 +
+  (traits.includes('hotlapper') ? TRAIT.hotlapper.grid : 0) +
+  (traits.includes('bottlejob') ? TRAIT.bottlejob.grid : 0);
 
 /** A race for the whole field. Until there is qualifying, the grid is by pace with some luck. */
 export function newRaceSetup(
@@ -22,7 +30,7 @@ export function newRaceSetup(
 ): RaceSetup {
   const rng = createRng(seed);
   const grid = season.drivers
-    .map((driver) => ({ driver, score: driver.pace + rng() * 20 }))
+    .map((driver) => ({ driver, score: gridPace(driver) + rng() * 20 }))
     .sort((a, b) => b.score - a.score);
   return {
     seed,
@@ -35,8 +43,8 @@ export function newRaceSetup(
       name: d.name,
       code: d.code,
       number: d.number,
-      pace: d.pace,
-      consistency: d.consistency,
+      skills: d.skills,
+      traits: d.traits,
       ...(strategies.has(d.id) && { strategy: strategies.get(d.id)! }),
     })),
   };

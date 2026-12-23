@@ -1,7 +1,7 @@
 /** The strategy during a race: what each of the player's cars has done and is planned to do, and changing it. */
 import { sampleCar, sampleChannel, type TimelineView, type Track } from 'race-manager-3d-engine';
-import { TYRES, MODE_WEAR } from '../../../rules/openwheel/tyres';
-import { outlook, type RaceSoFar } from '../../../rules/openwheel/pits';
+import { TYRES } from '../../../rules/openwheel/tyres';
+import { outlook, rateOf, type RaceSoFar } from '../../../rules/openwheel/pits';
 import type { ServerMessage } from '../../../shared/protocol';
 import {
   decodePlan,
@@ -24,7 +24,7 @@ import { tyreOf } from '../race/tyreText';
 import { legend, StrategyChart, tyreMark, type ChartSet } from './chart';
 import { drawEditor } from './editor';
 import { moveStop, raceClock, stopsAhead, type Room } from './plans';
-import { fact, lifeText, nameplate, pitTime, windowText, type PlannerCar } from './planner';
+import { driverWear, fact, lifeText, nameplate, pitTime, windowText, type PlannerCar } from './planner';
 import './strategy.css';
 
 type CommandResult = Extract<ServerMessage, { type: 'commandResult' }>;
@@ -58,6 +58,7 @@ class CarStrategy {
   private draft: PlannedStop[] | null = null;
   private pending: Pending | null = null;
   private room: Room = { first: 1, last: 0, required: 0 };
+  private readonly driverWear: number;
   private now: RaceSoFar = { lap: 0, tyre: 'medium', wear: 0, mode: 'balanced' };
   private history: ChartSet[] = [];
   private readonly trace: [number, number][][] = [[]];
@@ -70,6 +71,7 @@ class CarStrategy {
     private readonly laps: number,
     private readonly command: (car: number, command: CommandBody) => number | null,
   ) {
+    this.driverWear = driverWear(who);
     this.editing = new StrategyChart({
       move: (stop, lap) => {
         if (this.draft) this.change(moveStop(this.draft, stop, lap, this.room));
@@ -147,6 +149,7 @@ class CarStrategy {
       tyre: tyreOf(race, time, car) as Compound,
       wear: sampleChannel(race, time, car, WEAR_CHANNEL),
       mode: MODES[sampleChannel(race, time, car, MODE_CHANNEL)]!,
+      driverWear: this.driverWear,
     };
     if (this.pending?.tick != null && time * TICK_RATE > this.pending.tick + 8) this.pending = null;
     const later = sampleChannel(race, time, car, LATER_CHANNEL);
@@ -212,7 +215,7 @@ class CarStrategy {
   private draw(chart: StrategyChart, stops: readonly PlannedStop[]): void {
     const { laps, history, now, track } = this;
     const { windows } = outlook(track, laps, now, stops);
-    const rate = (tyre: Compound) => MODE_WEAR[now.mode] / TYRES[tyre].life;
+    const rate = (tyre: Compound) => rateOf(now) / TYRES[tyre].life;
     const past = history.slice(0, -1);
     const on = history.slice(-1).flatMap((set): ChartSet[] => {
       // What is on the car: as it has worn so far, and from there on at the rate of the mode it is in.
