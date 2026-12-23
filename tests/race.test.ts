@@ -135,7 +135,7 @@ test('someone who joins during a race gets it, with the last few seconds', async
   kim.send({ type: 'joinRoom', code, name: 'Kim' });
   const { raceId, past } = await kim.next('raceStart');
   expect(raceId).toBe(start.raceId);
-  expect(past.events[0]).toMatchObject({ type: 'lights-out' });
+  expect(past.events.slice(0, 2).map((e) => e.type)).toEqual(['weather', 'lights-out']);
   // Everything up to the moment of joining comes with the start, everything after it as it happens.
   const joinedAt = past.events.at(-1)!.tick;
   const first = await kim.next('snapshot');

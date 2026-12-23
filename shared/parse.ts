@@ -1,7 +1,8 @@
 /** Checks everything a client sends before the server acts on it. */
 import { LAPS, TEAMS_IN_RACE, type ClientMessage } from './protocol';
-import { DIVE_ORDERS, DRY_COMPOUNDS, MODES, type CommandBody } from './race';
+import { COMPOUNDS, DIVE_ORDERS, MODES, type CommandBody } from './race';
 import { SEASON_RACES } from './season';
+import { WEATHERS } from './weather';
 import { MAX_STOPS, type PlannedStop, type Strategy } from './strategy';
 
 type Fields = Record<string, unknown>;
@@ -12,7 +13,7 @@ const isCount = (v: unknown): v is number => Number.isSafeInteger(v) && (v as nu
 const isWithin = (v: unknown, { min, max }: { min: number; max: number }): v is number =>
   isCount(v) && v >= min && v <= max;
 
-const parseTyre = (v: unknown) => DRY_COMPOUNDS.find((c) => c === v);
+const parseTyre = (v: unknown) => COMPOUNDS.find((c) => c === v);
 
 /** Whether the stops fit the race is for the room or the rules to say. */
 function parseStops(v: unknown): PlannedStop[] | null {
@@ -37,7 +38,7 @@ function parseCommand(v: unknown): CommandBody | null {
     return value ? { type: 'mode', value } : null;
   }
   if (v.type === 'pit') {
-    const value = v.value === 'stay' ? 'stay' : DRY_COMPOUNDS.find((c) => c === v.value);
+    const value = v.value === 'stay' ? 'stay' : COMPOUNDS.find((c) => c === v.value);
     return value ? { type: 'pit', value } : null;
   }
   if (v.type === 'strategy') {
@@ -75,6 +76,10 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return Array.isArray(m.teams) && m.teams.length === TEAMS_IN_RACE && m.teams.every((t) => isText(t, 100))
         ? { type: 'pickTeams', teams: m.teams }
         : null;
+    case 'pickWeather': {
+      const weather = WEATHERS.find((w) => w === m.weather);
+      return weather ? { type: 'pickWeather', weather } : null;
+    }
     case 'pickLaps':
       return isWithin(m.laps, LAPS) ? { type: 'pickLaps', laps: m.laps } : null;
     case 'setStrategy': {

@@ -2,13 +2,24 @@
 import { LAPS } from '../../../shared/protocol';
 import { SEASON_RACES } from '../../../shared/season';
 import { TRACKS } from '../../../shared/track';
+import { WEATHERS, type Weather } from '../../../shared/weather';
 import { h } from '../dom';
+import { WEATHER_NAMES } from '../race/weatherText';
 
 export function trackSelect(trackId: string, changed: (trackId: string) => void): HTMLSelectElement {
   const select = h(
     'select',
     { id: 'track', onchange: () => changed(select.value) },
     ...TRACKS.map(({ id, name }) => h('option', { value: id, selected: id === trackId }, name)),
+  );
+  return select;
+}
+
+export function weatherSelect(weather: Weather, changed: (weather: Weather) => void): HTMLSelectElement {
+  const select = h(
+    'select',
+    { id: 'weather', onchange: () => changed(select.value as Weather) },
+    ...WEATHERS.map((w) => h('option', { value: w, selected: w === weather }, WEATHER_NAMES[w])),
   );
   return select;
 }

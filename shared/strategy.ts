@@ -1,15 +1,15 @@
 /** A race plan a player makes before the start: the tyres to start on, and the stops. */
-import { LAPS_WITHOUT_STOP, type DryCompound } from './race';
+import { LAPS_WITHOUT_STOP, type Compound } from './race';
 import { hasPitLane, trackDef } from './track';
 
 /** Come in at the end of `lap` for `tyre`. */
 export interface PlannedStop {
   lap: number;
-  tyre: DryCompound;
+  tyre: Compound;
 }
 
 export interface Strategy {
-  start: DryCompound;
+  start: Compound;
   /** In the order they are made. */
   stops: PlannedStop[];
 }

@@ -60,6 +60,8 @@ export class Session implements Connection {
         return this.rooms.releaseIfIdle(room);
       case 'pickTrack':
         return room.pickTrack(player, m.trackId);
+      case 'pickWeather':
+        return room.pickWeather(player, m.weather);
       case 'pickTeams':
         return room.pickTeams(player, m.teams);
       case 'pickLaps':

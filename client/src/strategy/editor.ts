@@ -1,6 +1,6 @@
 /** The controls for changing a plan: a block for every set of tyres, with the lap it goes on. */
 import { TYRE_COLOURS } from '../../../assets/cars/tyres';
-import type { DryCompound } from '../../../shared/race';
+import type { Compound } from '../../../shared/race';
 import type { Strategy } from '../../../shared/strategy';
 import { h } from '../dom';
 import { TYRE_NAMES } from '../race/tyreText';
@@ -22,7 +22,7 @@ export function drawEditor(element: HTMLElement, { plan, room, started, change }
     button.dataset.key = name;
     return button;
   };
-  const tyres = (current: DryCompound, name: string, pick: (tyre: DryCompound) => void) =>
+  const tyres = (current: Compound, name: string, pick: (tyre: Compound) => void) =>
     h(
       'div',
       { className: 'tyre-choice' },

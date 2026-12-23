@@ -13,12 +13,13 @@ import {
 import type { CarResult, CommandBody, RaceEntry, RaceSetup } from '../../../shared/race';
 import type { Seat } from '../../../shared/roles';
 import { standings, winnerOf, type SeasonRace, type SeasonState } from '../../../shared/season';
+import type { Weather } from '../../../shared/weather';
 import { strategyProblem, type Strategy } from '../../../shared/strategy';
 import { DEFAULT_TRACK, isTrack, REAL_TRACKS } from '../../../shared/track';
 import type { RaceStore } from '../db/raceStore';
 import { racingField, teamInfo, type PlayerRow, type RoomRow, type RoomStore, type SeasonData } from '../db/roomStore';
 import { RaceThread } from '../race/raceThread';
-import { newRaceSetup, publicSetup } from '../race/setup';
+import { forecastBefore, newRaceSetup, newWeather, publicSetup } from '../race/setup';
 import { cleanName, hashToken, newId, newToken } from './identity';
 import { seatsFor } from './seats';
 
@@ -99,6 +100,9 @@ export class Room {
   private trackId = DEFAULT_TRACK;
   /** The server prepares the default track before it opens. */
   private trackReady = true;
+  /** What the host asked for, and what the next race gets. */
+  private weather: Weather = 'any';
+  private nextWeather = newWeather('any');
   /** For a race outside a season. */
   private pickedLaps: number = LAPS.default;
   /** The players' plans for the next race, by driver id. */
@@ -186,6 +190,7 @@ export class Room {
       trackId: this.trackId,
       laps: this.laps,
       trackReady: this.trackReady,
+      weather: { choice: this.weather, forecast: forecastBefore(this.nextWeather, this.trackId, this.laps) },
       season: this.seasonState,
     };
   }
@@ -320,6 +325,16 @@ export class Room {
     await this.setTrack(trackId);
   }
 
+  pickWeather(player: Player, weather: Weather): void {
+    this.requireHost(player);
+    if (this.phase === 'racing' || this.starting) throw new Refusal('wrong-phase');
+    // Asking for the same again would be a way to keep drawing until the forecast suits you.
+    if (weather === this.weather) return;
+    this.weather = weather;
+    this.nextWeather = newWeather(weather);
+    this.broadcastState();
+  }
+
   /** If it can't be prepared, the room goes back to the track that always works. */
   private async setTrack(trackId: string): Promise<void> {
     if (trackId !== this.trackId) this.strategies.clear();
@@ -411,7 +426,7 @@ export class Room {
       const round = this.seasonOn ? this.rounds.length : null;
       if (round === null) this.pickedLaps = laps;
       this.dropStrategies();
-      const setup = newRaceSetup(this.field, this.trackId, this.laps, undefined, this.strategies);
+      const setup = newRaceSetup(this.field, this.trackId, this.laps, undefined, this.strategies, this.nextWeather);
       const thread = await RaceThread.create({
         setup,
         speed: raceSpeed,
@@ -428,6 +443,7 @@ export class Room {
       if (this.stopped) return thread.stop();
       races.begin(id, this.season.id, sim.id, setup, round);
       this.race = { id, setup, round, thread, plans: new Map(this.strategies), end: null };
+      this.nextWeather = newWeather(this.weather);
       // The next race gets plans of its own.
       this.strategies.clear();
       this.setPhase('racing');

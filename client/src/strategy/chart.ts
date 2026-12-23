@@ -1,5 +1,5 @@
 /** The strategy chart: laps across, tyre life down, with the stops and their pit windows. */
-import type { DryCompound } from '../../../shared/race';
+import type { Compound } from '../../../shared/race';
 import type { PlannedStop } from '../../../shared/strategy';
 import { TYRE_COLOURS } from '../../../assets/cars/tyres';
 import { h } from '../dom';
@@ -11,7 +11,7 @@ const NS = 'http://www.w3.org/2000/svg';
 
 /** One set of tyres, from its first lap to its last. */
 export interface ChartSet {
-  tyre: DryCompound;
+  tyre: Compound;
   from: number;
   to: number;
   /** How worn it is at the first lap and at the last. */
@@ -52,7 +52,7 @@ export function lapMarks(laps: number): number[] {
 
 const percent = (part: number) => `${(part * 100).toFixed(3)}%`;
 
-export const tyreMark = (tyre: DryCompound): HTMLElement =>
+export const tyreMark = (tyre: Compound): HTMLElement =>
   h('span', { className: 'tyre-mark', style: { '--tyre': TYRE_COLOURS[tyre] } }, TYRE_LETTERS[tyre]);
 
 /** The whole race as a line in the colours of the tyres. */

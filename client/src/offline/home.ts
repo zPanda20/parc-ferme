@@ -3,14 +3,16 @@ import teamsFile from '../../../data/teams.json';
 import { LAPS } from '../../../shared/protocol';
 import type { Strategy } from '../../../shared/strategy';
 import { DEFAULT_TRACK } from '../../../shared/track';
+import type { Weather } from '../../../shared/weather';
 import { h } from '../dom';
 import { credits } from '../lobby/credits';
 import { Planner, type PlannerRace } from '../strategy/planner';
-import { lapsInput, trackSelect } from '../lobby/raceChoice';
+import { lapsInput, trackSelect, weatherSelect } from '../lobby/raceChoice';
 
 export interface OfflineChoice {
   trackId: string;
   laps: number;
+  weather: Weather;
   /** null: only watch. */
   driverId: string | null;
   /** Without one the crew makes its own. */
@@ -21,7 +23,7 @@ const TEAMS = teamsFile.teams.filter((t) => teamsFile.startingTeams.includes(t.i
 const driversOf = (teamId: string) => teamsFile.drivers.filter((d) => d.team === teamId);
 
 /** Kept for the next time this screen shows. */
-const choice = { trackId: DEFAULT_TRACK, laps: LAPS.default as number, driverId: driversOf(TEAMS[0]!.id)[0]!.id };
+const choice = { trackId: DEFAULT_TRACK, laps: LAPS.default as number, weather: 'any' as Weather, driverId: driversOf(TEAMS[0]!.id)[0]!.id };
 
 /** The plan made for a race, which is forgotten when anything about that race changes. */
 let plan: { race: string; strategy: Strategy } | null = null;
@@ -74,6 +76,8 @@ export function offlineHome(start: (choice: OfflineChoice) => void): HTMLElement
     trackSelect(choice.trackId, (trackId) => (choice.trackId = trackId)),
     h('label', { htmlFor: 'laps' }, 'Laps'),
     lapsInput(choice.laps, (laps) => (choice.laps = laps)),
+    h('label', { htmlFor: 'weather' }, 'Weather'),
+    weatherSelect(choice.weather, (weather) => (choice.weather = weather)),
     h('button', { className: 'primary', type: 'submit' }, 'Watch a race'),
     h('h2', { className: 'offline-drive' }, 'Or drive in it'),
     h('p', { className: 'small' }, 'Pick a driver. During the race you tell the car to push, stay balanced or save, when to dive past the car ahead, and when to stop for tyres.'),

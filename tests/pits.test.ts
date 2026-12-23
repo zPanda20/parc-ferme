@@ -5,7 +5,7 @@ import { breakPart } from '../rules/openwheel/damage';
 import { missedStop, NO_STOP_PENALTY, PIT_LIMIT } from '../rules/openwheel/pits';
 import { cornerSpeed, TYRES } from '../rules/openwheel/tyres';
 import { parseClientMessage } from '../shared/parse';
-import { decodePlan, DRY_COMPOUNDS, encodePlan, LAPS_WITHOUT_STOP } from '../shared/race';
+import { COMPOUNDS, decodePlan, DRY_COMPOUNDS, encodePlan, LAPS_WITHOUT_STOP } from '../shared/race';
 import { trackDef } from '../shared/track';
 
 let street: RaceContext;
@@ -92,7 +92,7 @@ test('a stop can be called off, and a silly call is turned down', () => {
   const car = race.cars[1]!;
   run(race, () => car.lap === 2);
   const ask = (value: string, context = race) => step(context, [{ car: 1, type: 'pit', value }]).rejected.map((r) => r.reason);
-  expect(ask('wet')).toEqual(['no such tyres']);
+  expect(ask('ultrasoft')).toEqual(['no such tyres']);
   expect(ask('soft')).toEqual([]);
   expect(ask('stay')).toEqual([]);
   run(race, () => car.lap === 3);
@@ -144,12 +144,12 @@ test('softer tyres are quicker when new and slower in the end', () => {
 });
 
 test('the plan survives the trip to the viewer', () => {
-  for (const plan of [null, { lap: 1, tyre: 'soft', called: true }, { lap: 20, tyre: 'hard', called: false }] as const)
+  for (const plan of [null, { lap: 1, tyre: 'soft', called: true }, { lap: 20, tyre: 'wet', called: false }] as const)
     expect(decodePlan(encodePlan(plan))).toEqual(plan);
 });
 
 test('the server lets the pit calls through, and nothing else', () => {
   const call = (value?: unknown) => ({ type: 'command', ref: 1, car: 3, command: { type: 'pit', value } });
-  for (const value of [...DRY_COMPOUNDS, 'stay']) expect(parseClientMessage(JSON.stringify(call(value)))).toEqual(call(value));
-  for (const value of ['wet', 'intermediate', 1, undefined]) expect(parseClientMessage(JSON.stringify(call(value)))).toBeNull();
+  for (const value of [...COMPOUNDS, 'stay']) expect(parseClientMessage(JSON.stringify(call(value)))).toEqual(call(value));
+  for (const value of ['ultrasoft', 1, undefined]) expect(parseClientMessage(JSON.stringify(call(value)))).toBeNull();
 });

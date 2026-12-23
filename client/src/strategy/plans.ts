@@ -1,5 +1,5 @@
 /** Changing a race plan one step at a time. Every step gives a plan that fits the race again. */
-import { DRY_COMPOUNDS, type DryCompound } from '../../../shared/race';
+import { COMPOUNDS, type Compound } from '../../../shared/race';
 import { MAX_STOPS, type PlannedStop, type Strategy } from '../../../shared/strategy';
 
 /** The laps a plan's stops can be on. */
@@ -39,7 +39,7 @@ export function addStop(stops: readonly PlannedStop[], room: Room): PlannedStop[
 
 export const canRemove = (stops: readonly PlannedStop[], room: Room): boolean => stops.length > room.required;
 
-export const setTyre = (stops: readonly PlannedStop[], index: number, tyre: DryCompound): PlannedStop[] =>
+export const setTyre = (stops: readonly PlannedStop[], index: number, tyre: Compound): PlannedStop[] =>
   stops.map((s, i) => (i === index ? { ...s, tyre } : s));
 
 export const samePlan = (a: Strategy, b: Strategy): boolean =>
@@ -58,8 +58,8 @@ export function planSummary({ start, stops }: Strategy): string {
   return `${count}: ${[start, ...stops.map((s) => s.tyre)].join(', ')}`;
 }
 
-export const TYRE_LETTERS: Record<DryCompound, string> = { soft: 'S', medium: 'M', hard: 'H' };
-export const TYRE_CHOICES = DRY_COMPOUNDS;
+export const TYRE_LETTERS: Record<Compound, string> = { soft: 'S', medium: 'M', hard: 'H', intermediate: 'I', wet: 'W' };
+export const TYRE_CHOICES = COMPOUNDS;
 
 /** 4210 → "1:10:10" */
 export function raceClock(seconds: number): string {

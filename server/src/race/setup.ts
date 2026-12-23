@@ -1,6 +1,10 @@
+import { Track } from 'race-manager-3d-engine';
+import { lapSecondsOf } from '../../../rules/openwheel/weather';
 import type { RaceSetup } from '../../../shared/race';
+import { DRY, drawWeather, RaceWeather, type ForecastLap, type Weather, type WeatherPlan } from '../../../shared/weather';
 import { createRng } from '../../../shared/rng';
 import type { Strategy } from '../../../shared/strategy';
+import { trackDef } from '../../../shared/track';
 import type { SeasonData } from '../db/roomStore';
 
 /** From the web's own `crypto`, which Node has too: the offline game makes its races in the browser. */
@@ -14,6 +18,7 @@ export function newRaceSetup(
   seed = randomSeed(),
   /** The players' plans, by driver id. */
   strategies: ReadonlyMap<string, Strategy> = new Map(),
+  weather: WeatherPlan | null = null,
 ): RaceSetup {
   const rng = createRng(seed);
   const grid = season.drivers
@@ -23,6 +28,7 @@ export function newRaceSetup(
     seed,
     trackId,
     laps,
+    weather,
     entries: grid.map(({ driver: d }) => ({
       driverId: d.id,
       teamId: d.teamId,
@@ -36,8 +42,18 @@ export function newRaceSetup(
   };
 }
 
-/** What the clients get: without the players' plans, which are nobody else's business. */
-export const publicSetup = (setup: RaceSetup): RaceSetup => ({
+export const newWeather = (weather: Weather, seed = randomSeed()): WeatherPlan | null => drawWeather(weather, createRng(seed));
+
+const lapSeconds = new Map<string, number>();
+/** What the forecast says before the start of a race, lap by lap. */
+export function forecastBefore(plan: WeatherPlan | null, trackId: string, laps: number): ForecastLap[] {
+  let seconds = lapSeconds.get(trackId);
+  if (seconds === undefined) lapSeconds.set(trackId, (seconds = lapSecondsOf(new Track(trackDef(trackId)))));
+  return new RaceWeather(plan ?? DRY, laps, seconds).forecast(0, 1);
+}
+
+/** What the clients get: without when it is going to rain, and without the players' plans, which are nobody else's business. */
+export const publicSetup = ({ weather: _, ...setup }: RaceSetup): RaceSetup => ({
   ...setup,
   entries: setup.entries.map(({ strategy: _, ...entry }) => entry),
 });

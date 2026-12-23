@@ -15,7 +15,7 @@ import {
   TICK_RATE,
   WEAR_CHANNEL,
   type CommandBody,
-  type DryCompound,
+  type Compound,
   type RaceSetup,
 } from '../../../shared/race';
 import type { PlannedStop, Strategy } from '../../../shared/strategy';
@@ -144,7 +144,7 @@ class CarStrategy {
     const lap = Math.max(0, sample.progress / track.lapLength);
     this.now = {
       lap: Math.min(laps, lap),
-      tyre: tyreOf(race, time, car) as DryCompound,
+      tyre: tyreOf(race, time, car) as Compound,
       wear: sampleChannel(race, time, car, WEAR_CHANNEL),
       mode: MODES[sampleChannel(race, time, car, MODE_CHANNEL)]!,
     };
@@ -197,9 +197,9 @@ class CarStrategy {
   private setsSoFar(race: TimelineView & { from: number }, time: number): ChartSet[] {
     const of = (type: string) => race.events.filter((e) => e.type === type && e.cars[0] === this.car && e.t <= time);
     const entered = of('pit-in');
-    const stops = of('pit-stop').map((e, i) => ({ t: e.t, lap: entered[i]?.value ?? 0, tyre: e.note as DryCompound }));
+    const stops = of('pit-stop').map((e, i) => ({ t: e.t, lap: entered[i]?.value ?? 0, tyre: e.note as Compound }));
     // Someone who joined after the first stop doesn't know what the car started on.
-    const start = !stops[0] || race.from < stops[0].t ? (tyreOf(race, Math.max(0, race.from), this.car) as DryCompound) : null;
+    const start = !stops[0] || race.from < stops[0].t ? (tyreOf(race, Math.max(0, race.from), this.car) as Compound) : null;
     const sets = [...(start ? [{ lap: 0, tyre: start }] : []), ...stops];
     return sets.map(({ lap, tyre }, i) => {
       const to = sets[i + 1]?.lap ?? this.laps;
@@ -212,7 +212,7 @@ class CarStrategy {
   private draw(chart: StrategyChart, stops: readonly PlannedStop[]): void {
     const { laps, history, now, track } = this;
     const { windows } = outlook(track, laps, now, stops);
-    const rate = (tyre: DryCompound) => MODE_WEAR[now.mode] / TYRES[tyre].life;
+    const rate = (tyre: Compound) => MODE_WEAR[now.mode] / TYRES[tyre].life;
     const past = history.slice(0, -1);
     const on = history.slice(-1).flatMap((set): ChartSet[] => {
       // What is on the car: as it has worn so far, and from there on at the rate of the mode it is in.
