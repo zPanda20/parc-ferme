@@ -3,7 +3,7 @@
  * config/drivers.ts, and docs/race.md explains it all.
  */
 import { TICK, type Car, type DriverRatings, type DriveTarget, type Race, type RacingLine } from 'race-manager-3d-engine';
-import { PACE, PRESSURE, SPIN_PER_CONTROL, TRAIT, WEAR_PER_SMOOTHNESS } from '../../config/drivers';
+import { DIVE_SKILL, PACE, PRESSURE, SPIN_PER_CONTROL, TRAIT, WEAR_PER_SMOOTHNESS } from '../../config/drivers';
 import { averageSkills, paceOf, SKILLS, TRAITS, type Skills, type Trait } from '../../shared/drivers';
 import type { DamageState } from './damage';
 import { gripOf } from './weather';
@@ -56,6 +56,12 @@ export const wearRate = ({ smoothness }: Pick<Skills, 'smoothness'>, traits: rea
 
 /** How likely this driver is to spin, next to an average one, when something upsets the car. */
 export const spinRisk = (car: Car<{ driver: DriverState }>): number => clamp(1 - SPIN_PER_CONTROL * (car.ext.driver.skills.control - 15), 0.3, 2);
+
+/** What braking adds to the chance that a dive makes the corner. `attack` has 5 points for each point of braking. */
+export const diveSkill = (car: Car): number => (DIVE_SKILL.success * ((car.entry.driver.ratings.attack ?? 75) - 75)) / 5;
+
+/** How likely a failed dive is to end in a spin, next to an average driver's. */
+export const diveSpinRisk = (car: Car<{ driver: DriverState }>): number => clamp(1 - DIVE_SKILL.spin * (car.ext.driver.skills.composure - 15), 0.3, 2);
 
 /** For each sample of a line, how much each part of a corner counts there, from 0 to 1. */
 interface Zones {
