@@ -10,7 +10,7 @@
   {"kind":"corner","path":"main","s":6647.02,"lateral":11,"height":2.6,"aim":6641.95},
   {"kind":"pit","path":"main","s":6616.26,"lateral":11,"height":3.2,"aim":6605.98},
   {"kind":"pit","path":"main","s":486.01,"lateral":11,"height":3.2,"aim":476},
-  {"kind":"start","path":"main","s":4,"lateral":8.4,"height":1.8,"aim":6993.93},
+  {"kind":"start","path":"main","s":4,"lateral":-8.4,"height":1.8,"aim":6993.93},
   {"kind":"corner","path":"main","s":350,"lateral":-11,"height":2.6,"aim":375},
   {"kind":"corner","path":"main","s":594.98,"lateral":11,"height":2.6,"aim":620},
   {"kind":"corner","path":"main","s":705,"lateral":11,"height":2.6,"aim":730},
@@ -41,9 +41,9 @@
   {"kind":"corner","path":"main","s":4085,"lateral":11,"height":2.6,"aim":4110},
   {"kind":"corner","path":"main","s":4190,"lateral":11,"height":2.6,"aim":4215},
   {"kind":"corner","path":"main","s":4295,"lateral":11,"height":2.6,"aim":4320},
-  {"kind":"corner","path":"main","s":4430.06,"lateral":11,"height":2.6,"aim":4455},
-  {"kind":"corner","path":"main","s":4544.97,"lateral":11,"height":2.6,"aim":4570},
-  {"kind":"corner","path":"main","s":4650,"lateral":11,"height":2.6,"aim":4675},
+  {"kind":"corner","path":"main","s":4404.98,"lateral":11,"height":2.6,"aim":4430},
+  {"kind":"corner","path":"main","s":4519.97,"lateral":11,"height":2.6,"aim":4545},
+  {"kind":"corner","path":"main","s":4625,"lateral":11,"height":2.6,"aim":4650},
   {"kind":"corner","path":"main","s":4935,"lateral":11,"height":2.6,"aim":4960},
   {"kind":"corner","path":"main","s":5050.06,"lateral":11,"height":2.6,"aim":5075},
   {"kind":"corner","path":"main","s":5165.02,"lateral":11,"height":2.6,"aim":5190},
@@ -59,6 +59,6 @@
   {"kind":"corner","path":"main","s":6230,"lateral":11,"height":2.6,"aim":6255},
   {"kind":"corner","path":"main","s":6335.01,"lateral":11,"height":2.6,"aim":6360},
   {"kind":"corner","path":"main","s":6445,"lateral":11,"height":2.6,"aim":6470},
-  {"kind":"corner","path":"main","s":6770,"lateral":11,"height":2.6,"aim":6795},
-  {"kind":"corner","path":"main","s":6875,"lateral":-11,"height":2.6,"aim":6900}
+  {"kind":"corner","path":"main","s":6765,"lateral":11,"height":2.6,"aim":6790},
+  {"kind":"corner","path":"main","s":6870,"lateral":-11,"height":2.6,"aim":6895}
 ]

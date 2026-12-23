@@ -58,7 +58,9 @@ test.each(['test-circuit', 'daytona', 'indianapolis-oval', 'barcelona', 'monza',
       });
       if (joins) continue;
       // Straight down onto the top of the barrier, which is drawn in pieces, so it can be a little to the side.
-      const found = [0.2, -0.2, 0.6].some((off) => {
+      // Tyre walls are round stacks, 0.8 m wide, with gaps between them: look half a stack along too.
+      const places = [0, 0.4, -0.4].flatMap((along) => [0.2, -0.2, 0.6].map((off) => [main.wrap(s + along), off] as const));
+      const found = places.some(([s, off]) => {
         const [x, z] = main.pointAt(s, side * (stop + off));
         const ground = track.heightOn('main', s, x, z);
         const down = new THREE.Raycaster(new THREE.Vector3(x, ground + 50, z), new THREE.Vector3(0, -1, 0));

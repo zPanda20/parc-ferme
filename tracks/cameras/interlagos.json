@@ -2,8 +2,8 @@
   {"kind":"corner","path":"main","s":195.98,"lateral":11,"height":2.6,"aim":190.98},
   {"kind":"corner","path":"main","s":283.97,"lateral":-11,"height":2.6,"aim":278.97},
   {"kind":"corner","path":"main","s":1257.86,"lateral":11,"height":2.6,"aim":1252.86},
-  {"kind":"corner","path":"main","s":2163.75,"lateral":-11,"height":2.6,"aim":2158.74},
-  {"kind":"corner","path":"main","s":2295.71,"lateral":11,"height":2.6,"aim":2290.71},
+  {"kind":"corner","path":"main","s":2178.74,"lateral":-11,"height":2.6,"aim":2158.74},
+  {"kind":"corner","path":"main","s":2310.71,"lateral":11,"height":2.6,"aim":2290.71},
   {"kind":"corner","path":"main","s":2612.66,"lateral":-11,"height":2.6,"aim":2607.67},
   {"kind":"corner","path":"main","s":3092.7,"lateral":11,"height":2.6,"aim":3087.63},
   {"kind":"pit","path":"main","s":3709.56,"lateral":11,"height":3.2,"aim":3699.56},
@@ -21,7 +21,7 @@
   {"kind":"corner","path":"main","s":1785,"lateral":11,"height":2.6,"aim":1810},
   {"kind":"corner","path":"main","s":1900.04,"lateral":11,"height":2.6,"aim":1925},
   {"kind":"corner","path":"main","s":2025.04,"lateral":11,"height":2.6,"aim":2050},
-  {"kind":"corner","path":"main","s":2415,"lateral":11,"height":2.6,"aim":2440},
+  {"kind":"corner","path":"main","s":2425,"lateral":11,"height":2.6,"aim":2450},
   {"kind":"corner","path":"main","s":2715,"lateral":11,"height":2.6,"aim":2740},
   {"kind":"corner","path":"main","s":2824.98,"lateral":11,"height":2.6,"aim":2850},
   {"kind":"corner","path":"main","s":2930.01,"lateral":11,"height":2.6,"aim":2955},
@@ -32,5 +32,7 @@
   {"kind":"corner","path":"main","s":3815,"lateral":11,"height":2.6,"aim":3840},
   {"kind":"corner","path":"main","s":3920,"lateral":11,"height":2.6,"aim":3945},
   {"kind":"corner","path":"main","s":4025,"lateral":11,"height":2.6,"aim":4050},
-  {"kind":"corner","path":"main","s":4130,"lateral":11,"height":2.6,"aim":4155}
+  {"kind":"corner","path":"main","s":4130,"lateral":11,"height":2.6,"aim":4155},
+  {"kind":"corner","path":"pit","s":595,"lateral":-9.5,"height":7,"aim":600},
+  {"kind":"corner","path":"pit","s":920,"lateral":9.5,"height":7,"aim":945}
 ]

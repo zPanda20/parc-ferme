@@ -19,7 +19,8 @@
 | `damageText.ts` | What is broken on a car, in words, for the tower and the news |
 | `world.ts` | The track, its scenery and its cameras. Built while people are in the lobby |
 | `ground.ts` | The ground, fine along the road so that hills stay under it |
-| `scenery.ts` | Kerbs, verges, the chequered line and trees |
+| `scenery.ts` | Kerbs, verges, barriers and the chequered line, and puts the trackside around them |
+| `trackside/` | What stands around a circuit: see Trackside |
 
 ## Looks
 
@@ -34,6 +35,19 @@ The look's class is on the page's `body`, so dialogs have it too. In the lobby (
 ## Showing and hiding
 
 **Full order** switches between the short order and all the cars. **Display** opens a menu for the running order (off, short or full), the player's cars, the track map, the lap and weather, the news and the names on the cars. This works in every look and the browser remembers it. **Hide all** leaves the picture and those buttons. Each choice is a class on the race's element, so a new piece needs a line in `PIECES` in `displayChoices.ts` and one in `display.css`.
+
+## Trackside
+
+Stands with their crowds, start lights, footbridges, big screens, painted tyre walls, team trucks and tents, flags, trees, landmarks, and the hills or city on the horizon. They are pieces of RallyX Manager's tracks (`src/track/` in `zPanda20/RallyX-manager`), copied and adapted to these circuits.
+
+![Trackside](screenshots/trackside.jpg)
+
+- **Change how a circuit looks** in `trackside/looks.ts`: its colours, kerbs, flags, number of stands, footbridge, horizon and landmarks. A circuit without an entry gets a plain look.
+- **Where things go** is worked out, not measured: stands go at the start and the slowest corners, and only landmarks are placed by hand. It is an impression of each circuit, not a survey.
+- **Nothing stands where a car can get to.** `trackside/room.ts` looks for room behind the barriers of every part of the lap and clear of all other roads. `tests/trackside.test.ts` checks every circuit.
+- **Cost:** crowds and tyre stacks are drawn as instances, and the rest is joined into one mesh per 400 m square, so that what is out of view isn't drawn. There are no image files.
+- **From above:** the whole-circuit view hides the crowds and the horizon. Rain hides the horizon.
+- `scripts/cameras.ts` builds the scenery without a browser, so nothing in it may use the DOM. Run `npm run cameras` after moving anything.
 
 ## Cameras
 
