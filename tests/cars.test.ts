@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { writeGlb } from '../assets/cars/build/mesh';
 import { MATERIALS, openWheelCar } from '../assets/cars/build/openWheel';
+import { breakableParts } from '../assets/cars/build/openWheelParts';
 import { LIVERY_BOX, OPEN_WHEEL } from '../assets/cars/openWheel';
 
 const MODELS = [
@@ -42,4 +43,27 @@ test.each(MODELS)('$file follows the car checklist', ({ detail }) => {
 
   // The left is +X and the front is +Z.
   expect(wheels.map((w) => [Math.sign(w.at![0]), Math.sign(w.at![2])])).toEqual([[1, 1], [-1, 1], [1, -1], [-1, -1]]);
+});
+
+test('the pieces of a damaged car are up to date, and lie where they are on the whole car', () => {
+  const pieces = breakableParts();
+  const saved = readFileSync(new URL('../assets/cars/open-wheel-parts.glb', import.meta.url));
+  // If this fails: npx tsx assets/cars/build/main.ts
+  expect(Buffer.from(writeGlb('OpenWheel', pieces, MATERIALS)).equals(saved)).toBe(true);
+
+  // The paint is projected by position, so a piece drawn anywhere else would lose its livery.
+  const reach = (nodes: typeof pieces, material: string) => {
+    const found = nodes.flatMap(({ part }) => part.faces.get(material)?.positions ?? []);
+    return [0, 1, 2].flatMap((axis) => {
+      const along = found.filter((_, i) => i % 3 === axis);
+      return [Math.min(...along), Math.max(...along)];
+    });
+  };
+  const body = openWheelCar('near').filter((n) => n.name === 'Body');
+  const rest = pieces.filter((n) => !n.name.startsWith('Flat_'));
+  for (const { at } of rest) expect(at).toBeUndefined();
+  for (const material of Object.keys(OPEN_WHEEL.livery)) {
+    const whole = reach(body, material);
+    reach(rest, material).forEach((edge, i) => expect(edge).toBeCloseTo(whole[i]!, 3));
+  }
 });
