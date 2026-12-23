@@ -31,6 +31,8 @@ export class Tower {
     colours: readonly (readonly [string, string])[],
     private readonly mine: ReadonlySet<number>,
     follow: (car: number) => void,
+    /** Surnames instead of three letters. */
+    surnames = false,
   ) {
     this.rows = setup.entries.map((entry, car) => {
       const place = h('span', { className: 'place' });
@@ -48,7 +50,7 @@ export class Tower {
         },
         place,
         teamLogo(entry.teamId),
-        h('b', {}, entry.code),
+        h('b', {}, surnames ? entry.name.slice(entry.name.lastIndexOf(' ') + 1) : entry.code),
         damage,
         gap,
         tyre,

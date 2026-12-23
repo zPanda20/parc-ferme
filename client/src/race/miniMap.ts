@@ -11,6 +11,8 @@ export class MiniMap {
   readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
   private readonly path = new Path2D();
+  /** The road, the ring round the marked car and the edge of the others: the look's, once the map is on the page. */
+  private ink: { road: string; mark: string; edge: string } | null = null;
   private readonly toMap: (x: number, z: number) => [number, number];
 
   constructor(
@@ -36,10 +38,11 @@ export class MiniMap {
   /** `order` is leader first; `marked` gets a ring. */
   draw(cars: readonly CarSample[], order: readonly number[], marked: number): void {
     const { ctx } = this;
+    const { road, mark, edge } = (this.ink ??= this.readInk());
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     ctx.lineJoin = 'round';
     ctx.lineWidth = 5;
-    ctx.strokeStyle = '#f1efe9';
+    ctx.strokeStyle = road;
     ctx.stroke(this.path);
     for (const car of [...order].reverse()) {
       const [x, y] = this.toMap(cars[car]!.x, cars[car]!.z);
@@ -48,8 +51,13 @@ export class MiniMap {
       ctx.fillStyle = this.colours[car]![0];
       ctx.fill();
       ctx.lineWidth = car === marked ? 2.5 : 1;
-      ctx.strokeStyle = car === marked ? '#f5d13c' : '#15171a';
+      ctx.strokeStyle = car === marked ? mark : edge;
       ctx.stroke();
     }
+  }
+
+  private readInk() {
+    const look = getComputedStyle(this.canvas);
+    return { road: look.getPropertyValue('--map-road'), mark: look.getPropertyValue('--map-mark'), edge: look.getPropertyValue('--map-edge') };
   }
 }

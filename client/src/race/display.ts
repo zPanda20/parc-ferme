@@ -5,6 +5,7 @@
  */
 import { h } from '../dom';
 import { everything, isBare, nothing, ORDERS, PIECES, readShown, type Order, type Piece, type Shown } from './displayChoices';
+import { popover } from './popover';
 
 const ORDER_NAMES: Record<Order, string> = { off: 'Off', short: 'Short', full: 'Full' };
 const PIECE_NAMES: Record<Piece, string> = {
@@ -23,7 +24,7 @@ export class RaceDisplay {
   readonly menu: HTMLElement;
   private shown: Shown;
   private readonly full = h('button', { onclick: () => this.set({ order: this.shown.order === 'full' ? 'short' : 'full' }) }, 'Full order');
-  private readonly open = h('button', { onclick: () => this.toggleMenu() }, 'Display');
+  private readonly open = h('button', {}, 'Display');
   private readonly orders = new Map(
     ORDERS.map((order) => [order, h('button', { onclick: () => this.set({ order }) }, ORDER_NAMES[order])]),
   );
@@ -58,24 +59,8 @@ export class RaceDisplay {
       ),
     );
     this.menu.setAttribute('aria-label', 'What to show');
-    this.open.setAttribute('aria-expanded', 'false');
-    this.menu.addEventListener('keydown', (e) => {
-      if (e.key !== 'Escape') return;
-      this.toggleMenu();
-      this.open.focus();
-    });
-    // A press anywhere else closes it. On a phone it covers its own button.
-    root.addEventListener('pointerdown', ({ target }) => {
-      const inside = target instanceof Node && (this.menu.contains(target) || this.open.contains(target));
-      if (!this.menu.hidden && !inside) this.toggleMenu();
-    });
+    popover(root, this.open, this.menu);
     this.apply();
-  }
-
-  private toggleMenu(): void {
-    this.menu.hidden = !this.menu.hidden;
-    this.open.classList.toggle('on', !this.menu.hidden);
-    this.open.setAttribute('aria-expanded', String(!this.menu.hidden));
   }
 
   private set(change: Partial<Shown>): void {

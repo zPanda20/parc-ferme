@@ -4,6 +4,10 @@
  * backgrounds. A dark panel inside it takes that back with `--logos-on-light: initial;`.
  */
 @import '@fontsource-variable/geist';
+@import '@fontsource/libre-caslon-display';
+@import '@fontsource/libre-caslon-text';
+@import '@fontsource/libre-caslon-text/400-italic.css';
+@import '@fontsource/libre-caslon-text/700.css';
 
 .look-plain {
   /* Panels that lie over the race. */
@@ -51,6 +55,68 @@
 .look-modern button.primary {
   background: var(--hot);
   color: var(--on-accent);
+}
+
+/* Old money: ink on paper, dark green, and rust for whatever is yours. */
+.look-club {
+  color-scheme: light;
+  --ground: #f1eadb;
+  --panel: rgb(35 41 31 / 0.06);
+  --line: #c9bfa8;
+  --text: #23291f;
+  --dim: #565b4c;
+  --accent: #8a3d1c;
+  --on-accent: #f8f2e4;
+  --green: #23372b;
+  --paper: url('./paper.webp') #f1eadb;
+  --glass: var(--paper);
+  --glass-deep: var(--paper);
+  --glass-blur: none;
+  --glass-edge: 0 1px 1px rgb(0 0 0 / 0.3), 0 14px 36px rgb(8 14 6 / 0.35);
+  --round: 0;
+  --title: 'Libre Caslon Display', 'Libre Caslon Text', Georgia, serif;
+  --logos-on-light: ;
+  --map-road: #23291f;
+  --map-mark: #8a3d1c;
+  --map-edge: #f1eadb;
+  color: var(--text);
+  font-family: 'Libre Caslon Text', Caslon, Georgia, serif;
+}
+body.look-club {
+  background: var(--paper);
+}
+.look-club :is(h1, h2) {
+  font-family: var(--title);
+  font-weight: 400;
+}
+.look-club h2 {
+  font-size: 1.7rem;
+  line-height: 1.15;
+}
+.look-club :is(button, input) {
+  background: none;
+  border-color: var(--green);
+  border-radius: 0;
+}
+.look-club button:hover:not(:disabled, .primary, .on) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.look-club button.quiet {
+  border-color: transparent;
+}
+.look-club button.primary {
+  background: var(--green);
+  border-color: var(--green);
+  color: var(--on-accent);
+  font-weight: 400;
+}
+.look-club button.on {
+  background: var(--green);
+  color: var(--on-accent);
+}
+.look-club .small {
+  font-size: 0.85rem;
 }
 
 @media (prefers-reduced-transparency: reduce) {

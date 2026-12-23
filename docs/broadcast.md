@@ -13,7 +13,8 @@
 | `gapRibbon.ts` | The short running order in the hyper-modern look: every car on a line, by gap |
 | `gaps.ts` | Works out the ribbon's marks and the nearest car |
 | `carHead.ts` | The top of a car's panel: place, the nearest car and tyre life lap by lap |
-| `modern.css` | Where everything goes in the hyper-modern look |
+| `modern.css`, `club.css` | Where everything goes in the hyper-modern and the old money look |
+| `popover.ts` | A button that opens a panel: the Display menu, and the cameras in the looks that have them behind one button |
 | `damageText.ts` | What is broken on a car, in words, for the tower and the news |
 | `world.ts` | The track, its scenery and its cameras. Built while people are in the lobby |
 | `ground.ts` | The ground, fine along the road so that hills stay under it |
@@ -21,7 +22,7 @@
 
 ## Looks
 
-Each role has a look. `client/src/theme/theme.ts` says which role gets which, and `client/src/theme/looks.css` holds each look's colours, type and panels as variables. Principals and drivers have `modern`; everyone else still has `plain`, the first look. To change a look, start with its variables. `--glass-blur` is the part that costs the most to draw: `none` turns the blur off.
+Each role has a look. `client/src/theme/theme.ts` says which role gets which, and `client/src/theme/looks.css` holds each look's colours, type and panels as variables. Principals and drivers have `modern`, sponsors and the governing body `club` (old money); everyone else still has `plain`, the first look. To change a look, start with its variables. `--glass-blur` is the part that costs the most to draw: `none` turns the blur off.
 
 The look's class is on the page's `body`, so dialogs have it too. In the lobby (`client/src/lobby/`), `lobby.ts` builds the same parts for every look and a look's own file, such as `modern.css`, places them. The pictures of the cars are in `liveries/pictures/`.
 

@@ -1,3 +1,20 @@
+/* The cameras behind one button, for the looks that have them so. */
+.race-cameras {
+  position: relative;
+}
+.camera-list {
+  position: absolute;
+  z-index: 3;
+  right: 0;
+  bottom: calc(100% + 0.5rem);
+  display: grid;
+  min-width: 11rem;
+  background: var(--glass-deep);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-edge);
+  border-radius: var(--round);
+}
+
 /* What is switched off (display.ts), and the menu for it. The same in every look. */
 .race.order-off .tower,
 .race.order-off .gap-ribbon,
@@ -9,7 +26,7 @@
 .race.no-lap .weather,
 .race.no-news .feed,
 .race.no-names .car-labels,
-.race.bare .camera,
+.race.bare :is(.camera, .camera-open),
 .race.bare .race-exits,
 .race.bare .strategy-button {
   display: none;
