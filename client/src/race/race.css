@@ -55,7 +55,7 @@
 }
 .tower-row {
   display: grid;
-  grid-template-columns: 1.6rem 3rem 0.6rem 1fr 1.3rem;
+  grid-template-columns: 1.6rem 3rem 0.6rem 1fr 1.15rem 1.3rem;
   align-items: center;
   gap: 0.35rem;
   padding: 0.16rem 0.5rem 0.16rem 0.3rem;
@@ -97,6 +97,17 @@
 }
 .tower-row .damage[data-level='2'] {
   background: #e4572e;
+}
+/* The tyres: a letter in a ring of the colour on the tyre walls. */
+.tower-row .tyre {
+  width: 1.15rem;
+  height: 1.15rem;
+  border: 2px solid var(--tyre);
+  border-radius: 50%;
+  font-size: 0.65rem;
+  font-weight: 700;
+  line-height: 0.92rem;
+  text-align: center;
 }
 .tower-row .mode {
   text-align: center;
@@ -183,6 +194,25 @@
 .mode-buttons .waiting {
   border-color: var(--accent);
   border-style: dashed;
+}
+.pit-control {
+  margin-top: 0.5rem;
+  max-width: 24rem;
+}
+.pit-text {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.75rem;
+  align-items: baseline;
+}
+.pit-control .mode-buttons {
+  align-items: center;
+}
+.pit-control button:disabled {
+  opacity: 0.45;
+}
+.tyre-button {
+  border-bottom: 3px solid var(--tyre);
 }
 .race-cameras,
 .race-exits {

@@ -1,21 +1,44 @@
 /**
  * Parc Fermé's rules for race-manager-3d-engine: one open-wheel car, driving modes, and the end of
- * the race at the winner's flag. Pit stops, tyres, fuel and the safety car are for milestone 2.
+ * the race at the winner's flag. Tyres are in tyres.ts and pit stops in pits.ts. Fuel and the safety car are still to come.
  *
  * Runs in the simulation, so the engine's rules on determinism hold here: random numbers from
  * `race.rng` only, `dmath` instead of Math.sin and friends, all state in `car.ext`.
  */
 import { drawStart, type RaceKnobs, type RulesPlugin } from 'race-manager-3d-engine';
 import { DAMAGE_CHANNEL, encodeDamage, noDamage } from '../../shared/damage';
-import { MODE_CHANNEL, MODES, type Mode } from '../../shared/race';
+import { MODE_CHANNEL, MODES, PLAN_CHANNEL, STOPS_CHANNEL, TYRE_CHANNEL, WEAR_CHANNEL, type Mode } from '../../shared/race';
 import { onContact } from './contact';
 import { damagedSpeed, wearDamage, type DamageState } from './damage';
 import { drive as driveToPass, newOvertaking, slipstream, type Overtaking } from './overtaking';
+import {
+  callPit,
+  comesIn,
+  driveInPits,
+  enterPits,
+  leavePits,
+  missedStop,
+  PIT_BRANCH,
+  pitChannels,
+  pitLaneOf,
+  planRace,
+  runPits,
+  type PitCar,
+  type PitLane,
+} from './pits';
 import { leaveRoom } from './spacing';
+import { tyreGrip, wearTyres, type TyreCar } from './tyres';
 
 export interface OpenWheelCar extends DamageState {
   mode: Mode;
   overtaking: Overtaking;
+  tyre: TyreCar;
+  pit: PitCar;
+}
+
+export interface OpenWheelRace {
+  /** Null on a track without a pit lane. */
+  pits: PitLane | null;
 }
 
 const MODE_PACE: Record<Mode, number> = { push: 1.012, balanced: 1, save: 0.985 };
@@ -49,10 +72,10 @@ const knobs: RaceKnobs = {
   hairpinDrift: 0.12,
 };
 
-export const openWheel: RulesPlugin<OpenWheelCar> = {
+export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
   id: 'openwheel',
   // Change this whenever the same race would come out differently.
-  version: '5',
+  version: '6',
   vehicle: {
     // The size of assets/cars/open-wheel.glb.
     length: 5,
@@ -85,9 +108,12 @@ export const openWheel: RulesPlugin<OpenWheelCar> = {
   lapSeconds: 65,
   // A race is called off after this long per lap. Le Mans takes well over the engine's default of 120 s.
   maxLapSeconds: 400,
-  channels: [MODE_CHANNEL, DAMAGE_CHANNEL],
+  channels: [MODE_CHANNEL, DAMAGE_CHANNEL, TYRE_CHANNEL, WEAR_CHANNEL, STOPS_CHANNEL, PLAN_CHANNEL],
+  branches: PIT_BRANCH,
 
-  setupCar: ({ entry, rng }) => {
+  createState: ({ track, setup }) => ({ pits: pitLaneOf(track, setup) }),
+
+  setupCar: ({ track, setup, entry, rng }) => {
     const { pace, aggression, starts } = entry.driver.ratings;
     const ownPace = { asphalt: 1 + (pace - 75) / 1250 };
     return {
@@ -96,12 +122,14 @@ export const openWheel: RulesPlugin<OpenWheelCar> = {
       aggression,
       style: 'balanced',
       start: drawStart(knobs, rng, starts),
-      ext: { mode: 'balanced', overtaking: newOvertaking(ownPace), damage: noDamage(), punctureT: 0 },
+      ext: { mode: 'balanced', overtaking: newOvertaking(ownPace), damage: noDamage(), punctureT: 0, ...planRace(track, setup, rng) },
     };
   },
 
-  command(_race, car, { type, value }) {
-    if (type !== 'mode' || !car) return 'no such command';
+  command(race, car, { type, value }) {
+    if (!car) return 'say which car';
+    if (type === 'pit') return callPit(race, car, value);
+    if (type !== 'mode') return 'no such command';
     const mode = MODES.find((m) => m === value);
     if (!mode) return 'no such mode';
     car.ext.mode = mode;
@@ -110,20 +138,30 @@ export const openWheel: RulesPlugin<OpenWheelCar> = {
 
   beforeTick(race, dt) {
     wearDamage(race, dt);
+    for (const car of race.cars) if (race.racing(car)) wearTyres(race, car, dt);
+    runPits(race, dt);
     slipstream(race, dt);
   },
 
   drive(race, car, target) {
-    target.v = damagedSpeed(car, target.v * MODE_PACE[car.ext.mode], race.rules.vehicle.maxSpeed);
+    target.v = damagedSpeed(car, target.v * MODE_PACE[car.ext.mode] * tyreGrip(race, car), race.rules.vehicle.maxSpeed);
     driveToPass(race, car, target);
     // A diving driver doesn't lift for the car they are diving past.
     target.v = leaveRoom(race, car, target.v, car.ext.overtaking.dive?.target);
+    driveInPits(race, car, target);
   },
+  mayPass: (race, car) => !race.onBranch(car),
+
+  takeBranch: (race, car) => comesIn(race, car),
+  onBranchIn: enterPits,
+  onBranchOut: leavePits,
 
   onContact,
 
   /** Once the winner is home, everyone else finishes the next time they cross the line. */
   isFinished: (race, car) => car.lap >= race.setup.laps || race.cars.some((other) => other.finished),
+  onFinish: missedStop,
 
-  channelValues: (_race, car) => [MODES.indexOf(car.ext.mode), encodeDamage(car.ext.damage)],
+  channelValues: (_race, car) => [MODES.indexOf(car.ext.mode), encodeDamage(car.ext.damage), ...pitChannels(car)],
+  result: (_race, car) => ({ stops: car.ext.pit.stops }),
 };
