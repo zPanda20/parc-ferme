@@ -1,7 +1,7 @@
 /** The slipstream and the dive bomb. The numbers to tune are in config/overtaking.ts. */
 import type { Car, DriveTarget, Race } from 'race-manager-3d-engine';
 import { DIVE_BOMB, SLIPSTREAM } from '../../config/overtaking';
-import type { Mode } from '../../shared/race';
+import { DIVE_ORDERS, DIVE_STATES, type DiveState, type Mode } from '../../shared/race';
 
 /** One car's part of this in `car.ext`. */
 export interface Overtaking {
@@ -10,6 +10,8 @@ export interface Overtaking {
   /** Extra speed from the tow it is in, as a share. */
   tow: number;
   dive: Dive | null;
+  /** A player wants a dive at the next chance, until then (race time). 0: no order. */
+  orderedUntil: number;
   /** The last corner it thought about diving into: lap and apex. */
   thoughtAt: string;
   /** Giving way to a car that dived past, until then (race time). */
@@ -44,6 +46,7 @@ export const newOvertaking = (pace: Record<string, number>): Overtaking => ({
   pace: { ...pace },
   tow: 0,
   dive: null,
+  orderedUntil: 0,
   thoughtAt: '',
   giveWayUntil: 0,
 });
@@ -99,10 +102,36 @@ export function drive(race: OvertakingRace, car: OvertakingCar, target: DriveTar
   else considerDive(race, car);
 }
 
+/** A player's order. The answer is true, or why not. */
+export function orderDive(race: OvertakingRace, car: OvertakingCar, value: unknown): true | string {
+  const own = car.ext.overtaking;
+  const order = DIVE_ORDERS.find((d) => d === value);
+  if (!order) return 'no such order';
+  if (!race.racing(car)) return 'out of the race';
+  if (order === 'cancel') {
+    own.orderedUntil = 0;
+    return true;
+  }
+  if (own.dive) return 'already diving';
+  own.orderedUntil = race.t + DIVE_BOMB.orderLasts;
+  // The driver may just have decided against this corner.
+  own.thoughtAt = '';
+  return true;
+}
+
+/** For the screen: an index into DIVE_STATES. */
+export function diveChannel(race: OvertakingRace, car: OvertakingCar): number {
+  const { dive, orderedUntil } = car.ext.overtaking;
+  const state: DiveState = dive ? 'diving' : race.t < orderedUntil && race.racing(car) ? 'ordered' : 'no';
+  return DIVE_STATES.indexOf(state);
+}
+
 function considerDive(race: OvertakingRace, car: OvertakingCar): void {
   if (race.t < race.startTime + SETTLE || car.mistakeTimer > 0 || car.puncture || car.engine) return;
   let victim: OvertakingCar | null = null;
-  let gap = DIVE_BOMB.reach;
+  const own = car.ext.overtaking;
+  const ordered = race.t < own.orderedUntil;
+  let gap = ordered ? DIVE_BOMB.orderReach : DIVE_BOMB.reach;
   for (const other of race.cars) {
     if (other === car || !onLap(other) || race.apart(car, other)) continue;
     const { along, across } = from(car, other);
@@ -112,14 +141,14 @@ function considerDive(race: OvertakingRace, car: OvertakingCar): void {
     }
   }
   if (!victim) return;
-  const corner = cornerAhead(race, car);
+  const corner = cornerAhead(race, car, ordered ? DIVE_BOMB.orderSlowsTo : DIVE_BOMB.slowsTo);
   if (!corner) return;
   for (const other of race.cars) {
-    if (other === car || other === victim || !race.racing(other) || race.apart(car, other)) continue;
+    // Told to go, a driver goes, room or not.
+    if (ordered || other === car || other === victim || !race.racing(other) || race.apart(car, other)) continue;
     const { along } = from(car, other);
     if (along > 0 && along < gap + ROOM) return;
   }
-  const own = car.ext.overtaking;
   const thought = `${car.lap}/${corner.apex}`;
   if (own.thoughtAt === thought) return;
   own.thoughtAt = thought;
@@ -128,7 +157,8 @@ function considerDive(race: OvertakingRace, car: OvertakingCar): void {
   const wants = rng() < DIVE_BOMB.chance * DIVE_BOMB.modes[car.ext.mode] * (0.4 + car.aggr / 100);
   const far = gap / DIVE_BOMB.reach;
   const works = rng() < DIVE_BOMB.successClose + (DIVE_BOMB.successFar - DIVE_BOMB.successClose) * far;
-  if (!wants) return;
+  if (!wants && !ordered) return;
+  own.orderedUntil = 0;
   own.dive = { target: victim.idx, brake: corner.brake, apex: corner.apex, works, until: race.t + 8 };
   car.passSide = corner.dir;
   car.passTarget = victim.idx;
@@ -137,7 +167,7 @@ function considerDive(race: OvertakingRace, car: OvertakingCar): void {
 }
 
 /** The corner the car is about to brake for, if it is a slow enough one. */
-function cornerAhead(race: OvertakingRace, car: OvertakingCar): { brake: number; apex: number; dir: number } | null {
+function cornerAhead(race: OvertakingRace, car: OvertakingCar, slowsTo: number): { brake: number; apex: number; dir: number } | null {
   const { vCap, k, path } = race.line(car);
   const at = (distance: number) => path.indexAt(car.s + distance);
   const pullOut = car.v * PULL_OUT;
@@ -147,7 +177,7 @@ function cornerAhead(race: OvertakingRace, car: OvertakingCar): { brake: number;
   if (brake < pullOut * 0.7 || brake >= pullOut) return null;
   let apex = brake;
   while (apex < LOOK_AHEAD && vCap[at(apex + 1)]! < vCap[at(apex)]!) apex++;
-  if (vCap[at(apex)]! > car.v * DIVE_BOMB.slowsTo) return null;
+  if (vCap[at(apex)]! > car.v * slowsTo) return null;
   return { brake: at(brake), apex: at(apex), dir: Math.sign(k[at(apex)]!) };
 }
 
@@ -175,7 +205,7 @@ function keepDiving(race: OvertakingRace, car: OvertakingCar, dive: Dive, target
   const { along } = from(car, victim);
   if (dive.works) {
     // There is only a place to give up if it got alongside.
-    if (along < 1.5 * race.rules.vehicle.length) victim.ext.overtaking.giveWayUntil = race.t + DIVE_BOMB.giveWayTime;
+    if (along < 2 * race.rules.vehicle.length) victim.ext.overtaking.giveWayUntil = race.t + DIVE_BOMB.giveWayTime;
     return;
   }
   const { rng } = race;

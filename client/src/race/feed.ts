@@ -56,6 +56,7 @@ function describe(event: RaceEvent, setup: RaceSetup): string | null {
       return `${name(0)} stops for ${event.value!.toFixed(1)} s: ${tyres} tyres`;
     }
     case 'command':
+      if (event.command?.type === 'dive') return event.command.value === 'next' ? `${name(0)} is told to dive at the next chance` : null;
       if (event.command?.type === 'pit') {
         const { value } = event.command;
         return value === 'stay' ? `${name(0)} is told to stay out` : `${name(0)} is called in for ${value} tyres`;

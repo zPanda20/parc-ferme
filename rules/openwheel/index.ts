@@ -7,10 +7,10 @@
  */
 import { drawStart, type RaceKnobs, type RulesPlugin } from 'race-manager-3d-engine';
 import { DAMAGE_CHANNEL, encodeDamage, noDamage } from '../../shared/damage';
-import { MODE_CHANNEL, MODES, PLAN_CHANNEL, STOPS_CHANNEL, TYRE_CHANNEL, WEAR_CHANNEL, type Mode } from '../../shared/race';
+import { DIVE_CHANNEL, MODE_CHANNEL, MODES, PLAN_CHANNEL, STOPS_CHANNEL, TYRE_CHANNEL, WEAR_CHANNEL, type Mode } from '../../shared/race';
 import { onBarrier, onContact } from './contact';
 import { damagedSpeed, wearDamage, type DamageState } from './damage';
-import { drive as driveToPass, newOvertaking, slipstream, type Overtaking } from './overtaking';
+import { diveChannel, drive as driveToPass, newOvertaking, orderDive, slipstream, type Overtaking } from './overtaking';
 import {
   callPit,
   comesIn,
@@ -76,7 +76,7 @@ const knobs: RaceKnobs = {
 export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
   id: 'openwheel',
   // Change this whenever the same race would come out differently.
-  version: '9',
+  version: '10',
   vehicle: {
     // The size of assets/cars/open-wheel.glb.
     length: 5,
@@ -113,7 +113,7 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
   lapSeconds: 65,
   // A race is called off after this long per lap. Le Mans takes well over the engine's default of 120 s.
   maxLapSeconds: 400,
-  channels: [MODE_CHANNEL, DAMAGE_CHANNEL, TYRE_CHANNEL, WEAR_CHANNEL, STOPS_CHANNEL, PLAN_CHANNEL],
+  channels: [MODE_CHANNEL, DAMAGE_CHANNEL, TYRE_CHANNEL, WEAR_CHANNEL, STOPS_CHANNEL, PLAN_CHANNEL, DIVE_CHANNEL],
   branches: PIT_BRANCH,
 
   createState: ({ track, setup }) => ({ pits: pitLaneOf(track, setup) }),
@@ -134,6 +134,7 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
   command(race, car, { type, value }) {
     if (!car) return 'say which car';
     if (type === 'pit') return callPit(race, car, value);
+    if (type === 'dive') return orderDive(race, car, value);
     if (type !== 'mode') return 'no such command';
     const mode = MODES.find((m) => m === value);
     if (!mode) return 'no such mode';
@@ -168,6 +169,6 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
   isFinished: (race, car) => car.lap >= race.setup.laps || race.cars.some((other) => other.finished),
   onFinish: missedStop,
 
-  channelValues: (_race, car) => [MODES.indexOf(car.ext.mode), encodeDamage(car.ext.damage), ...pitChannels(car)],
+  channelValues: (race, car) => [MODES.indexOf(car.ext.mode), encodeDamage(car.ext.damage), ...pitChannels(car), diveChannel(race, car)],
   result: (_race, car) => ({ stops: car.ext.pit.stops }),
 };

@@ -14,6 +14,14 @@ Settings: `rules/openwheel/runoff.ts`.
 - **Walls close to the road** are listed per circuit in `WALLS`: the Norisring, Montreal (with the Wall of Champions), Daytona's oval, Indianapolis and the public roads of Le Mans. These distances are **estimates**, not measurements.
 - **Spins** end at a standstill. The car waits 1 to 2.5 s, turns round, looks for a gap of 2.5 s in the traffic (for 8 s at most) and drives back to the road near where it stopped.
 
+## Passing
+
+Settings: `config/overtaking.ts`. Code: `rules/openwheel/overtaking.ts`.
+
+- **The slipstream** gives a car more speed behind another on a straight, more the faster it goes.
+- **A dive bomb** is braking far too late to get up the inside. When it works, the other car gives way. When it doesn't, the car runs wide onto the grass or spins.
+- **A player** can order one. The driver goes at the next corner with a car close enough ahead, also where they wouldn't on their own. About a third of ordered dives gain the place.
+
 ## Tyres
 
 `tyres.ts` has the tyres and `pits.ts` the stops. The numbers to tune are the constants at the top of each.
