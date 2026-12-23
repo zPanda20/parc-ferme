@@ -78,8 +78,76 @@
   grid-template-columns: 2.8rem minmax(0, 1fr);
   column-gap: 0.4rem;
 }
-.plan-chart > :nth-child(n + 3) {
+.plan-chart > :nth-child(n + 5) {
   grid-column: 2;
+}
+/* The weather row: the sky, and the road below it. */
+.plan-weather-name {
+  align-self: center;
+  text-align: right;
+  font-size: 0.75rem;
+  color: var(--dim);
+}
+.plan-weather {
+  position: relative;
+  height: 1.9rem;
+  margin-bottom: 0.3rem;
+  background: var(--ground);
+}
+.weather-block {
+  position: absolute;
+  top: 0;
+  bottom: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  overflow: hidden;
+  container-type: inline-size;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+.weather-block + .weather-block {
+  border-left: 1px solid var(--line);
+}
+.weather-icon {
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+  fill: none;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.weather-icon .sun {
+  fill: #f5c542;
+}
+.weather-icon .rays {
+  stroke: #f5c542;
+}
+.weather-icon .cloud {
+  fill: #b9c0c8;
+}
+.weather-icon .drop {
+  stroke: #5fb0ff;
+}
+/* Only the picture where there is no room for both. */
+@container (max-width: 5.6rem) {
+  .weather-name {
+    display: none;
+  }
+}
+.weather-road {
+  position: absolute;
+  bottom: 0;
+  height: 4px;
+  background: #5fb0ff;
+}
+.for-readers {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 /* 0% life is where the drop-off zone starts: 1 / 1.4 of the way down (chart.ts, DEEPEST). */
 .plan-life {
@@ -244,6 +312,9 @@
 }
 .key-window {
   background: #2fd9b4;
+}
+.key-road {
+  background: #5fb0ff;
 }
 .key-dropoff {
   background: #55585d;

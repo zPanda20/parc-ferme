@@ -2,6 +2,7 @@
 import teamsFile from '../../../data/teams.json';
 import { LAPS } from '../../../shared/protocol';
 import type { Strategy } from '../../../shared/strategy';
+import { forecastBefore, newWeather, randomSeed } from '../../../server/src/race/weather';
 import { DEFAULT_TRACK } from '../../../shared/track';
 import type { Trait } from '../../../shared/drivers';
 import type { DriverInfo } from '../../../shared/protocol';
@@ -16,6 +17,8 @@ export interface OfflineChoice {
   trackId: string;
   laps: number;
   weather: Weather;
+  /** Decides the race, and with it the weather. */
+  seed: number;
   /** null: only watch. */
   driverId: string | null;
   /** Without one the crew makes its own. */
@@ -26,20 +29,21 @@ const TEAMS = teamsFile.teams.filter((t) => teamsFile.startingTeams.includes(t.i
 const DRIVERS = teamsFile.drivers.map(({ team, ...d }): DriverInfo => ({ ...d, teamId: team, traits: d.traits as Trait[] }));
 const driversOf = (teamId: string) => DRIVERS.filter((d) => d.teamId === teamId);
 
-/** Kept for the next time this screen shows. */
-const choice = { trackId: DEFAULT_TRACK, laps: LAPS.default as number, weather: 'any' as Weather, driverId: driversOf(TEAMS[0]!.id)[0]!.id };
+/** Kept for the next time this screen shows, but for the seed. */
+const choice = { trackId: DEFAULT_TRACK, laps: LAPS.default as number, weather: 'any' as Weather, seed: randomSeed(), driverId: driversOf(TEAMS[0]!.id)[0]!.id };
 
 /** The plan made for a race, which is forgotten when anything about that race changes. */
 let plan: { race: string; strategy: Strategy } | null = null;
-const raceName = () => [choice.trackId, choice.laps, choice.driverId].join(' ');
+const raceName = () => [choice.trackId, choice.laps, choice.weather, choice.seed, choice.driverId].join(' ');
 
 function planning(): PlannerRace {
-  const { trackId, laps, driverId } = choice;
+  const { trackId, laps, weather, seed, driverId } = choice;
   const driver = DRIVERS.find((d) => d.id === driverId)!;
   const team = TEAMS.find((t) => t.id === driver.teamId)!;
   return {
     trackId,
     laps,
+    forecast: forecastBefore(newWeather(weather, seed), trackId, laps),
     cars: [{ driverId, name: driver.name, team: team.name, colours: [team.colours[0]!, team.colours[1]!], skills: driver.skills, traits: driver.traits }],
     strategies: plan?.race === raceName() ? { [driverId]: plan.strategy } : {},
   };
@@ -59,6 +63,7 @@ export function offlineHome(start: (choice: OfflineChoice) => void): HTMLElement
   showCard();
   const racing = TEAMS.flatMap((t) => driversOf(t.id));
   const compare = () => openDrivers(racing, (id) => TEAMS.find((t) => t.id === id)!.name, [choice.driverId]);
+  choice.seed = randomSeed();
   const driver = h(
     'select',
     {
