@@ -89,7 +89,7 @@ function showHome(): void {
   );
 }
 
-const planning = () => ({ trackId: room!.trackId, laps: room!.laps, cars: plannedCars(room!, me), strategies });
+const planning = () => ({ trackId: room!.trackId, laps: room!.laps, forecast: room!.weather.forecast, cars: plannedCars(room!, me), strategies });
 
 function planStrategy(): void {
   planner = new Planner(planning(), {

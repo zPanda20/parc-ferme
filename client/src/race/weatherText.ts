@@ -11,8 +11,8 @@ export const WEATHER_NAMES: Record<Weather, string> = {
 /** Less rain than this is none. */
 const SOME = 0.03;
 
-const rainText = (rain: number) => (rain < SOME ? 'No rain' : rain < 0.4 ? 'Light rain' : rain < 0.75 ? 'Rain' : 'Heavy rain');
-const roadText = (water: number) => (water < 0.03 ? 'dry road' : water < 0.3 ? 'damp road' : water < 0.6 ? 'wet road' : 'soaked road');
+export const rainText = (rain: number) => (rain < SOME ? 'No rain' : rain < 0.4 ? 'Light rain' : rain < 0.75 ? 'Rain' : 'Heavy rain');
+export const roadText = (water: number) => (water < 0.03 ? 'dry road' : water < 0.3 ? 'damp road' : water < 0.6 ? 'wet road' : 'soaked road');
 
 export const weatherNow = ({ rain, water }: WeatherReport): string => `${rainText(rain)}, ${roadText(water)}`;
 

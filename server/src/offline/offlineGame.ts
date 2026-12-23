@@ -8,7 +8,8 @@ import type { RoomState, ServerMessage } from '../../../shared/protocol';
 import type { Strategy } from '../../../shared/strategy';
 import { racingField, teamInfo, type SeasonData } from '../db/roomStore';
 import { hostRace, type ToRace } from '../race/hostRace';
-import { newRaceSetup, newWeather, publicSetup } from '../race/setup';
+import { newRaceSetup, publicSetup } from '../race/setup';
+import { newWeather } from '../race/weather';
 import { seatsFor } from '../rooms/seats';
 import { OFFLINE_PLAYER, type OfflineCommand, type OfflineStart } from './messages';
 
