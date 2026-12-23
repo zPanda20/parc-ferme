@@ -62,6 +62,10 @@ export class Session implements Connection {
         return room.pickTrack(player, m.trackId);
       case 'pickTeams':
         return room.pickTeams(player, m.teams);
+      case 'pickLaps':
+        return room.pickLaps(player, m.laps);
+      case 'setStrategy':
+        return room.setStrategy(player, m.driverId, m.strategy);
       case 'startRace':
         return room.startRace(player, m.laps);
       case 'startSeason':

@@ -8,6 +8,7 @@
 import { drawStart, type RaceKnobs, type RulesPlugin } from 'race-manager-3d-engine';
 import { DAMAGE_CHANNEL, encodeDamage, noDamage } from '../../shared/damage';
 import { MODE_CHANNEL, MODES, PLAN_CHANNEL, STOPS_CHANNEL, TYRE_CHANNEL, WEAR_CHANNEL, type Mode } from '../../shared/race';
+import type { Strategy } from '../../shared/strategy';
 import { onContact } from './contact';
 import { damagedSpeed, wearDamage, type DamageState } from './damage';
 import { drive as driveToPass, newOvertaking, slipstream, type Overtaking } from './overtaking';
@@ -76,7 +77,7 @@ const knobs: RaceKnobs = {
 export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
   id: 'openwheel',
   // Change this whenever the same race would come out differently.
-  version: '8',
+  version: '9',
   vehicle: {
     // The size of assets/cars/open-wheel.glb.
     length: 5,
@@ -127,7 +128,7 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
       aggression,
       style: 'balanced',
       start: drawStart(knobs, rng, starts),
-      ext: { mode: 'balanced', overtaking: newOvertaking(ownPace), damage: noDamage(), punctureT: 0, ...planRace(track, setup, rng) },
+      ext: { mode: 'balanced', overtaking: newOvertaking(ownPace), damage: noDamage(), punctureT: 0, ...planRace(track, setup, entry.calls as Strategy | null, rng) },
     };
   },
 

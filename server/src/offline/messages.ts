@@ -1,5 +1,6 @@
 /** What the page tells the offline game's worker. The worker answers with the server's own messages. */
 import type { ClientMessage } from '../../../shared/protocol';
+import type { Strategy } from '../../../shared/strategy';
 
 /** The first message to the worker. */
 export interface OfflineStart {
@@ -8,6 +9,8 @@ export interface OfflineStart {
   laps: number;
   /** Whose car the player drives; null to watch. */
   driverId: string | null;
+  /** The plan for that car. Without one the crew makes its own. */
+  strategy?: Strategy;
   /** Where the track's racing lines are (scripts/offlineLines.ts). null: work them out here. */
   linesUrl: string | null;
   /** Default: a new race every time. */

@@ -4,6 +4,7 @@
  * Frames, events and results are the engine's own formats (its docs/API.md describes them).
  */
 import { BASE_STRIDE, F, type CarResult, type RaceEvent as EngineEvent, type TimelineInfo } from 'race-manager-3d-engine';
+import type { Strategy } from './strategy';
 
 export { FLAG, TICK_RATE } from 'race-manager-3d-engine';
 export { F };
@@ -45,6 +46,8 @@ export interface RaceEntry {
   /** 0 to 100. */
   pace: number;
   consistency: number;
+  /** A player's plan. Without one the crew makes its own. Clients never see it: it would tell their rivals. */
+  strategy?: Strategy;
 }
 
 /** All a simulation needs. The same setup and the same command log always give the same race. */
