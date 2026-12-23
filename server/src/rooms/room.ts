@@ -10,7 +10,7 @@ import {
   type RoomState,
   type ServerMessage,
 } from '../../../shared/protocol';
-import type { CarResult, CommandBody, RaceSetup } from '../../../shared/race';
+import type { CarResult, CommandBody, RaceEntry, RaceSetup } from '../../../shared/race';
 import type { Seat } from '../../../shared/roles';
 import { standings, winnerOf, type SeasonRace, type SeasonState } from '../../../shared/season';
 import type { Weather } from '../../../shared/weather';
@@ -65,6 +65,8 @@ interface CurrentRace {
   /** Its index in the season's calendar, or null if it doesn't count. */
   round: number | null;
   thread: RaceThread;
+  /** The players' plans as they stand, by driver id. */
+  plans: Map<string, Strategy>;
   /** Once it has finished. */
   end: { tick: number; results: CarResult[] } | null;
 }
@@ -214,7 +216,8 @@ export class Room {
   private sendStrategies(player: Player): void {
     const seat = this.seats.find((s) => s.playerId === player.id);
     if (!seat?.teamId) return;
-    const strategies = Object.fromEntries([...this.strategies].filter(([driverId]) => this.maySee(player, driverId)));
+    const plans = this.phase === 'racing' ? this.race!.plans : this.strategies;
+    const strategies = Object.fromEntries([...plans].filter(([driverId]) => this.maySee(player, driverId)));
     for (const c of player.connections) c.send({ type: 'strategies', strategies });
   }
 
@@ -232,6 +235,10 @@ export class Room {
     if (strategy && strategyProblem(strategy, this.trackId, this.laps)) throw new Refusal('bad-strategy');
     if (strategy) this.strategies.set(driverId, strategy);
     else this.strategies.delete(driverId);
+    this.tellTeam(driverId);
+  }
+
+  private tellTeam(driverId: string): void {
     for (const p of this.players.values()) if (this.maySee(p, driverId)) this.sendStrategies(p);
   }
 
@@ -435,7 +442,7 @@ export class Room {
       });
       if (this.stopped) return thread.stop();
       races.begin(id, this.season.id, sim.id, setup, round);
-      this.race = { id, setup, round, thread, end: null };
+      this.race = { id, setup, round, thread, plans: new Map(this.strategies), end: null };
       this.nextWeather = newWeather(this.weather);
       // The next race gets plans of its own.
       this.strategies.clear();
@@ -502,7 +509,15 @@ export class Room {
     const command = await thread.command(car, body);
     if (!command) return { reason: 'no-race' };
     this.services.races.log(id, player.id, command);
+    if (body.type === 'strategy') this.planChanged(entry, body.value);
     return { tick: command.tick };
+  }
+
+  private planChanged({ driverId, strategy }: RaceEntry, stops: Strategy['stops'] | null): void {
+    const { plans } = this.race!;
+    if (stops) plans.set(driverId, { start: strategy?.start ?? 'medium', stops });
+    else plans.delete(driverId);
+    this.tellTeam(driverId);
   }
 
   /** Drivers command their own car. Principals cover for a team driver who is AI or away. */

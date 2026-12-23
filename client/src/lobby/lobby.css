@@ -139,6 +139,9 @@
 .lobby-seats h2 {
   margin: 1.5rem 0 0.6rem;
 }
+.plan-open {
+  margin: 0 0 0.8rem;
+}
 .lobby-hint {
   color: var(--dim);
 }

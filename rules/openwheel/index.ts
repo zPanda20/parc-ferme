@@ -7,13 +7,14 @@
  */
 import { drawStart, type RaceKnobs, type RulesPlugin } from 'race-manager-3d-engine';
 import { DAMAGE_CHANNEL, encodeDamage, noDamage } from '../../shared/damage';
-import { MODE_CHANNEL, MODES, PLAN_CHANNEL, STOPS_CHANNEL, TYRE_CHANNEL, WEAR_CHANNEL, type Mode } from '../../shared/race';
+import { LATER_CHANNEL, MODE_CHANNEL, MODES, PLAN_CHANNEL, STOPS_CHANNEL, TYRE_CHANNEL, WEAR_CHANNEL, type Mode } from '../../shared/race';
 import type { Strategy } from '../../shared/strategy';
 import { onBarrier, onContact } from './contact';
 import { damagedSpeed, wearDamage, type DamageState } from './damage';
 import { drive as driveToPass, newOvertaking, slipstream, type Overtaking } from './overtaking';
 import {
   callPit,
+  changePlan,
   comesIn,
   driveInPits,
   enterPits,
@@ -87,7 +88,7 @@ const knobs: RaceKnobs = {
 export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
   id: 'openwheel',
   // Change this whenever the same race would come out differently.
-  version: '10',
+  version: '12',
   vehicle: {
     // The size of assets/cars/open-wheel.glb.
     length: 5,
@@ -117,6 +118,8 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
   },
   // Hills and banking change speed and grip, not just the picture.
   slopes: true,
+  // On a wet road drivers make more mistakes, spin more, and catch slides on the way into corners.
+  slip: () => ({ mistakes: 5, spins: 8, wheelspin: 3, drift: { asphalt: 3, grass: 2 }, snaps: 0.15 }),
   // Cars can leave the road, and a spin costs time.
   runoff,
   recovery,
@@ -124,7 +127,7 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
   lapSeconds: 65,
   // A race is called off after this long per lap. Le Mans takes well over the engine's default of 120 s.
   maxLapSeconds: 400,
-  channels: [MODE_CHANNEL, DAMAGE_CHANNEL, TYRE_CHANNEL, WEAR_CHANNEL, STOPS_CHANNEL, PLAN_CHANNEL],
+  channels: [MODE_CHANNEL, DAMAGE_CHANNEL, TYRE_CHANNEL, WEAR_CHANNEL, STOPS_CHANNEL, PLAN_CHANNEL, LATER_CHANNEL],
   branches: PIT_BRANCH,
 
   createState: ({ track, setup }) => ({ pits: pitLaneOf(track, setup), weather: weatherOf(track, setup), report: '', reportAt: 0 }),
@@ -148,6 +151,7 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
   command(race, car, { type, value }) {
     if (!car) return 'say which car';
     if (type === 'pit') return callPit(race, car, value);
+    if (type === 'strategy') return changePlan(race, car, value);
     if (type !== 'mode') return 'no such command';
     const mode = MODES.find((m) => m === value);
     if (!mode) return 'no such mode';

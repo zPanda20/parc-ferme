@@ -34,7 +34,21 @@ Settings: `rules/openwheel/runoff.ts`.
 - A stop takes about 2.3 to 3.2 s, and now and then 3.5 s more. Damage is repaired as well if that pays off in the laps that are left; `damage.ts` says how long it takes.
 - The limit in the pit lane is 80 km/h. Each team has one box, so a second car waits for its teammate.
 - **The crew** plans the tyres and the stop before the start, from all the sensible strategies, with some luck so that teams differ. It comes in early for a puncture, for damage that costs more than a stop, or for tyres that won't last. It won't bring both cars in at once unless it has to.
-- **A player** calls the car in for the tyres they want, or tells it to stay out. The crew goes on from there, so nobody has to do anything.
+- **A player's plan** (below) says the starting tyres and every stop. The crew follows it exactly, even if both cars come in at once, and only takes over after damage that needs a stop.
+- **A player** can also call the car in for the tyres they want, or tells it to stay out. The crew goes on from there, so nobody has to do anything.
 - Cars on the lap make room where the pit lane leaves and joins. Next to its box a car passes through others: the engine's cars can't turn as sharply as real ones do there.
+
+## Race strategy
+
+Players plan their race on a page of its own (`client/src/strategy/`), from the lobby, the results of a season's race, or the offline game's first screen. During a race, the Strategy button shows the same chart with the real tyre wear, and the stops still to come can be changed.
+
+![Planning before the race](screenshots/strategy-planner.jpg)
+![The same during the race](screenshots/strategy-race.jpg)
+
+- **The chart** has the laps across and tyre life down, for balanced mode. Below 0% a tyre goes off quickly.
+- **The pit window** of a stop holds the laps that cost at most 1 s more than the best one, with the other stops where they are (`WINDOW_COST` in `pits.ts`).
+- **The estimated race time** is the circuit's usual lap time, plus what the tyres and stops cost. In races of 3 to 14 laps on six circuits, cars without trouble mostly took 0 to 25 s longer: traffic isn't counted. The lap times are measured: `npm run lap-times` races every circuit and writes `rules/openwheel/lapTimes.json`. Run it after a change that makes the cars clearly faster or slower, and for a new circuit.
+- `outlook()` in `pits.ts` works all of this out, for the page and from any point in a race. `bestStrategies()` gives the plans to start from.
+- **Calling the car in** during the race takes the place of its next planned stop. The ones after it stay.
 
 A track says where its pit lane is with the `pit` path, `data.pitBoxes`, and `data.pitLimit` for the speed limit lines (without it, 60 m before the first box to 40 m after the last).

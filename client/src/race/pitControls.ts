@@ -8,6 +8,7 @@ import {
   DRY_COMPOUNDS,
   FLAG,
   LAPS_WITHOUT_STOP,
+  LATER_CHANNEL,
   PLAN_CHANNEL,
   STOPS_CHANNEL,
   TICK_RATE,
@@ -83,7 +84,7 @@ export class PitControls {
     const inPits = (flags & FLAG.onBranch) !== 0;
     this.tyre.textContent = `${TYRE_NAMES[tyreOf(race, time, car)]} tyres, ${wearText(race, time, car)}`;
     const mustStop = this.laps > LAPS_WITHOUT_STOP && sampleChannel(race, time, car, STOPS_CHANNEL) === 0;
-    this.plan.textContent = inPits ? 'In the pits' : `${planText(plan, lap)}${mustStop ? ' (one stop is required)' : ''}`;
+    this.plan.textContent = inPits ? 'In the pits' : `${planText(plan, lap, sampleChannel(race, time, car, LATER_CHANNEL) >= 0)}${mustStop ? ' (one stop is required)' : ''}`;
     // One snapshot's grace, as for the modes.
     if (this.pending?.tick != null && time * TICK_RATE > this.pending.tick + 8) this.pending = null;
     const called = plan?.called ? plan.tyre : null;

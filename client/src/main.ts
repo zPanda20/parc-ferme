@@ -9,6 +9,8 @@ import { ERROR_TEXT } from './net/errors';
 import { forgetPlace, savedPlaces, savePlace, tabPlace, type Place } from './net/places';
 import { RaceView } from './race/raceView';
 import { worldFor } from './race/world';
+import { plannedCars, Planner } from './strategy/planner';
+import type { Strategy } from '../../shared/strategy';
 import './style.css';
 import './lobby/lobby.css';
 
@@ -19,6 +21,9 @@ document.body.append(notice);
 let room: RoomState | null = null;
 let race: RaceView | null = null;
 let me = '';
+/** The plans this player may see: for the race that is on, or else the next one. */
+let strategies: Record<string, Strategy> = {};
+let planner: Planner | null = null;
 /** The name typed for the room being entered. */
 let myName = '';
 /** The place being rejoined, until the server answers. */
@@ -61,6 +66,8 @@ function closeRace(): void {
 function showHome(): void {
   closeRace();
   room = null;
+  strategies = {};
+  updatePlanner();
   watching = null;
   app.replaceChildren(
     homeScreen(savedPlaces(), location.hash.slice(1).toUpperCase(), {
@@ -80,6 +87,22 @@ function showHome(): void {
       },
     }),
   );
+}
+
+const planning = () => ({ trackId: room!.trackId, laps: room!.laps, cars: plannedCars(room!, me), strategies });
+
+function planStrategy(): void {
+  planner = new Planner(planning(), {
+    choose: (driverId, strategy) => connection.send({ type: 'setStrategy', driverId, strategy }),
+    closed: () => (planner = null),
+  });
+  planner.open();
+}
+
+/** Closes with the start of the race, and with the room. */
+function updatePlanner(): void {
+  if (!room || room.phase === 'racing') planner?.element.close();
+  else planner?.update(planning());
 }
 
 function showRoom(): void {
@@ -105,6 +128,7 @@ function showRoom(): void {
       pickSeat: (seat) => connection.send({ type: 'pickSeat', seat }),
       pickTrack: (trackId) => connection.send({ type: 'pickTrack', trackId }),
       pickTeams: (teams) => connection.send({ type: 'pickTeams', teams }),
+      planStrategy,
       pickLaps: (laps) => connection.send({ type: 'pickLaps', laps }),
       pickWeather: (weather) => connection.send({ type: 'pickWeather', weather }),
       startRace: (laps) => connection.send({ type: 'startRace', laps }),
@@ -129,9 +153,11 @@ function showRace(start: Extract<ServerMessage, { type: 'raceStart' }>): void {
   race = new RaceView(start, room!, me, {
     command: (ref, car, command) => connection.send({ type: 'command', ref, car, command }),
     startRace: (laps) => connection.send({ type: 'startRace', laps }),
+    planStrategy,
     backToLobby: () => connection.send({ type: 'backToLobby' }),
     leave: () => connection.send({ type: 'leaveRoom' }),
   });
+  race.setStrategies(strategies);
   app.replaceChildren(race.element);
 }
 
@@ -152,11 +178,19 @@ function receive(message: ServerMessage): void {
     case 'room': {
       const before = room;
       room = message.room;
+      // Someone at a team gets theirs right after this.
+      if (!room.seats.some((s) => s.teamId && s.playerId === me)) strategies = {};
+      updatePlanner();
       // Drawing the lobby again would take the field away while the host is typing in it.
       if (before && room.phase === 'lobby' && room.hostId === me && onlyLapsChanged(before, room)) break;
       showRoom();
       break;
     }
+    case 'strategies':
+      strategies = message.strategies;
+      updatePlanner();
+      if (room?.phase === 'racing') race?.setStrategies(strategies);
+      break;
     case 'raceStart':
       showRace(message);
       break;

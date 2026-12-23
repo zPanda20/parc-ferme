@@ -6,6 +6,7 @@ import { ROLE_NAMES, type Role, type Seat } from '../../../shared/roles';
 import type { Weather } from '../../../shared/weather';
 import { h } from '../dom';
 import { forecastBefore } from '../race/weatherText';
+import { plannedCars } from '../strategy/planner';
 import { nextRaceText, seasonPanel } from './season';
 import { lapsInput, racesInput, trackSelect, weatherSelect } from './raceChoice';
 import { teamColours, teamPicker } from './teamPicker';
@@ -17,6 +18,7 @@ export interface LobbyActions {
   pickTeams(teams: string[]): void;
   pickLaps(laps: number): void;
   pickWeather(weather: Weather): void;
+  planStrategy(): void;
   startRace(laps: number): void;
   startSeason(races: number, laps: number): void;
   endSeason(): void;
@@ -131,6 +133,8 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
       { className: 'lobby-seats' },
       room.season && seasonPanel(room, room.season),
       h('p', { className: 'lobby-hint' }, h('b', {}, 'Forecast for the next race: '), forecastBefore(room.weather.forecast)),
+      plannedCars(room, me).length > 0 &&
+        h('button', { className: 'plan-open', onclick: actions.planStrategy }, 'Plan your race strategy'),
       h(
         'p',
         { className: 'lobby-hint' },

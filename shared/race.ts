@@ -5,7 +5,7 @@
  */
 import type { WeatherPlan } from './weather';
 import { BASE_STRIDE, F, type CarResult, type RaceEvent as EngineEvent, type TimelineInfo } from 'race-manager-3d-engine';
-import type { Strategy } from './strategy';
+import type { PlannedStop, Strategy } from './strategy';
 
 export { FLAG, TICK_RATE } from 'race-manager-3d-engine';
 export { F };
@@ -30,8 +30,12 @@ export const LAPS_WITHOUT_STOP = 11;
 /**
  * What a player asks for. Later lanes add more kinds here (attack/defend...).
  * `pit`: come in as soon as possible for these tyres, or 'stay' to call off a stop.
+ * `strategy`: the stops still to make, or null to leave them to the crew. Nobody else hears of it.
  */
-export type CommandBody = { type: 'mode'; value: Mode } | { type: 'pit'; value: Compound | 'stay' };
+export type CommandBody =
+  | { type: 'mode'; value: Mode }
+  | { type: 'pit'; value: Compound | 'stay' }
+  | { type: 'strategy'; value: PlannedStop[] | null };
 export type CommandType = CommandBody['type'];
 
 /** A command in the race's log. It is applied at the start of the step that produces `tick`. */
@@ -90,6 +94,9 @@ export const WEAR_CHANNEL = 'wear';
 export const STOPS_CHANNEL = 'stops';
 /** The next stop, read with `decodePlan`. */
 export const PLAN_CHANNEL = 'plan';
+
+/** How many stops a player has planned after that one. -1: the crew decides. */
+export const LATER_CHANNEL = 'later';
 
 /** The next stop: at the end of `lap`, for `tyre`. `called`: a player asked for it. */
 export interface PitPlan {

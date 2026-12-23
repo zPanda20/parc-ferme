@@ -9,7 +9,7 @@ import type { ForecastLap, Weather } from './weather';
 import type { Strategy } from './strategy';
 
 /** Raise this when an old client could no longer talk to the server. */
-export const PROTOCOL_VERSION = 5;
+export const PROTOCOL_VERSION = 6;
 
 export const NAME_MAX = 20;
 export const ROOM_CODE_LENGTH = 4;
@@ -123,7 +123,7 @@ export type ServerMessage =
   | { type: 'joined'; code: string; playerId: string; token: string }
   /** The whole room, sent after every change. */
   | { type: 'room'; room: RoomState }
-  /** Follows every 'room' for someone at a team: the plans they may see, by driver id. */
+  /** Follows every 'room' for someone at a team: the plans they may see, by driver id. During a race, that race's. */
   | { type: 'strategies'; strategies: Record<string, Strategy> }
   /** A race is on. Also sent when you join or rejoin during one, with what has happened so far. `round`: its index in the season, or null. */
   | { type: 'raceStart'; raceId: string; setup: RaceSetup; info: TimelineInfo; past: RacePast; round: number | null }

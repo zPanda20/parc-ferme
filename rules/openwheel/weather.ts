@@ -6,13 +6,14 @@ import type { Car, Race, RaceSetup, SurfaceGrip, Track } from 'race-manager-3d-e
 import type { Compound } from '../../shared/race';
 import { RaceWeather, type WeatherPlan, type WeatherReport } from '../../shared/weather';
 import type { OpenWheelCar, OpenWheelRace } from './index';
+import lapTimes from './lapTimes.json';
 import { waterGrip } from './tyres';
 
 /** The engine passes on what it doesn't know. */
 export type WeatherSetup = RaceSetup & { weatherPlan?: WeatherPlan | null };
 
-/** Average speed of a lap (m/s), for working out how long things take before anyone has driven. */
-export const LAP_SPEED = 58;
+/** Average speed of a lap where it was never measured (m/s). */
+const LAP_SPEED = 58;
 
 /** Grass gets slippery: it loses this share of its grip on soaked ground. */
 const GRASS_LOSS = 0.3;
@@ -21,7 +22,9 @@ const STEPS = 20;
 /** Seconds between reports. */
 const REPORT_EVERY = 3;
 
-export const lapSecondsOf = (track: Track): number => track.lapLength / LAP_SPEED;
+/** About what a lap takes on a dry road. */
+export const lapSecondsOf = (track: Track): number =>
+  (lapTimes as Record<string, number>)[track.def.id] ?? track.lapLength / LAP_SPEED;
 
 /** null: a dry race. */
 export function weatherOf(track: Track, setup: RaceSetup): RaceWeather | null {
