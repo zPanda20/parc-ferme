@@ -1,9 +1,10 @@
-/** What stands around the engine's plain track model: kerbs, a mown verge, a chequered line and trees. Flat-shaded. */
+/** What stands around the engine's plain track model: the pit lane's walls and garages, kerbs, a mown verge, a chequered line and trees. Flat-shaded. */
 import { roadLift, type Track } from 'race-manager-3d-engine';
 import type { Solid } from 'race-manager-3d-engine/director';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createRng } from '../../../shared/rng';
+import { buildPitLane } from './pitLane';
 
 export const GRASS = '#66794f';
 const VERGE = '#7f8c62';
@@ -55,6 +56,7 @@ export function buildScenery(track: Track): Scenery {
     return Math.floor(s / KERB_LENGTH) % 2 ? '#c93434' : '#efeee9';
   };
   const woods = trees(track);
+  const pits = buildPitLane(track);
   group.add(
     land,
     // In two parts each, to follow the ground.
@@ -66,9 +68,10 @@ export function buildScenery(track: Track): Scenery {
     strip(track, [half, ROAD], [half + KERB_WIDTH, ROAD], (s) => (crossed(s, half) ? null : kerb(s))),
     chequers(track),
     woods,
+    pits.group,
   );
   const { position } = woods.geometry.attributes;
-  return { group, solids: [{ positions: position!.array, index: null }] };
+  return { group, solids: [{ positions: position!.array, index: null }, ...pits.solids] };
 }
 
 /** An edge of a strip: metres right of the centreline, and metres above the ground. */
