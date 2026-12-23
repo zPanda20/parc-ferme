@@ -2,6 +2,40 @@
 
 The rules are in `rules/openwheel/`, plugged into `race-manager-3d-engine`. The Race lane owns this file. After changing any of them, raise the rules' `version`.
 
+## Drivers
+
+Settings: `config/drivers.ts`. Code: `rules/openwheel/drivers.ts`. The drivers themselves are in `data/teams.json`, and `shared/drivers.ts` has the types.
+
+![A table of the drivers](screenshots/drivers.jpg)
+
+Seven skills from 1 to 20. An average driver has 15, and 12 for aggression. All cars are equally fast on a straight, so a better driver gains in the corners:
+
+| Skill | What the driver does with it | Worth, from 15 to 20 |
+|---|---|---|
+| Cornering | More speed through the middle of slow and medium corners | 0.2 to 0.5 s a lap |
+| Braking | Brakes harder and later, and keeps more speed on the way in. Dive bombs make the corner more often | 0.3 to 0.4 s |
+| Control | Gets on the power harder on the way out. Spins less when hit or when the tail steps out. In the rain, faster all round the corner | 0.2 s, in the rain 0.5 to 0.9 s |
+| Smoothness | More speed through fast bends, and tyres that wear 1% slower per point | 0 to 0.2 s |
+| Consistency | Laps that differ less, and fewer mistakes | |
+| Composure | Fewer mistakes with a car within 25 m behind: braking too late and running wide. Failed dive bombs end in a spin less often | |
+| Aggression | Tries more passes and dives and defends more, and makes more mistakes | |
+
+Up to two traits:
+
+| Trait | Effect |
+|---|---|
+| Hotlapper, bottlejob | Further up or down the grid. Until there is qualifying, the grid is by pace with some luck |
+| Tyre whisperer | Tyres wear 10% slower |
+| Overtake artist | Brakes later with a car close ahead, and attacks more |
+| Cautious | Leaves more room and makes fewer mistakes under pressure, but attacks less |
+| Crash happy | More mistakes under pressure, and also when close behind another car |
+| Nervous | Slower and more easily rattled while leading |
+| Rainmaster | Faster on a wet road |
+
+- **`npm run skills`** measures what each one is worth a lap. Run it after changing the settings.
+- **For other rules:** `car.ext.driver` has the skills and traits. `car.entry.driver.ratings.attack` and `.composure` (0 to 100, 75 is average) and `car.aggr` (60 is average) are for wheel-to-wheel fights, with the traits already in them.
+- The strategy page and the crews reckon with how fast each driver wears the tyres.
+
 ## Leaving the road
 
 Settings: `rules/openwheel/runoff.ts`.

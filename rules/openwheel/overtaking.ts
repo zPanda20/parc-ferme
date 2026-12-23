@@ -3,6 +3,7 @@ import type { Car, DriveTarget, Race } from 'race-manager-3d-engine';
 import { DIVE_BOMB, SLIPSTREAM } from '../../config/overtaking';
 import { DIVE_ORDERS, DIVE_STATES, type DiveState, type Mode } from '../../shared/race';
 import type { DamageState } from './damage';
+import { diveSkill, diveSpinRisk, type DriverState } from './drivers';
 import { limpingAhead } from './limping';
 import type { PitLane } from './pits';
 
@@ -33,6 +34,7 @@ interface Dive {
 }
 
 interface OvertakingExt extends DamageState {
+  driver: DriverState;
   mode: Mode;
   overtaking: Overtaking;
 }
@@ -177,7 +179,7 @@ function considerDive(race: OvertakingRace, car: OvertakingCar): void {
   const { rng } = race;
   const wants = rng() < DIVE_BOMB.chance * DIVE_BOMB.modes[car.ext.mode] * (0.4 + car.aggr / 100);
   const far = gap / DIVE_BOMB.reach;
-  const works = rng() < DIVE_BOMB.successClose + (DIVE_BOMB.successFar - DIVE_BOMB.successClose) * far;
+  const works = rng() < DIVE_BOMB.successClose + (DIVE_BOMB.successFar - DIVE_BOMB.successClose) * far + diveSkill(car);
   if (!wants && !ordered) return;
   own.orderedUntil = 0;
   own.dive = { target: victim.idx, brake: corner.brake, apex: corner.apex, works, until: race.t + 8, top: Infinity };
@@ -241,7 +243,7 @@ function keepDiving(race: OvertakingRace, car: OvertakingCar, dive: Dive, target
   }
   const { rng } = race;
   const out = -Math.sign(race.line(car).k[dive.apex]!);
-  if (rng() < DIVE_BOMB.spinShare) {
+  if (rng() < DIVE_BOMB.spinShare * diveSpinRisk(car)) {
     race.startSpin(car, -out * (3 + rng() * 2));
     race.event('spin', [car.idx], car.lap, 'dive bomb');
     return;
