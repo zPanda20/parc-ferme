@@ -11,12 +11,15 @@ import {
   encodePlan,
   LAPS_WITHOUT_STOP,
   type DryCompound,
+  type Mode,
   type PitPlan,
 } from '../../shared/race';
+import type { PlannedStop, Strategy } from '../../shared/strategy';
 import { damagePace, repair, repairSeconds, TYRES as TYRE_PARTS } from './damage';
 import type { OpenWheelCar, OpenWheelRace } from './index';
+import lapTimes from './lapTimes.json';
 import { beyondRepair } from './limping';
-import { cornerSpeed, TYRES, type TyreCar } from './tyres';
+import { cornerSpeed, MODE_WEAR, TYRES, type TyreCar } from './tyres';
 
 type R = Race<OpenWheelCar, OpenWheelRace>;
 type C = Car<OpenWheelCar>;
@@ -24,6 +27,8 @@ type C = Car<OpenWheelCar>;
 export interface PitCar {
   /** The next stop, or null for none. */
   plan: PitPlan | null;
+  /** A player's plan: the stops after `plan`. Null when the crew decides. */
+  later: PlannedStop[] | null;
   /** Seconds of work left in the box. Null before the stop. */
   work: number | null;
   /** Damage is being repaired too, not only the tyres changed. */
@@ -131,9 +136,12 @@ const boxOf = (pits: PitLane, car: C) => pits.boxes[car.entry.driver.team]!;
 
 // --- Plans -----------------------------------------------------------------------------
 
-/** For working out plans only: average speed of a lap (m/s), how much of a lap corner speed decides. */
-const LAP_SPEED = 58;
-const CORNER_SHARE = 0.6;
+/** For working out plans only: what `npm run lap-times` measured, by circuit. See there for what the numbers mean. */
+const MEASURED: Record<string, { lap: number; corners: number; pit?: number }> = lapTimes;
+/** What a standing start costs (s), with the crowd of the first laps: about 6 s for the car in front, 20 s in the middle. */
+const START_LOSS = 20;
+/** What a mode does to a lap time. It changes the speed by twice this, but not that of a car already at its limit. */
+const MODE_LAP: Record<Mode, number> = { push: 0.9935, balanced: 1, save: 1.007 };
 /** Plans up to this much slower than the best (s) get used too, so that not everyone does the same. */
 const PLAN_SPREAD = 5;
 
@@ -145,34 +153,37 @@ interface Stint {
   laps: number;
 }
 
-/** Seconds lost over a stint, next to new mediums all the way. */
-function stintLoss(tyre: DryCompound, laps: number, lapTime: number, wear = 0): number {
+/** Seconds lost over a stint, next to new mediums all the way. `cornerTime` is cornerTimeOf(), `rate` how fast they wear. */
+function stintLoss(tyre: DryCompound, laps: number, cornerTime: number, wear = 0, rate = 1): number {
   let loss = 0;
-  for (let lap = 0; lap < laps; lap++) loss += 1 - cornerSpeed(tyre, wear + (lap + 0.5) / TYRES[tyre].life);
-  return loss * lapTime * CORNER_SHARE;
+  for (let lap = 0; lap < laps; lap++) loss += 1 - cornerSpeed(tyre, wear + ((lap + 0.5) * rate) / TYRES[tyre].life);
+  return loss * cornerTime;
 }
 
-const lapTimeOf = (track: Track) => track.lapLength / LAP_SPEED;
+/** A circuit nobody has measured yet gets likely numbers. */
+const measuredAt = (track: Track) => MEASURED[track.def.id] ?? { lap: track.lapLength / 58, corners: 0.52 };
 
-/** What driving through the pit lane and stopping costs (s). */
-function stopCost(track: Track): number {
-  const { from, to } = limitOf(track, boxData(track)!);
-  const limited = to - from;
-  return limited / PIT_LIMIT - limited / 75 + STOP + 6;
-}
+const lapTimeOf = (track: Track): number => measuredAt(track).lap;
+
+/** The part of a lap that the tyres count for (s). */
+const cornerTimeOf = (track: Track): number => lapTimeOf(track) * measuredAt(track).corners;
+
+/** What a stop costs (s): through the pit lane instead of past it, and standing still for new tyres. */
+export const stopCost = (track: Track): number =>
+  (measuredAt(track).pit ?? 17) + STOP + STOP_SPREAD / 2 + FUMBLE_CHANCE * FUMBLE;
 
 /** Every sensible way to do `laps` laps with `stops` stops, the best split of laps for each choice of tyres. */
-function* strategies(laps: number, stops: number, lapTime: number): Generator<{ stints: Stint[]; loss: number }> {
+function* strategies(laps: number, stops: number, cornerTime: number): Generator<{ stints: Stint[]; loss: number }> {
   for (const tyre of DRY_COMPOUNDS) {
     if (stops === 0) {
-      yield { stints: [{ tyre, laps }], loss: stintLoss(tyre, laps, lapTime) };
+      yield { stints: [{ tyre, laps }], loss: stintLoss(tyre, laps, cornerTime) };
       continue;
     }
     // Which later stints go with this first one, and when to change to them.
     const best = new Map<string, { stints: Stint[]; loss: number }>();
     for (let first = 1; first <= laps - stops; first++) {
-      const loss = stintLoss(tyre, first, lapTime);
-      for (const rest of strategies(laps - first, stops - 1, lapTime)) {
+      const loss = stintLoss(tyre, first, cornerTime);
+      for (const rest of strategies(laps - first, stops - 1, cornerTime)) {
         const key = rest.stints.map((s) => s.tyre).join();
         const total = loss + rest.loss;
         if (total < (best.get(key)?.loss ?? Infinity)) best.set(key, { stints: [{ tyre, laps: first }, ...rest.stints], loss: total });
@@ -182,16 +193,103 @@ function* strategies(laps: number, stops: number, lapTime: number): Generator<{ 
   }
 }
 
-/** A car's tyres and first stop, before the start. Always draws two random numbers. */
-export function planRace(track: Track, { laps }: RaceSetup, rng: Rng): { tyre: TyreCar; pit: PitCar } {
+/** Every plan worth thinking about, best first: with the stops the race asks for, or one more. */
+function sensiblePlans(track: Track, laps: number): { stints: Stint[]; loss: number }[] {
+  const cornerTime = cornerTimeOf(track);
+  const required = stopsRequired(track, laps);
+  const plans = [...strategies(laps, required, cornerTime)];
+  if (boxData(track) && laps > required + 1)
+    for (const { stints, loss } of strategies(laps, required + 1, cornerTime)) plans.push({ stints, loss: loss + stopCost(track) });
+  return plans.sort((a, b) => a.loss - b.loss);
+}
+
+/** Where a car is in its race. Before the start: lap 0 on new tyres. */
+export interface RaceSoFar {
+  /** Laps done, with the part of this one. */
+  lap: number;
+  tyre: DryCompound;
+  wear: number;
+  /** How it is driven, now and until the finish. */
+  mode: Mode;
+}
+
+/** What is to come if a car makes these stops. */
+export interface Outlook {
+  /** Until the finish (s). */
+  time: number;
+  /** For each set of tyres, the present one first: how worn it is when it comes off (1: worn out). */
+  wear: number[];
+  /** For each stop: the best laps for it, with the others where they are. A plan may well have it on another. */
+  windows: { from: number; to: number }[];
+}
+
+/** A pit window holds the laps that cost at most this much more than the best one (s). */
+const WINDOW_COST = 1;
+
+/** The sets of tyres from here to the finish. The laps are whole: the present one counts from its start. */
+function setsAhead(laps: number, { lap, tyre, wear, mode }: RaceSoFar, stops: readonly PlannedStop[]) {
+  const from = Math.floor(lap);
+  const wearThen = Math.max(0, wear - ((lap - from) * MODE_WEAR[mode]) / TYRES[tyre].life);
+  return [{ lap: from, tyre, wear: wearThen }, ...stops.map((s) => ({ ...s, wear: 0 }))].map((set, i) => ({
+    ...set,
+    laps: Math.max(0, (stops[i]?.lap ?? laps) - set.lap),
+  }));
+}
+
+function secondsLeft(track: Track, laps: number, now: RaceSoFar, stops: readonly PlannedStop[]): number {
+  const slower = MODE_LAP[now.mode];
+  return setsAhead(laps, now, stops).reduce(
+    (sum, s) => sum + stintLoss(s.tyre, s.laps, cornerTimeOf(track) * slower, s.wear, MODE_WEAR[now.mode]),
+    (laps - now.lap) * lapTimeOf(track) * slower + (stops.length && stops.length * stopCost(track)) + (now.lap === 0 ? START_LOSS : 0),
+  );
+}
+
+/** `stops` must be in order, and after the lap the car is on. */
+export function outlook(track: Track, laps: number, now: RaceSoFar, stops: readonly PlannedStop[]): Outlook {
+  const window = (_: PlannedStop, i: number) => {
+    const after = stops[i - 1]?.lap ?? Math.floor(now.lap);
+    const before = stops[i + 1]?.lap ?? laps;
+    const times = Array.from({ length: before - after - 1 }, (_, n) =>
+      secondsLeft(track, laps, now, stops.map((s, j) => (j === i ? { ...s, lap: after + 1 + n } : s))),
+    );
+    const fits = times.map((t) => t <= Math.min(...times) + WINDOW_COST);
+    return { from: after + 1 + fits.indexOf(true), to: after + 1 + fits.lastIndexOf(true) };
+  };
+  return {
+    time: secondsLeft(track, laps, now, stops),
+    wear: setsAhead(laps, now, stops).map((s) => s.wear + (s.laps * MODE_WEAR[now.mode]) / TYRES[s.tyre].life),
+    windows: stops.map(window),
+  };
+}
+
+const strategyOf = ([start, ...rest]: Stint[]): Strategy => {
+  let lap = start!.laps;
+  return {
+    start: start!.tyre,
+    stops: rest.map(({ tyre, laps }) => {
+      const stop = { lap, tyre };
+      lap += laps;
+      return stop;
+    }),
+  };
+};
+
+/** The best plans for a race, best first. */
+export const bestStrategies = (track: Track, laps: number, count: number): Strategy[] =>
+  sensiblePlans(track, laps)
+    .slice(0, count)
+    .map(({ stints }) => strategyOf(stints));
+
+/** A car's tyres and first stop, before the start: a player's plan, or the crew's. Always draws two random numbers. */
+export function planRace(track: Track, { laps }: RaceSetup, strategy: Strategy | null, rng: Rng): { tyre: TyreCar; pit: PitCar } {
   const pick = rng();
   const early = rng();
-  const lapTime = lapTimeOf(track);
-  const required = stopsRequired(track, laps);
-  const plans = [...strategies(laps, required, lapTime)];
-  if (boxData(track) && laps > required + 1)
-    for (const { stints, loss } of strategies(laps, required + 1, lapTime)) plans.push({ stints, loss: loss + stopCost(track) });
-  plans.sort((a, b) => a.loss - b.loss);
+  const pit = { work: null, repairing: false, stops: 0 };
+  if (strategy) {
+    const [first, ...later] = strategy.stops;
+    return { tyre: { compound: strategy.start, wear: 0 }, pit: { ...pit, plan: first ? { ...first, called: false } : null, later } };
+  }
+  const plans = sensiblePlans(track, laps);
   const good = plans.filter((p) => p.loss <= plans[0]!.loss + PLAN_SPREAD);
   // The better plans more often.
   const { stints } = good[Math.floor(pick * pick * good.length)]!;
@@ -199,16 +297,16 @@ export function planRace(track: Track, { laps }: RaceSetup, rng: Rng): { tyre: T
   const lap = next ? Math.max(1, Math.min(laps - 1, start!.laps + Math.floor(early * 3) - 1)) : 0;
   return {
     tyre: { compound: start!.tyre, wear: 0 },
-    pit: { plan: next ? { lap, tyre: next.tyre, called: false } : null, work: null, repairing: false, stops: 0 },
+    pit: { ...pit, plan: next ? { lap, tyre: next.tyre, called: false } : null, later: null },
   };
 }
 
 /** What to fit for the laps that are left, and when to stop again. */
 function planRest(race: R, laps: number, stops: number): { tyre: DryCompound; after: number | null; then: DryCompound } {
-  const lapTime = lapTimeOf(race.track);
-  const plans = [...strategies(laps, Math.min(stops, laps - 1), lapTime)];
+  const cornerTime = cornerTimeOf(race.track);
+  const plans = [...strategies(laps, Math.min(stops, laps - 1), cornerTime)];
   if (laps > stops + 1)
-    for (const { stints, loss } of strategies(laps, stops + 1, lapTime)) plans.push({ stints, loss: loss + stopCost(race.track) });
+    for (const { stints, loss } of strategies(laps, stops + 1, cornerTime)) plans.push({ stints, loss: loss + stopCost(race.track) });
   const { stints } = plans.reduce((a, b) => (b.loss < a.loss ? b : a));
   return { tyre: stints[0]!.tyre, after: stints[1] ? stints[0]!.laps : null, then: (stints[1] ?? stints[0]!).tyre };
 }
@@ -233,15 +331,43 @@ export function callPit(race: R, car: C, value: unknown): true | string {
   }
   const tyre = DRY_COMPOUNDS.find((c) => c === value);
   if (!tyre) return 'no such tyres';
-  // The grid counts as lap 0, and the pit lane opens on lap 1.
-  const lap = Math.max(1, car.s > pits.split ? car.lap + 1 : car.lap);
+  const lap = nextChance(pits, car);
   if (lap >= race.setup.laps) return 'too late to stop';
   pit.plan = { lap, tyre, called: true };
+  // It takes the place of the next planned stop. If that was the last, the crew takes over.
+  if (!pit.later?.length) pit.later = null;
   // It may be past the point where it is usually asked.
   race.planBranch(car, null);
   delete car.branchDecided.pit;
   return true;
 }
+
+/** A player's new plan for the rest of the race. null: the crew decides again. */
+export function changePlan(race: R, car: C, value: unknown): true | string {
+  const { pits } = race.state;
+  const { pit } = car.ext;
+  if (!pits) return 'no pit lane here';
+  if (!race.racing(car)) return 'out of the race';
+  if (value === null) {
+    pit.later = null;
+    return true;
+  }
+  if (car.path === 'pit') return 'already in the pits';
+  if (beyondRepair(car.ext.damage)) return 'the car is beyond repair';
+  const stops = value as PlannedStop[];
+  const { laps } = race.setup;
+  if (stops.some((s, i) => s.lap < (i === 0 ? nextChance(pits, car) : stops[i - 1]!.lap + 1) || s.lap >= laps)) return 'too late for that stop';
+  if (pit.stops + stops.length < pits.required) return 'a stop is required';
+  const [first, ...later] = stops;
+  pit.plan = first ? { ...first, called: false } : null;
+  pit.later = later;
+  race.planBranch(car, null);
+  delete car.branchDecided.pit;
+  return true;
+}
+
+/** The first lap at the end of which a car can still come in. The grid counts as lap 0, and the pit lane opens on lap 1. */
+const nextChance = (pits: PitLane, car: C) => Math.max(1, car.s > pits.split ? car.lap + 1 : car.lap);
 
 /** Asked once a lap, and again after a call: into the pits at the end of this one? */
 export function comesIn(race: R, car: C): boolean {
@@ -261,22 +387,27 @@ export function comesIn(race: R, car: C): boolean {
   if (pit.plan?.called) return pit.plan.lap <= car.lap;
   if (car.ext.limp < 1) {
     if (car.lap < car.ext.stayUntil) return false;
+    if (pit.plan?.lap !== car.lap) pit.later = null;
     pit.plan = { lap: car.lap, tyre: pit.plan?.tyre ?? planRest(race, left, 0).tyre, called: false };
     return true;
   }
 
   const lapTime = lapTimeOf(race.track);
+  const cornerTime = cornerTimeOf(race.track);
   // Until its next stop, or the end: what damage costs, and tyres that won't last.
   const until = pit.plan ? Math.max(0, pit.plan.lap - car.lap) : left;
   const slow = (1 - damagePace(car)) * lapTime * until;
-  const worn = stintLoss(tyre.compound, until, lapTime, tyre.wear) - Math.min(...DRY_COMPOUNDS.map((c) => stintLoss(c, until, lapTime)));
+  // A player who plans a long stint gets it.
+  const worn = pit.later
+    ? 0
+    : stintLoss(tyre.compound, until, cornerTime, tyre.wear) - Math.min(...DRY_COMPOUNDS.map((c) => stintLoss(c, until, cornerTime)));
   // A planned stop only moves forward, which costs a little. An extra one costs all of it.
   const cost = pit.plan ? EARLY_COST : stopCost(race.track) + Math.max(0, repairSeconds(car) - STOP);
   const unplanned = slow + worn > cost + 3;
   const due = pit.plan !== null && pit.plan.lap <= car.lap;
   if (!unplanned && !due) return false;
-  // Never make a teammate wait for this one, unless there is no choice.
-  const waits = race.cars.some((o) => o !== car && o.state !== 'retired' && o.entry.driver.team === car.entry.driver.team && onItsWay(o));
+  // Never make a teammate wait for this one, unless there is no choice or a player planned it.
+  const waits = !(due && pit.later) && race.cars.some((o) => o !== car && o.state !== 'retired' && o.entry.driver.team === car.entry.driver.team && onItsWay(o));
   if (waits && left > 1) {
     if (pit.plan && due) pit.plan.lap = car.lap + 1;
     return false;
@@ -284,6 +415,8 @@ export function comesIn(race: R, car: C): boolean {
   if (!due) {
     const { tyre: next } = planRest(race, left, 0);
     pit.plan = { lap: car.lap, tyre: next, called: false };
+    // An accident has upset a player's plan.
+    pit.later = null;
   }
   return true;
 }
@@ -445,6 +578,7 @@ function callInDamaged(race: R, pits: PitLane, car: C): void {
   const lap = car.s > pits.split ? car.lap + 1 : car.lap;
   if (lap >= race.setup.laps && !beyondRepair(ext.damage)) return;
   const tyre = ext.pit.plan?.tyre ?? planRest(race, Math.max(1, race.setup.laps - lap), 0).tyre;
+  if (ext.pit.plan?.lap !== lap) ext.pit.later = null;
   ext.pit.plan = { lap, tyre, called: false };
   ext.stayUntil = 0;
   // It may be past the point where it is usually asked.
@@ -493,17 +627,24 @@ function finishStop(race: R, car: C): void {
   // A stint this long, and then perhaps another stop.
   const left = lapsLeft(race, car);
   const lap = race.setup.laps - left;
+  if (pit.later) {
+    // The player's next stop, unless this one came later than it.
+    pit.later = pit.later.filter((stop) => stop.lap > lap);
+    const next = pit.later.shift();
+    pit.plan = next ? { ...next, called: false } : null;
+    return;
+  }
   const { after, then } = left > 1 ? restAfter(race, tyre.compound, left) : { after: null, then: tyre.compound };
   pit.plan = after === null ? null : { lap: lap + after, tyre: then, called: false };
 }
 
 /** On these tyres with this many laps to go: is another stop worth it, and when? */
 function restAfter(race: R, tyre: DryCompound, laps: number): { after: number | null; then: DryCompound } {
-  const lapTime = lapTimeOf(race.track);
-  let best = { after: null as number | null, then: tyre, loss: stintLoss(tyre, laps, lapTime) };
+  const cornerTime = cornerTimeOf(race.track);
+  let best = { after: null as number | null, then: tyre, loss: stintLoss(tyre, laps, cornerTime) };
   for (let after = 1; after < laps; after++)
     for (const then of DRY_COMPOUNDS) {
-      const loss = stintLoss(tyre, after, lapTime) + stintLoss(then, laps - after, lapTime) + stopCost(race.track);
+      const loss = stintLoss(tyre, after, cornerTime) + stintLoss(then, laps - after, cornerTime) + stopCost(race.track);
       if (loss < best.loss) best = { after, then, loss };
     }
   return best;
@@ -514,10 +655,11 @@ export function missedStop(race: R, car: C): void {
   if (race.state.pits && car.ext.pit.stops < race.state.pits.required) race.addPenalty(car, NO_STOP_PENALTY, 'no pit stop');
 }
 
-/** Tyre, wear, stops and plan: the order of the channels in index.ts. */
+/** Tyre, wear, stops, plan and later stops: the order of the channels in index.ts. */
 export const pitChannels = ({ ext: { tyre, pit } }: C): number[] => [
   COMPOUNDS.indexOf(tyre.compound),
   tyre.wear,
   pit.stops,
   encodePlan(pit.plan),
+  pit.later?.length ?? -1,
 ];

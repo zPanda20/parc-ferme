@@ -2,6 +2,7 @@
 import { LAPS, TEAMS_IN_RACE, type ClientMessage } from './protocol';
 import { DIVE_ORDERS, DRY_COMPOUNDS, MODES, type CommandBody } from './race';
 import { SEASON_RACES } from './season';
+import { MAX_STOPS, type PlannedStop, type Strategy } from './strategy';
 
 type Fields = Record<string, unknown>;
 
@@ -10,6 +11,24 @@ const isText = (v: unknown, max: number): v is string => typeof v === 'string' &
 const isCount = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
 const isWithin = (v: unknown, { min, max }: { min: number; max: number }): v is number =>
   isCount(v) && v >= min && v <= max;
+
+const parseTyre = (v: unknown) => DRY_COMPOUNDS.find((c) => c === v);
+
+/** Whether the stops fit the race is for the room or the rules to say. */
+function parseStops(v: unknown): PlannedStop[] | null {
+  if (!Array.isArray(v) || v.length > MAX_STOPS) return null;
+  const stops = v.flatMap((s: unknown): PlannedStop[] => {
+    const tyre = isObject(s) && parseTyre(s.tyre);
+    return tyre && isCount(s.lap) ? [{ lap: s.lap, tyre }] : [];
+  });
+  return stops.length === v.length ? stops : null;
+}
+
+function parseStrategy(v: unknown): Strategy | null {
+  const start = isObject(v) && parseTyre(v.start);
+  const stops = isObject(v) && parseStops(v.stops);
+  return start && stops ? { start, stops } : null;
+}
 
 function parseCommand(v: unknown): CommandBody | null {
   if (!isObject(v)) return null;
@@ -20,6 +39,10 @@ function parseCommand(v: unknown): CommandBody | null {
   if (v.type === 'pit') {
     const value = v.value === 'stay' ? 'stay' : DRY_COMPOUNDS.find((c) => c === v.value);
     return value ? { type: 'pit', value } : null;
+  }
+  if (v.type === 'strategy') {
+    const value = parseStops(v.value);
+    return value || v.value === null ? { type: 'strategy', value } : null;
   }
   if (v.type === 'dive') {
     const value = DIVE_ORDERS.find((d) => d === v.value);
@@ -52,6 +75,14 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return Array.isArray(m.teams) && m.teams.length === TEAMS_IN_RACE && m.teams.every((t) => isText(t, 100))
         ? { type: 'pickTeams', teams: m.teams }
         : null;
+    case 'pickLaps':
+      return isWithin(m.laps, LAPS) ? { type: 'pickLaps', laps: m.laps } : null;
+    case 'setStrategy': {
+      const strategy = parseStrategy(m.strategy);
+      return isText(m.driverId, 100) && (strategy || m.strategy === null)
+        ? { type: 'setStrategy', driverId: m.driverId, strategy }
+        : null;
+    }
     case 'startRace':
       return isWithin(m.laps, LAPS) ? { type: 'startRace', laps: m.laps } : null;
     case 'startSeason':

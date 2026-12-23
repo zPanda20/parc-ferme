@@ -7,7 +7,8 @@
  */
 import { drawStart, type RaceKnobs, type RulesPlugin } from 'race-manager-3d-engine';
 import { DAMAGE_CHANNEL, encodeDamage } from '../../shared/damage';
-import { DIVE_CHANNEL, MODE_CHANNEL, MODES, PLAN_CHANNEL, STOPS_CHANNEL, TYRE_CHANNEL, WEAR_CHANNEL, type Mode } from '../../shared/race';
+import { DIVE_CHANNEL, LATER_CHANNEL, MODE_CHANNEL, MODES, PLAN_CHANNEL, STOPS_CHANNEL, TYRE_CHANNEL, WEAR_CHANNEL, type Mode } from '../../shared/race';
+import type { Strategy } from '../../shared/strategy';
 import { onBarrier, onContact } from './contact';
 import { damagedSpeed, newDamage, wearDamage, type DamageState } from './damage';
 import { handle } from './handling';
@@ -15,6 +16,7 @@ import { driveRoundLimping, findLimping, limpingAhead } from './limping';
 import { diveChannel, drive as driveToPass, newOvertaking, orderDive, slipstream, type Overtaking } from './overtaking';
 import {
   callPit,
+  changePlan,
   comesIn,
   driveInPits,
   enterPits,
@@ -79,7 +81,7 @@ const knobs: RaceKnobs = {
 export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
   id: 'openwheel',
   // Change this whenever the same race would come out differently.
-  version: '11',
+  version: '12',
   vehicle: {
     // The size of assets/cars/open-wheel.glb.
     length: 5,
@@ -116,7 +118,7 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
   lapSeconds: 65,
   // A race is called off after this long per lap. Le Mans takes well over the engine's default of 120 s.
   maxLapSeconds: 400,
-  channels: [MODE_CHANNEL, DAMAGE_CHANNEL, TYRE_CHANNEL, WEAR_CHANNEL, STOPS_CHANNEL, PLAN_CHANNEL, DIVE_CHANNEL],
+  channels: [MODE_CHANNEL, DAMAGE_CHANNEL, TYRE_CHANNEL, WEAR_CHANNEL, STOPS_CHANNEL, PLAN_CHANNEL, LATER_CHANNEL, DIVE_CHANNEL],
   branches: PIT_BRANCH,
 
   createState: ({ track, setup }) => ({ pits: pitLaneOf(track, setup) }),
@@ -130,13 +132,14 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
       aggression,
       style: 'balanced',
       start: drawStart(knobs, rng, starts),
-      ext: { mode: 'balanced', overtaking: newOvertaking(ownPace), ...newDamage(), ...planRace(track, setup, rng) },
+      ext: { mode: 'balanced', overtaking: newOvertaking(ownPace), ...newDamage(), ...planRace(track, setup, entry.calls as Strategy | null, rng) },
     };
   },
 
   command(race, car, { type, value }) {
     if (!car) return 'say which car';
     if (type === 'pit') return callPit(race, car, value);
+    if (type === 'strategy') return changePlan(race, car, value);
     if (type === 'dive') return orderDive(race, car, value);
     if (type !== 'mode') return 'no such command';
     const mode = MODES.find((m) => m === value);

@@ -58,6 +58,9 @@ function receive(message: ServerMessage): void {
     case 'error':
       showHome('The race stopped because something went wrong. Start another one.');
       break;
+    case 'strategies':
+      race?.setStrategies(message.strategies);
+      break;
     default:
       race?.receive(message);
   }

@@ -22,6 +22,8 @@ One WebSocket at `/ws`, JSON both ways (`shared/protocol.ts`).
 | Come back | `rejoin` with the token | same as joining, in the same seat |
 | Pick a role | `pickSeat` | `room` |
 | Pick the track (host) | `pickTrack` | `room` with `trackReady: false`, and again when it is ready |
+| Set how long the next race is (host) | `pickLaps` | `room` |
+| Plan a car's race | `setStrategy` | `strategies`, to that car's team only |
 | Choose the teams that race (host) | `pickTeams` | `room` |
 | Start a season (host) | `startSeason` | `room`, and again when the first circuit is ready |
 | Stop the season early (host) | `endSeason` | `room` |
@@ -39,6 +41,7 @@ One WebSocket at `/ws`, JSON both ways (`shared/protocol.ts`).
 - **Seats** (`shared/roles.ts`): one principal per team, one driver per car, and a few each for sponsors, gamblers, the governing body and WAGs. An empty seat is AI. A player without a seat is a spectator, and there can be any number of them.
 - **Teams.** A season has more teams than race: `room.roster` has all of them, `room.teams` the `TEAMS_IN_RACE` (12) that race. Only those have seats. The host changes them in the lobby, always all twelve at once. Whoever sat at a team that drops out becomes a spectator. A new room starts with `startingTeams` from `data/teams.json`.
 - **A season** (`room.season`, `shared/season.ts`) is a calendar of circuits the server draws, raced in order with the same teams. While it is on, the room moves to the next circuit by itself, `startRace` starts that round with the season's laps, and `pickTrack` and `pickTeams` are refused with `season-on`. A round counts once its race has finished: one that is stopped or breaks is raced again. A circuit that can't be prepared is replaced by the test circuit. The last season's standings stay until another starts.
+- **Strategies** (`shared/strategy.ts`): the starting tyres and the stops, for the next race. Whoever may command a car may plan its race. A plan must fit the track and the laps (`strategyProblem`), and is dropped when it no longer does or nobody at the team is a player. **Plans are secret:** they go out in `strategies`, a driver's own to them and both cars' to the principal, and `raceStart` comes without them. The tyres and the next stop of every car can be seen in the race, as before.
 - `raceStart.round` is the race's index in the calendar, or null for a race outside a season.
 - Seats can be changed in the lobby and on the results screen, not during a race.
 
@@ -67,6 +70,7 @@ Because clients show the race about 1.5 s behind, a player sees their command ta
 | `mode` | `push`, `balanced`, `save` | Pace against tyre wear |
 | `pit` | `soft`, `medium`, `hard` | Come in at the end of this lap for these tyres (the next lap, if it is too late to brake) |
 | `pit` | `stay` | Call off the next stop. The crew asks again three laps later |
+| `strategy` | the stops still to make, or null | Changes the rest of a car's plan, or leaves it to the crew. There is no `command` event for it: only the team hears, in `strategies` |
 | `dive` | `next` | Dive up the inside of the car ahead at the next chance. The order holds for 45 s |
 | `dive` | `cancel` | Call that off, unless the dive has begun |
 
@@ -76,7 +80,7 @@ Adding a command: a case in `CommandBody` (`shared/race.ts`), one in `parseComma
 
 - Every `SNAPSHOT_TICKS` (4) ticks, so 15 a second.
 - `cars` holds `info.stride` whole numbers per car: the engine's values in the order of `F`, then the channels our rules add (`info.channels`). Always read it with `decodeFrame`.
-- Our channels, read with the engine's `sampleChannel`: `mode`, `damage` (`decodeDamage`), `tyre` (an index into `COMPOUNDS`), `wear` (0 new, 1 worn out, and on from there), `stops`, `plan` (the next stop: `decodePlan`), and `dive` (an index into `DIVE_STATES`).
+- Our channels, read with the engine's `sampleChannel`: `mode`, `damage` (`decodeDamage`), `tyre` (an index into `COMPOUNDS`), `wear` (0 new, 1 worn out, and on from there), `stops`, `plan` (the next stop: `decodePlan`), `later` (how many stops a player has planned after that; -1 when the crew decides), and `dive` (an index into `DIVE_STATES`).
 - Each one is complete. A client can start from any snapshot.
 - `raceStart` carries `info` (what a client needs to read the snapshots) and `past` (every event so far, and the times the gaps are measured with). Joining during a race gives you that and then the last few seconds of snapshots, so the picture starts at once with the right gaps. Some events come twice then: ignore ticks you already have.
 

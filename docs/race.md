@@ -49,7 +49,22 @@ Settings: `config/overtaking.ts`. Code: `rules/openwheel/overtaking.ts`.
 - A stop takes about 2.3 to 3.2 s, and now and then 3.5 s more. The tyres are changed during a repair: a front wing takes 5 to 7 s in all, a rear wing 9 to 15 s, bent suspension 5 to 7 s (`REPAIR` in `damage.ts`).
 - The limit in the pit lane is 80 km/h. Each team has one box, so a second car waits for its teammate.
 - **The crew** plans the tyres and the stop before the start, from all the sensible strategies, with some luck so that teams differ. It comes in early for a broken car, for damage that costs more than a stop, or for tyres that won't last. It won't bring both cars in at once unless it has to.
-- **A player** calls the car in for the tyres they want, or tells it to stay out. The crew goes on from there, so nobody has to do anything.
+- **A player's plan** (below) says the starting tyres and every stop. The crew follows it exactly, even if both cars come in at once, and only takes over after damage that needs a stop.
+- **A player** can also call the car in for the tyres they want, or tells it to stay out. The crew goes on from there, so nobody has to do anything.
 - Cars on the lap make room where the pit lane leaves and joins. Next to its box a car passes through others: the engine's cars can't turn as sharply as real ones do there.
+
+## Race strategy
+
+Players plan their race on a page of its own (`client/src/strategy/`), from the lobby, the results of a season's race, or the offline game's first screen. During a race, the Strategy button shows the same chart with the real tyre wear, and the stops still to come can be changed.
+
+![Planning before the race](screenshots/strategy-planner.jpg)
+![The same during the race](screenshots/strategy-race.jpg)
+
+- **The chart** has the laps across and tyre life down. Below 0% a tyre goes off quickly. Before the race it assumes balanced driving. During the race it shows the real wear so far, and goes on from there at the rate of the car's present mode (`MODE_WEAR`: pushing wears tyres 35% faster, saving 30% slower). The real rate is within a few percent of the chart's.
+- **The pit window** of a stop holds the laps that cost at most 1 s more than the best one, with the other stops where they are (`WINDOW_COST` in `pits.ts`).
+- **The estimated race time** is the circuit's lap time, what the start and the tyres cost, and for every planned stop the way through the pit lane and the time standing (`stopCost()`). Repairs aren't counted. A car alone on the road finishes within about 3 s of it, start aside. In full races of 12 and 14 laps on five circuits, the middle one of the cars without trouble was 1 to 4 s slower on four of them and 13 s quicker on the fifth. Single cars differ by up to 35 s: traffic, mistakes and the driver count too.
+- **The numbers per circuit** are measured: `npm run lap-times` drives a car alone on every circuit and writes `rules/openwheel/lapTimes.json`, with the lap time, the part of it that tyres count for, and what the pit lane costs. Run it after a change that makes the cars clearly faster or slower, and for a new circuit or pit lane.
+- `outlook()` in `pits.ts` works all of this out, for the page and from any point in a race. `bestStrategies()` gives the plans to start from.
+- **Calling the car in** during the race takes the place of its next planned stop. The ones after it stay.
 
 A track says where its pit lane is with the `pit` path, `data.pitBoxes`, and `data.pitLimit` for the speed limit lines (without it, 60 m before the first box to 40 m after the last).

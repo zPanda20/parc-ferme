@@ -4,6 +4,7 @@
  * Frames, events and results are the engine's own formats (its docs/API.md describes them).
  */
 import { BASE_STRIDE, F, type CarResult, type RaceEvent as EngineEvent, type TimelineInfo } from 'race-manager-3d-engine';
+import type { PlannedStop, Strategy } from './strategy';
 
 export { FLAG, TICK_RATE } from 'race-manager-3d-engine';
 export { F };
@@ -32,8 +33,13 @@ export type DiveOrder = (typeof DIVE_ORDERS)[number];
  * What a player asks for. Later lanes add more kinds here (attack/defend...).
  * `dive`: brake late up the inside of the car ahead at the next chance, or 'cancel' to think better of it.
  * `pit`: come in as soon as possible for these tyres, or 'stay' to call off a stop.
+ * `strategy`: the stops still to make, or null to leave them to the crew. Nobody else hears of it.
  */
-export type CommandBody = { type: 'mode'; value: Mode } | { type: 'pit'; value: DryCompound | 'stay' } | { type: 'dive'; value: DiveOrder };
+export type CommandBody =
+  | { type: 'mode'; value: Mode }
+  | { type: 'pit'; value: DryCompound | 'stay' }
+  | { type: 'strategy'; value: PlannedStop[] | null }
+  | { type: 'dive'; value: DiveOrder };
 export type CommandType = CommandBody['type'];
 
 /** A command in the race's log. It is applied at the start of the step that produces `tick`. */
@@ -49,6 +55,8 @@ export interface RaceEntry {
   /** 0 to 100. */
   pace: number;
   consistency: number;
+  /** A player's plan. Without one the crew makes its own. Clients never see it: it would tell their rivals. */
+  strategy?: Strategy;
 }
 
 /** All a simulation needs. The same setup and the same command log always give the same race. */
@@ -92,6 +100,9 @@ export const PLAN_CHANNEL = 'plan';
 export const DIVE_CHANNEL = 'dive';
 export const DIVE_STATES = ['no', 'ordered', 'diving'] as const;
 export type DiveState = (typeof DIVE_STATES)[number];
+
+/** How many stops a player has planned after that one. -1: the crew decides. */
+export const LATER_CHANNEL = 'later';
 
 /** The next stop: at the end of `lap`, for `tyre`. `called`: a player asked for it. */
 export interface PitPlan {

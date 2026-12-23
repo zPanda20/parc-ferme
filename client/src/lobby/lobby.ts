@@ -1,9 +1,10 @@
 /** Who is in the room, and which seat each of them has. */
-import { LAPS, type RoomState, type TeamInfo } from '../../../shared/protocol';
+import type { RoomState, TeamInfo } from '../../../shared/protocol';
 import { SEASON_RACES, type SeasonState } from '../../../shared/season';
 import { trackDef } from '../../../shared/track';
 import { ROLE_NAMES, type Role, type Seat } from '../../../shared/roles';
 import { h } from '../dom';
+import { plannedCars } from '../strategy/planner';
 import { nextRaceText, seasonPanel } from './season';
 import { lapsInput, racesInput, trackSelect } from './raceChoice';
 import { teamColours, teamPicker } from './teamPicker';
@@ -13,6 +14,8 @@ export interface LobbyActions {
   removePlayer(playerId: string): void;
   pickTrack(trackId: string): void;
   pickTeams(teams: string[]): void;
+  pickLaps(laps: number): void;
+  planStrategy(): void;
   startRace(laps: number): void;
   startSeason(races: number, laps: number): void;
   endSeason(): void;
@@ -22,7 +25,6 @@ export interface LobbyActions {
 const PADDOCK: Exclude<Role, 'spectator'>[] = ['governing', 'sponsor', 'gambler', 'wag'];
 
 /** Kept while the lobby is redrawn around it. */
-let laps: number = LAPS.default;
 let races: number = SEASON_RACES.default;
 
 export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions): HTMLElement {
@@ -127,6 +129,8 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
       'div',
       { className: 'lobby-seats' },
       room.season && seasonPanel(room, room.season),
+      plannedCars(room, me).length > 0 &&
+        h('button', { className: 'plan-open', onclick: actions.planStrategy }, 'Plan your race strategy'),
       h(
         'p',
         { className: 'lobby-hint' },
@@ -171,7 +175,7 @@ function seasonControls(room: RoomState, season: SeasonState, actions: LobbyActi
 }
 
 function startControls(room: RoomState, actions: LobbyActions): HTMLElement {
-  const input = lapsInput(laps, (n) => (laps = n));
+  const input = lapsInput(room.laps, actions.pickLaps);
   const track = trackSelect(room.trackId, actions.pickTrack);
   const form = h(
     'form',
