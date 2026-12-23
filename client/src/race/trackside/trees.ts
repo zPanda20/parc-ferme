@@ -1,0 +1,88 @@
+/** Woods along the lap and around the circuit. After RallyX Manager (src/track/trackScene.ts). */
+import type { Track } from 'race-manager-3d-engine';
+import * as THREE from 'three';
+import { createRng } from '../../../../shared/rng';
+import type { Palette } from './looks';
+import type { Room } from './room';
+
+/** Trees keep this far from every road (m). */
+const CLEARING = 24;
+/** Along the lap they are thickest as far as this from the road, and thin out beyond. */
+const NEAR = 170;
+const FAR = 420;
+/** Places tried per kilometre of lap, and per square kilometre around it. */
+const PER_KM = 620;
+const PER_KM2 = 160;
+const MOST = 9000;
+
+export interface Tree {
+  x: number;
+  z: number;
+  size: number;
+  round: boolean;
+}
+
+export function plantTrees(track: Track, room: Room, { woods, round }: Palette): Tree[] {
+  const rng = createRng(5);
+  const { main } = track.paths;
+  const [x0, z0, x1, z1] = track.bounds();
+  const [wide, deep] = [x1 - x0 + 2 * FAR, z1 - z0 + 2 * FAR];
+  const trees: Tree[] = [];
+  const plant = (x: number, z: number) => {
+    // In clumps, with open ground between them.
+    const clump = 0.5 + 0.5 * Math.sin(x / 47 + 2 * Math.sin(z / 83)) * Math.cos(z / 39 - 1);
+    const [size, kind, luck] = [0.7 + rng() * 0.7, rng(), rng()];
+    if (luck > (0.12 + clump * 0.6) * woods) return;
+    if (room.fromRoad(x, z, CLEARING) < CLEARING || !room.free(x, z, 3)) return;
+    trees.push({ x, z, size, round: kind < round });
+  };
+  for (let i = 0; i < Math.min(MOST, (main.length / 1000) * PER_KM); i++) {
+    const [s, side, off] = [rng() * main.length, rng() < 0.5 ? -1 : 1, rng()];
+    plant(...main.pointAt(s, side * (CLEARING + 6 + off * off * NEAR)));
+  }
+  for (let i = 0; i < Math.min(MOST, ((wide * deep) / 1e6) * PER_KM2); i++)
+    plant(x0 - FAR + rng() * wide, z0 - FAR + rng() * deep);
+  return trees;
+}
+
+/** Where a map square of trees starts, so that those out of the picture aren't drawn (m). */
+const PLOT = 500;
+
+export function drawTrees(track: Track, trees: readonly Tree[], { trees: greens, tall }: Palette): THREE.Mesh[] {
+  const rng = createRng(6);
+  const cone = new THREE.ConeGeometry(2.7, 8.6, 6, 1, true).translate(0, 5.1, 0).toNonIndexed();
+  const crown = new THREE.IcosahedronGeometry(3.2, 0).scale(1.02, 0.86, 1.02).translate(0, 5.9, 0);
+  const trunk = new THREE.CylinderGeometry(0.26, 0.36, 4.4, 4, 1, true).translate(0, 1.7, 0).toNonIndexed();
+  const bark = new THREE.Color('#6b5a45');
+  const plots = new Map<string, { positions: number[]; colours: number[] }>();
+  for (const { x, z, size, round } of trees) {
+    const key = `${Math.floor(x / PLOT)},${Math.floor(z / PLOT)}`;
+    let plot = plots.get(key);
+    if (!plot) plots.set(key, (plot = { positions: [], colours: [] }));
+    const y = track.heightAt(x, z);
+    const [turn, high] = [rng() * Math.PI, size * (0.9 + rng() * 0.3) * tall];
+    const [c, s] = [Math.cos(turn) * size, Math.sin(turn) * size];
+    const leaves = new THREE.Color(greens[Math.floor(rng() * greens.length)]);
+    const add = (part: THREE.BufferGeometry, colour: THREE.Color) => {
+      const p = part.attributes.position!;
+      for (let i = 0; i < p.count; i++) {
+        const [px, py, pz] = [p.getX(i), p.getY(i), p.getZ(i)];
+        plot.positions.push(x + px * c + pz * s, y + py * high, z - px * s + pz * c);
+        plot.colours.push(colour.r, colour.g, colour.b);
+      }
+    };
+    add(trunk, bark);
+    add(round ? crown : cone, leaves);
+  }
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1 });
+  return [...plots.values()].map(({ positions, colours }) => {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
+    geometry.computeVertexNormals();
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.name = 'Trees';
+    mesh.castShadow = true;
+    return mesh;
+  });
+}

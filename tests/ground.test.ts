@@ -37,7 +37,7 @@ function heights(mesh: THREE.Mesh) {
 
 test.each(TRACKS.map((t) => [t.id, t] as const))('the ground stays under the roads at %s', (_, def) => {
   const track = new Track(def);
-  const groundAt = heights(buildGround(track, '#000'));
+  const groundAt = heights(buildGround(track, ['#000', '#000', '#000', '#000']));
   let highest = -Infinity;
   for (const [id, path] of [...track.routes.map((id) => [id, track.paths[id]!] as const), ...Object.entries(track.otherRoads)]) {
     for (let s = 0; s < path.length; s += 3)

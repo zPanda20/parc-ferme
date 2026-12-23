@@ -62,8 +62,8 @@ export class Broadcast {
     private readonly world: World,
     private readonly mine: readonly number[],
   ) {
-    const { track, scene, spots } = world;
-    this.stage = createStage(this.canvas, track);
+    const { track, scene, spots, palette } = world;
+    this.stage = createStage(this.canvas, track, { sky: palette.sky, ground: palette.bounce });
     this.fog = this.stage.scene.fog;
     this.reach = [this.stage.camera.near, this.stage.camera.far];
     this.stage.scene.traverse((o) => {
@@ -104,6 +104,11 @@ export class Broadcast {
       const { material } = this.world.scene.getObjectByName(name) as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
       material.depthWrite = view !== 'circuit';
     }
+    // Too small to see from there, and every bit of it would be in the picture.
+    this.world.scene.traverse((o) => {
+      if (o.name === 'Crowd') o.visible = view !== 'circuit';
+    });
+    this.world.horizon.visible = view !== 'circuit';
     this.scaleCars();
     if (view === 'tv') this.shot = null; // Cut to whatever the director shows.
     else if (view !== 'circuit') this.rig.setMode(view);
@@ -156,6 +161,7 @@ export class Broadcast {
       rig.update(race, time, car, seconds);
     }
     this.weather.update(this.sky.rain, this.sky.water, passed, seconds, view === 'circuit');
+    this.weather.fade(this.world.horizon);
     const { water } = this.weather.now;
     this.effects.water = water;
     field.wetness = water < DAMP ? 'dry' : 'wet';
