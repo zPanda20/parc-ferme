@@ -12,12 +12,12 @@ Seven skills from 1 to 20. An average driver has 15, and 12 for aggression. All 
 
 | Skill | What the driver does with it | Worth, from 15 to 20 |
 |---|---|---|
-| Cornering | More speed through the middle of slow and medium corners | 0.2 to 0.7 s a lap |
-| Braking | Brakes harder and later, and keeps more speed on the way in | 0.4 to 0.5 s |
-| Control | Gets on the power harder on the way out. Spins less when hit or when the tail steps out. In the rain, faster all round the corner | 0.2 to 0.3 s, in the rain 0.5 to 0.9 s |
-| Smoothness | More speed through fast bends, and tyres that wear 1% slower per point | 0 to 0.3 s |
+| Cornering | More speed through the middle of slow and medium corners | 0.2 to 0.5 s a lap |
+| Braking | Brakes harder and later, and keeps more speed on the way in. Dive bombs make the corner more often | 0.3 to 0.4 s |
+| Control | Gets on the power harder on the way out. Spins less when hit or when the tail steps out. In the rain, faster all round the corner | 0.2 s, in the rain 0.5 to 0.9 s |
+| Smoothness | More speed through fast bends, and tyres that wear 1% slower per point | 0 to 0.2 s |
 | Consistency | Laps that differ less, and fewer mistakes | |
-| Composure | Fewer mistakes with a car within 25 m behind: braking too late and running wide | |
+| Composure | Fewer mistakes with a car within 25 m behind: braking too late and running wide. Failed dive bombs end in a spin less often | |
 | Aggression | Tries more passes and dives and defends more, and makes more mistakes | |
 
 Up to two traits:

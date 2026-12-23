@@ -82,10 +82,15 @@ test('drivers without composure make mistakes with a car close behind, and nobod
     }
     return count;
   };
+  // Such mistakes are rare. Far more of them here, so that luck doesn't decide the comparison.
+  const { chance } = PRESSURE;
+  PRESSURE.chance = chance * 15;
   const [calm, average, shaky] = [rattled({ composure: 20 }), rattled(), rattled({ composure: 6 })];
+  PRESSURE.chance = chance;
   expect(1 + PRESSURE.perComposure * (15 - 20)).toBe(0);
   expect(calm).toBe(0);
-  expect(shaky).toBeGreaterThan(average);
+  expect(average).toBeGreaterThan(10);
+  expect(shaky).toBeGreaterThan(average * 1.3);
   const race = newRace([[{ composure: 1 }]], 1, 5);
   const notes: (string | undefined)[] = [];
   while (!race.finished) notes.push(...step(race).events.map((e) => e.note));
