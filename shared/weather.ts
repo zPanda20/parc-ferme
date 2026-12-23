@@ -28,9 +28,8 @@ const MAX_DRIFT = 0.25;
 const SOAK = 50;
 const DRY_OUT = 200;
 
-/** More water than this and slicks are the wrong tyres; more than the second, and so are intermediates. For words and pictures. */
+/** From about this much water on the road, slicks are the wrong tyres and cars throw up spray. */
 export const DAMP = 0.12;
-export const SOAKED = 0.6;
 
 const mix = (a: number, b: number, f: number) => a + (b - a) * f;
 
