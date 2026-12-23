@@ -1,0 +1,79 @@
+/* What is switched off (display.ts), and the menu for it. The same in every look. */
+.race.order-off .tower,
+.race.order-off .gap-ribbon,
+.race.order-full .gap-ribbon,
+.race.order-short .tower-row.far,
+.race.no-cars .mode-controls,
+.race.no-map .mini-map,
+.race.no-lap .race-title,
+.race.no-lap .weather,
+.race.no-news .feed,
+.race.no-names .car-labels,
+.race.bare .camera,
+.race.bare .race-exits,
+.race.bare .strategy-button {
+  display: none;
+}
+
+.display-menu {
+  position: absolute;
+  z-index: 3;
+  right: 1rem;
+  bottom: 4.2rem;
+  width: 17rem;
+  max-height: calc(100% - 5.2rem);
+  overflow: auto;
+  padding: 0.9rem 1rem 1rem;
+  background: var(--glass-deep);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-edge);
+  border-radius: var(--round);
+}
+.display-orders,
+.display-all {
+  display: flex;
+  gap: 0.35rem;
+  margin-top: 0.5rem;
+}
+.display-orders button,
+.display-all button {
+  flex: 1;
+  padding-inline: 0.4rem;
+}
+.display-menu .switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 2.6rem;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+}
+.display-orders + .switch {
+  margin-top: 0.4rem;
+}
+.switch i {
+  width: 2.6rem;
+  height: 1.5rem;
+  padding: 0.2rem;
+  border-radius: 1rem;
+  background: var(--line);
+}
+.switch i::after {
+  content: '';
+  display: block;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50%;
+  background: var(--text);
+  transition: transform 0.15s;
+}
+.switch[aria-checked='true'] i {
+  background: var(--accent);
+}
+.switch[aria-checked='true'] i::after {
+  background: var(--on-accent);
+  transform: translateX(1.1rem);
+}

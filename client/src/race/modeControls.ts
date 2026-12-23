@@ -1,7 +1,7 @@
 /** Push, balanced or save, for each car this player may command. */
 import { sampleChannel, type TimelineView } from 'race-manager-3d-engine';
 import type { ServerMessage } from '../../../shared/protocol';
-import { MODE_CHANNEL, MODES, TICK_RATE, type CommandBody, type Mode, type RaceSetup } from '../../../shared/race';
+import { MODE_CHANNEL, MODES, TICK_RATE, type CommandBody, type Mode } from '../../../shared/race';
 import { h } from '../dom';
 
 const MODE_NAMES: Record<Mode, string> = { push: 'Push', balanced: 'Balanced', save: 'Save' };
@@ -24,12 +24,12 @@ export class ModeControls {
   private readonly pending = new Map<number, Pending>();
 
   constructor(
-    setup: RaceSetup,
-    cars: Iterable<number>,
+    /** What goes at the top of each car's panel. */
+    cars: Iterable<readonly [car: number, head: HTMLElement]>,
     /** Gives the command's number, or null if it could not be sent. */
     private readonly send: (car: number, command: CommandBody) => number | null,
   ) {
-    for (const car of cars) {
+    for (const [car, head] of cars) {
       const buttons = new Map(
         MODES.map((mode) => [mode, h('button', { onclick: () => this.ask(car, mode) }, MODE_NAMES[mode])]),
       );
@@ -37,7 +37,7 @@ export class ModeControls {
       const panel = h(
         'div',
         { className: 'mode-control' },
-        h('span', {}, setup.entries[car]!.name),
+        head,
         h('div', { className: 'mode-buttons' }, ...buttons.values()),
       );
       this.panels.set(car, panel);
