@@ -29,19 +29,28 @@ test('walls that run over the start line are there on both sides of it', () => {
   expect(roomBeside(track, 1500, 1)).toBe(15);
 });
 
-test('the barriers people see stand where cars are stopped', () => {
-  const track = new Track(trackDef('test-circuit'));
+test.each(['test-circuit', 'barcelona', 'monza', 'spa', 'norisring'])('the barriers people see stand where cars are stopped at %s', (id) => {
+  const track = new Track(trackDef(id));
   const { group } = buildScenery(track);
   group.updateMatrixWorld(true);
-  const { main } = track.paths;
+  const { main, pit } = track.paths;
   const { left, right } = barriersOf(track, openWheel.runoff!.width);
   for (const [side, at] of [[-1, left], [1, right]] as const)
     for (let s = 20; s < main.length; s += 97) {
-      const [x, z] = main.pointAt(s);
-      const p = main.sample(s);
-      const out = new THREE.Vector3(-p.tz * side, 0, p.tx * side);
-      const ray = new THREE.Raycaster(new THREE.Vector3(x, track.heightAt(x, z) + 0.6, z), out, 0, 40);
-      const hit = ray.intersectObject(group, true)[0];
-      expect(hit!.distance).toBeCloseTo(at[main.indexAt(s)]!, 0);
+      const stop = at[main.indexAt(s)]!;
+      // There is none where the pit lane splits off or joins.
+      const joins = [-6, 0, 6].some((ds) => {
+        const [px, pz] = main.pointAt(main.wrap(s + ds), side * at[main.indexAt(main.wrap(s + ds))]!);
+        return pit && pit.project(px, pz).dist < pit.width / 2 + 0.55;
+      });
+      if (joins) continue;
+      // Straight down onto the top of the barrier, which is drawn in pieces, so it can be a little to the side.
+      const found = [0.2, -0.2, 0.6].some((off) => {
+        const [x, z] = main.pointAt(s, side * (stop + off));
+        const ground = track.heightOn('main', s, x, z);
+        const down = new THREE.Raycaster(new THREE.Vector3(x, ground + 50, z), new THREE.Vector3(0, -1, 0));
+        return down.intersectObject(group, true).some((hit) => Math.abs(hit.point.y - ground - 0.95) < 0.25);
+      });
+      expect(found, `${side < 0 ? 'left' : 'right'} at ${s} m`).toBe(true);
     }
 });

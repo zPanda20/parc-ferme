@@ -18,6 +18,8 @@ const VERGE_BEND = 4;
 const VERGE_STRIPS = 4;
 const BARRIER_HEIGHT = 0.95;
 const BARRIER_THICKNESS = 0.4;
+/** A barrier is drawn up to this near another road (m). The engine keeps them 0.6 m from the pit lane. */
+const WALL_CLEAR = 0.5;
 const CONCRETE = '#b9bdc0';
 const CONCRETE_JOINT = '#a4a9ad';
 const KERB_WIDTH = 1.4;
@@ -41,10 +43,10 @@ export function buildScenery(track: Track): Scenery {
   const { main } = track.paths;
   const half = main.width / 2;
   const others = track.routes.filter((id) => id !== 'main').map((id) => track.paths[id]!);
-  /** Where another road, such as the pit lane, runs over the edge of the lap. */
-  const crossed = (s: number, lateral: number) => {
+  /** Where another road, such as the pit lane, runs over the edge of the lap, or this near it (m). */
+  const crossed = (s: number, lateral: number, near = 1) => {
     const [x, z] = main.pointAt(main.wrap(s), lateral);
-    return others.some((road) => road.project(x, z).dist < road.width / 2 + 1);
+    return others.some((road) => road.project(x, z).dist < road.width / 2 + near);
   };
   const group = new THREE.Group();
 
@@ -74,7 +76,7 @@ export function buildScenery(track: Track): Scenery {
     const bend = (s: number) => Math.min(half + VERGE_BEND, barrier(s));
     const verge = (s: number) => (crossed(s, side * (half + 2)) || barrier(s) <= half ? null : VERGE);
     const wall = (s: number) =>
-      crossed(s, side * barrier(s))
+      crossed(s, side * barrier(s), WALL_CLEAR)
         ? null
         : (kerb(s) ?? (Math.floor(s / KERB_LENGTH) % 2 ? CONCRETE : CONCRETE_JOINT));
     return [
