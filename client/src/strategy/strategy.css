@@ -372,7 +372,7 @@
   max-height: calc(100% - 2rem);
   overflow: auto;
   padding: 0.9rem 1rem 1rem;
-  background: rgb(21 23 26 / 0.94);
+  background: rgb(21 23 26 / 0.98);
   border-radius: 6px;
 }
 .race-strategy .plan-plot {

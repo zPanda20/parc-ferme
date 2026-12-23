@@ -1,5 +1,5 @@
 /** Cars hitting each other: how hard, where on each car, and what that breaks. */
-import { dmath as D, type Car, type ContactInfo, type Race } from 'race-manager-3d-engine';
+import { dmath as D, type BarrierInfo, type Car, type ContactInfo, type Race } from 'race-manager-3d-engine';
 import type { DamagePart } from '../../shared/damage';
 import { breakPart, type DamageState } from './damage';
 
@@ -10,7 +10,7 @@ export const CONTACT = {
   /** Slower than this is rubbing: nothing happens, and nobody is told. */
   minSpeed: 2,
   /** From these speeds a part that is hit is damaged, and broken. Luck moves them by up to `luck` either way. */
-  frontWing: [4.5, 10],
+  frontWing: [5.5, 10],
   rearWing: [6, 12],
   suspension: [7.5, 15],
   luck: 0.35,
@@ -24,6 +24,10 @@ export const CONTACT = {
   /** Chance of a spin for a car hit on a rear corner at 10 m/s. Elsewhere it is `spinElsewhere` of that. */
   spin: 0.6,
   spinElsewhere: 0.2,
+  /** A barrier gives way, so it does the damage of a car hit at this share of the speed. */
+  barrier: 0.5,
+  /** Into a barrier faster than this, a car spins (m/s). */
+  barrierSpin: 6,
 };
 
 /** Where the parts are, in metres from the car's middle: see assets/cars/build/openWheel.ts. */
@@ -156,4 +160,14 @@ export function onContact(race: Race<DamageState>, { hitter: a, victim: b }: Con
     race.startSpin(hitter, (side < 0.5 ? -1 : 1) * (3 + rate * 2));
     race.event('spin', [hitter.idx, victim.idx], hitter.lap);
   }
+}
+
+/** Into the barrier: it breaks what it hits, as another car would, and a hard hit turns the car round. */
+export function onBarrier(race: Race<DamageState>, car: Damaged, { speed, along, across }: BarrierInfo): void {
+  const force = speed * CONTACT.barrier;
+  if (force >= CONTACT.minSpeed) takeHit(race, car, along, across, force);
+  // Collapsed suspension has ended its race already.
+  if (speed <= CONTACT.barrierSpin || car.state !== 'drive') return;
+  race.startSpin(car, (across > 0 ? -1 : 1) * Math.min(4, speed * 0.3));
+  race.event('spin', [car.idx], car.lap);
 }
