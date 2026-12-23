@@ -3,9 +3,11 @@ import type { RoomState, TeamInfo } from '../../../shared/protocol';
 import { SEASON_RACES, type SeasonState } from '../../../shared/season';
 import { trackDef } from '../../../shared/track';
 import { ROLE_NAMES, type Role, type Seat } from '../../../shared/roles';
+import type { Weather } from '../../../shared/weather';
 import { h } from '../dom';
+import { forecastBefore } from '../race/weatherText';
 import { nextRaceText, seasonPanel } from './season';
-import { lapsInput, racesInput, trackSelect } from './raceChoice';
+import { lapsInput, racesInput, trackSelect, weatherSelect } from './raceChoice';
 import { teamColours, teamPicker } from './teamPicker';
 
 export interface LobbyActions {
@@ -14,6 +16,7 @@ export interface LobbyActions {
   pickTrack(trackId: string): void;
   pickTeams(teams: string[]): void;
   pickLaps(laps: number): void;
+  pickWeather(weather: Weather): void;
   startRace(laps: number): void;
   startSeason(races: number, laps: number): void;
   endSeason(): void;
@@ -127,6 +130,7 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
       'div',
       { className: 'lobby-seats' },
       room.season && seasonPanel(room, room.season),
+      h('p', { className: 'lobby-hint' }, h('b', {}, 'Forecast for the next race: '), forecastBefore(room.weather.forecast)),
       h(
         'p',
         { className: 'lobby-hint' },
@@ -155,11 +159,17 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
 /** The first time a track is used on a server. */
 const preparing = (room: RoomState) => `Preparing ${trackDef(room.trackId).name}. This can take a minute or two the first time.`;
 
+const weatherChoice = (room: RoomState, actions: LobbyActions) => [
+  h('label', { htmlFor: 'weather' }, 'Weather'),
+  weatherSelect(room.weather.choice, actions.pickWeather),
+];
+
 function seasonControls(room: RoomState, season: SeasonState, actions: LobbyActions): HTMLElement {
   return h(
     'div',
     { className: 'start-race' },
     h('b', {}, nextRaceText(season)),
+    ...weatherChoice(room, actions),
     h(
       'button',
       { className: 'primary', disabled: !room.trackReady, onclick: () => actions.startRace(season.laps) },
@@ -180,6 +190,7 @@ function startControls(room: RoomState, actions: LobbyActions): HTMLElement {
     track,
     h('label', { htmlFor: 'laps' }, 'Laps'),
     input,
+    ...weatherChoice(room, actions),
     h('button', { className: 'primary', type: 'submit', disabled: !room.trackReady }, 'Start race'),
     room.trackReady ? '' : h('span', { className: 'small', role: 'status' }, preparing(room)),
   );

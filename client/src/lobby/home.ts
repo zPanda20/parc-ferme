@@ -2,10 +2,11 @@
 import { LAPS, NAME_MAX, ROOM_CODE_LENGTH } from '../../../shared/protocol';
 import { SEASON_RACES } from '../../../shared/season';
 import { DEFAULT_TRACK } from '../../../shared/track';
+import type { Weather } from '../../../shared/weather';
 import { h } from '../dom';
 import { credits } from './credits';
 import type { Place } from '../net/places';
-import { lapsInput, racesInput, trackSelect } from './raceChoice';
+import { lapsInput, racesInput, trackSelect, weatherSelect } from './raceChoice';
 import type { Watch } from './watch';
 
 export interface HomeActions {
@@ -17,7 +18,7 @@ export interface HomeActions {
 }
 
 /** Kept for the next time this screen shows. */
-const choice = { trackId: DEFAULT_TRACK, laps: LAPS.default as number, races: SEASON_RACES.default as number };
+const choice = { trackId: DEFAULT_TRACK, laps: LAPS.default as number, races: SEASON_RACES.default as number, weather: 'any' as Weather };
 
 export function homeScreen(places: Place[], inviteCode: string, actions: HomeActions): HTMLElement {
   const name = h('input', {
@@ -58,7 +59,7 @@ export function homeScreen(places: Place[], inviteCode: string, actions: HomeAct
   const races = racesInput(choice.races, (n) => (choice.races = n));
   const watchSeason = () => {
     if (laps.reportValidity() && races.reportValidity())
-      actions.watch({ laps: choice.laps, races: choice.races }, name.value);
+      actions.watch({ laps: choice.laps, weather: choice.weather, races: choice.races }, name.value);
   };
   const watch = h(
     'form',
@@ -67,6 +68,8 @@ export function homeScreen(places: Place[], inviteCode: string, actions: HomeAct
     h('p', { className: 'small' }, 'The AI fills every seat. Nobody else has to be here.'),
     h('label', { htmlFor: 'laps' }, 'Laps in a race'),
     laps,
+    h('label', { htmlFor: 'weather' }, 'Weather'),
+    weatherSelect(choice.weather, (weather) => (choice.weather = weather)),
     h('label', { htmlFor: 'track' }, 'Track'),
     h(
       'div',
@@ -81,7 +84,7 @@ export function homeScreen(places: Place[], inviteCode: string, actions: HomeAct
   watch.noValidate = true;
   watch.onsubmit = (e) => {
     e.preventDefault();
-    if (laps.reportValidity()) actions.watch({ laps: choice.laps, trackId: choice.trackId }, name.value);
+    if (laps.reportValidity()) actions.watch({ laps: choice.laps, weather: choice.weather, trackId: choice.trackId }, name.value);
   };
 
   return h(

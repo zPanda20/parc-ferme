@@ -106,6 +106,7 @@ function showRoom(): void {
       pickTrack: (trackId) => connection.send({ type: 'pickTrack', trackId }),
       pickTeams: (teams) => connection.send({ type: 'pickTeams', teams }),
       pickLaps: (laps) => connection.send({ type: 'pickLaps', laps }),
+      pickWeather: (weather) => connection.send({ type: 'pickWeather', weather }),
       startRace: (laps) => connection.send({ type: 'startRace', laps }),
       startSeason: (races, laps) => connection.send({ type: 'startSeason', races, laps }),
       endSeason: () => connection.send({ type: 'endSeason' }),
@@ -134,8 +135,11 @@ function showRace(start: Extract<ServerMessage, { type: 'raceStart' }>): void {
   app.replaceChildren(race.element);
 }
 
-const onlyLapsChanged = (a: RoomState, b: RoomState) =>
-  a.laps !== b.laps && JSON.stringify({ ...a, laps: 0 }) === JSON.stringify({ ...b, laps: 0 });
+/** The forecast is lap by lap, so it changes along. */
+const onlyLapsChanged = (a: RoomState, b: RoomState) => {
+  const rest = (r: RoomState) => JSON.stringify({ ...r, laps: 0, weather: r.weather.choice });
+  return a.laps !== b.laps && rest(a) === rest(b);
+};
 
 function receive(message: ServerMessage): void {
   switch (message.type) {

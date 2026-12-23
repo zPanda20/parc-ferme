@@ -1,12 +1,14 @@
 /** Watching on your own: a room is made, the track prepared and the race (or the season's first) started without stopping in the lobby. */
+import type { Weather } from '../../../shared/weather';
 import type { ClientMessage, RoomState } from '../../../shared/protocol';
 
-export type Watch = { laps: number } & ({ trackId: string } | { races: number });
+export type Watch = { laps: number; weather: Weather } & ({ trackId: string } | { races: number });
 
 /** The name in the room of someone who didn't type one. */
 export const WATCHER = 'Spectator';
 
 export class WatchStart {
+  private askedWeather = false;
   private asked = false;
   private started = false;
 
@@ -15,7 +17,12 @@ export class WatchStart {
   /** What to send now that the room looks like this. */
   next(room: RoomState): ClientMessage | null {
     const { watch } = this;
-    const { laps } = watch;
+    const { laps, weather } = watch;
+    if (room.weather.choice !== weather) {
+      if (this.askedWeather) return null;
+      this.askedWeather = true;
+      return { type: 'pickWeather', weather };
+    }
     if ('races' in watch ? !room.season : room.trackId !== watch.trackId) {
       if (this.asked) return null;
       this.asked = true;

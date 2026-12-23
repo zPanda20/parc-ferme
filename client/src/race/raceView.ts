@@ -1,7 +1,8 @@
 /** The race screen: takes the server's messages and shows the race about 1.5 s behind live. */
 import { blankSample, leaderLap, sampleCar, standingsAt, type CarSample } from 'race-manager-3d-engine';
 import type { RoomState, ServerMessage } from '../../../shared/protocol';
-import type { CarResult, CommandBody, RacePast, RaceSetup } from '../../../shared/race';
+import type { CarResult, CommandBody, RaceEvent, RacePast, RaceSetup } from '../../../shared/race';
+import type { WeatherReport } from '../../../shared/weather';
 import { h } from '../dom';
 import { championText, nextRaceText, standingsTable } from '../lobby/season';
 import { Broadcast, type View } from './broadcast';
@@ -13,6 +14,7 @@ import { PitControls } from './pitControls';
 import { Playback } from './playback';
 import './race.css';
 import { Tower } from './tower';
+import { forecastText, weatherNews, weatherNow, wetAhead } from './weatherText';
 import { worldFor } from './world';
 
 /** The text around the picture changes this often (ms). */
@@ -57,6 +59,9 @@ export class RaceView {
   private readonly hasPits: boolean;
   private nextRef = 1;
   private readonly feed: Feed;
+  /** The latest weather report that playback has reached. */
+  private report: WeatherReport | null = null;
+  private readonly weather = h('div', { className: 'weather', hidden: true });
   private readonly lap = h('b', { className: 'lap' });
   private readonly labels: HTMLElement[];
   private readonly views = new Map<View, HTMLButtonElement>();
@@ -125,7 +130,7 @@ export class RaceView {
       this.broadcast.canvas,
       h('div', { className: 'car-labels' }, ...this.labels),
       h('div', { className: 'race-left' }, h('div', { className: 'race-title' }, h('span', {}, world.track.def.name), this.lap), this.tower.element),
-      h('div', { className: 'race-right' }, this.map.canvas, this.feed.element),
+      h('div', { className: 'race-right' }, this.weather, this.map.canvas, this.feed.element),
       h(
         'div',
         { className: 'race-bottom' },
@@ -195,7 +200,10 @@ export class RaceView {
     this.animation = requestAnimationFrame(this.draw);
     const events = this.playback.advance(performance.now());
     if (this.playback.tick < 0) return; // Nothing has arrived yet.
-    for (const event of events) this.feed.add(event);
+    for (const event of events) {
+      if (event.type === 'weather') this.showWeather(event);
+      else this.feed.add(event);
+    }
     const { buffer, time } = this.playback;
     this.cars.forEach((sample, car) => sampleCar(buffer, time, car, sample));
     const order = standingsAt(buffer, time).map((s) => s.car);
@@ -213,6 +221,17 @@ export class RaceView {
     this.lap.textContent = this.lapText();
     if (this.playback.ended && this.results && this.resultsPanel.hidden) this.showResults(this.results);
   };
+
+  private showWeather(event: RaceEvent): void {
+    const report = JSON.parse(event.note!) as WeatherReport;
+    const news = weatherNews(this.report, report);
+    if (news) this.feed.tell(event, news);
+    this.report = report;
+    this.broadcast.setWeather(report);
+    this.weather.replaceChildren(h('b', {}, weatherNow(report)), h('span', { className: 'small' }, forecastText(report.rain, report.forecast)));
+    this.weather.hidden = false;
+    if (wetAhead(report)) for (const p of this.pits) p.offerWetTyres();
+  }
 
   private lapText(): string {
     const { buffer, time, ended } = this.playback;

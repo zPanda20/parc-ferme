@@ -4,7 +4,7 @@
  */
 import type { Car, Race, RaceSetup, SurfaceGrip, Track } from 'race-manager-3d-engine';
 import type { Compound } from '../../shared/race';
-import { RaceWeather, type WeatherPlan } from '../../shared/weather';
+import { RaceWeather, type WeatherPlan, type WeatherReport } from '../../shared/weather';
 import type { OpenWheelCar, OpenWheelRace } from './index';
 import { waterGrip } from './tyres';
 
@@ -40,7 +40,10 @@ export function gripOn(compound: Compound, water: number): SurfaceGrip {
 /** Before every tick. */
 export function runWeather(race: Race<OpenWheelCar, OpenWheelRace>): void {
   const { weather } = race.state;
-  if (!weather) return;
+  if (!weather) {
+    if (!race.state.report) tell(race, DRY_REPORT);
+    return;
+  }
   const water = weather.waterAt(race.t);
   for (const car of race.cars) {
     const grip = gripOn(car.ext.tyre.compound, water);
@@ -48,11 +51,19 @@ export function runWeather(race: Race<OpenWheelCar, OpenWheelRace>): void {
   }
   if (race.t < race.state.reportAt) return;
   race.state.reportAt = race.t + REPORT_EVERY;
-  const report = JSON.stringify(weather.report(race.t, Math.max(1, ...race.cars.map((c) => c.lap))));
+  tell(race, weather.report(race.t, Math.max(1, ...race.cars.map((c) => c.lap))));
+}
+
+/** Only news. */
+function tell(race: Race<OpenWheelCar, OpenWheelRace>, weather: WeatherReport): void {
+  const report = JSON.stringify(weather);
   if (report === race.state.report) return;
   race.state.report = report;
   race.event('weather', [], undefined, report);
 }
+
+/** A dry race says so once. */
+const DRY_REPORT: WeatherReport = { rain: 0, water: 0, forecast: [] };
 
 /** The share of its dry grip a car has here and now. */
 export const gripOf = (car: Car): number => car.grip.asphalt ?? 1;

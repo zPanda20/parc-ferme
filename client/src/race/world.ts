@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { trackDef } from '../../../shared/track';
 import { buildGround } from './ground';
 import { buildScenery, GRASS } from './scenery';
+import { canGetWet } from './weatherLook';
 
 /** Made by `npm run cameras`. */
 const cameras = import.meta.glob<CameraDef[]>('../../../tracks/cameras/*.json', { eager: true, import: 'default' });
@@ -32,6 +33,9 @@ function build(id: string): World {
   const scenery = buildScenery(track);
   const scene = new THREE.Group();
   const roads = buildTrackModel(track);
+  roads.traverse((o) => {
+    if (o.name.startsWith('Road_')) canGetWet(o as Parameters<typeof canGetWet>[0]);
+  });
   const plain = roads.getObjectByName('Ground') as THREE.Mesh;
   plain.removeFromParent();
   plain.geometry.dispose();

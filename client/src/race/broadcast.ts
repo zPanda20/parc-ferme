@@ -14,15 +14,19 @@ import * as THREE from 'three';
 import { DamageView, type CarParts } from '../../../assets/cars/damage';
 import { setTyres } from '../../../assets/cars/tyres';
 import { DAMAGE_CHANNEL, decodeDamage } from '../../../shared/damage';
+import { DAMP } from '../../../shared/weather';
 import { h } from '../dom';
 import { TV } from './directorConfig';
 import { lapBand } from './scenery';
 import { tyreOf } from './tyreText';
+import { WeatherLook } from './weatherLook';
 import { unload, type World } from './world';
 
 /** `tv` leaves the choice to the director. `circuit` shows all of it from above. */
 export type View = 'tv' | 'chase' | 'heli' | 'top' | 'circuit';
 
+/** With this much water on the road, cars pull a cloud of spray behind them. */
+const SPRAY = 0.35;
 /** Playback that moves more than this in one picture (s) has jumped. */
 const JUMP = 1;
 const CIRCUIT_FOV = 38;
@@ -50,6 +54,9 @@ export class Broadcast {
   private view: View = 'tv';
   /** The road in the view of the whole circuit, made when it is first needed. */
   private band: THREE.Mesh | null = null;
+  private readonly weather: WeatherLook;
+  /** How hard it rains and how much water is on the road: what the picture moves towards. */
+  private sky = { rain: 0, water: 0 };
   private lastTime = -Infinity;
   private disposed = false;
 
@@ -67,6 +74,7 @@ export class Broadcast {
       if (o instanceof THREE.DirectionalLight) o.shadow.bias = -0.00005;
     });
     this.stage.scene.add(scene, this.effects.object);
+    this.weather = new WeatherLook(this.stage, scene);
     this.field = new CarField(this.stage.scene, this.effects, track);
     // Our car is lower than the rally car these distances were made for.
     this.rig = new CameraRig(this.stage, track, spots, this.effects, { chase: 8, rear: 7 });
@@ -79,6 +87,10 @@ export class Broadcast {
     this.field.setCars(cars);
     this.damage = parts ? cars.map((car) => new DamageView(car, parts)) : [];
     this.scaleCars();
+  }
+
+  setWeather(sky: { rain: number; water: number }): void {
+    this.sky = sky;
   }
 
   setView(view: View): void {
@@ -146,6 +158,9 @@ export class Broadcast {
       }
       rig.update(race, time, car, seconds);
     }
+    this.weather.update(this.sky.rain, this.sky.water, passed, seconds, view === 'circuit');
+    const { water } = this.weather.now;
+    field.wetness = water < DAMP ? 'dry' : water < SPRAY ? 'damp' : 'wet';
     stage.renderer.render(stage.scene, stage.camera);
     return car;
   }
@@ -194,6 +209,7 @@ export class Broadcast {
     this.damage = [];
     this.band?.removeFromParent();
     this.band?.geometry.dispose();
+    this.weather.dispose();
     unload(this.world);
     this.stage.renderer.dispose();
   }

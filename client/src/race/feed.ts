@@ -73,7 +73,11 @@ export class Feed {
 
   add(event: RaceEvent): void {
     const text = describe(event, this.setup);
-    if (!text) return;
+    if (text) this.tell(event, text);
+  }
+
+  /** News in someone else's words. */
+  tell(event: RaceEvent, text: string): void {
     const item = h('li', { className: `feed-${event.type}` }, text, h('span', { className: 'small' }, `tick ${event.tick}`));
     this.element.prepend(item);
     while (this.element.children.length > KEEP) this.element.lastElementChild!.remove();

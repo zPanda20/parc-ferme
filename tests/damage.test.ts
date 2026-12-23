@@ -1,7 +1,7 @@
-import { createRace, createRaceContext, initPhysics, Track, type Race, type RaceContext } from 'race-manager-3d-engine';
+import { createRace, createRaceContext, initPhysics, Track, type BarrierInfo, type Race, type RaceContext } from 'race-manager-3d-engine';
 import { beforeAll, expect, test } from 'vitest';
 import { openWheel, type OpenWheelCar } from '../rules/openwheel';
-import { onContact, takeHit } from '../rules/openwheel/contact';
+import { onBarrier, onContact, takeHit } from '../rules/openwheel/contact';
 import { breakPart, damagedSpeed, damagePace, repair, repairSeconds, wearDamage } from '../rules/openwheel/damage';
 import { DAMAGE_PARTS, decodeDamage, encodeDamage, noDamage, type DamagePart } from '../shared/damage';
 import { decodeFrame, encodeFrame } from '../shared/race';
@@ -59,6 +59,18 @@ test('a hit is as hard as the speed before it, and both cars feel it at their ow
   expect(broken(a)).toEqual(expect.arrayContaining(['frontWingLeft', 'frontWingRight']));
   expect(broken(b)).toContain('rearWing');
   expect(broken(b)).not.toContain('frontWingLeft');
+});
+
+test('a hard hit breaks a car on the barrier, and brushing it does nothing', () => {
+  const race = newRace();
+  const [a, b] = race.cars;
+  onBarrier(race, a!, { speed: 24, along: 2.5, across: 1 } as BarrierInfo);
+  expect(broken(a!)).toContain('frontWingRight');
+  expect(broken(a!)).not.toContain('rearWing');
+  expect(a!.state).toBe('spin');
+  onBarrier(race, b!, { speed: 3, along: 2.5, across: 1 } as BarrierInfo);
+  expect(broken(b!)).toEqual([]);
+  expect(b!.state).toBe('drive');
 });
 
 test('damage costs speed, most of it in corners, until it is repaired', () => {

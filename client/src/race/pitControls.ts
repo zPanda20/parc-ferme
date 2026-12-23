@@ -3,6 +3,7 @@ import { sampleCar, sampleChannel, type TimelineView } from 'race-manager-3d-eng
 import { TYRE_COLOURS } from '../../../assets/cars/tyres';
 import type { ServerMessage } from '../../../shared/protocol';
 import {
+  COMPOUNDS,
   decodePlan,
   DRY_COMPOUNDS,
   FLAG,
@@ -11,13 +12,13 @@ import {
   STOPS_CHANNEL,
   TICK_RATE,
   type CommandBody,
-  type DryCompound,
+  type Compound,
 } from '../../../shared/race';
 import { h } from '../dom';
 import { planText, TYRE_NAMES, tyreOf, wearText } from './tyreText';
 
 type CommandResult = Extract<ServerMessage, { type: 'commandResult' }>;
-type Call = DryCompound | 'stay';
+type Call = Compound | 'stay';
 
 export class PitControls {
   readonly element: HTMLElement;
@@ -35,7 +36,7 @@ export class PitControls {
     private readonly send: (car: number, command: CommandBody) => number | null,
   ) {
     this.buttons = new Map<Call, HTMLButtonElement>([
-      ...DRY_COMPOUNDS.map((tyre): [Call, HTMLButtonElement] => [
+      ...COMPOUNDS.map((tyre): [Call, HTMLButtonElement] => [
         tyre,
         h(
           'button',
@@ -45,12 +46,18 @@ export class PitControls {
       ]),
       ['stay', h('button', { onclick: () => this.ask('stay') }, 'Stay out')],
     ]);
+    for (const [call, button] of this.buttons) button.hidden = call !== 'stay' && !DRY_COMPOUNDS.some((c) => c === call);
     this.element = h(
       'div',
       { className: 'pit-control' },
       h('div', { className: 'pit-text' }, this.tyre, hasPits && this.plan),
       hasPits && h('div', { className: 'mode-buttons' }, h('span', { className: 'small' }, 'Pit for'), ...this.buttons.values()),
     );
+  }
+
+  /** They only take up room once rain is about. */
+  offerWetTyres(): void {
+    for (const button of this.buttons.values()) button.hidden = false;
   }
 
   private ask(call: Call): void {

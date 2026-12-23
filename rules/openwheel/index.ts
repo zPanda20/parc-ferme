@@ -9,7 +9,7 @@ import { drawStart, type RaceKnobs, type RulesPlugin } from 'race-manager-3d-eng
 import { DAMAGE_CHANNEL, encodeDamage, noDamage } from '../../shared/damage';
 import { MODE_CHANNEL, MODES, PLAN_CHANNEL, STOPS_CHANNEL, TYRE_CHANNEL, WEAR_CHANNEL, type Mode } from '../../shared/race';
 import type { Strategy } from '../../shared/strategy';
-import { onContact } from './contact';
+import { onBarrier, onContact } from './contact';
 import { damagedSpeed, wearDamage, type DamageState } from './damage';
 import { drive as driveToPass, newOvertaking, slipstream, type Overtaking } from './overtaking';
 import {
@@ -87,7 +87,7 @@ const knobs: RaceKnobs = {
 export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
   id: 'openwheel',
   // Change this whenever the same race would come out differently.
-  version: '9',
+  version: '10',
   vehicle: {
     // The size of assets/cars/open-wheel.glb.
     length: 5,
@@ -177,6 +177,7 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
   onBranchOut: leavePits,
 
   onContact,
+  onBarrier,
 
   /** Once the winner is home, everyone else finishes the next time they cross the line. */
   isFinished: (race, car) => car.lap >= race.setup.laps || race.cars.some((other) => other.finished),
