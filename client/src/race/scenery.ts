@@ -1,10 +1,14 @@
-/** What stands around the engine's plain track model: kerbs, a mown verge, barriers, a chequered line and trees. Flat-shaded. */
+/**
+ * What stands around the engine's plain track model: the pit lane's walls and garages, kerbs, a mown verge, barriers,
+ * a chequered line and trees. Flat-shaded.
+ */
 import { barriersOf, roadLift, type Side, type Track } from 'race-manager-3d-engine';
 import type { Solid } from 'race-manager-3d-engine/director';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { runoff } from '../../../rules/openwheel/runoff';
 import { createRng } from '../../../shared/rng';
+import { buildPitLane } from './pitLane';
 
 export const GRASS = '#66794f';
 const VERGE = '#7f8c62';
@@ -112,15 +116,17 @@ export function buildScenery(track: Track): Scenery {
     ];
   };
   const woods = trees(track);
+  const pits = buildPitLane(track);
   group.add(
     land,
     ...beside(-1),
     ...beside(1),
     chequers(track),
     woods,
+    pits.group,
   );
   const { position } = woods.geometry.attributes;
-  return { group, solids: [{ positions: position!.array, index: null }] };
+  return { group, solids: [{ positions: position!.array, index: null }, ...pits.solids] };
 }
 
 /** An edge of a strip: metres right of the centreline, and metres above the ground. */
