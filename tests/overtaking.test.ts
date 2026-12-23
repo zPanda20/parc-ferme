@@ -82,7 +82,12 @@ test('a driver dives when told to, even in a mode that never does, and not when 
     const all = (type: string, value: string) => race.cars.map(({ idx }) => ({ type, value, car: idx }));
     step(race, all('mode', 'save'));
     while (race.t < 40) step(race);
-    for (const order of orders) expect(step(race, all('dive', order)).rejected).toEqual([]);
+    // A car that limps to the pits doesn't take the order, the others do.
+    const limping = race.cars.filter((car) => car.ext.limp < 1).map((car) => car.idx);
+    for (const order of orders) {
+      const { rejected } = step(race, all('dive', order));
+      expect(rejected.map((r) => r.command.car)).toEqual(order === 'next' ? limping : []);
+    }
     const states = new Set<number>();
     const dives: { cars: number[]; t: number }[] = [];
     while (race.t < 100) {

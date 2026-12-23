@@ -166,7 +166,7 @@ export function onContact(race: Race<DamageState>, { hitter: a, victim: b }: Con
 export function onBarrier(race: Race<DamageState>, car: Damaged, { speed, along, across }: BarrierInfo): void {
   const force = speed * CONTACT.barrier;
   if (force >= CONTACT.minSpeed) takeHit(race, car, along, across, force);
-  // Collapsed suspension has ended its race already.
+  // Without a pit lane, broken suspension has ended its race already.
   if (speed <= CONTACT.barrierSpin || car.state !== 'drive') return;
   race.startSpin(car, (across > 0 ? -1 : 1) * Math.min(4, speed * 0.3));
   race.event('spin', [car.idx], car.lap);
