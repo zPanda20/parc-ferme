@@ -80,7 +80,7 @@ export function offlineHome(start: (choice: OfflineChoice) => void): HTMLElement
     weatherSelect(choice.weather, (weather) => (choice.weather = weather)),
     h('button', { className: 'primary', type: 'submit' }, 'Watch a race'),
     h('h2', { className: 'offline-drive' }, 'Or drive in it'),
-    h('p', { className: 'small' }, 'Pick a driver. During the race you tell the car to push, stay balanced or save, and when to stop for tyres.'),
+    h('p', { className: 'small' }, 'Pick a driver. During the race you tell the car to push, stay balanced or save, when to dive past the car ahead, and when to stop for tyres.'),
     h('label', { htmlFor: 'driver' }, 'Driver'),
     h('div', { className: 'home-join' }, driver, h('button', { type: 'button', onclick: drive }, 'Drive')),
     h('button', { type: 'button', onclick: planIt }, 'Plan your race strategy'),

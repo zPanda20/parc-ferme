@@ -1,5 +1,4 @@
 /** The strategy chart: laps across, tyre life down, with the stops and their pit windows. */
-import { TYRES } from '../../../rules/openwheel/tyres';
 import type { Compound } from '../../../shared/race';
 import type { PlannedStop } from '../../../shared/strategy';
 import { TYRE_COLOURS } from '../../../assets/cars/tyres';
@@ -15,8 +14,11 @@ export interface ChartSet {
   tyre: Compound;
   from: number;
   to: number;
-  /** When it goes on. */
+  /** How worn it is at the first lap and at the last. */
   wear: number;
+  worn: number;
+  /** The set before it goes on: only its wear is another. */
+  same?: boolean;
 }
 
 export interface ChartData {
@@ -58,11 +60,11 @@ export function strip({ laps, sets }: Pick<ChartData, 'laps' | 'sets'>): HTMLEle
   return h(
     'div',
     { className: 'plan-strip' },
-    ...sets.map(({ tyre, from, to }) =>
+    ...sets.map(({ tyre, from, to, same }) =>
       h(
         'span',
         { className: 'strip-set', style: { '--tyre': TYRE_COLOURS[tyre], left: percent(from / laps), width: percent((to - from) / laps) } },
-        tyreMark(tyre),
+        !same && tyreMark(tyre),
       ),
     ),
     h('span', { className: 'strip-flag', title: 'Finish' }),
@@ -106,12 +108,12 @@ export class StrategyChart {
     const { laps, sets, stops, windows, now, trace = [] } = data;
     const x = (lap: number) => (lap / laps) * 1000;
     const y = (wear: number) => (Math.min(DEEPEST, wear) / DEEPEST) * 100;
-    const area = ({ tyre, from, to, wear }: ChartSet) => {
-      const { life } = TYRES[tyre];
-      // The laps on which the line bends: where it leaves the chart.
-      const bottom = from + (DEEPEST - wear) * life;
+    const area = ({ tyre, from, to, wear, worn }: ChartSet) => {
+      const rate = (worn - wear) / Math.max(0.001, to - from);
+      // The lap on which the line bends: where it leaves the chart.
+      const bottom = rate > 0 ? from + (DEEPEST - wear) / rate : to;
       const corners = [from, ...(bottom > from && bottom < to ? [bottom] : []), to];
-      const top = corners.map((lap) => `${x(lap)},${y(wear + (lap - from) / life)}`);
+      const top = corners.map((lap) => `${x(lap)},${y(wear + (lap - from) * rate)}`);
       return svg('polygon', { points: [`${x(from)},100`, ...top, `${x(to)},100`].join(' '), fill: TYRE_COLOURS[tyre], class: 'plan-area' });
     };
     const focused = (document.activeElement as HTMLElement | null)?.dataset.stop;

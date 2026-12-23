@@ -4,20 +4,22 @@
  * Every car has a plan made before the start by its crew (the AI). A player can call the car in, or
  * call a stop off. Once they stop calling, the crew carries on, so nobody waits for a player.
  */
-import type { BranchRules, Car, DriveTarget, Race, RaceSetup, Rng, Track } from 'race-manager-3d-engine';
+import { dmath as D, type BranchRules, type Car, type DriveTarget, type Race, type RaceSetup, type Rng, type Track } from 'race-manager-3d-engine';
 import {
   COMPOUNDS,
   DRY_COMPOUNDS,
   encodePlan,
   LAPS_WITHOUT_STOP,
   type Compound,
+  type Mode,
   type PitPlan,
 } from '../../shared/race';
 import type { PlannedStop, Strategy } from '../../shared/strategy';
 import { damagePace, repair, repairSeconds, TYRES as TYRE_PARTS } from './damage';
 import type { OpenWheelCar, OpenWheelRace } from './index';
-import { cornerSpeed, TYRES, waterGrip, waterWear, type TyreCar } from './tyres';
-import { lapSecondsOf, weatherOf } from './weather';
+import { beyondRepair } from './limping';
+import { cornerSpeed, MODE_WEAR, TYRES, waterGrip, waterWear, type TyreCar } from './tyres';
+import { measuredAt, weatherOf } from './weather';
 
 type R = Race<OpenWheelCar, OpenWheelRace>;
 type C = Car<OpenWheelCar>;
@@ -138,10 +140,10 @@ const boxOf = (pits: PitLane, car: C) => pits.boxes[car.entry.driver.team]!;
 
 // --- Plans -----------------------------------------------------------------------------
 
-/** For working out plans only: how much of a lap corner speed decides. */
-const CORNER_SHARE = 0.6;
-/** What a standing start costs (s). */
-const START_LOSS = 6;
+/** What a standing start costs (s), with the crowd of the first laps: about 6 s for the car in front, 20 s in the middle. */
+const START_LOSS = 20;
+/** What a mode does to a lap time. It changes the speed by twice this, but not that of a car already at its limit. */
+const MODE_LAP: Record<Mode, number> = { push: 0.9935, balanced: 1, save: 1.007 };
 /** Plans up to this much slower than the best (s) get used too, so that not everyone does the same. */
 const PLAN_SPREAD = 5;
 
@@ -163,19 +165,30 @@ interface Stint {
 const waterLoss = (tyre: Compound, water: number): number => WATER_SHARE * (1 / Math.sqrt(waterGrip(tyre, water)) - 1);
 const WATER_SHARE = 0.92;
 
-/** Seconds lost over a stint, next to new mediums on a dry road all the way. */
-function stintLoss(tyre: Compound, laps: number, lapTime: number, wear = 0, water?: Water): number {
+/** How long a lap takes, and the part of it that the wear of the tyres counts for (s). */
+interface LapTimes {
+  lap: number;
+  corners: number;
+}
+
+function timesOf(track: Track): LapTimes {
+  const { lap, corners } = measuredAt(track);
+  return { lap, corners: lap * corners };
+}
+
+/** Seconds lost over a stint, next to new mediums on a dry road all the way. `rate` is how fast they wear. */
+function stintLoss(tyre: Compound, laps: number, times: LapTimes, wear = 0, water?: Water, rate = 1): number {
   let loss = 0;
   for (let lap = 0; lap < laps; lap++) {
     const wet = water?.[lap] ?? 0;
-    const worn = waterWear(tyre, wet) / TYRES[tyre].life;
-    loss += (1 - cornerSpeed(tyre, wear + worn / 2)) * CORNER_SHARE + waterLoss(tyre, wet);
+    const worn = (rate * waterWear(tyre, wet)) / TYRES[tyre].life;
+    loss += (1 - cornerSpeed(tyre, wear + worn / 2)) * times.corners + waterLoss(tyre, wet) * times.lap;
     wear += worn;
   }
-  return loss * lapTime;
+  return loss;
 }
 
-/** How worn a new tyre is after a stint in balanced mode. */
+/** How worn a new tyre is after a stint, driven in balanced mode. */
 const wearAfter = (tyre: Compound, laps: number, water?: Water): number =>
   Array.from({ length: laps }, (_, lap) => waterWear(tyre, water?.[lap] ?? 0)).reduce((a, b) => a + b, 0) / TYRES[tyre].life;
 
@@ -187,27 +200,22 @@ function tyresFor(water?: Water): readonly Compound[] {
   return COMPOUNDS.filter((c) => water.some((wet, lap) => waterLoss(c, wet) < best[lap]! + WORTH));
 }
 
-const lapTimeOf = lapSecondsOf;
-
-/** What driving through the pit lane and stopping costs (s). */
-function stopCost(track: Track): number {
-  const { from, to } = limitOf(track, boxData(track)!);
-  const limited = to - from;
-  return limited / PIT_LIMIT - limited / 75 + STOP + 6;
-}
+/** What a stop costs (s): through the pit lane instead of past it, and standing still for new tyres. */
+export const stopCost = (track: Track): number =>
+  (measuredAt(track).pit ?? 17) + STOP + STOP_SPREAD / 2 + FUMBLE_CHANCE * FUMBLE;
 
 /** Every sensible way to do `laps` laps with `stops` stops, the best split of laps for each choice of tyres. */
-function* strategies(laps: number, stops: number, lapTime: number, water?: Water): Generator<{ stints: Stint[]; loss: number }> {
+function* strategies(laps: number, stops: number, times: LapTimes, water?: Water): Generator<{ stints: Stint[]; loss: number }> {
   for (const tyre of tyresFor(water)) {
     if (stops === 0) {
-      yield { stints: [{ tyre, laps }], loss: stintLoss(tyre, laps, lapTime, 0, water) };
+      yield { stints: [{ tyre, laps }], loss: stintLoss(tyre, laps, times, 0, water) };
       continue;
     }
     // Which later stints go with this first one, and when to change to them.
     const best = new Map<string, { stints: Stint[]; loss: number }>();
     for (let first = 1; first <= laps - stops; first++) {
-      const loss = stintLoss(tyre, first, lapTime, 0, water);
-      for (const rest of strategies(laps - first, stops - 1, lapTime, water?.slice(first))) {
+      const loss = stintLoss(tyre, first, times, 0, water);
+      for (const rest of strategies(laps - first, stops - 1, times, water?.slice(first))) {
         const key = rest.stints.map((s) => s.tyre).join();
         const total = loss + rest.loss;
         if (total < (best.get(key)?.loss ?? Infinity)) best.set(key, { stints: [{ tyre, laps: first }, ...rest.stints], loss: total });
@@ -219,11 +227,11 @@ function* strategies(laps: number, stops: number, lapTime: number, water?: Water
 
 /** Every plan worth thinking about, best first: with the stops the race asks for, or one more. */
 function sensiblePlans(track: Track, laps: number, water?: Water): { stints: Stint[]; loss: number }[] {
-  const lapTime = lapTimeOf(track);
+  const times = timesOf(track);
   const required = stopsRequired(track, laps);
-  const plans = [...strategies(laps, required, lapTime, water)];
+  const plans = [...strategies(laps, required, times, water)];
   if (boxData(track) && laps > required + 1)
-    for (const { stints, loss } of strategies(laps, required + 1, lapTime, water)) plans.push({ stints, loss: loss + stopCost(track) });
+    for (const { stints, loss } of strategies(laps, required + 1, times, water)) plans.push({ stints, loss: loss + stopCost(track) });
   return plans.sort((a, b) => a.loss - b.loss);
 }
 
@@ -233,13 +241,15 @@ export interface RaceSoFar {
   lap: number;
   tyre: Compound;
   wear: number;
+  /** How it is driven, now and until the finish. */
+  mode: Mode;
 }
 
 /** What is to come if a car makes these stops. */
 export interface Outlook {
   /** Until the finish (s). */
   time: number;
-  /** For each set of tyres, the present one first: how worn it is when it comes off, in balanced mode (1: worn out). */
+  /** For each set of tyres, the present one first: how worn it is when it comes off (1: worn out). */
   wear: number[];
   /** For each stop: the best laps for it, with the others where they are. A plan may well have it on another. */
   windows: { from: number; to: number }[];
@@ -249,9 +259,9 @@ export interface Outlook {
 const WINDOW_COST = 1;
 
 /** The sets of tyres from here to the finish. The laps are whole: the present one counts from its start. */
-function setsAhead(laps: number, { lap, tyre, wear }: RaceSoFar, stops: readonly PlannedStop[], water?: Water) {
+function setsAhead(laps: number, { lap, tyre, wear, mode }: RaceSoFar, stops: readonly PlannedStop[], water?: Water) {
   const from = Math.floor(lap);
-  const wearThen = Math.max(0, wear - ((lap - from) * waterWear(tyre, water?.[0] ?? 0)) / TYRES[tyre].life);
+  const wearThen = Math.max(0, wear - ((lap - from) * MODE_WEAR[mode] * waterWear(tyre, water?.[0] ?? 0)) / TYRES[tyre].life);
   return [{ lap: from, tyre, wear: wearThen }, ...stops.map((s) => ({ ...s, wear: 0 }))].map((set, i) => ({
     ...set,
     laps: Math.max(0, (stops[i]?.lap ?? laps) - set.lap),
@@ -260,10 +270,12 @@ function setsAhead(laps: number, { lap, tyre, wear }: RaceSoFar, stops: readonly
 }
 
 function secondsLeft(track: Track, laps: number, now: RaceSoFar, stops: readonly PlannedStop[], water?: Water): number {
-  const lapTime = lapTimeOf(track);
+  const slower = MODE_LAP[now.mode];
+  const { lap, corners } = timesOf(track);
+  const times = { lap: lap * slower, corners: corners * slower };
   return setsAhead(laps, now, stops, water).reduce(
-    (sum, s) => sum + stintLoss(s.tyre, s.laps, lapTime, s.wear, s.water),
-    (laps - now.lap) * lapTime + (stops.length && stops.length * stopCost(track)) + (now.lap === 0 ? START_LOSS : 0),
+    (sum, s) => sum + stintLoss(s.tyre, s.laps, times, s.wear, s.water, MODE_WEAR[now.mode]),
+    (laps - now.lap) * times.lap + (stops.length && stops.length * stopCost(track)) + (now.lap === 0 ? START_LOSS : 0),
   );
 }
 
@@ -283,7 +295,7 @@ export function outlook(track: Track, laps: number, now: RaceSoFar, stops: reado
   };
   return {
     time: secondsLeft(track, laps, now, stops, water),
-    wear: setsAhead(laps, now, stops, water).map((s) => s.wear + wearAfter(s.tyre, s.laps, s.water)),
+    wear: setsAhead(laps, now, stops, water).map((s) => s.wear + MODE_WEAR[now.mode] * wearAfter(s.tyre, s.laps, s.water)),
     windows: stops.map(window),
   };
 }
@@ -335,11 +347,11 @@ const waterAhead = (race: R, laps: number): Water | undefined => race.state.weat
 
 /** What to fit for the laps that are left, and when to stop again. */
 function planRest(race: R, laps: number, stops: number): { tyre: Compound; after: number | null; then: Compound } {
-  const lapTime = lapTimeOf(race.track);
+  const times = timesOf(race.track);
   const water = waterAhead(race, laps);
-  const plans = [...strategies(laps, Math.min(stops, laps - 1), lapTime, water)];
+  const plans = [...strategies(laps, Math.min(stops, laps - 1), times, water)];
   if (laps > stops + 1)
-    for (const { stints, loss } of strategies(laps, stops + 1, lapTime, water)) plans.push({ stints, loss: loss + stopCost(race.track) });
+    for (const { stints, loss } of strategies(laps, stops + 1, times, water)) plans.push({ stints, loss: loss + stopCost(race.track) });
   const { stints } = plans.reduce((a, b) => (b.loss < a.loss ? b : a));
   return { tyre: stints[0]!.tyre, after: stints[1] ? stints[0]!.laps : null, then: (stints[1] ?? stints[0]!).tyre };
 }
@@ -351,6 +363,7 @@ export function callPit(race: R, car: C, value: unknown): true | string {
   if (!pits) return 'no pit lane here';
   if (!race.racing(car)) return 'out of the race';
   if (car.path === 'pit') return 'already in the pits';
+  if (beyondRepair(car.ext.damage)) return 'the car is beyond repair';
   if (value === 'stay') {
     if (!pit.plan) return 'no stop planned';
     // The crew asks again later, or never if the race is nearly over.
@@ -358,6 +371,7 @@ export function callPit(race: R, car: C, value: unknown): true | string {
     const last = race.setup.laps - 1;
     pit.plan = lap <= last || (pit.stops < pits.required && car.lap < last) ? { ...pit.plan, lap: Math.min(lap, last), called: false } : null;
     pit.quietUntil = lap;
+    if (car.ext.limp < 1) car.ext.stayUntil = lap;
     race.planBranch(car, null);
     return true;
   }
@@ -386,6 +400,7 @@ export function changePlan(race: R, car: C, value: unknown): true | string {
     return true;
   }
   if (car.path === 'pit') return 'already in the pits';
+  if (beyondRepair(car.ext.damage)) return 'the car is beyond repair';
   const stops = value as PlannedStop[];
   const { laps } = race.setup;
   if (stops.some((s, i) => s.lap < (i === 0 ? nextChance(pits, car) : stops[i - 1]!.lap + 1) || s.lap >= laps)) return 'too late for that stop';
@@ -406,33 +421,45 @@ export function comesIn(race: R, car: C): boolean {
   const { pits } = race.state;
   const { pit, tyre } = car.ext;
   const left = race.setup.laps - car.lap;
-  if (!pits || left < 1) return false;
+  // A wreck comes in even on the last lap. Anything else can limp to the finish.
+  const wreck = beyondRepair(car.ext.damage);
+  if (!pits || (left < 1 && !wreck)) return false;
   // Too late to brake for it: next time round.
   const toLimit = (pits.split - car.s + race.lapLength) % race.lapLength + pits.from;
   if (car.v > race.brakingSpeed(car, toLimit, PIT_LIMIT) * 1.1) {
     if (pit.plan && pit.plan.lap <= car.lap) pit.plan.lap = car.lap + 1;
     return false;
   }
+  if (wreck) return true;
   if (pit.plan?.called) return pit.plan.lap <= car.lap;
   const water = waterAhead(race, left);
   if (water && car.lap >= pit.quietUntil) rethink(race, car, left, water);
+  if (car.ext.limp < 1) {
+    if (car.lap < car.ext.stayUntil) return false;
+    const due = pit.plan?.lap === car.lap;
+    if (!due) pit.later = null;
+    // In the rain, tyres meant for a later lap may be wrong for this one.
+    const planned = due || !water ? pit.plan?.tyre : undefined;
+    pit.plan = { lap: car.lap, tyre: planned ?? planRest(race, left, 0).tyre, called: false };
+    return true;
+  }
 
-  const lapTime = lapTimeOf(race.track);
+  const times = timesOf(race.track);
   // Until its next stop, or the end: what damage costs, and tyres that won't last.
   const until = pit.plan ? Math.max(0, pit.plan.lap - car.lap) : left;
-  const slow = (1 - damagePace(car)) * lapTime * until;
+  const slow = (1 - damagePace(car)) * times.lap * until;
   // A player who plans a long stint gets it. With rain about, rethink() has seen to the tyres.
   const worn = pit.later || water
     ? 0
-    : stintLoss(tyre.compound, until, lapTime, tyre.wear) - Math.min(...DRY_COMPOUNDS.map((c) => stintLoss(c, until, lapTime)));
+    : stintLoss(tyre.compound, until, times, tyre.wear) - Math.min(...DRY_COMPOUNDS.map((c) => stintLoss(c, until, times)));
   // A planned stop only moves forward, which costs a little. An extra one costs all of it.
-  const cost = pit.plan ? EARLY_COST : stopCost(race.track) + repairSeconds(car);
+  const cost = pit.plan ? EARLY_COST : stopCost(race.track) + Math.max(0, repairSeconds(car) - STOP);
   const unplanned = slow + worn > cost + 3;
   const due = pit.plan !== null && pit.plan.lap <= car.lap;
   if (!unplanned && !due) return false;
   // Never make a teammate wait for this one, unless there is no choice or a player planned it.
   const waits = !(due && pit.later) && race.cars.some((o) => o !== car && o.state !== 'retired' && o.entry.driver.team === car.entry.driver.team && onItsWay(o));
-  if (waits && left > 1 && !car.puncture) {
+  if (waits && left > 1) {
     if (pit.plan && due) pit.plan.lap = car.lap + 1;
     return false;
   }
@@ -454,24 +481,24 @@ const PLAYER_MARGIN = 10;
  */
 function rethink(race: R, car: C, left: number, water: Water): void {
   const { pit, tyre } = car.ext;
-  const lapTime = lapTimeOf(race.track);
+  const times = timesOf(race.track);
   const tyres = tyresFor(water);
   const stop = stopCost(race.track);
   /** Each tyre fitted after `lap` more laps, to the end. */
   const toEnd = Array.from({ length: left }, (_, lap) =>
-    tyres.map((c) => ({ tyre: c, loss: stintLoss(c, left - lap, lapTime, 0, water.slice(lap)) })),
+    tyres.map((c) => ({ tyre: c, loss: stintLoss(c, left - lap, times, 0, water.slice(lap)) })),
   );
   const cheapest = <T extends { loss: number }>(all: readonly T[]) => all.reduce((a, b) => (b.loss < a.loss ? b : a));
   const endBest = toEnd.map(cheapest);
   /** From a stop for `c` after `lap` more laps, to the end. */
   const after = (c: Compound, lap: number): number => {
     const rest = water.slice(lap);
-    let best = stintLoss(c, left - lap, lapTime, 0, rest);
+    let best = stintLoss(c, left - lap, times, 0, rest);
     for (let laps = 1; laps < left - lap; laps++)
-      best = Math.min(best, stintLoss(c, laps, lapTime, 0, rest) + stop + endBest[lap + laps]!.loss);
+      best = Math.min(best, stintLoss(c, laps, times, 0, rest) + stop + endBest[lap + laps]!.loss);
     return best + stop;
   };
-  const until = (lap: number) => stintLoss(tyre.compound, lap, lapTime, tyre.wear, water);
+  const until = (lap: number) => stintLoss(tyre.compound, lap, times, tyre.wear, water);
   const missing = pit.stops < (race.state.pits?.required ?? 0);
   const never = until(left) + (missing ? NO_STOP_PENALTY : 0);
 
@@ -591,7 +618,7 @@ const fromMerge = (race: R, pits: PitLane, o: C) =>
 
 /** Is it worth staying in the box longer to put everything right? Broken tyres are changed anyway. */
 const worthRepairing = (race: R, car: C) =>
-  (1 - damagePace(car)) * lapTimeOf(race.track) * (lapsLeft(race, car) - 0.5) > repairSeconds(car);
+  (1 - damagePace(car)) * timesOf(race.track).lap * (lapsLeft(race, car) - 0.5) > repairSeconds(car) - STOP;
 
 /** Whole laps after this one. The lap counter goes up in the pit lane, before or after the box. */
 const lapsLeft = (race: R, car: C) => race.setup.laps - (car.overLine ? car.lap - 1 : car.lap);
@@ -601,6 +628,7 @@ export function runPits(race: R, dt: number): void {
   if (!pits) return;
   for (const car of race.cars) {
     const { pit } = car.ext;
+    callInDamaged(race, pits, car);
     if (car.path !== 'pit' || !race.racing(car)) {
       car.parked = false;
       continue;
@@ -614,9 +642,15 @@ export function runPits(race: R, dt: number): void {
       // Standing behind its teammate is no traffic jam.
       car.parked = toBox > 1 && toBox < QUEUE_GAP + 1 && boxTaken(race, pits, car);
       if (car.v < 0.2 && Math.abs(toBox) < 1) {
+        if (beyondRepair(car.ext.damage)) {
+          race.fail(car, 'retired');
+          continue;
+        }
         car.parked = true;
-        pit.repairing = worthRepairing(race, car);
-        pit.work = STOP + race.rng() * STOP_SPREAD + (race.rng() < FUMBLE_CHANCE ? FUMBLE : 0) + (pit.repairing ? repairSeconds(car) : 0);
+        pit.repairing = car.ext.limp < 1 || worthRepairing(race, car);
+        const tyres = STOP + race.rng() * STOP_SPREAD + (race.rng() < FUMBLE_CHANCE ? FUMBLE : 0);
+        // The tyres are changed during the repair.
+        pit.work = pit.repairing ? Math.max(tyres, repairSeconds(car, race.rng())) : tyres;
         race.event('pit-stop', [car.idx], pit.work, pit.plan?.tyre ?? car.ext.tyre.compound);
       }
     } else if (pit.work > 0) {
@@ -628,6 +662,45 @@ export function runPits(race: R, dt: number): void {
       }
     }
   }
+}
+
+/** A car that has just been broken comes in as soon as it can. */
+function callInDamaged(race: R, pits: PitLane, car: C): void {
+  const { ext } = car;
+  if (ext.limp === 1) {
+    ext.calledIn = false;
+    return;
+  }
+  if (ext.calledIn || car.path !== 'main' || car.lap < 1) return;
+  ext.calledIn = true;
+  const lap = car.s > pits.split ? car.lap + 1 : car.lap;
+  if (lap >= race.setup.laps && !beyondRepair(ext.damage)) return;
+  const tyre = ext.pit.plan?.tyre ?? planRest(race, Math.max(1, race.setup.laps - lap), 0).tyre;
+  if (ext.pit.plan?.lap !== lap) ext.pit.later = null;
+  ext.pit.plan = { lap, tyre, called: false };
+  ext.stayUntil = 0;
+  // It may be past the point where it is usually asked.
+  if (car.branch !== 'pit') delete car.branchDecided.pit;
+}
+
+/** Seconds the crew takes to get to a wreck, how fast they turn it (rad/s) and push it (m/s), and how far in (m). */
+const PUSH = { after: 2, turn: 0.5, speed: 1.5, into: 6.5 };
+
+/** After every move: a car that retires at its box is pushed back into the garage, out of its teammate's way. */
+export function intoGarage(race: R, car: C, dt: number): void {
+  const { pits } = race.state;
+  if (car.state !== 'retired' || car.path !== 'pit' || !pits || car.stateT < PUSH.after) return;
+  if (Math.abs(boxOf(pits, car) - car.s) > 1.5) return;
+  const side = Math.sign(pits.side);
+  // Nose to the lane.
+  const nose = D.atan2(side * car.tz, -side * car.tx);
+  const turn = D.atan2(D.sin(nose - car.yaw), D.cos(nose - car.yaw));
+  car.yaw += Math.sign(turn) * Math.min(Math.abs(turn), PUSH.turn * dt);
+  const left = race.pathOf(car).width / 2 + PUSH.into - side * car.d;
+  if (Math.abs(turn) > 0.6 || left <= 0) return;
+  const step = side * Math.min(left, PUSH.speed * dt);
+  car.x -= car.tz * step;
+  car.z += car.tx * step;
 }
 
 /** Nobody is about to come past on the way to a box further on, or to the exit. */
@@ -665,12 +738,12 @@ function finishStop(race: R, car: C): void {
 
 /** On these tyres with this many laps to go: is another stop worth it, and when? */
 function restAfter(race: R, tyre: Compound, laps: number): { after: number | null; then: Compound } {
-  const lapTime = lapTimeOf(race.track);
+  const times = timesOf(race.track);
   const water = waterAhead(race, laps);
-  let best = { after: null as number | null, then: tyre, loss: stintLoss(tyre, laps, lapTime, 0, water) };
+  let best = { after: null as number | null, then: tyre, loss: stintLoss(tyre, laps, times, 0, water) };
   for (let after = 1; after < laps; after++)
     for (const then of tyresFor(water)) {
-      const loss = stintLoss(tyre, after, lapTime, 0, water) + stintLoss(then, laps - after, lapTime, 0, water?.slice(after)) + stopCost(race.track);
+      const loss = stintLoss(tyre, after, times, 0, water) + stintLoss(then, laps - after, times, 0, water?.slice(after)) + stopCost(race.track);
       if (loss < best.loss) best = { after, then, loss };
     }
   return best;

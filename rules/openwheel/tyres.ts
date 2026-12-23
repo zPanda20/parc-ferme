@@ -50,7 +50,8 @@ export const TYRES: Record<Compound, CompoundDef> = {
 const WORN_LOSS = 0.035;
 const DEAD_LOSS = 0.16;
 
-const MODE_WEAR: Record<Mode, number> = { push: 1.35, balanced: 1, save: 0.7 };
+export const MODE_WEAR: Record<Mode, number> = { push: 1.35, balanced: 1, save: 0.7 };
+
 
 /** Speed through corners on a tyre, next to a new medium. */
 export const cornerSpeed = (compound: Compound, wear: number): number =>

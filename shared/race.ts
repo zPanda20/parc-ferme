@@ -27,15 +27,20 @@ export type Compound = (typeof COMPOUNDS)[number];
 /** Races longer than this many laps need a pit stop, on tracks with a pit lane. */
 export const LAPS_WITHOUT_STOP = 11;
 
+export const DIVE_ORDERS = ['next', 'cancel'] as const;
+export type DiveOrder = (typeof DIVE_ORDERS)[number];
+
 /**
  * What a player asks for. Later lanes add more kinds here (attack/defend...).
+ * `dive`: brake late up the inside of the car ahead at the next chance, or 'cancel' to think better of it.
  * `pit`: come in as soon as possible for these tyres, or 'stay' to call off a stop.
  * `strategy`: the stops still to make, or null to leave them to the crew. Nobody else hears of it.
  */
 export type CommandBody =
   | { type: 'mode'; value: Mode }
   | { type: 'pit'; value: Compound | 'stay' }
-  | { type: 'strategy'; value: PlannedStop[] | null };
+  | { type: 'strategy'; value: PlannedStop[] | null }
+  | { type: 'dive'; value: DiveOrder };
 export type CommandType = CommandBody['type'];
 
 /** A command in the race's log. It is applied at the start of the step that produces `tick`. */
@@ -94,6 +99,10 @@ export const WEAR_CHANNEL = 'wear';
 export const STOPS_CHANNEL = 'stops';
 /** The next stop, read with `decodePlan`. */
 export const PLAN_CHANNEL = 'plan';
+/** An index into DIVE_STATES: `ordered` is a player's order that waits for its chance. */
+export const DIVE_CHANNEL = 'dive';
+export const DIVE_STATES = ['no', 'ordered', 'diving'] as const;
+export type DiveState = (typeof DIVE_STATES)[number];
 
 /** How many stops a player has planned after that one. -1: the crew decides. */
 export const LATER_CHANNEL = 'later';

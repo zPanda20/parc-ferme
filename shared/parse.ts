@@ -1,6 +1,6 @@
 /** Checks everything a client sends before the server acts on it. */
 import { LAPS, TEAMS_IN_RACE, type ClientMessage } from './protocol';
-import { COMPOUNDS, MODES, type CommandBody } from './race';
+import { COMPOUNDS, DIVE_ORDERS, MODES, type CommandBody } from './race';
 import { SEASON_RACES } from './season';
 import { WEATHERS } from './weather';
 import { MAX_STOPS, type PlannedStop, type Strategy } from './strategy';
@@ -44,6 +44,10 @@ function parseCommand(v: unknown): CommandBody | null {
   if (v.type === 'strategy') {
     const value = parseStops(v.value);
     return value || v.value === null ? { type: 'strategy', value } : null;
+  }
+  if (v.type === 'dive') {
+    const value = DIVE_ORDERS.find((d) => d === v.value);
+    return value ? { type: 'dive', value } : null;
   }
   return null;
 }

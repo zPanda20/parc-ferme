@@ -22,9 +22,14 @@ const STEPS = 20;
 /** Seconds between reports. */
 const REPORT_EVERY = 3;
 
+/** What `npm run lap-times` measured on a dry road, by circuit. See there for what the numbers mean. */
+const MEASURED: Record<string, { lap: number; corners: number; pit?: number }> = lapTimes;
+
+/** A circuit nobody has measured yet gets likely numbers. */
+export const measuredAt = (track: Track) => MEASURED[track.def.id] ?? { lap: track.lapLength / LAP_SPEED, corners: 0.52 };
+
 /** About what a lap takes on a dry road. */
-export const lapSecondsOf = (track: Track): number =>
-  (lapTimes as Record<string, number>)[track.def.id] ?? track.lapLength / LAP_SPEED;
+export const lapSecondsOf = (track: Track): number => measuredAt(track).lap;
 
 /** null: a dry race. */
 export function weatherOf(track: Track, setup: RaceSetup): RaceWeather | null {

@@ -207,6 +207,12 @@
   border-color: var(--accent);
   border-style: dashed;
 }
+.dive-control {
+  align-items: center;
+}
+.dive-control button {
+  min-width: 7rem;
+}
 .pit-control {
   margin-top: 0.5rem;
   max-width: 24rem;

@@ -72,6 +72,8 @@ Because clients show the race about 1.5 s behind, a player sees their command ta
 | `pit` | `soft`, `medium`, `hard`, `intermediate`, `wet` | Come in at the end of this lap for these tyres (the next lap, if it is too late to brake) |
 | `pit` | `stay` | Call off the next stop. The crew asks again three laps later |
 | `strategy` | the stops still to make, or null | Changes the rest of a car's plan, or leaves it to the crew. There is no `command` event for it: only the team hears, in `strategies` |
+| `dive` | `next` | Dive up the inside of the car ahead at the next chance. The order holds for 45 s |
+| `dive` | `cancel` | Call that off, unless the dive has begun |
 
 Adding a command: a case in `CommandBody` (`shared/race.ts`), one in `parseCommand` (`shared/parse.ts`), and the `command` hook in `rules/openwheel/`.
 
@@ -79,7 +81,7 @@ Adding a command: a case in `CommandBody` (`shared/race.ts`), one in `parseComma
 
 - Every `SNAPSHOT_TICKS` (4) ticks, so 15 a second.
 - `cars` holds `info.stride` whole numbers per car: the engine's values in the order of `F`, then the channels our rules add (`info.channels`). Always read it with `decodeFrame`.
-- Our channels, read with the engine's `sampleChannel`: `mode`, `damage` (`decodeDamage`), `tyre` (an index into `COMPOUNDS`), `wear` (0 new, 1 worn out, and on from there), `stops`, `plan` (the next stop: `decodePlan`), and `later` (how many stops a player has planned after that; -1 when the crew decides).
+- Our channels, read with the engine's `sampleChannel`: `mode`, `damage` (`decodeDamage`), `tyre` (an index into `COMPOUNDS`), `wear` (0 new, 1 worn out, and on from there), `stops`, `plan` (the next stop: `decodePlan`), `later` (how many stops a player has planned after that; -1 when the crew decides), and `dive` (an index into `DIVE_STATES`).
 - Each one is complete. A client can start from any snapshot.
 - `raceStart` carries `info` (what a client needs to read the snapshots) and `past` (every event so far, and the times the gaps are measured with). Joining during a race gives you that and then the last few seconds of snapshots, so the picture starts at once with the right gaps. Some events come twice then: ignore ticks you already have.
 
@@ -101,7 +103,7 @@ Adding a command: a case in `CommandBody` (`shared/race.ts`), one in `parseComma
 |---|---|---|---|
 | 0 | fine | fine | fine |
 | 1 | bent | bent | slow puncture, flat within 20 to 80 s |
-| 2 | gone | collapsed: the car is out | flat |
+| 2 | gone | broken: the car limps to its garage and retires there | flat |
 
 - **On screen:** every frame has the `damage` channel. Read it with `decodeDamage(sampleChannel(view, t, car, DAMAGE_CHANNEL))`.
 - **As it happens:** a `damage` event, `cars: [car, who did it?]`, `value` the level and `note` the part. A flat tyre is also the engine's `failure` event with note `puncture`.
