@@ -6,9 +6,12 @@ import { h } from '../dom';
 import { teamLogo } from '../teams/teamLogo';
 import './season.css';
 
+/** "Race 3 of 8" */
+export const roundText = ({ raced, rounds }: SeasonState): string => `Race ${raced + 1} of ${rounds.length}`;
+
 /** "Race 3 of 8: Monza" */
-export const nextRaceText = ({ raced, rounds }: SeasonState): string =>
-  `Race ${raced + 1} of ${rounds.length}: ${trackDef(rounds[raced]!.trackId).name}`;
+export const nextRaceText = (season: SeasonState): string =>
+  `${roundText(season)}: ${trackDef(season.rounds[season.raced]!.trackId).name}`;
 
 export function championText({ raced, rounds, drivers }: SeasonState): string {
   const name = drivers[0]!.name;

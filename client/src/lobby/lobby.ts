@@ -5,13 +5,16 @@ import { trackDef } from '../../../shared/track';
 import { ROLE_NAMES, type Role, type Seat } from '../../../shared/roles';
 import type { Weather } from '../../../shared/weather';
 import { h } from '../dom';
+import { type Look, lookFor } from '../theme/theme';
 import { forecastBefore } from '../race/weatherText';
 import { driverCard, openDrivers } from '../drivers/drivers';
 import { teamLogo } from '../teams/teamLogo';
 import { plannedCars } from '../strategy/planner';
-import { nextRaceText, seasonPanel } from './season';
+import { carFromAbove, carPicture } from './carPictures';
+import { championText, roundText, seasonPanel } from './season';
 import { lapsInput, racesInput, trackSelect, weatherSelect } from './raceChoice';
 import { teamColours, teamPicker } from './teamPicker';
+import './modern.css';
 
 export interface LobbyActions {
   pickSeat(seat: string | null): void;
@@ -36,6 +39,7 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
   const nameOf = (id: string) => room.players.find((p) => p.id === id)?.name ?? '';
   const seatOf = (id: string) => room.seats.find((s) => s.playerId === id);
   const isHost = room.hostId === me;
+  const track = trackDef(room.trackId).name;
   const seasonOn = room.season && !room.season.over ? room.season : null;
 
   const seatButton = (seat: Seat, label: string) => {
@@ -44,7 +48,7 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
     return h(
       'button',
       {
-        className: `seat${mine ? ' mine' : ''}${taken ? ' taken' : ''}`,
+        className: `seat${mine ? ' mine' : taken ? ' taken' : ' free'}`,
         disabled: taken,
         title: mine ? 'Click to give up this seat' : '',
         onclick: () => actions.pickSeat(mine ? null : seat.id),
@@ -54,17 +58,20 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
     );
   };
 
+  const mySeat = seatOf(me);
+  const look = lookFor(mySeat?.role);
+
   const teamCard = (team: TeamInfo) =>
     h(
       'section',
-      { className: 'team', style: teamColours(team) },
-      h('h3', {}, teamLogo(team.id, 'badge'), team.name),
+      { className: `team${team.id === mySeat?.teamId ? ' my-team' : ''}`, style: teamColours(team) },
+      look === 'modern' && carFromAbove(team),
+      h('h3', { title: team.name }, teamLogo(team.id, look === 'plain' ? 'badge' : 'bare'), look === 'modern' ? team.short : team.name),
       ...room.seats
         .filter((s) => s.teamId === team.id)
         .map((s) => seatButton(s, s.role === 'principal' ? ROLE_NAMES.principal : s.label)),
     );
 
-  const mySeat = seatOf(me);
   /** The drivers this player drives as, or runs. */
   const myDrivers = room.drivers.filter((d) => d.id === mySeat?.driverId || (mySeat?.role === 'principal' && d.teamId === mySeat.teamId));
   const compare = () => openDrivers(room.drivers, (id) => room.teams.find((t) => t.id === id)!.name, myDrivers.map((d) => d.id));
@@ -82,20 +89,23 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
     h(
       'header',
       { className: 'lobby-top' },
-      h('div', {}, h('span', { className: 'small' }, 'Room code'), h('h1', { className: 'code' }, room.code)),
+      h('p', { className: 'lobby-code' }, 'Room code ', h('b', {}, room.code)),
       copy,
+      h('button', { className: 'quiet', onclick: actions.leave }, 'Leave room'),
+    ),
+    h(
+      'section',
+      { className: 'lobby-race' },
+      hero(look, room, mySeat),
+      h('h1', { style: { '--letters': String(track.length) } }, track),
+      room.season && h('p', { className: 'lobby-round' }, room.season.over ? championText(room.season) : roundText(room.season)),
       isHost
         ? seasonOn
           ? seasonControls(room, seasonOn, actions)
           : startControls(room, actions)
-        : h(
-            'span',
-            { className: 'small' },
-            room.trackReady
-              ? `${seasonOn ? nextRaceText(seasonOn) : `Next race: ${trackDef(room.trackId).name}`}. Waiting for ${nameOf(room.hostId)} to start it`
-              : preparing(room),
-          ),
-      h('button', { className: 'quiet', onclick: actions.leave }, 'Leave room'),
+        : h('p', { className: 'lobby-wait' }, room.trackReady ? `${room.laps} laps. Waiting for ${nameOf(room.hostId)} to start the race.` : preparing(room)),
+      h('p', { className: 'lobby-hint' }, h('b', {}, 'Forecast: '), forecastBefore(room.weather.forecast)),
+      plannedCars(room, me).length > 0 && h('button', { className: 'plan-open', onclick: actions.planStrategy }, 'Plan your race strategy'),
     ),
     h(
       'aside',
@@ -137,10 +147,6 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
     h(
       'div',
       { className: 'lobby-seats' },
-      room.season && seasonPanel(room, room.season),
-      h('p', { className: 'lobby-hint' }, h('b', {}, 'Forecast for the next race: '), forecastBefore(room.weather.forecast)),
-      plannedCars(room, me).length > 0 &&
-        h('button', { className: 'plan-open', onclick: actions.planStrategy }, 'Plan your race strategy'),
       h(
         'p',
         { className: 'lobby-hint' },
@@ -148,13 +154,11 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
           ? `You are ${mySeat.role === 'driver' ? 'driving as' : 'at'} ${mySeat.label}. Click another seat to move, or yours to give it up.`
           : 'Pick a seat, or stay a spectator. The AI runs every seat nobody takes.',
       ),
-      myDrivers.length > 0 && h('div', { className: 'lobby-drivers' }, ...myDrivers.map(driverCard)),
-      h('button', { className: 'plan-open', onclick: compare }, 'Compare all drivers'),
       teamPicker(room, isHost && !seasonOn, () => room.teams.map(teamCard), actions.pickTeams),
       h('h2', {}, 'Paddock'),
       h(
         'div',
-        { className: 'teams' },
+        { className: 'teams paddock' },
         ...PADDOCK.map((role) =>
           h(
             'section',
@@ -164,24 +168,37 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
           ),
         ),
       ),
+      h(
+        'div',
+        { className: 'teams-head' },
+        h('h2', {}, myDrivers.length > 1 ? 'Your drivers' : myDrivers.length ? 'Your driver' : 'Drivers'),
+        h('button', { onclick: compare }, 'Compare all drivers'),
+      ),
+      myDrivers.length > 0 && h('div', { className: 'lobby-drivers' }, ...myDrivers.map(driverCard)),
+      room.season && seasonPanel(room, room.season),
     ),
   );
+}
+
+/** The player's own car, for the looks that have a picture of it. */
+function hero(look: Look, room: RoomState, seat: Seat | undefined): HTMLElement | null {
+  const team = room.teams.find((t) => t.id === seat?.teamId);
+  return team ? carPicture(look, team) : null;
 }
 
 /** The first time a track is used on a server. */
 const preparing = (room: RoomState) => `Preparing ${trackDef(room.trackId).name}. This can take a minute or two the first time.`;
 
-const weatherChoice = (room: RoomState, actions: LobbyActions) => [
-  h('label', { htmlFor: 'weather' }, 'Weather'),
-  weatherSelect(room.weather.choice, actions.pickWeather),
-];
+const field = (label: string, input: HTMLInputElement | HTMLSelectElement) =>
+  h('div', { className: `field field-${input.id}` }, h('label', { htmlFor: input.id }, label), input);
+
+const weatherField = (room: RoomState, actions: LobbyActions) => field('Weather', weatherSelect(room.weather.choice, actions.pickWeather));
 
 function seasonControls(room: RoomState, season: SeasonState, actions: LobbyActions): HTMLElement {
   return h(
     'div',
     { className: 'start-race' },
-    h('b', {}, nextRaceText(season)),
-    ...weatherChoice(room, actions),
+    weatherField(room, actions),
     h(
       'button',
       { className: 'primary', disabled: !room.trackReady, onclick: () => actions.startRace(season.laps) },
@@ -194,15 +211,12 @@ function seasonControls(room: RoomState, season: SeasonState, actions: LobbyActi
 
 function startControls(room: RoomState, actions: LobbyActions): HTMLElement {
   const input = lapsInput(room.laps, actions.pickLaps);
-  const track = trackSelect(room.trackId, actions.pickTrack);
   const form = h(
     'form',
     { className: 'start-race' },
-    h('label', { htmlFor: 'track' }, 'Track'),
-    track,
-    h('label', { htmlFor: 'laps' }, 'Laps'),
-    input,
-    ...weatherChoice(room, actions),
+    field('Track', trackSelect(room.trackId, actions.pickTrack)),
+    field('Laps', input),
+    weatherField(room, actions),
     h('button', { className: 'primary', type: 'submit', disabled: !room.trackReady }, 'Start race'),
     room.trackReady ? '' : h('span', { className: 'small', role: 'status' }, preparing(room)),
   );
@@ -213,8 +227,7 @@ function startControls(room: RoomState, actions: LobbyActions): HTMLElement {
   const seasonForm = h(
     'form',
     { className: 'start-race' },
-    h('label', { htmlFor: 'races' }, 'Races'),
-    racesInput(races, (n) => (races = n)),
+    field('Races', racesInput(races, (n) => (races = n))),
     h('button', { type: 'submit' }, 'Start a season'),
   );
   seasonForm.onsubmit = (e) => {

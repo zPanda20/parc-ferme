@@ -24,6 +24,8 @@
 
 Each role has a look. `client/src/theme/theme.ts` says which role gets which, and `client/src/theme/looks.css` holds each look's colours, type and panels as variables. Principals and drivers have `modern`; everyone else still has `plain`, the first look. To change a look, start with its variables. `--glass-blur` is the part that costs the most to draw: `none` turns the blur off.
 
+The look's class is on the page's `body`, so dialogs have it too. In the lobby (`client/src/lobby/`), `lobby.ts` builds the same parts for every look and a look's own file, such as `modern.css`, places them. The pictures of the cars are in `liveries/pictures/`.
+
 ## Team logos
 
 `client/src/teams/teamLogo.ts` makes every team logo, from the files in `liveries/logos/`. Call it with a team's id and set the size with `--logo-size`. On a place painted in the team's own colours, ask for the `badge`, which has a dark square behind it. A look with light panels sets `--logos-on-light` in `looks.css`.

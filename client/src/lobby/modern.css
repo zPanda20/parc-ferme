@@ -1,0 +1,292 @@
+/* The lobby in the hyper-modern look: the player's car across the top, and under it every team's from above. */
+.look-modern .lobby {
+  --side: clamp(1rem, 3.5vw, 3.25rem);
+  display: block;
+  position: relative;
+  max-width: none;
+  padding: 0 var(--side) 4rem;
+}
+.look-modern .lobby h2 {
+  font-size: 1.25rem;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+.look-modern .lobby-top {
+  position: absolute;
+  z-index: 1;
+  left: var(--side);
+  right: var(--side);
+  top: 1.25rem;
+}
+.look-modern .lobby button {
+  min-height: 2.75rem;
+}
+
+/* The race */
+.look-modern .lobby-race {
+  isolation: isolate;
+  position: relative;
+  margin: 0 calc(-1 * var(--side));
+  min-height: max(34rem, 41vw);
+  padding: 5rem var(--side) 1.5rem;
+  align-content: start;
+  gap: 1.1rem;
+}
+.look-modern .lobby-car {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 80% 50%;
+  mask-image: linear-gradient(#000 72%, transparent);
+}
+.look-modern .lobby-race h1 {
+  margin-left: -0.05em;
+  /* As big as fits on one line. */
+  font-size: min(10.5vw, 155vw / var(--letters), 11rem);
+  font-weight: 200;
+  line-height: 1;
+  letter-spacing: -0.06em;
+}
+.look-modern .lobby-round,
+.look-modern .lobby-wait {
+  font-size: 1.15rem;
+}
+.look-modern .lobby-race .lobby-hint {
+  max-width: 24rem;
+}
+/* Clear of the car's nose. */
+.look-modern :is(.start-choices, div.start-race) {
+  gap: 1rem;
+  max-width: 34rem;
+}
+.look-modern .start-race .small {
+  flex-basis: 100%;
+}
+.look-modern .start-race {
+  gap: 0.9rem 2rem;
+}
+.look-modern .field {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  color: var(--dim);
+  font-size: 0.9rem;
+}
+.look-modern .field :is(input, select) {
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid rgb(255 255 255 / 0.3);
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 1.6rem;
+  font-weight: 300;
+  letter-spacing: -0.03em;
+}
+.look-modern .field option {
+  background: var(--ground);
+  font-size: 1rem;
+}
+.look-modern .field select {
+  max-width: 13rem;
+}
+.look-modern .lobby .start-race button.primary {
+  min-height: 3.6rem;
+  padding-inline: 2rem;
+  font-size: 1.15rem;
+  font-weight: 500;
+}
+
+/* The people in one line */
+.look-modern .lobby-people {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 2rem;
+  margin-bottom: 1.25rem;
+}
+.look-modern .lobby-people ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2rem;
+  margin: 0;
+}
+.look-modern .lobby-people li {
+  padding: 0;
+  border: 0;
+}
+.look-modern .lobby-people b {
+  font-weight: 500;
+}
+.look-modern .lobby .remove {
+  display: block;
+  min-height: 0;
+}
+
+/* The teams: a column each */
+.look-modern .teams-head {
+  margin-top: 2.25rem;
+}
+.look-modern .teams {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 0;
+}
+.look-modern .team {
+  position: relative;
+  padding: 1.25rem 0.35rem 0.75rem 0.5rem;
+  overflow: visible;
+  background: none;
+  border-radius: var(--round);
+}
+.look-modern .my-team {
+  background: linear-gradient(rgb(255 138 77 / 0), rgb(255 138 77 / 0.22) 55%, rgb(255 138 77 / 0.08));
+  box-shadow: inset 0 -1px 0 var(--accent);
+}
+.look-modern .car-above {
+  display: block;
+  width: min(5.5rem, 80%);
+  height: auto;
+  margin: 0 auto 1rem;
+}
+.look-modern .team h3 {
+  padding: 0 0 0.4rem;
+  background: none;
+  color: var(--text);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.look-modern .team h3 {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.look-modern .team h3 .team-logo {
+  --logo-size: 1.75rem;
+  margin: 0;
+}
+.look-modern .seat {
+  flex-direction: column;
+  justify-content: center;
+  gap: 0;
+  padding: 0.3rem 0;
+  border-color: var(--line);
+  border-radius: 0;
+  letter-spacing: -0.02em;
+  color: var(--dim);
+  font-size: 0.9rem;
+  line-height: 1.25;
+}
+.look-modern .seat:hover:not(:disabled) {
+  background: none;
+  color: var(--text);
+}
+/* The line above the seats says who runs these. */
+.look-modern .seat.free .seat-who {
+  position: absolute;
+  clip-path: inset(50%);
+}
+.look-modern .seat.mine,
+.look-modern .seat.mine:hover:not(:disabled) {
+  background: none;
+  color: var(--text);
+}
+.look-modern .seat:is(.mine, .taken) .seat-who {
+  color: var(--accent);
+  font-weight: 500;
+}
+.look-modern .paddock {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0 2rem;
+}
+.look-modern .paddock .team {
+  padding: 0;
+}
+.look-modern .paddock .seat {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.look-modern .driver-card {
+  flex: 1 1 20rem;
+  max-width: 32rem;
+  padding: 1.1rem 1.3rem;
+  border: 0;
+  border-radius: var(--round);
+  background: var(--glass);
+  box-shadow: var(--glass-edge);
+}
+.look-modern .driver-card h3 {
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+.look-modern .skill-bar {
+  height: 3px;
+}
+.look-modern .skill-bar i {
+  background: linear-gradient(90deg, var(--life-fresh), #fff);
+}
+.look-modern .season {
+  margin-top: 2.25rem;
+}
+
+/* Choosing the teams */
+.look-modern .team-option {
+  padding-left: 0.6rem;
+  border: 0;
+  border-radius: 14px;
+}
+.look-modern .team-option .team-logo {
+  --logo-size: 2.4rem;
+}
+.look-modern .team-option[aria-pressed='true'] {
+  background: rgb(255 255 255 / 0.2);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  color: var(--text);
+  font-weight: 500;
+}
+
+@media (max-width: 70rem) {
+  .look-modern .teams:not(.paddock) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  /* The car under the words instead of behind them. */
+  .look-modern .lobby-race {
+    min-height: 0;
+    padding-bottom: 38vw;
+  }
+  .look-modern .lobby-car {
+    top: auto;
+    height: 46vw;
+    object-position: 100% 50%;
+    mask-image: linear-gradient(transparent, #000 25% 80%, transparent);
+  }
+}
+@media (max-width: 50rem) {
+  .look-modern .teams:not(.paddock) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .look-modern .paddock {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem;
+  }
+  .look-modern .lobby-top {
+    position: static;
+    padding-top: 1rem;
+  }
+  .look-modern .lobby-race {
+    padding-top: 1.5rem;
+    padding-bottom: 54vw;
+  }
+  .look-modern .lobby-race h1 {
+    font-size: min(17vw, max(155vw / var(--letters), 2.6rem));
+  }
+  .look-modern .lobby-car {
+    height: 60vw;
+  }
+}
