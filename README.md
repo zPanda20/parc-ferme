@@ -26,6 +26,7 @@ To watch a race with nobody else there, use **Watch on your own** on the first s
 | `npm test` | All tests |
 | `npm run tracks` | Prepares every circuit, so nobody waits in the lobby the first time one is picked. Takes a few minutes, once |
 | `npm run cameras` | Places the TV cameras again, after a change to a circuit's shape or the scenery. `-- spa` does one |
+| `npm run sound -- <folder>` | Writes the engines as WAV files to listen to. See `docs/sound.md` |
 | `npm run build` | The client, into `dist/client` |
 | `npm run build:pages` | The offline game instead, for GitHub Pages: no server needed. See `docs/offline.md`. The first time takes a few minutes |
 

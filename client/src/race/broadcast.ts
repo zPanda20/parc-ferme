@@ -14,6 +14,7 @@ import { DamageView, type CarParts } from '../../../assets/cars/damage';
 import { setTyres } from '../../../assets/cars/tyres';
 import { DAMAGE_CHANNEL, decodeDamage } from '../../../shared/damage';
 import { DAMP } from '../../../shared/weather';
+import type { Listener } from '../audio/raceSound';
 import { h } from '../dom';
 import { TV } from './directorConfig';
 import { lapBand } from './scenery';
@@ -173,6 +174,14 @@ export class Broadcast {
   get high(): boolean {
     if (this.view !== 'tv') return this.view === 'heli' || this.view === 'top';
     return this.shot?.cam === 'heli' || this.shot?.cam === 'top';
+  }
+
+  /** Where the camera is: that is where the race is heard from. */
+  get ear(): Listener {
+    const { position, fov, matrixWorld } = this.stage.camera;
+    const [x, y, z] = position.toArray();
+    // A camera looks along its own -Z.
+    return { x, y, z, fx: -matrixWorld.elements[8]!, fz: -matrixWorld.elements[10]!, fov };
   }
 
   /** How far up the camera has to be to see the whole circuit. */

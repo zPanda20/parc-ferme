@@ -3,6 +3,10 @@ import { blankSample, leaderLap, sampleCar, standingsAt, type CarSample } from '
 import type { RoomState, ServerMessage } from '../../../shared/protocol';
 import type { CarResult, CommandBody, RaceEvent, RacePast, RaceSetup } from '../../../shared/race';
 import type { WeatherReport } from '../../../shared/weather';
+import type { EngineKind } from '../audio/engines';
+import { player } from '../audio/player';
+import { RaceSound } from '../audio/raceSound';
+import { soundControl } from '../audio/soundControl';
 import { h } from '../dom';
 import { championText, nextRaceText, standingsTable } from '../lobby/season';
 import { RaceStrategy } from '../strategy/raceStrategy';
@@ -44,6 +48,9 @@ const VIEWS: Record<View, string> = {
   circuit: 'Whole circuit',
 };
 
+/** The team's engine. Until teams can choose, and in races from before that, there is only the V12. */
+const engineOf = (entry: RaceSetup['entries'][number] & { engine?: EngineKind }): EngineKind => entry.engine ?? 'v12';
+
 /** What the results panel shows after a race of a season. */
 const TABS = ['Race', 'Drivers', 'Teams'] as const;
 type Tab = (typeof TABS)[number];
@@ -70,6 +77,7 @@ export class RaceView {
   /** Where every car is in the picture, in entry order. */
   private readonly cars: CarSample[];
   private readonly broadcast: Broadcast;
+  private readonly sound: RaceSound;
   private readonly map: MiniMap;
   private readonly tower: Tower;
   private readonly ribbon: GapRibbon;
@@ -129,6 +137,8 @@ export class RaceView {
       ([cars, parts]) => this.broadcast.setCars(cars, parts),
       (error: unknown) => console.error('The car model did not load.', error),
     );
+    player.start();
+    this.sound = new RaceSound(setup.entries.map(engineOf), player.send);
     this.map = new MiniMap(world.track, colours);
     const follow = (car: number) => this.pick(car === this.picked ? null : car);
     this.tower = new Tower(setup, colours, this.mine, follow, isSpare(look));
@@ -193,6 +203,7 @@ export class RaceView {
             { className: 'race-display' },
             this.mine.size > 0 && h('button', { className: 'strategy-button', onclick: () => this.strategy.toggle() }, 'Strategy'),
             ...display.buttons,
+            soundControl(),
           ),
           h(
             'div',
@@ -281,7 +292,9 @@ export class RaceView {
     const standings = standingsAt(buffer, time);
     const order = standings.map((s) => s.car);
     const picked = this.view === 'tv' ? this.picked : this.subject;
-    const shown = this.broadcast.draw(buffer, time, picked, order[0]!, Math.min(0.1, (now - this.lastTime) / 1000));
+    const seconds = Math.min(0.1, (now - this.lastTime) / 1000);
+    const shown = this.broadcast.draw(buffer, time, picked, order[0]!, seconds);
+    this.sound.update(buffer, time, this.cars, shown, this.broadcast.ear, seconds);
     this.lastTime = now;
     this.placeLabels(order, shown);
 
@@ -405,6 +418,7 @@ export class RaceView {
 
   dispose(): void {
     cancelAnimationFrame(this.animation);
+    this.sound.quiet();
     this.broadcast.dispose();
   }
 }
