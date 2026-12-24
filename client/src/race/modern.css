@@ -128,57 +128,48 @@
   text-align: right;
 }
 
-/* The full order: a grid over the sky. */
+/* The full order: a panel down the left, with the lap on top. */
+.look-modern.order-full .race-left {
+  --order-room: 6.4rem;
+  right: auto;
+  width: 13rem;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+.look-modern.order-full .race-title {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  height: 2.6rem;
+  padding: 0 0.8rem;
+}
+.look-modern.order-full .race-title > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.look-modern.order-full .lap strong {
+  font-size: 1.7rem;
+}
 .look-modern .tower {
-  flex: 1;
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 0.35rem 0.1rem;
-  padding: 0.55rem 0.7rem;
+  padding: 0.4rem 0.35rem;
 }
 .look-modern.order-short .tower {
   display: none;
 }
 .look-modern .tower-row {
-  display: grid;
-  grid-template: 'place name damage' auto 'logo gap tyre' auto / 1.1rem 1fr 1rem;
-  gap: 0 0.3rem;
-  padding: 0.2rem 0.4rem;
-  border: 0;
-  border-radius: 10px;
-  font-size: 0.85rem;
-  line-height: 1.3;
+  padding-inline: 0.2rem 0.5rem;
+  border-radius: 6px;
 }
 .look-modern .tower-row b {
   font-weight: 500;
 }
-.look-modern .tower-row .place {
-  grid-area: place;
-  text-align: left;
-}
-.look-modern .tower-row .team-logo {
-  --logo-size: 1.1rem;
-  grid-area: logo;
-}
 .look-modern .tower-row .gap {
-  grid-area: gap;
-  text-align: left;
   color: var(--dim);
-  white-space: nowrap;
-}
-.look-modern .tower-row .damage {
-  grid-area: damage;
 }
 .look-modern .tower-row .tyre {
-  grid-area: tyre;
-  width: 1rem;
-  height: 1rem;
   border-width: 1.5px;
-  font-size: 0.55rem;
-  line-height: 0.8rem;
-}
-.look-modern .tower-row .mode {
-  display: none;
 }
 .look-modern .tower-row.mine {
   background: rgb(255 138 77 / 0.28);
@@ -205,7 +196,10 @@
   margin: 0;
 }
 .look-modern.order-full :is(.race-glance, .feed) {
-  top: 8.6rem;
+  top: 1.25rem;
+}
+.look-modern.order-full .feed {
+  left: 15rem;
 }
 .look-modern .feed li {
   padding: 0.4rem 0.9rem;
@@ -345,6 +339,21 @@
   background: rgb(11 17 24 / 0.95);
 }
 
+/* The panels of the player's cars stand beside the full order. */
+@media (min-width: 50.01rem) {
+  .look-modern.order-full .race-bottom {
+    left: 15rem;
+  }
+}
+@media (min-width: 66.01rem) and (max-width: 105rem) {
+  .look-modern.order-full .race-bottom {
+    grid-template-columns: 19rem minmax(0, 1fr) 19rem;
+  }
+  .look-modern.order-full .display-menu {
+    right: 21rem;
+  }
+}
+
 /* Short laptop windows: lower panels, so that the middle of the picture stays free. */
 @media (max-height: 46rem) {
   .look-modern .life-curve {
@@ -357,31 +366,9 @@
     display: none;
   }
 }
-/* Twelve cars across still have to fit, each with its logo. */
-@media (max-width: 88rem) {
-  .look-modern .tower {
-    padding-inline: 0.4rem;
-  }
-  .look-modern .tower-row {
-    grid-template-columns: 0.9rem 1fr 0.9rem;
-    column-gap: 0.2rem;
-    padding-inline: 0.2rem;
-    font-size: 0.75rem;
-  }
-  .look-modern .tower-row :is(.team-logo, .tyre) {
-    width: 0.9rem;
-    height: 0.9rem;
-  }
-  .look-modern .tower-row .tyre {
-    line-height: 0.7rem;
-  }
-}
 @media (max-width: 78rem) {
   .look-modern .race-bottom {
     grid-template-columns: 19rem minmax(0, 1fr) 19rem;
-  }
-  .look-modern .tower-row .damage {
-    justify-self: end;
   }
 }
 /* Too narrow for the buttons between the panels: they go above them. */
@@ -404,9 +391,6 @@
     margin-right: -8.5rem;
     bottom: 5rem;
   }
-  .look-modern .tower {
-    grid-template-columns: repeat(8, minmax(0, 1fr));
-  }
 }
 @media (max-width: 50rem) {
   .look-modern .race-left {
@@ -422,8 +406,14 @@
   .look-modern .gap-ribbon {
     flex-basis: 100%;
   }
-  .look-modern .tower {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+  .look-modern.order-full .race-left {
+    --order-room: 16rem;
+    right: auto;
+    max-height: none;
+  }
+  /* No room for both: Full order brings the car's panel back. */
+  .look-modern.order-full .mode-controls {
+    display: none;
   }
   .look-modern .feed {
     display: none;

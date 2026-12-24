@@ -16,7 +16,8 @@ const PIECE_NAMES: Record<Piece, string> = {
   names: 'Names on cars',
 };
 
-const KEY = 'parc-ferme.race-display';
+/** The 2 is for a change of the usual order: what was saved before it no longer counts. */
+const KEY = 'parc-ferme.race-display-2';
 
 export class RaceDisplay {
   /** The two buttons, for the bar with the cameras. */

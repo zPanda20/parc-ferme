@@ -1,0 +1,301 @@
+/* The lobby in the full glam look: the track's name behind the car under studio flash, and satin cards. */
+body.look-glam {
+  background: linear-gradient(#c98a74 45vw, #ecd0bf 62vw, #f7e8dc 82vw) no-repeat var(--ground);
+}
+.look-glam .lobby {
+  --side: clamp(1rem, 4vw, 3.5rem);
+  display: block;
+  position: relative;
+  max-width: none;
+  padding: 0 var(--side) 4rem;
+}
+.look-glam .lobby button:hover:not(:disabled, .primary) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.look-glam .lobby-top {
+  position: absolute;
+  z-index: 1;
+  left: var(--side);
+  right: var(--side);
+  top: 1rem;
+}
+.look-glam .lobby-top button {
+  border-color: transparent;
+}
+
+/* The race */
+.look-glam .lobby-race {
+  /* How tall the picture is: the start button has to stay on the first screen. */
+  --stage: min(50vw, 100vh - 5.5rem);
+  position: relative;
+  isolation: isolate;
+  justify-items: center;
+  gap: 0.75rem;
+  margin: 0 calc(-1 * var(--side));
+  padding: 4rem var(--side) 1rem;
+  text-align: center;
+}
+.look-glam .lobby-car {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: -3;
+  width: 100%;
+  height: var(--stage);
+  object-fit: cover;
+  object-position: 50% 45%;
+  mask-image: linear-gradient(#000 85%, transparent);
+}
+.look-glam .lobby-car.over {
+  z-index: -1;
+  mask-image: none;
+}
+.look-glam .lobby-race h1 {
+  position: relative;
+  z-index: -2;
+  /* As wide as the page, whatever the name. */
+  font-size: min(21vw, 200vw / var(--letters), 0.5 * var(--stage));
+  height: calc(var(--stage) - 4.5rem);
+  padding-inline: 0.1em;
+  line-height: 1.25;
+  letter-spacing: -0.055em;
+  white-space: nowrap;
+  color: transparent;
+  background: linear-gradient(96deg, #5b1712, #a3452f 34%, #e39a72 50%, #8c2f22 66%, #4a0f0e);
+  background-clip: text;
+}
+.look-glam :is(.lobby-round, .lobby-wait) {
+  font: italic 400 1.6rem/1.2 var(--title);
+}
+.look-glam .start-choices,
+.look-glam .start-race {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem 1.5rem;
+}
+.look-glam .start-choices {
+  gap: 0.75rem 2.75rem;
+}
+.look-glam .field {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  color: var(--dim);
+}
+.look-glam .field :is(input, select) {
+  width: auto;
+  height: 2.4rem;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid rgb(124 58 45 / 0.5);
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: italic 400 1.45rem/1 var(--title);
+}
+.look-glam .field input {
+  width: 4rem;
+}
+.look-glam .field select {
+  max-width: 14rem;
+}
+.look-glam .field option {
+  font: 1rem 'Jost Variable', sans-serif;
+}
+.look-glam .lobby-race button {
+  min-height: 3.2rem;
+  padding-inline: 1.7rem;
+}
+.look-glam .lobby-race button.primary {
+  font-size: 1.15rem;
+}
+.look-glam .start-race .small {
+  flex-basis: 100%;
+}
+
+/* The people in one line */
+.look-glam .lobby-people {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 2rem;
+  margin: 1.5rem 0 1rem;
+}
+.look-glam .lobby-people ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2rem;
+  margin: 0;
+}
+.look-glam .lobby-people li {
+  padding: 0;
+  border: 0;
+}
+.look-glam .lobby-people b {
+  font: italic 500 1.3rem/1.2 var(--title);
+}
+
+/* The guest list and everyone else */
+.look-glam .lobby-seats > h2,
+.look-glam .teams-head {
+  margin: 2.25rem 0 1rem;
+}
+.look-glam .teams {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1.9rem 1.25rem;
+}
+.look-glam .team {
+  background: none;
+  border-radius: 0;
+  overflow: visible;
+}
+.look-glam .team h3 {
+  gap: 0.5rem;
+  padding: 0 0 0.3rem;
+  background: none;
+  color: var(--text);
+  font: 400 1.6rem/1.15 var(--title);
+  letter-spacing: -0.02em;
+}
+.look-glam .team h3 .team-logo {
+  --logo-size: 1.5rem;
+  margin: 0;
+}
+.look-glam .seat {
+  min-height: 2rem;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  padding: 0.1rem 0;
+  border: 0;
+  color: #5d322b;
+}
+.look-glam .seat:hover:not(:disabled) {
+  background: none;
+}
+/* The line above the seats says who runs these. */
+.look-glam .seat.free .seat-who {
+  position: absolute;
+  clip-path: inset(50%);
+}
+.look-glam .seat.mine,
+.look-glam .seat.mine:hover:not(:disabled) {
+  background: none;
+  color: var(--accent);
+}
+.look-glam .seat:is(.mine, .taken) .seat-who {
+  color: var(--accent);
+  font: italic 500 1.2rem/1 var(--title);
+}
+.look-glam .paddock {
+  grid-template-columns: 1.4fr 2fr 1fr;
+}
+.look-glam .paddock .team:not(.role-wag) .seat {
+  display: inline-flex;
+  width: auto;
+  margin-right: 1.25rem;
+}
+.look-glam .role-wag {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0 1rem;
+}
+.look-glam .role-wag h3 {
+  grid-column: 1 / -1;
+}
+.look-glam .role-wag .seat {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  height: 6rem;
+  padding: 0.85rem 1.15rem;
+  border-radius: 22px;
+  background: linear-gradient(150deg, rgb(255 255 255 / 0.62), rgb(255 236 224 / 0.2));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.65), 0 10px 24px rgb(130 60 40 / 0.1);
+}
+.look-glam .role-wag .seat .seat-who {
+  position: static;
+  clip-path: none;
+  font: italic 400 1.7rem/1 var(--title);
+}
+.look-glam .role-wag .seat.mine,
+.look-glam .role-wag .seat.mine:hover:not(:disabled) {
+  background: linear-gradient(150deg, #f0a07c, #b3422f 46%, #6d1a17);
+  box-shadow: inset 0 1px 0 rgb(255 235 220 / 0.8), 0 16px 34px rgb(130 40 25 / 0.32);
+  color: var(--on-accent);
+}
+.look-glam .role-wag .seat.mine .seat-who {
+  color: inherit;
+}
+
+.look-glam .season {
+  margin-top: 2.25rem;
+}
+.look-glam .season-parts h3 {
+  position: static;
+  background: none;
+  font-weight: 500;
+}
+
+/* Choosing the teams */
+.look-glam .teams-head.choosing {
+  border-radius: 999px;
+  padding-inline: 1.25rem;
+}
+.look-glam .team-option,
+.look-glam .team-option[aria-pressed='true'] {
+  border: 0;
+  border-radius: 18px;
+  background: rgb(255 255 255 / 0.35);
+  color: var(--dim);
+  font-weight: 400;
+}
+.look-glam .team-option .team-logo {
+  --logo-size: 2.6rem;
+  margin-left: 0.5rem;
+  border-radius: 12px;
+}
+.look-glam .team-option[aria-pressed='true'] {
+  background: rgb(255 255 255 / 0.75);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  color: var(--text);
+}
+
+@media (max-width: 80rem) {
+  .look-glam .team h3 {
+    font-size: 1.3rem;
+    letter-spacing: -0.03em;
+  }
+}
+@media (max-width: 66rem) {
+  .look-glam .teams {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .look-glam .role-wag {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+  }
+}
+@media (max-width: 50rem) {
+  .look-glam .lobby-top {
+    position: static;
+    margin: 0 calc(-1 * var(--side));
+    padding: 0.75rem var(--side);
+    background: #f3dfca;
+  }
+  .look-glam .lobby-race {
+    padding-top: 1rem;
+  }
+  .look-glam .lobby-race h1 {
+    height: calc(var(--stage) - 1.5rem);
+  }
+  .look-glam .teams,
+  .look-glam .paddock,
+  .look-glam .role-wag {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

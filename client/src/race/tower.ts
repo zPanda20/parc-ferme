@@ -2,7 +2,7 @@
 import { sampleChannel, type Standing, type TimelineView } from 'race-manager-3d-engine';
 import { TYRE_COLOURS } from '../../../assets/cars/tyres';
 import { DAMAGE_CHANNEL, decodeDamage } from '../../../shared/damage';
-import { MODE_CHANNEL, MODES, type Mode, type RaceSetup } from '../../../shared/race';
+import type { RaceSetup } from '../../../shared/race';
 import { h } from '../dom';
 import { teamLogo } from '../teams/teamLogo';
 import { brokenParts } from './damageText';
@@ -11,14 +11,11 @@ import { TYRE_NAMES, tyreOf, wearText } from './tyreText';
 /** The short order has this many cars, and the player's own. */
 const SHORT = 6;
 
-const MODE_LETTER: Record<Mode, string> = { push: 'P', balanced: 'B', save: 'S' };
-
 interface Row {
   row: HTMLElement;
   place: HTMLElement;
   gap: HTMLElement;
   damage: HTMLElement;
-  mode: HTMLElement;
   tyre: HTMLElement;
 }
 
@@ -38,7 +35,6 @@ export class Tower {
       const place = h('span', { className: 'place' });
       const gap = h('span', { className: 'gap' });
       const damage = h('span', { className: 'damage' });
-      const mode = h('span', { className: 'mode' });
       const tyre = h('span', { className: 'tyre' });
       const row = h(
         'button',
@@ -54,10 +50,9 @@ export class Tower {
         damage,
         gap,
         tyre,
-        mode,
       );
       row.dataset.driver = entry.driverId;
-      return { row, place, gap, damage, mode, tyre };
+      return { row, place, gap, damage, tyre };
     });
     this.element = h('div', { className: 'tower' }, ...this.rows.map((r) => r.row));
   }
@@ -65,12 +60,13 @@ export class Tower {
   update(race: TimelineView, time: number, order: readonly Standing[], followed: number): void {
     order.forEach((standing, i) => {
       const { car } = standing;
-      const { row, place, gap, damage, mode, tyre } = this.rows[car]!;
-      const current = MODES[sampleChannel(race, time, car, MODE_CHANNEL)]!;
+      const { row, place, gap, damage, tyre } = this.rows[car]!;
       row.style.order = String(i);
       row.classList.toggle('followed', car === followed);
       row.classList.toggle('out', standing.retired);
       row.classList.toggle('far', i >= SHORT && !this.mine.has(car));
+      // The shortest order of all: only the three leaders.
+      row.classList.toggle('off-podium', i >= 3);
       place.textContent = String(i + 1);
       gap.textContent = gapText(standing);
       const { worst, text } = brokenParts(decodeDamage(sampleChannel(race, time, car, DAMAGE_CHANNEL)));
@@ -80,9 +76,6 @@ export class Tower {
       tyre.textContent = TYRE_NAMES[compound][0]!;
       tyre.title = `${TYRE_NAMES[compound]} tyres, ${wearText(race, time, car)}`;
       tyre.style.setProperty('--tyre', TYRE_COLOURS[compound]);
-      mode.textContent = MODE_LETTER[current];
-      mode.title = current;
-      mode.dataset.mode = current;
     });
   }
 }
@@ -90,7 +83,7 @@ export class Tower {
 function gapText({ position, finished, retired, gap, onBranch }: Standing): string {
   if (retired) return 'Out';
   if (onBranch) return 'Pits';
-  if (position === 1) return finished ? 'Winner' : 'Leader';
-  if (gap !== null) return `+${gap.toFixed(1)}`;
+  if (position === 1) return finished ? 'Winner' : 'Lead';
+  if (gap !== null) return `+${gap.toFixed(gap < 100 ? 1 : 0)}`;
   return finished ? 'Finished' : '';
 }
