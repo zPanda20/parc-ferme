@@ -118,7 +118,7 @@ export function breakableParts(chassis: Chassis): CarNode[] {
         driver(part, true);
         engineCover(part, true);
         for (const s of SIDES) sidepod(part, shape, s, true);
-        floor(part, true);
+        floor(part, shape, true);
         trimmings(part, shape);
         for (const s of SIDES) {
           brakeDuct(part, s);

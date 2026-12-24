@@ -1,5 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { panelById } from 'race-manager-3d-engine/render';
+import { cloneCar, createLiveryMaterial, panelById, prepareCar } from 'race-manager-3d-engine/render';
+import type { RaceCar } from 'race-manager-3d-engine/render';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { expect, test } from 'vitest';
 import { type Face, facesOf, reached, share, viewPanel } from '../liveries/build/view';
 import { openWheelCar } from '../assets/cars/build/openWheel';
@@ -7,7 +10,8 @@ import { drivers, startingTeams, teams } from '../data/teams.json';
 import { CHASSIS } from '../shared/carSetup';
 import { TEAMS_IN_RACE } from '../shared/protocol';
 import { LAYOUT } from '../liveries/layout';
-import { findLivery, LIVERIES, toLivery } from '../liveries/liveries';
+import { CARS, MODEL_FILES } from '../assets/cars/openWheel';
+import { findLivery, LIVERIES, toLivery, wearLivery } from '../liveries/liveries';
 
 const folder = new URL('../liveries/', import.meta.url);
 
@@ -81,5 +85,22 @@ test.each(CHASSIS)('nothing painted sticks out of a panel on a %s car', (chassis
         expect(u >= 0 && u <= panel.widthM && v >= 0 && v <= panel.heightM).toBe(true);
       }
     }
+  }
+});
+
+test.each(CHASSIS)('on a %s car the engine takes the paint from where the model says', async (chassis) => {
+  const file = readFileSync(new URL(`../assets/cars/${MODEL_FILES[chassis]}.glb`, import.meta.url));
+  const { scene } = await new GLTFLoader().parseAsync(new Uint8Array(file).buffer, '');
+  const template = prepareCar(scene, { ...CARS[chassis], layout: LAYOUT });
+  const materials = Object.fromEntries(Object.entries(template.liveryMaterials).map(([name, m]) => [name, createLiveryMaterial(m, LAYOUT)]));
+  // As much of a RaceCar as this needs: the number plates only work in a browser.
+  const car = { car: cloneCar(template, materials), setNumber() {}, setColours() {}, setLiveryTexture() {} } as unknown as RaceCar;
+  for (let twice = 0; twice < 2; twice++) await wearLivery(car, toLivery(undefined, ['#111111', '#222222']), 7);
+  for (const material of Object.values(materials)) {
+    const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
+    material.onBeforeCompile(shader as unknown as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer);
+    // If this fails after an engine update: its livery shader has changed, and followPaint() in liveries.ts has to change with it.
+    expect(shader.vertexShader.split('vLiveryPos = _paint;').length - 1).toBe(chassis === 'low-downforce' ? 1 : 0);
+    expect(shader.vertexShader.split('attribute vec3 _paint;').length - 1).toBe(chassis === 'low-downforce' ? 1 : 0);
   }
 });

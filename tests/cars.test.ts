@@ -78,5 +78,7 @@ test('both chassis have their wheels and their ends in the same places, so that 
     const along = [...nodes[0]!.part.faces.values()].flatMap(({ positions }) => positions.filter((_, i) => i % 3 === 2));
     return [Math.min(...along), Math.max(...along)];
   };
+  const width = (nodes: typeof high) => Math.max(...nodes[0]!.part.faces.get('Paint')!.positions.filter((_, i) => i % 3 === 0));
+  expect(width(low)).toBeCloseTo(width(high), 1); // The front wing.
   ends(low).forEach((end, i) => expect(end).toBeCloseTo(ends(high)[i]!, 2));
 });

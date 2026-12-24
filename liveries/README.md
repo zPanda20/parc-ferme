@@ -1,6 +1,6 @@
 # Liveries
 
-There are two chassis, and every livery fits both. The template shows the high downforce car: the other has smaller wings and slimmer sidepods, so a little less of the paint shows. A livery is a 2048 × 1024 PNG painted on a template, and the game projects it onto the car. It works like RallyX Manager's liveries, but the template is this car's, so a RallyX livery won't fit.
+There are two chassis, and every livery fits both. The template shows the high downforce car: the other has smaller wings and narrower sidepods, which take their paint along, so a little less of the paint shows. A livery is a 2048 × 1024 PNG painted on a template, and the game projects it onto the car. It works like RallyX Manager's liveries, but the template is this car's, so a RallyX livery won't fit.
 
 ## Paint one
 

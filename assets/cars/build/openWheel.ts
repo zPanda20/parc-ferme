@@ -11,9 +11,9 @@ import { type Point, type Section, SHAPES, type Shape, type Sidepod } from './sh
 /** Few, because each one on each node is a draw call, and there are 24 cars. */
 export const MATERIALS: Record<string, MaterialDef> = {
   /** Team colour 1. */
-  Paint: { colour: '#c8ccd2', roughness: 0.38 },
+  Paint: { colour: '#c8ccd2', roughness: 0.38, livery: true },
   /** Team colour 2. */
-  Paint2: { colour: '#5a6270', roughness: 0.38 },
+  Paint2: { colour: '#5a6270', roughness: 0.38, livery: true },
   Trim: { colour: '#15171a', roughness: 0.7 },
   Metal: { colour: '#8b9098', roughness: 0.4, metalness: 0.4 },
   /** The driver's helmet and overalls. */
@@ -188,6 +188,16 @@ function hole(part: Part, edge: Vec3[], back: number): void {
   part.cap('Trim', end, [0, 0, 1]);
 }
 
+/** How much further out the paint of a sidepod comes from, at a place along it. */
+function paintShift(sections: readonly Sidepod[], z: number): number {
+  const shift = ({ out, paintOut = out }: Sidepod) => paintOut - out;
+  const next = sections.findIndex((s) => s.z <= z);
+  if (next === 0) return shift(sections[0]!);
+  if (next < 0) return shift(sections.at(-1)!);
+  const [a, b] = [sections[next - 1]!, sections[next]!];
+  return shift(a) + ((shift(b) - shift(a)) * (a.z - z)) / (a.z - b.z);
+}
+
 export function sidepod(part: Part, { sidepod: sections }: Shape, s: 1 | -1, near: boolean): void {
   const ring = ({ z, rake, out, shoulder, top, inner }: Sidepod): Vec3[] => [
     [s * inner, 0.08, z],
@@ -199,21 +209,27 @@ export function sidepod(part: Part, { sidepod: sections }: Shape, s: 1 | -1, nea
     [s * inner, top + 0.02, z - rake],
   ];
   const rings = sections.map(ring);
+  part.paintFrom = ([x, y, z]) => [x + s * paintShift(sections, z), y, z];
   const skin = (side: number) => (side === 0 ? null : side === 6 ? null : side === 2 ? 'Paint2' : 'Paint');
   rings.slice(1).forEach((r, i) => part.band(skin, rings[i]!, r));
   part.cap('Trim', rings.at(-1)!, [0, 0, -1]);
 
   // The radiator inlet: a painted lip, then a dark hole.
   const mouth = rings[0]!;
-  if (!near) return part.cap('Trim', mouth, [0, 0, 1]);
-  const [cx, cy] = [s * 0.53, 0.31];
+  if (!near) {
+    part.cap('Trim', mouth, [0, 0, 1]);
+    part.paintFrom = (p) => p;
+    return;
+  }
+  const [cx, cy] = [s * (sections[0]!.out - 0.17), 0.31];
   const inner = mouth.map(([x, y, z]): Vec3 => [cx + (x - cx) * 0.8, cy + (y - cy) * 0.82, z - 0.015]);
   lip(part, 'Paint', mouth, inner);
   hole(part, inner, 0.16);
+  part.paintFrom = (p) => p;
 }
 
-export function floor(part: Part, near: boolean): void {
-  const outline: Point[] = [[0.3, 0.62], [0.7, 0.42], [0.77, 0.0], [0.77, -0.85], [0.52, -1.08], [0.5, -1.72]];
+export function floor(part: Part, { floor: wide }: Shape, near: boolean): void {
+  const outline: Point[] = [[0.3, 0.62], [wide - 0.07, 0.42], [wide, 0.0], [wide, -0.85], [0.52, -1.08], [0.5, -1.72]];
   const level = (y: number): Vec3[] => [
     ...outline.map(([x, z]): Vec3 => [x, y, z]),
     ...outline.toReversed().map(([x, z]): Vec3 => [-x, y, z]),
@@ -332,7 +348,7 @@ function body(shape: Shape, detail: Detail): Part {
   driver(part, near);
   engineCover(part, near);
   for (const s of SIDES) sidepod(part, shape, s, near);
-  floor(part, near);
+  floor(part, shape, near);
   frontWing(part, shape, near);
   rearWing(part, shape, near);
   if (near) {
@@ -344,7 +360,11 @@ function body(shape: Shape, detail: Detail): Part {
 
 /** From the drawing's origin to the car's. */
 export function centred(part: Part): Part {
-  for (const { positions } of part.faces.values()) for (let i = 2; i < positions.length; i += 3) positions[i]! -= CENTRE;
+  for (const { positions, paint } of part.faces.values())
+    for (let i = 2; i < positions.length; i += 3) {
+      positions[i]! -= CENTRE;
+      paint[i]! -= CENTRE;
+    }
   return part;
 }
 

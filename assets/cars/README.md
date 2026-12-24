@@ -9,9 +9,9 @@ A low-poly single-seater in the style of mid-1990s F1 and IndyCar, with two chas
 | Files | `open-wheel*.glb` | `open-wheel-low*.glb` |
 | Rear wing | Tall, two planes deep | Thin, and below the airbox |
 | Front wing | Deep, with flaps and tall endplates | Narrow, with one thin flap |
-| Sidepods | Full, with bargeboards ahead of them | Lower and slimmer at the back, no bargeboards |
+| Sidepods | Full, with bargeboards ahead of them | About 18 cm narrower on each side, and the floor with them. No bargeboards |
 
-The rest is the same: tub, airbox, wheels, length and width. So they race as the same size and wear the same liveries.
+The rest is the same: tub, airbox, wheels, length and width. So they race as the same size and wear the same liveries. What is painted on top of the sidepods moves in with them: the model says where its paint comes from (`paintOut` in `build/shapes.ts`).
 
 | File | |
 |---|---|

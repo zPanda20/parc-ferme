@@ -1,4 +1,4 @@
-/** What differs between the two chassis: the wings, the sidepods and the bargeboards. */
+/** What differs between the two chassis: the wings, the sidepods, the floor and the bargeboards. */
 import type { Chassis } from '../../../shared/carSetup';
 
 export type Point = readonly [x: number, y: number];
@@ -22,6 +22,8 @@ export interface Sidepod {
   shoulder: number;
   top: number;
   inner: number;
+  /** Take the paint from here on the template, as if the pod went this far out. Default: where it is. */
+  paintOut?: number;
 }
 
 export interface Shape {
@@ -34,6 +36,8 @@ export interface Shape {
   rearEndplate: Point[];
   /** Front first. */
   sidepod: Sidepod[];
+  /** Half the floor's width under the sidepods. */
+  floor: number;
   bargeboards: boolean;
 }
 
@@ -66,12 +70,14 @@ export const SHAPES: Record<Chassis, Shape> = {
       { z: -0.95, rake: 0, out: 0.56, shoulder: 0.33, top: 0.42, inner: 0.16 },
       { z: -1.36, rake: 0, out: 0.3, shoulder: 0.26, top: 0.33, inner: 0.1 },
     ],
+    floor: 0.77,
     bargeboards: true,
   },
   /**
-   * Low downforce, as for Monza: thin wings, the rear one low, and sidepods that fall away early.
+   * Low downforce, as for Monza: thin wings, the rear one low, and narrow sidepods and floor.
    * The liveries were painted for the other car, so the top of the rear wing hides the plane
-   * below it from above, and the sidepods keep their size as far back as the sponsors' names go.
+   * below it from above, the sidepods keep their height as far back as the names on them go, and `paintOut`
+   * brings the names on top of the wider sidepods along.
    */
   'low-downforce': {
     frontWing: [
@@ -83,12 +89,13 @@ export const SHAPES: Record<Chassis, Shape> = {
     rearWingLow: [level('Paint2', 0, [0.5, 0.5, -1.98, 0.18, 0.022, 0.12])],
     rearEndplate: [[-1.88, 0.44], [-1.88, 0.7], [-1.96, 0.77], [-2.34, 0.8], [-2.36, 0.56], [-2.26, 0.42]],
     sidepod: [
-      { z: 0.46, rake: 0.13, out: 0.69, shoulder: 0.44, top: 0.51, inner: 0.345 },
-      { z: -0.02, rake: 0, out: 0.74, shoulder: 0.45, top: 0.52, inner: 0.3 },
-      { z: -0.64, rake: 0, out: 0.725, shoulder: 0.385, top: 0.47, inner: 0.21 },
-      { z: -0.96, rake: 0, out: 0.45, shoulder: 0.29, top: 0.36, inner: 0.15 },
-      { z: -1.3, rake: 0, out: 0.23, shoulder: 0.22, top: 0.28, inner: 0.1 },
+      { z: 0.46, rake: 0.13, out: 0.535, shoulder: 0.44, top: 0.51, inner: 0.345, paintOut: 0.69 },
+      { z: -0.02, rake: 0, out: 0.56, shoulder: 0.45, top: 0.52, inner: 0.3, paintOut: 0.725 },
+      { z: -0.64, rake: 0, out: 0.55, shoulder: 0.385, top: 0.47, inner: 0.21, paintOut: 0.715 },
+      { z: -0.96, rake: 0, out: 0.36, shoulder: 0.29, top: 0.36, inner: 0.15, paintOut: 0.5 },
+      { z: -1.3, rake: 0, out: 0.23, shoulder: 0.22, top: 0.28, inner: 0.1, paintOut: 0.32 },
     ],
+    floor: 0.6,
     bargeboards: false,
   },
 };
