@@ -5,18 +5,18 @@
 import { clamp, ease } from './dsp';
 
 /** The revs a driver changes up at, and where the limiter is. */
-export const SHIFT_UP = 16000;
-export const LIMIT = 16600;
+export const SHIFT_UP = 11500;
+export const LIMIT = 12000;
 /** Speed at SHIFT_UP in each gear (m/s). Our cars do 88, and a little more in a slipstream. */
 const GEARS = [25, 37, 49, 61, 74, 88];
 /** On the brakes a driver changes down as soon as the lower gear can take it. */
-const BRAKE_DOWN = 14000;
-const SHIFT_DOWN = 9000;
-const IDLE = 4200;
+const BRAKE_DOWN = 10000;
+const SHIFT_DOWN = 6500;
+const IDLE = 3000;
 /** The revs held on the grid just before the start. */
-const LAUNCH = 11500;
+const LAUNCH = 8300;
 /** The least while the car gets going. */
-const PULL_AWAY = 9500;
+const PULL_AWAY = 6800;
 /** Seconds between two changes. */
 const DWELL_UP = 0.2;
 const DWELL_DOWN = 0.13;
@@ -81,7 +81,7 @@ export class Drive {
     this.slip += ((now.spinning ? 0.3 * load : now.wheelspin ? 0.14 * load : 0) - this.slip) * ease(dt, 0.1);
     // The clutch slips and keeps the revs up while the car gets going, or while it is stuck.
     const leaving = v < 1 ? now.toStart > -1 : this.gear === 1 && load > 0.5;
-    const floor = leaving ? PULL_AWAY : IDLE + (now.spinning ? 6000 : 1500) * load;
+    const floor = leaving ? PULL_AWAY : IDLE + (now.spinning ? 4300 : 1100) * load;
     const wanted = Math.max(floor, this.revs(v, this.gear) * (1 + this.slip));
     if (wanted > LIMIT) this.limiter = 1;
     if (now.inPits && Math.abs(v - PIT_SPEED) < 1 && Math.abs(accel) < 1.5) {
@@ -112,7 +112,7 @@ export class Drive {
     const { car } = this;
     const hold = toStart < 1.6 - (car % 4) * 0.12;
     const blip = 0.5 + 0.5 * Math.sin(this.clock * (4.6 + (car % 5) * 0.5) + car * 2.4);
-    const wanted = hold ? LAUNCH + (car % 5) * 160 : IDLE + 6500 * blip ** 4;
+    const wanted = hold ? LAUNCH + (car % 5) * 120 : IDLE + 4700 * blip ** 4;
     this.gear = 1;
     this.load = hold ? 0.8 : blip > 0.6 ? 0.7 : 0.05;
     this.rpm += (wanted - this.rpm) * ease(dt, hold ? 0.09 : 0.07);

@@ -85,7 +85,7 @@ render('sweep', 9, (mixer) => {
     const cars = new Float32Array(CAR_STRIDE);
     const up = Math.max(0, Math.min(1, (t - 1) / 5));
     const down = Math.max(0, (t - 7) / 2);
-    const rpm = 4200 + 12000 * (up - down);
+    const rpm = 3000 + 8800 * (up - down);
     cars.set([rpm, t > 1 && t < 7 ? 1 : 0, 1, t > 6.2 && t < 7 ? 1 : 0, 3, 40, 1, 0, 16000, 1]);
     mixer.message({ type: 'frame', cars });
   };

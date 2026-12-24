@@ -9,14 +9,14 @@ import { clamp, decay, ease, Noise, soft, Svf } from './dsp';
 /** Tune the engine here. Levels are next to a note of about 1. */
 export const V12 = {
   /** The recorded sound turns into the race engine's between these revs. */
-  race: [7000, 12000],
+  race: [5000, 8600],
   /** How hard the note is pushed into the exhaust at no and at full throttle: more is harsher. */
   drive: [0.9, 2.1],
   /** What the exhaust rings at (Hz), how sharply, and how loud. The top two are the scream. */
   exhaust: [
-    [760, 0.9, 0.5],
-    [2350, 1.4, 0.75],
-    [3900, 1.8, 0.5],
+    [560, 0.9, 0.6],
+    [1800, 1.4, 0.7],
+    [3100, 1.8, 0.4],
   ],
   /** Air rushing into the intakes. */
   intake: 0.3,
@@ -47,7 +47,7 @@ export class V12Voice {
   private readonly intake: Svf;
   private readonly bang: Svf;
   private readonly bangK: number;
-  private rpm = 4000;
+  private rpm = 3000;
   private load = 0;
   private level = 0;
   private waver = 0;
@@ -91,7 +91,7 @@ export class V12Voice {
     this.load += (to.load - this.load) * ease(dt, 0.03);
     // No engine holds its revs perfectly still.
     this.waver += (noise.next() - this.waver) * ease(dt, 0.06);
-    const high = clamp((this.rpm - 4000) / 11000, 0, 1);
+    const high = clamp((this.rpm - 3000) / 8500, 0, 1);
     this.level = to.ignition * (0.45 + 0.55 * high) * (V12.shut + (1 - V12.shut) * this.load);
 
     const [from, until] = V12.race;
@@ -99,11 +99,11 @@ export class V12Voice {
     const drive = V12.drive[0] + (V12.drive[1] - V12.drive[0]) * this.load;
     // Shutting the throttle takes the edge off.
     mouth.set(1700 + 1500 * high + 8500 * this.load, 0.7);
-    intake.set(700 + this.rpm * 0.12, 0.9);
+    intake.set(600 + this.rpm * 0.12, 0.9);
     const cycles = ((1 + 0.004 * this.waver) * pitch * this.tune) / 120 / sr;
     const gearStep = (to.speed * 17 * pitch) / sr;
     const gearLevel = V12.gears * clamp(to.speed / 40, 0, 1) * to.ignition;
-    const bangs = to.ignition && this.load < 0.12 && this.rpm > 8500 ? V12.bangs : 0;
+    const bangs = to.ignition && this.load < 0.12 && this.rpm > 6100 ? V12.bangs : 0;
 
     for (let i = 0; i < n; i++) {
       const u = i / n;
