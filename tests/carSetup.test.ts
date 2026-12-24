@@ -3,6 +3,8 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
+import { Track } from 'race-manager-3d-engine';
+import { gridGain } from '../rules/openwheel/carSetup';
 import { startServer, type RunningServer } from '../server/src/app';
 import { Database } from '../server/src/db/database';
 import { MIGRATIONS } from '../server/src/db/migrations';
@@ -13,7 +15,7 @@ import { averageSkills } from '../shared/drivers';
 import type { RoomState } from '../shared/protocol';
 import { decodeFrame, encodeFrame, F, WEAR_CHANNEL } from '../shared/race';
 import { createRng } from '../shared/rng';
-import { DEFAULT_TRACK } from '../shared/track';
+import { DEFAULT_TRACK, trackDef } from '../shared/track';
 import { TestClient } from './helpers';
 
 const count = (cars: readonly CarSetup[]) => CAR_SETUPS.map((c) => cars.filter((d) => d.chassis === c.chassis && d.engine === c.engine).length);
@@ -50,6 +52,15 @@ test('a V10 accelerates harder and saves its tyres, and a V12 or less downforce 
   expect(lowV10!.early).toBeGreaterThan(lowV12!.early);
   expect(highV10!.wear).toBeLessThan(highV12!.wear);
   expect(lowV12!.top).toBeGreaterThan(highV12!.top);
+});
+
+test('the grid suits the car to the circuit', () => {
+  const [highV10, , , lowV12] = CAR_SETUPS;
+  const gain = (id: string) => gridGain(highV10, new Track(trackDef(id))) - gridGain(lowV12, new Track(trackDef(id)));
+  expect(gain('valencia')).toBeGreaterThan(5);
+  expect(gain('daytona-oval')).toBeLessThan(-5);
+  expect(Math.abs(gain('monza'))).toBeLessThan(5);
+  expect(gridGain(undefined, new Track(trackDef('monza')))).toBe(0);
 });
 
 test('teams from before there was a choice get a car, and players keep theirs in a new season', () => {

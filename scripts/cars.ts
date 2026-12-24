@@ -5,20 +5,22 @@
  *   npm run cars -- --tracks monza,spa --races 20 --laps 8
  *   npm run cars -- --races 0                  lap times only
  *
- * Every driver is an average one, so only the car counts. In the races every team has a random car.
+ * Every driver is an average one, so only the car counts. In the races every team has a random car. Keep --races a multiple of four.
  * The first run on a circuit also works out its racing lines, which can take a minute.
  */
 import { fork } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { Track } from 'race-manager-3d-engine';
+import { gridGain } from '../rules/openwheel/carSetup';
 import { sim } from '../server/src/sim';
 import { CAR_SETUPS, mixedSetups, type CarSetup } from '../shared/carSetup';
 import { averageSkills } from '../shared/drivers';
 import { F, TICK_RATE, type RaceEntry } from '../shared/race';
 import { createRng } from '../shared/rng';
 import { POINTS } from '../shared/season';
-import { isTrack, REAL_TRACKS } from '../shared/track';
+import { isTrack, REAL_TRACKS, trackDef } from '../shared/track';
 
 const NAMES = ['high V10', 'high V12', 'low V10', 'low V12'];
 const TEAMS = 12;
@@ -55,14 +57,22 @@ async function lapOf(trackId: string, car: CarSetup): Promise<number> {
 async function measure({ trackId, laps, races }: Job): Promise<Answer> {
   const lap: number[] = [];
   for (const car of CAR_SETUPS) lap.push(await lapOf(trackId, car));
+  const track = new Track(trackDef(trackId));
   const [points, cars] = [[0, 0, 0, 0], [0, 0, 0, 0]];
   for (let seed = 1; seed <= races; seed++) {
-    const mix = mixedSetups(TEAMS, createRng(seed));
-    // Teammates start twelve places apart, so that nobody's car has the front of the grid.
-    const race = await sim.create({ seed, trackId, laps, entries: Array.from({ length: 2 * TEAMS }, (_, i) => ({ ...entryOf(i, mix[i % TEAMS]!), teamId: `t${i % TEAMS}` })) });
+    // In every four races each car has each team's luck once, because a place on the grid counts for a lot.
+    const turn = (seed - 1) % 4;
+    const draw = [...trackId].reduce((sum, letter) => sum * 31 + letter.charCodeAt(0), (seed - 1) >> 2);
+    const mix = mixedSetups(TEAMS, createRng(draw)).map((car) => CAR_SETUPS[(CAR_SETUPS.indexOf(car) + turn) % 4]!);
+    // The grid is by the car and some luck, as in the game.
+    const luck = createRng(draw + 1);
+    const grid = Array.from({ length: 2 * TEAMS }, (_, i) => mix[i % TEAMS]!)
+      .map((car, i) => ({ car, i, score: gridGain(car, track) + luck() * 20 }))
+      .sort((a, b) => b.score - a.score);
+    const race = await sim.create({ seed, trackId, laps, entries: grid.map(({ car, i }) => ({ ...entryOf(i, car), teamId: `t${i % TEAMS}` })) });
     while (!race.finished) race.step([]);
     for (const { car, position, totalTime } of race.results()) {
-      const kind = CAR_SETUPS.findIndex((c) => c.chassis === mix[car % TEAMS]!.chassis && c.engine === mix[car % TEAMS]!.engine);
+      const kind = CAR_SETUPS.indexOf(grid[car]!.car);
       cars[kind]!++;
       if (totalTime !== null) points[kind]! += POINTS[position - 1] ?? 0;
     }
@@ -82,13 +92,13 @@ const inChild = (job: Job): Promise<Answer> =>
 
 async function main(): Promise<void> {
   const { values } = parseArgs({
-    options: { tracks: { type: 'string', default: REAL_TRACKS.join(',') }, races: { type: 'string', default: '12' }, laps: { type: 'string', default: '6' } },
+    options: { tracks: { type: 'string', default: REAL_TRACKS.join(',') }, races: { type: 'string', default: '8' }, laps: { type: 'string', default: '5' } },
   });
   const tracks = values.tracks.split(',');
   const unknown = tracks.filter((id) => !isTrack(id));
   if (unknown.length) throw new Error(`No such circuit: ${unknown.join(', ')}.`);
   const [races, laps] = [Number(values.races), Number(values.laps)];
-  if (!(races >= 0 && laps >= 1)) throw new Error('--races must be 0 or more, and --laps 1 or more.');
+  if (!(races >= 0 && races % 4 === 0 && laps >= 1)) throw new Error('--races must be 0 or a multiple of 4, and --laps 1 or more.');
   for (const id of tracks) await sim.prepare(id);
 
   const answers: Answer[] = [];
