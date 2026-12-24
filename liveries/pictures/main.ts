@@ -2,31 +2,36 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { prepareCar, RaceCar } from 'race-manager-3d-engine/render';
-import carData from '../../assets/cars/open-wheel.glb?inline';
-import { OPEN_WHEEL } from '../../assets/cars/openWheel';
+import highCar from '../../assets/cars/open-wheel.glb?inline';
+import lowCar from '../../assets/cars/open-wheel-low.glb?inline';
+import { CARS } from '../../assets/cars/openWheel';
 import { setTyres } from '../../assets/cars/tyres';
 import { drivers, startingTeams, teams } from '../../data/teams.json';
+import type { Chassis } from '../../shared/carSetup';
 import { LAYOUT } from '../layout';
 import { findLivery, toLivery, wearLivery } from '../liveries';
 import { SHOTS, type Shot } from './shots';
 
 declare global {
   interface Window {
-    pictures: { shots: { name: string; teams: string[] }[]; take(shot: string, team: string): Promise<string> };
+    pictures: { shots: { name: string; teams: string[] }[]; take(shot: string, team: string, chassis: Chassis): Promise<string> };
   }
 }
 
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('canvas') as HTMLCanvasElement, antialias: true, alpha: true, preserveDrawingBuffer: true });
 renderer.shadowMap.enabled = true;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-const bytes = Uint8Array.from(atob(carData.slice(carData.indexOf(',') + 1)), (c) => c.charCodeAt(0));
-const model = await new GLTFLoader().parseAsync(bytes.buffer, '');
-const template = prepareCar(model.scene, { ...OPEN_WHEEL, layout: LAYOUT });
+async function load(chassis: Chassis, carData: string) {
+  const bytes = Uint8Array.from(atob(carData.slice(carData.indexOf(',') + 1)), (c) => c.charCodeAt(0));
+  const model = await new GLTFLoader().parseAsync(bytes.buffer, '');
+  return prepareCar(model.scene, { ...CARS[chassis], layout: LAYOUT });
+}
+const templates = { 'high-downforce': await load('high-downforce', highCar), 'low-downforce': await load('low-downforce', lowCar) };
 
-async function dress(teamId: string, { car: pose, roughness, shine }: Shot, second = false): Promise<THREE.Object3D> {
+async function dress(teamId: string, chassis: Chassis, { car: pose, roughness, shine }: Shot, second = false): Promise<THREE.Object3D> {
   const team = teams.find((t) => t.id === teamId)!;
   const driver = drivers.find((d) => d.team === teamId && d.seat === (second ? 2 : 1))!;
-  const car = new RaceCar(template);
+  const car = new RaceCar(templates[chassis]);
   await wearLivery(car, toLivery(findLivery({ teamId, seat: driver.seat }), team.colours as [string, string]), driver.number);
   setTyres(car, 'soft');
   if (pose?.steer) car.steer(pose.steer);
@@ -61,7 +66,7 @@ function spread(i: number, base: number): number {
   return result - 0.5;
 }
 
-async function take(shotName: string, teamId: string): Promise<string> {
+async function take(shotName: string, teamId: string, chassis: Chassis): Promise<string> {
   const shot = SHOTS[shotName]!;
   const [width, height] = shot.size;
   renderer.setSize(width, height, false);
@@ -73,11 +78,11 @@ async function take(shotName: string, teamId: string): Promise<string> {
   if (shot.grid) {
     for (const [i, team] of startingTeams.entries())
       for (const second of [false, true]) {
-        const car = await dress(team, shot, second);
+        const car = await dress(team, chassis, shot, second);
         car.position.set(second ? 1.9 : -1.9, 0, -8.4 * i - (second ? 4.2 : 0));
         scene.add(car);
       }
-  } else scene.add(await dress(teamId, shot));
+  } else scene.add(await dress(teamId, chassis, shot));
 
   const mirrored = new THREE.Group();
   if (shot.floor) {
@@ -91,7 +96,7 @@ async function take(shotName: string, teamId: string): Promise<string> {
     scene.add(floor);
     if (solid && of.mirror < 1) {
       // The same car upside down under a floor that lets some of it through.
-      mirrored.add(await dress(teamId, shot));
+      mirrored.add(await dress(teamId, chassis, shot));
       mirrored.scale.y = -1;
       mirrored.traverse((part) => (part.castShadow = false));
       scene.add(mirrored);

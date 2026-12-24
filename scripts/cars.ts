@@ -37,7 +37,7 @@ interface Answer {
   points: number[];
 }
 
-const entryOf = (i: number, car: CarSetup): RaceEntry => ({ driverId: `d${i}`, teamId: `t${i >> 1}`, name: `D${i}`, code: `D${i}`, number: i + 1, skills: averageSkills(), traits: [], ...car });
+const entryOf = (i: number, car: CarSetup): RaceEntry => ({ driverId: `d${i}`, teamId: `t${i >> 1}`, seat: (i % 2) + 1, name: `D${i}`, code: `D${i}`, number: i + 1, skills: averageSkills(), traits: [], ...car });
 
 /** The best of three flying laps. */
 async function lapOf(trackId: string, car: CarSetup): Promise<number> {

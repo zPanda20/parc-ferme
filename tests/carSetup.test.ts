@@ -29,7 +29,7 @@ test('a mix is random, and has every car as often', () => {
 
 /** Top speed (m/s), speed after the first seconds, when it finished (s) and how worn the tyres are. */
 async function alone(car: Partial<CarSetup>) {
-  const entry = { driverId: 'a', teamId: 'a', name: 'A', code: 'AAA', number: 1, skills: averageSkills(), traits: [], strategy: { start: 'medium' as const, stops: [] }, ...car };
+  const entry = { driverId: 'a', teamId: 'a', seat: 1, name: 'A', code: 'AAA', number: 1, skills: averageSkills(), traits: [], strategy: { start: 'medium' as const, stops: [] }, ...car };
   const race = await sim.create({ seed: 3, trackId: DEFAULT_TRACK, laps: 3, entries: [entry] });
   const { stride, channels } = race.info;
   const frame = new Float32Array(stride);

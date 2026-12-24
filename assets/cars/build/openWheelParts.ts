@@ -1,8 +1,9 @@
 /**
- * The same car in pieces, for showing damage: `open-wheel-parts.glb`. Every piece is drawn where it
+ * The same car in pieces, for showing damage: `open-wheel-parts.glb`, and `open-wheel-low-parts.glb`. Every piece is drawn where it
  * sits on an undamaged car, because the livery is projected by that place. Bending one is done by
- * turning its node (see ../condition.ts), and then the paint goes with it.
+ * turning its node (see ../damage.ts), and then the paint goes with it.
  */
+import type { Chassis } from '../../../shared/carSetup';
 import { type CarNode, Part, type Vec3 } from './mesh';
 import {
   aerofoil,
@@ -13,12 +14,10 @@ import {
   engineCover,
   floor,
   FRONT,
-  FRONT_ENDPLATE,
   frontArms,
   NOSE_PILLAR,
   plate,
   REAR,
-  REAR_ENDPLATE,
   rearArms,
   sidepod,
   SIDES,
@@ -26,8 +25,8 @@ import {
   tub,
   WING_PILLAR,
 } from './openWheel';
+import { type Plane, type Section, SHAPES, type Shape } from './shapes';
 
-type Section = [x: number, y: number, front: number, chord: number, thick: number, angle: number];
 type Side = 1 | -1;
 const letter = (s: Side) => (s === 1 ? 'L' : 'R');
 
@@ -56,18 +55,16 @@ function plane(part: Part, material: string, s: Side, root: Section, tip: Sectio
   part.cap(piece === 'inner' ? 'Trim' : material, to, [s, 0, 0]);
 }
 
-function frontWingPiece(s: Side, piece: 'inner' | 'outer'): Part {
+function frontWingPiece({ frontWing, frontEndplate }: Shape, s: Side, piece: 'inner' | 'outer'): Part {
   return made((part) => {
-    plane(part, 'Paint2', s, [0, 0.1, 2.6, 0.36, 0.035, 0.08], [0.94, 0.1, 2.6, 0.36, 0.035, 0.08], piece);
-    plane(part, 'Paint', s, [0.17, 0.15, 2.28, 0.12, 0.018, 0.3], [0.94, 0.15, 2.28, 0.22, 0.02, 0.42], piece);
-    plane(part, 'Paint2', s, [0.3, 0.2, 2.17, 0.07, 0.014, 0.5], [0.94, 0.245, 2.08, 0.11, 0.016, 0.75], piece);
-    if (piece === 'outer') plate(part, 'Paint2', s * 0.95, 0.022, FRONT_ENDPLATE);
+    for (const { material, root, tip } of frontWing) plane(part, material, s, root, tip, piece);
+    if (piece === 'outer') plate(part, 'Paint2', s * 0.95, 0.022, frontEndplate);
   });
 }
 
-function rearPlanes(planes: [string, ...Section][]): Part {
+function rearPlanes(planes: readonly Plane[]): Part {
   return made((part) => {
-    for (const [material, x, ...rest] of planes) part.slab(material, aerofoil(true, -x, ...rest), aerofoil(true, x, ...rest));
+    for (const { material, tip: [x, ...rest] } of planes) part.slab(material, aerofoil(true, -x, ...rest), aerofoil(true, x, ...rest));
   });
 }
 
@@ -111,7 +108,8 @@ function flatTyre(s: Side, width: number): Part {
   return part;
 }
 
-export function breakableParts(): CarNode[] {
+export function breakableParts(chassis: Chassis): CarNode[] {
+  const shape = SHAPES[chassis];
   const nodes: CarNode[] = [
     {
       name: 'Core',
@@ -119,9 +117,9 @@ export function breakableParts(): CarNode[] {
         tub(part, true);
         driver(part, true);
         engineCover(part, true);
-        for (const s of SIDES) sidepod(part, s, true);
-        floor(part, true);
-        trimmings(part);
+        for (const s of SIDES) sidepod(part, shape, s, true);
+        floor(part, shape, true);
+        trimmings(part, shape);
         for (const s of SIDES) {
           brakeDuct(part, s);
           plate(part, 'Trim', s * 0.055, 0.02, NOSE_PILLAR);
@@ -129,15 +127,15 @@ export function breakableParts(): CarNode[] {
         }
       }),
     },
-    { name: 'RearWing_Top', part: rearPlanes([['Paint2', 0.5, 0.86, -1.88, 0.3, 0.04, 0.16], ['Paint', 0.5, 0.925, -2.14, 0.2, 0.025, 0.55]]) },
-    { name: 'RearWing_Low', part: rearPlanes([['Paint2', 0.5, 0.5, -1.92, 0.26, 0.03, 0.25], ['Trim', 0.5, 0.57, -2.14, 0.12, 0.02, 0.6]]) },
+    { name: 'RearWing_Top', part: rearPlanes(shape.rearWingTop) },
+    { name: 'RearWing_Low', part: rearPlanes(shape.rearWingLow) },
   ];
   for (const s of SIDES) {
     const side = letter(s);
     nodes.push(
-      { name: `FrontWing_${side}_In`, part: frontWingPiece(s, 'inner') },
-      { name: `FrontWing_${side}_Out`, part: frontWingPiece(s, 'outer') },
-      { name: `RearWing_Plate_${side}`, part: made((part) => plate(part, 'Paint', s * 0.51, 0.024, REAR_ENDPLATE)) },
+      { name: `FrontWing_${side}_In`, part: frontWingPiece(shape, s, 'inner') },
+      { name: `FrontWing_${side}_Out`, part: frontWingPiece(shape, s, 'outer') },
+      { name: `RearWing_Plate_${side}`, part: made((part) => plate(part, 'Paint', s * 0.51, 0.024, shape.rearEndplate)) },
       { name: `Arms_F${side}`, part: made((part) => frontArms(part, s)) },
       { name: `Arms_R${side}`, part: made((part) => rearArms(part, s)) },
       { name: `Flat_F${side}`, part: flatTyre(s, FRONT.width) },

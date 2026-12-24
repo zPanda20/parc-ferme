@@ -3,12 +3,15 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { type Livery, prepareCar, type PlateStyle, RaceCar } from 'race-manager-3d-engine/render';
-import partsData from '../../assets/cars/open-wheel-parts.glb?inline';
-import carData from '../../assets/cars/open-wheel.glb?inline';
+import highParts from '../../assets/cars/open-wheel-parts.glb?inline';
+import highCar from '../../assets/cars/open-wheel.glb?inline';
+import lowParts from '../../assets/cars/open-wheel-low-parts.glb?inline';
+import lowCar from '../../assets/cars/open-wheel-low.glb?inline';
 import { type CarDamage, DamageView, type DamageLevel, type DamagePart, loadCarParts } from '../../assets/cars/damage';
-import { OPEN_WHEEL } from '../../assets/cars/openWheel';
+import { CARS } from '../../assets/cars/openWheel';
 import { type Compound, setTyres, TYRE_COLOURS } from '../../assets/cars/tyres';
 import { teams } from '../../data/teams.json';
+import type { Chassis } from '../../shared/carSetup';
 import { LAYOUT } from '../layout';
 import { LIVERIES, toLivery, wearLivery } from '../liveries';
 import templateUrl from '../template/livery-template.png?url';
@@ -93,18 +96,28 @@ function button(text: string, onclick: () => void): HTMLButtonElement {
   return Object.assign(document.createElement('button'), { type: 'button', textContent: text, onclick });
 }
 
-// The car.
+// The car, in both shapes. They wear the same, and one of them shows.
 const OWN_FILE = 'file';
 const PLAIN = 'plain';
 let ownFile: string | null = null;
 // The models are inside the page, not fetched, so that the built page also works where fetching isn't allowed.
 const bytes = (data: string) => Uint8Array.from(atob(data.slice(data.indexOf(',') + 1)), (c) => c.charCodeAt(0)).buffer;
-const model = await new GLTFLoader().parseAsync(bytes(carData), '');
-const car = new RaceCar(prepareCar(model.scene, { ...OPEN_WHEEL, layout: LAYOUT }));
-car.object.traverse((o) => {
-  if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true;
-});
-scene.add(car.object);
+async function build(chassis: Chassis, carData: string, partsData: string) {
+  const model = await new GLTFLoader().parseAsync(bytes(carData), '');
+  const car = new RaceCar(prepareCar(model.scene, { ...CARS[chassis], layout: LAYOUT }));
+  car.object.traverse((o) => {
+    if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true;
+  });
+  scene.add(car.object);
+  return { chassis, car, damage: new DamageView(car, await loadCarParts(bytes(partsData))) };
+}
+const both = await Promise.all([build('high-downforce', highCar, highParts), build('low-downforce', lowCar, lowParts)]);
+const chassis = $<HTMLSelectElement>('chassis');
+chassis.onchange = () => {
+  for (const { chassis: shape, car } of both) car.object.visible = shape === chassis.value;
+};
+chassis.value = 'high-downforce';
+chassis.onchange(new Event('change'));
 
 for (const [value, text] of [[PLAIN, 'Team colours only'], ...LIVERIES.map((l) => [l.id, l.id])] as [string, string][]) livery.add(new Option(text, value));
 
@@ -116,7 +129,7 @@ async function paint(): Promise<void> {
     paint2: colour2.value,
     number: { plate: plate.value as PlateStyle },
   };
-  await wearLivery(car, wanted, number.value);
+  await Promise.all(both.map(({ car }) => wearLivery(car, wanted, number.value)));
 }
 
 livery.onchange = () => {
@@ -146,10 +159,11 @@ for (const { short, colours } of teams) {
 const tyres = $<HTMLSelectElement>('tyres');
 for (const compound of Object.keys(TYRE_COLOURS)) tyres.add(new Option(compound[0]!.toUpperCase() + compound.slice(1), compound, compound === 'medium'));
 tyres.value = 'medium';
-tyres.onchange = () => setTyres(car, tyres.value as Compound);
+tyres.onchange = () => {
+  for (const { car } of both) setTyres(car, tyres.value as Compound);
+};
 
 // Every click makes a part one step worse, and then whole again.
-const damageView = new DamageView(car, await loadCarParts(bytes(partsData)));
 const PARTS: [text: string, part: DamagePart, looks: string[]][] = [
   ['Front wing, left', 'frontWingLeft', ['fine', 'bent', 'gone']],
   ['Front wing, right', 'frontWingRight', ['fine', 'bent', 'gone']],
@@ -163,13 +177,16 @@ const PARTS: [text: string, part: DamagePart, looks: string[]][] = [
   }),
 ];
 const broken: CarDamage = {};
+function showDamage(): void {
+  for (const { damage } of both) damage.show(broken);
+}
 const updates = PARTS.map(([text, part, looks]) => {
   const step = button('', () => {
     let next = ((broken[part] ?? 0) + 1) % 3;
     if (!looks[next]) next++;
     broken[part] = next as DamageLevel;
     update();
-    damageView.show(broken);
+    showDamage();
   });
   const state = document.createElement('b');
   step.append(`${text}: `, state);
@@ -185,7 +202,7 @@ $('damage').append(
   button('Repair everything', () => {
     for (const [, part] of PARTS) broken[part] = 0;
     for (const update of updates) update();
-    damageView.show(broken);
+    showDamage();
   }),
 );
 

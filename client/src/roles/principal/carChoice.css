@@ -79,3 +79,9 @@
     grid-row: auto;
   }
 }
+
+.chassis-picture {
+  width: 100%;
+  height: auto;
+  margin-bottom: 0.3rem;
+}

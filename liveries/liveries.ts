@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 /** Which livery a car wears, and how to put it on. The list is liveries.json; see README.md. */
 import { type Livery, type NumberStyle, type RaceCar } from 'race-manager-3d-engine/render';
+import type { Material, Mesh } from 'three';
 import file from './liveries.json';
 
 export interface LiveryEntry {
@@ -46,10 +47,36 @@ export function toLivery(entry: LiveryEntry | undefined, [colour1, colour2]: rea
 }
 
 /**
+ * Take the paint from where the model says (`_PAINT`), instead of from where each point is. Where a
+ * car is slimmer than the one on the template, what is painted there moves along with its side.
+ */
+function followPaint(car: RaceCar): void {
+  const materials = new Set<Material>();
+  car.car.root.traverse((o) => {
+    const { geometry, material } = o as Partial<Mesh>;
+    if (geometry?.hasAttribute('_paint')) for (const m of [material!].flat()) materials.add(m);
+  });
+  for (const material of materials) {
+    if (material.userData.followsPaint) continue;
+    material.userData.followsPaint = true;
+    const { onBeforeCompile } = material;
+    const key = material.customProgramCacheKey();
+    material.onBeforeCompile = (shader, renderer) => {
+      onBeforeCompile.call(material, shader, renderer);
+      const from = 'vLiveryPos = position;';
+      if (!shader.vertexShader.includes(from)) console.warn("The engine's livery shader has changed: liveries sit a little off on the low downforce car.");
+      shader.vertexShader = `attribute vec3 _paint;\n${shader.vertexShader.replace(from, 'vLiveryPos = _paint;')}`;
+    };
+    material.customProgramCacheKey = () => `${key} from _paint`;
+  }
+}
+
+/**
  * Put a livery on a car. Without an image the car shows its own two-colour design,
  * which the engine's `applyLivery` would cover with a generated one.
  */
 export async function wearLivery(car: RaceCar, livery: Livery, number: number | string): Promise<void> {
+  followPaint(car);
   car.setNumber(number, livery.number ?? PLAIN_NUMBER);
   if (livery.image) return car.applyLivery(livery);
   car.setColours(livery.paint, livery.paint2);

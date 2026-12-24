@@ -8,6 +8,8 @@ export interface MaterialDef {
   colour: string;
   roughness: number;
   metalness?: number;
+  /** Wears the livery. */
+  livery?: true;
 }
 
 const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -28,7 +30,9 @@ export const middle = (points: readonly Vec3[]): Vec3 => {
 
 /** One node's triangles, by material. Each triangle has its own corners, for flat shading. */
 export class Part {
-  readonly faces = new Map<string, { positions: number[]; normals: number[] }>();
+  readonly faces = new Map<string, { positions: number[]; normals: number[]; paint: number[] }>();
+  /** Where on the car the paint for a point comes from. The livery is projected by place. */
+  paintFrom: (p: Vec3) => Vec3 = (p) => p;
 
   /** `out` is any direction on the visible side: it decides which way round the triangle goes. */
   triangle(material: string, a: Vec3, b: Vec3, c: Vec3, out: Vec3): void {
@@ -40,9 +44,10 @@ export class Part {
     }
     n = unit(n);
     let face = this.faces.get(material);
-    if (!face) this.faces.set(material, (face = { positions: [], normals: [] }));
+    if (!face) this.faces.set(material, (face = { positions: [], normals: [], paint: [] }));
     face.positions.push(...a, ...b, ...c);
     face.normals.push(...n, ...n, ...n);
+    face.paint.push(...this.paintFrom(a), ...this.paintFrom(b), ...this.paintFrom(c));
   }
 
   quad(material: string, a: Vec3, b: Vec3, c: Vec3, d: Vec3, out: Vec3): void {
@@ -108,9 +113,13 @@ const linearColour = (hex: string) =>
 /** Rounded to a tenth of a millimetre, so that every machine writes the same file. */
 const rounded = (values: readonly number[]) => Float32Array.from(values, (v) => Math.round(v * 1e4) / 1e4 + 0);
 
-/** The nodes inside one parent called `name`, as a binary glTF file. */
+/**
+ * The nodes inside one parent called `name`, as a binary glTF file. If any paint comes from somewhere
+ * else, all that wears the livery has the attribute `_PAINT`, which `wearLivery()` looks for.
+ */
 export function writeGlb(name: string, nodes: readonly CarNode[], materials: Record<string, MaterialDef>): Uint8Array {
   const used = Object.keys(materials).filter((m) => nodes.some((n) => n.part.faces.has(m)));
+  const moved = nodes.some(({ part }) => [...part.faces].some(([m, f]) => materials[m]!.livery && f.paint.some((v, i) => v !== f.positions[i])));
   const chunks: Float32Array[] = [];
   let bytes = 0;
   const bufferViews: object[] = [];
@@ -136,8 +145,13 @@ export function writeGlb(name: string, nodes: readonly CarNode[], materials: Rec
     primitives: used
       .filter((m) => part.faces.has(m))
       .map((m) => {
-        const { positions, normals } = part.faces.get(m)!;
-        return { attributes: { POSITION: accessor(positions, true), NORMAL: accessor(normals, false) }, material: used.indexOf(m) };
+        const { positions, normals, paint } = part.faces.get(m)!;
+        const attributes = {
+          POSITION: accessor(positions, true),
+          NORMAL: accessor(normals, false),
+          ...(moved && materials[m]!.livery && { _PAINT: accessor(paint, false) }),
+        };
+        return { attributes, material: used.indexOf(m) };
       }),
   }));
   const gltf = {

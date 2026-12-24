@@ -2,6 +2,7 @@
 import { CHASSIS, ENGINES, type CarSetup, type Chassis, type Engine } from '../../../../shared/carSetup';
 import type { RoomState } from '../../../../shared/protocol';
 import { h } from '../../dom';
+import { chassisPicture } from '../../lobby/carPictures';
 import './carChoice.css';
 
 export const CHASSIS_NAMES: Record<Chassis, string> = { 'high-downforce': 'High downforce', 'low-downforce': 'Low downforce' };
@@ -20,9 +21,9 @@ const ENGINE_TEXT: Record<Engine, string> = {
 export const carNames = ({ chassis, engine }: CarSetup): HTMLElement =>
   h('p', { className: 'car-names' }, h('span', {}, CHASSIS_NAMES[chassis]), ' ', h('span', {}, ENGINE_NAMES[engine]));
 
-/** `picked` null: they can't be changed now. */
-export function carChoice(car: CarSetup, picked: ((car: CarSetup) => void) | null): HTMLElement {
-  const group = <T extends string>(label: string, options: readonly T[], now: T, name: Record<T, string>, text: Record<T, string>, pick: (option: T) => void) =>
+/** `picked` null: they can't be changed now. `teamId`: whose livery the pictures show. */
+export function carChoice(car: CarSetup, teamId: string, picked: ((car: CarSetup) => void) | null): HTMLElement {
+  const group = <T extends string>(label: string, options: readonly T[], now: T, name: Record<T, string>, text: Record<T, string>, pick: (option: T) => void, show?: (option: T) => Node | null) =>
     h(
       'div',
       { className: 'car-options', role: 'group', ariaLabel: label },
@@ -38,6 +39,7 @@ export function carChoice(car: CarSetup, picked: ((car: CarSetup) => void) | nul
               if (option !== now) pick(option);
             },
           },
+          show?.(option) ?? null,
           h('b', {}, name[option]),
           h('span', {}, text[option]),
         ),
@@ -46,7 +48,7 @@ export function carChoice(car: CarSetup, picked: ((car: CarSetup) => void) | nul
   return h(
     'div',
     { className: 'car-choice' },
-    group('Chassis', CHASSIS, car.chassis, CHASSIS_NAMES, CHASSIS_TEXT, (chassis) => picked?.({ ...car, chassis })),
+    group('Chassis', CHASSIS, car.chassis, CHASSIS_NAMES, CHASSIS_TEXT, (chassis) => picked?.({ ...car, chassis }), (chassis) => chassisPicture(teamId, chassis)),
     group('Engine', ENGINES, car.engine, ENGINE_NAMES, ENGINE_TEXT, (engine) => picked?.({ ...car, engine })),
   );
 }
@@ -71,6 +73,6 @@ export function carPanel(room: RoomState, me: string, pick: (car: CarSetup) => v
           : 'For both your cars. In a season, the choice is locked in from the first race to the last.',
       ' Every team can see it.',
     ),
-    carChoice(team, room.carsLocked ? null : pick),
+    carChoice(team, team.id, room.carsLocked ? null : pick),
   );
 }

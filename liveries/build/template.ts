@@ -4,7 +4,7 @@ import { createCanvas } from '@napi-rs/canvas';
 import { carToTemplate, type Panel, panelPixelSize, PLATE_ASPECT, type PlateSpot } from 'race-manager-3d-engine/render';
 import type { Vec3 } from '../../assets/cars/build/mesh';
 import { openWheelCar } from '../../assets/cars/build/openWheel';
-import { OPEN_WHEEL } from '../../assets/cars/openWheel';
+import { CARS } from '../../assets/cars/openWheel';
 import { LAYOUT } from '../layout';
 import { dot, type Face, facesOf, type PanelView, reached, share, viewPanel } from './view';
 
@@ -21,9 +21,11 @@ const LINE: Rgb = [30, 34, 40];
 const css = (c: Rgb) => `rgb(${c.join(' ')})`;
 const mix = (a: Rgb, b: Rgb, t: number) => a.map((v, i) => Math.round(v + (b[i]! - v) * t)) as Rgb;
 
-const faces = facesOf(openWheelCar('near'));
-const paintable = faces.filter((f) => f.material in OPEN_WHEEL.livery);
-const rest = faces.filter((f) => !(f.material in OPEN_WHEEL.livery));
+// The template shows the high downforce car. The other one is the same but for smaller wings and sidepods.
+const CAR = CARS['high-downforce'];
+const faces = facesOf(openWheelCar('high-downforce', 'near'));
+const paintable = faces.filter((f) => f.material in CAR.livery);
+const rest = faces.filter((f) => !(f.material in CAR.livery));
 
 const canvas = createCanvas(LAYOUT.width, LAYOUT.height);
 const ctx = canvas.getContext('2d');
@@ -85,7 +87,7 @@ function drawPanel(panel: Panel): void {
     ctx.stroke();
     ctx.setLineDash([]);
   }
-  for (const plate of OPEN_WHEEL.plates) if (dot(plate.normal, panel.normal) > 0.7) drawPlate(panel, plate);
+  for (const plate of CAR.plates) if (dot(plate.normal, panel.normal) > 0.7) drawPlate(panel, plate);
 
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
