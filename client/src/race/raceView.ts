@@ -133,7 +133,7 @@ export class RaceView {
       (error: unknown) => console.error('The car model did not load.', error),
     );
     player.start();
-    this.sound = new RaceSound(setup.entries.length, player.send);
+    this.sound = new RaceSound(setup.entries.map(() => 'v12'), player.send);
     this.map = new MiniMap(world.track, colours);
     const follow = (car: number) => this.pick(car === this.picked ? null : car);
     this.tower = new Tower(setup, colours, this.mine, follow, isSpare(look));

@@ -3,7 +3,8 @@ import type { Recording } from './cycles';
 import { ease, soft, Svf } from './dsp';
 import { Echo } from './echo';
 import { C, CAR_STRIDE, type MixerMessage } from './protocol';
-import { V12Voice, type EngineTarget } from './v12';
+import type { EngineKind } from './engines';
+import { EngineVoice, type EngineTarget } from './engineVoice';
 
 export const MIX = {
   engine: 0.4,
@@ -21,7 +22,7 @@ const STALE = 0.35;
 const CEILING = 0.62;
 
 interface Car {
-  engine: V12Voice;
+  engine: EngineVoice;
   air: Svf;
   gain: number;
   pan: number;
@@ -36,7 +37,7 @@ const rightOf = (pan: number): number => Math.sin(((pan + 1) * Math.PI) / 4);
 
 export class RaceMixer {
   private recording: Recording | null = null;
-  private count = 0;
+  private grid: EngineKind[] = [];
   private cars: Car[] = [];
   private frame: Float32Array = new Float32Array(0);
   private since = Infinity;
@@ -55,10 +56,10 @@ export class RaceMixer {
       this.recording = m.recording;
       this.build();
     } else if (m.type === 'grid') {
-      this.count = m.cars;
+      this.grid = m.engines;
       this.build();
     } else if (m.type === 'quiet') this.since = Infinity;
-    else if (m.cars.length === this.count * CAR_STRIDE) {
+    else if (m.cars.length === this.grid.length * CAR_STRIDE) {
       this.frame = m.cars;
       this.since = 0;
       this.cars.forEach((car, i) => {
@@ -71,12 +72,12 @@ export class RaceMixer {
 
   private build(): void {
     const { recording, sr } = this;
-    this.frame = new Float32Array(this.count * CAR_STRIDE);
+    this.frame = new Float32Array(this.grid.length * CAR_STRIDE);
     this.since = Infinity;
     if (!recording) return;
-    this.cars = Array.from({ length: this.count }, (_, i) => ({
-      // The same engine for everyone, but no two are quite in tune.
-      engine: new V12Voice(sr, recording, i, 1 + (((i * 5) % 11) - 5) * 0.004),
+    this.cars = this.grid.map((kind, i) => ({
+      // No two are quite in tune.
+      engine: new EngineVoice(sr, kind, recording, i, 1 + (((i * 5) % 11) - 5) * 0.004),
       air: new Svf(sr, 16000, 0.6),
       gain: 0,
       pan: 0,

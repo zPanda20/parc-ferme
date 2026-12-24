@@ -1,12 +1,21 @@
 # Sound
 
-So far: the engines. Every car has the same one, a screaming mid-1990s V12 with no turbo. The code is in `client/src/audio/`.
+So far: the engines. There are two, both 1990s race engines with no turbo. The code is in `client/src/audio/`, and what tells them apart in `ENGINES` (`engines.ts`).
+
+| | V12 | V10 |
+|---|---|---|
+| Character | A baritone howl | A tearing scream |
+| Firing | Even, so one warm, smooth note | At uneven gaps (54 and 90 degrees), so a rasp of notes in between |
+| Revs | Changes up at 8,000 rpm: a note of about 800 Hz | 11,800 rpm: about 1,000 Hz |
+| On and off the throttle | Heavy: slow, soft gear changes, few pops | Light: snaps through the gears with a crack, and crackles on every lift |
+| Made from | The recording | Separate puffs, with the recording for texture |
 
 | File | What it does |
 |---|---|
 | `drive.ts` | Works out gears, revs and throttle from how fast a car goes |
 | `raceSound.ts` | For each picture, says how loud every car is from the camera, how far left or right, how muffled, and how its pitch bends as it passes |
-| `v12.ts` | The engine: the recorded note, the ring of the exhaust, the intakes, the gears and the bangs on a lift |
+| `engines.ts` | What makes the V12 and the V10 different |
+| `engineVoice.ts` | One engine: the recorded note, the ring of the exhaust, the intakes, the gears and the bangs on a lift |
 | `cycles.ts` | Plays the recording at any revs |
 | `mixer.ts` | Puts the cars together. Only the nine loudest are worked out |
 | `echo.ts` | The echo off the stands and barriers |
@@ -17,10 +26,10 @@ Browsers only play sound after a click on the page. In a room that has always ha
 
 ## Tuning
 
-- **How high it revs:** `SHIFT_UP` and `LIMIT` in `drive.ts` (10,000 and 10,500 rpm). Luke found 16,000 far too high and 11,500 still a bit shrill. Move the other revs in that file with them. `GEARS` there is the speed at which each gear reaches `SHIFT_UP`.
-- **How it sounds:** `V12` in `v12.ts`. `top` is how shrill it gets, `drive` makes it harsher, `grit` and `uneven` make it rougher, and `bangs` is how often it pops off the throttle.
+- **How high it revs:** `SHIFT_UP` and `LIMIT` in `drive.ts` (10,000 and 10,500 rpm), times each engine's `revs`. Luke found 16,000 far too high and 11,500 still a bit shrill. Move the other revs in that file with them. `GEARS` there is the speed at which each gear reaches `SHIFT_UP`.
+- **How it sounds:** `ENGINES` in `engines.ts`. `top` is how shrill it gets, `drive` makes it harsher, `grit` and `uneven` make it rougher, and `bangs` is how often it pops off the throttle.
 - **The mix:** `MIX` in `mixer.ts`; `OTHERS`, `FALLOFF` and `DOPPLER` in `raceSound.ts`.
-- `npm run sound -- <folder>` writes a rev sweep, a start, a lap behind the leader and cars passing the camera as WAV files, and prints what the mixer costs (about 7% of a core on the build machine).
+- `npm run sound -- <folder>` writes a rev sweep and part of a lap behind the leader for each engine, and a start and cars passing the camera with both, as WAV files, and prints what the mixer costs (about 7% of a core on the build machine).
 
 ## The recording
 
@@ -28,4 +37,6 @@ Browsers only play sound after a click on the page. In a room that has always ha
 
 The file holds those cycles twice: first as recorded, then with the higher notes of the exhaust lifted by up to 6 dB, and the deeper note of each bank of six by 9. The engine goes from the first to the second between 4,500 and 7,800 rpm.
 
-**Keep it natural.** An earlier version sounded digital to Luke. The higher notes were 10 to 12 dB stronger than in the recording, every cylinder fired exactly on time, there was no noise in the note, and the echo was two clear repeats. Now the first four notes and the noise between them are within about 3 dB of the recording. Lifting them again brings the synthesizer back.
+**Keep it natural.** An earlier version sounded digital to Luke. The higher notes were 10 to 12 dB stronger than in the recording, every cylinder fired exactly on time, there was no noise in the note, and the echo was two clear repeats. What cured it: levels close to the recording's, noise in the note (`grit`), and small random differences between cylinders (`loose`).
+
+**Keep the two apart.** The first V10 was the recording with ten cylinders: deeper than the V12 and made of the same note. To Luke the two didn't sound different enough. What helped was the uneven firing (`uneven`), making the V10 from its own puffs (`puffs`, `recorded`), and making it the higher one. `raceView.ts` says which engine each car has.

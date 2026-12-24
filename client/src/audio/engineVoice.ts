@@ -1,37 +1,11 @@
 /**
- * One V12 with no turbo, as in the Formula 1 cars of the mid-1990s. The note is the recording,
- * turned as fast as the crank. Around it: an exhaust that rings at its own pitches whatever the
+ * One engine, as in the Formula 1 cars of the 1990s. The note is the recording, turned so that as
+ * many cylinders fire as the engine has. Around it: an exhaust that rings at its own pitches whatever the
  * revs, open intakes, straight-cut gears, and bangs on the way down through the gears.
  */
 import { CyclePlayer, type Recording } from './cycles';
 import { clamp, decay, ease, Noise, soft, Svf } from './dsp';
-
-/** Tune the engine here. Levels are next to a note of about 1. */
-export const V12 = {
-  /** The recorded sound turns into the race engine's between these revs. */
-  race: [4500, 7800],
-  /** How hard the note is pushed into the exhaust at no and at full throttle: more is harsher. */
-  drive: [0.7, 1.3],
-  /** What the exhaust rings at (Hz), how sharply, and how loud. The higher ones are the scream. */
-  exhaust: [
-    [430, 0.8, 0.65],
-    [1250, 1, 0.45],
-    [2400, 1.2, 0.2],
-  ],
-  /** Air rushing into the intakes. */
-  intake: 0.3,
-  gears: 0.015,
-  /** How unevenly the cylinders fire, in time and in strength. Without it, it sounds like a synthesizer. */
-  uneven: [0.03, 0.16],
-  /** Nothing much is heard above this at full throttle (Hz): lower is softer. */
-  top: 5600,
-  /** Rough, hot gas in the note itself. A clean note sounds digital. */
-  grit: 0.55,
-  /** How much is left with the throttle shut. */
-  shut: 0.34,
-  /** Chance of a bang from each cylinder with the throttle shut at high revs. */
-  bangs: 0.012,
-} as const;
+import { type Engine, type EngineKind, ENGINES } from './engines';
 
 export interface EngineTarget {
   rpm: number;
@@ -41,11 +15,11 @@ export interface EngineTarget {
   speed: number;
 }
 
-/** Cylinders that fire in a cycle. */
-const CYLINDERS = 12;
+/** Cylinders that fire in one of the recording's cycles: it is a kind. */
+const RECORDED = 12;
 const TAU = 2 * Math.PI;
 
-export class V12Voice {
+export class EngineVoice {
   private readonly noise: Noise;
   private readonly note: CyclePlayer;
   private readonly rings: { filter: Svf; level: number }[];
@@ -53,6 +27,9 @@ export class V12Voice {
   private readonly intake: Svf;
   private readonly bang: Svf;
   private readonly bangK: number;
+  private readonly kind: Engine;
+  /** The cylinder that fires now. */
+  private cylinder = 0;
   private rpm = 3000;
   private load = 0;
   private level = 0;
@@ -73,13 +50,15 @@ export class V12Voice {
   /** @param tune a small pitch difference between cars, around 1 */
   constructor(
     private readonly sr: number,
+    engine: EngineKind,
     recording: Recording,
     seed: number,
     private readonly tune: number,
   ) {
+    this.kind = ENGINES[engine];
     this.noise = new Noise(seed * 7919 + 13);
     this.note = new CyclePlayer(recording, this.noise);
-    this.rings = V12.exhaust.map(([freq, q, level]) => ({ filter: new Svf(sr, freq * tune, q), level }));
+    this.rings = this.kind.exhaust.map(([freq, q, level]) => ({ filter: new Svf(sr, freq * tune, q), level }));
     this.mouth = new Svf(sr, 9000, 0.7);
     this.intake = new Svf(sr, 1500, 0.9);
     this.bang = new Svf(sr, 620, 0.8);
@@ -87,50 +66,62 @@ export class V12Voice {
   }
 
   shift(up: boolean): void {
-    if (up) this.cut = 0.045;
-    else this.bangNow = Math.max(this.bangNow, 0.4 + 0.5 * this.noise.unit());
+    if (up) {
+      [this.cut, this.bangNow] = this.kind.shift;
+    } else this.bangNow = Math.max(this.bangNow, 0.4 + 0.5 * this.noise.unit());
+  }
+
+  /** How much faster the crank seems to turn until the next cylinder, for a gap that is shorter or longer. */
+  private gap(): number {
+    const { uneven } = this.kind;
+    return 1 / (1 + (this.cylinder % 2 ? uneven : -uneven)) - 1;
   }
 
   /** Adds `n` samples to `out`. */
   render(out: Float32Array, n: number, to: EngineTarget, pitch: number): void {
-    const { sr, noise, note, rings, mouth, intake, bang } = this;
+    const { sr, kind, noise, note, rings, mouth, intake, bang } = this;
     const dt = n / sr;
     const rpm0 = this.rpm;
     const load0 = this.load;
     const level0 = this.level;
-    this.rpm += (to.rpm - this.rpm) * ease(dt, 0.018);
+    this.rpm += (to.rpm - this.rpm) * ease(dt, kind.inertia);
     this.load += (to.load - this.load) * ease(dt, 0.03);
     // No engine holds its revs perfectly still.
     this.waver += (noise.next() - this.waver) * ease(dt, 0.06);
     const high = clamp((this.rpm - 3000) / 7000, 0, 1);
-    this.level = to.ignition * (0.45 + 0.55 * high) * (V12.shut + (1 - V12.shut) * this.load);
+    this.level = kind.level * to.ignition * (0.45 + 0.55 * high) * (kind.shut + (1 - kind.shut) * this.load);
 
-    const [from, until] = V12.race;
+    const [from, until] = kind.race;
     const race = clamp((this.rpm - from) / (until - from), 0, 1) * (0.35 + 0.65 * this.load);
-    const drive = V12.drive[0] + (V12.drive[1] - V12.drive[0]) * this.load;
+    const drive = kind.drive[0] + (kind.drive[1] - kind.drive[0]) * this.load;
     // Shutting the throttle takes the edge off.
     const shutTop = 1300 + 900 * high;
-    mouth.set(shutTop + (V12.top - shutTop) * this.load, 0.6);
-    intake.set(600 + this.rpm * 0.12, 0.9);
-    const cycles = ((1 + 0.007 * this.waver) * pitch * this.tune) / 120 / sr;
+    mouth.set(shutTop + (kind.top - shutTop) * this.load, 0.6);
+    intake.set(600 + this.rpm * kind.revs * 0.12, 0.9);
+    const firings = ((1 + 0.007 * this.waver) * pitch * this.tune * kind.revs * kind.cylinders.length) / 120 / sr;
     const gearStep = (to.speed * 17 * pitch) / sr;
-    const gearLevel = V12.gears * clamp(to.speed / 40, 0, 1) * to.ignition;
-    const bangs = to.ignition && this.load < 0.12 && this.rpm > 5300 ? V12.bangs : 0;
+    const gearLevel = kind.gears * clamp(to.speed / 40, 0, 1) * to.ignition;
+    const bangs = to.ignition && this.load < 0.12 && this.rpm > 5300 ? kind.bangs : 0;
 
+    const [puffLevel, puffSharpness] = kind.puffs;
+    // Without a steady push, or it would only shift the note into the clipping.
+    const puffMean = 1 / Math.sqrt(Math.PI * puffSharpness + 1);
     // From one cylinder to the next.
-    const glide = ease(1 / sr, 0.0012);
+    const glide = ease(1 / sr, kind.glide);
 
     for (let i = 0; i < n; i++) {
       const u = i / n;
       const load = load0 + (this.load - load0) * u;
       this.beat += (this.beatTo - this.beat) * glide;
       this.hit += (this.hitTo - this.hit) * glide;
-      const step = (rpm0 + (this.rpm - rpm0) * u) * cycles * (1 + this.beat);
-      this.firing += step * CYLINDERS;
+      const step = (rpm0 + (this.rpm - rpm0) * u) * firings * (1 + this.beat);
+      // In step with the recording, or the growl of uneven cylinders would come and go.
+      this.firing += step;
       if (this.firing >= 1) {
         this.firing -= 1;
-        this.beatTo = noise.next() * V12.uneven[0];
-        this.hitTo = 1 + noise.next() * V12.uneven[1];
+        this.cylinder = (this.cylinder + 1) % kind.cylinders.length;
+        this.beatTo = this.gap() + noise.next() * kind.loose[0];
+        this.hitTo = kind.cylinders[this.cylinder]! + noise.next() * kind.loose[1];
         if (bangs && noise.unit() < bangs) this.bangNow = 0.3 + 0.7 * noise.unit();
       }
       this.cut -= 1 / sr;
@@ -139,7 +130,8 @@ export class V12Voice {
       this.open += ((fires ? 1 : 0.12) - this.open) * 0.012;
 
       const w = noise.next();
-      const x = soft(note.next(step, race) * (1 + V12.grit * w) * drive * this.hit) * this.open;
+      const puff = puffLevel && puffLevel * ((0.5 + 0.5 * Math.cos(TAU * this.firing)) ** puffSharpness - puffMean);
+      const x = soft((note.next(step / RECORDED, race) * kind.recorded + puff) * (1 + kind.grit * w) * drive) * this.hit * this.open * (1 + kind.growl * Math.cos(Math.PI * (this.cylinder + this.firing)));
       let y = x * 0.55;
       for (const { filter, level } of rings) {
         filter.run(x);
@@ -147,7 +139,7 @@ export class V12Voice {
       }
       // The intakes breathe in time with the cylinders.
       intake.run(w * (1 - this.firing) * this.open);
-      y += intake.band * V12.intake * load * (0.4 + 0.6 * high);
+      y += intake.band * kind.intake * load * (0.4 + 0.6 * high);
       mouth.run(y);
       y = mouth.low * (level0 + (this.level - level0) * u);
 

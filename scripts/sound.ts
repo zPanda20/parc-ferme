@@ -1,9 +1,9 @@
 /**
  * Writes what the engines sound like as WAV files, to check them without playing a race:
  *
- *   sweep     one car from idle to the limiter and back
- *   onboard   a lap's worth of a real race, right behind the leader
- *   trackside the same cars going by a camera on the main straight
+ *   sweep     each engine: one car from idle to the limiter and back
+ *   onboard   each engine: part of a real race, right behind the leader
+ *   trackside the same cars, with both engines, going by a camera on the main straight
  *   grid      the start, from beside the grid
  *
  * and says how loud each is, and how much of one processor core the mixer needs.
@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { blankSample, sampleCar, standingsAt, TimelineBuffer, Track } from 'race-manager-3d-engine';
 import teams from '../data/teams.json';
 import { readRecording } from '../client/src/audio/cycles';
+import { ENGINE_KINDS, type EngineKind } from '../client/src/audio/engines';
 import { RaceMixer } from '../client/src/audio/mixer';
 import { CAR_STRIDE } from '../client/src/audio/protocol';
 import { RaceSound, type Listener } from '../client/src/audio/raceSound';
@@ -79,8 +80,8 @@ function render(name: string, seconds: number, start: (mixer: RaceMixer) => (t: 
   console.log(`${name}: ${(10 * Math.log10(power)).toFixed(1)} dB, peak ${peak.toFixed(2)}, ${(took / 10 / seconds).toFixed(1)}% of a core`);
 }
 
-render('sweep', 9, (mixer) => {
-  mixer.message({ type: 'grid', cars: 1 });
+for (const kind of ENGINE_KINDS) render(`sweep-${kind}`, 9, (mixer) => {
+  mixer.message({ type: 'grid', engines: [kind] });
   return (t) => {
     const cars = new Float32Array(CAR_STRIDE);
     const up = Math.max(0, Math.min(1, (t - 1) / 5));
@@ -109,9 +110,9 @@ const track = new Track(trackDef(circuit));
 const samples = entries.map(() => blankSample());
 
 /** `ear` says where to listen from, and which car is in the picture. */
-function scene(name: string, from: number, seconds: number, ear: (leader: number, t: number) => [Listener, number]): void {
+function scene(name: string, engines: EngineKind[], from: number, seconds: number, ear: (leader: number, t: number) => [Listener, number]): void {
   render(name, seconds, (mixer) => {
-    const sound = new RaceSound(entries.length, (m) => mixer.message(m));
+    const sound = new RaceSound(engines, (m) => mixer.message(m));
     return (t) => {
       const time = from + t;
       samples.forEach((sample, car) => sampleCar(buffer, time, car, sample));
@@ -122,13 +123,15 @@ function scene(name: string, from: number, seconds: number, ear: (leader: number
 }
 
 const start = race.info.startTime;
+/** Half the teams have one, half the other. */
+const mixed = entries.map((_, car) => ENGINE_KINDS[(car >> 1) % 2]!);
 let gridEar: Listener | null = null;
-scene('grid', Math.max(0, start - 4), 14, () => {
+scene('grid', mixed, Math.max(0, start - 4), 14, () => {
   const { x, y, z, yaw } = samples[4]!;
   if (!gridEar) gridEar = { x: x + Math.cos(yaw) * 14, y: y + 2, z: z - Math.sin(yaw) * 14, fx: -Math.cos(yaw), fz: Math.sin(yaw), fov: 50 };
   return [gridEar, 0];
 });
-scene('onboard', start + 12, 45, (leader) => {
+for (const kind of ENGINE_KINDS) scene(`onboard-${kind}`, entries.map(() => kind), start + 12, 32, (leader) => {
   const { x, y, z, yaw } = samples[leader]!;
   const [fx, fz] = [Math.sin(yaw), Math.cos(yaw)];
   return [{ x: x - fx * 6, y: y + 2, z: z - fz * 6, fx, fz, fov: 60 }, leader];
@@ -136,4 +139,5 @@ scene('onboard', start + 12, 45, (leader) => {
 // A lap later, beside the start line.
 const line = track.paths.main.sample(track.lapLength - 100);
 const passes = Array.from({ length: 1400 }, (_, i) => start + 40 + i / 10).find((t) => sampleCar(buffer, t, 0, blankSample()).lap >= 2) ?? start + 60;
-scene('trackside', passes - 7, 14, (leader) => [{ x: line.x + 12, y: samples[leader]!.y + 3, z: line.z + 12, fx: -1, fz: -1, fov: 40 }, leader]);
+for (const [name, engines] of [['trackside', mixed], ...ENGINE_KINDS.map((kind) => [`trackside-${kind}`, entries.map(() => kind)] as const)] as const)
+  scene(name, [...engines], passes - 7, 14, (leader) => [{ x: line.x + 12, y: samples[leader]!.y + 3, z: line.z + 12, fx: -1, fz: -1, fov: 40 }, leader]);

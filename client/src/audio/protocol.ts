@@ -1,5 +1,6 @@
 /** What the page tells the audio thread: one row of numbers per car for each picture. */
 import type { Recording } from './cycles';
+import type { EngineKind } from './engines';
 
 /** Where each value is in a car's row. */
 export const C = {
@@ -28,7 +29,7 @@ export const CAR_STRIDE = 10;
 export type MixerMessage =
   /** Once the page has loaded it. Until then there is no sound. */
   | { type: 'recording'; recording: Recording }
-  | { type: 'grid'; cars: number }
+  | { type: 'grid'; engines: EngineKind[] }
   | { type: 'frame'; cars: Float32Array }
   /** Fade out. */
   | { type: 'quiet' };

@@ -7,6 +7,7 @@ import { sampleCar, type CarSample, type TimelineBuffer } from 'race-manager-3d-
 import { FLAG } from '../../../shared/race';
 import { Drive } from './drive';
 import { clamp, ease } from './dsp';
+import type { EngineKind } from './engines';
 import { C, CAR_STRIDE, type MixerMessage } from './protocol';
 
 export interface Listener {
@@ -45,11 +46,12 @@ export class RaceSound {
   private readonly after = {} as CarSample;
 
   constructor(
-    cars: number,
+    /** What each car has, in entry order. */
+    engines: EngineKind[],
     private readonly send: (m: MixerMessage) => void,
   ) {
-    this.drives = Array.from({ length: cars }, (_, car) => new Drive(car));
-    send({ type: 'grid', cars });
+    this.drives = engines.map((_, car) => new Drive(car));
+    send({ type: 'grid', engines });
   }
 
   /**
