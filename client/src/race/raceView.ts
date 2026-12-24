@@ -165,7 +165,9 @@ export class RaceView {
     this.hostButton = h('button', { onclick: actions.backToLobby });
 
     this.element = h('main', { className: `race ${lookClass(look)}` });
-    const display = new RaceDisplay(this.element, everything(look === 'plain' ? 'full' : 'short'), this.mine.size > 0);
+    // Everyone's order fits beside the race, but would hide it on a phone.
+    const usual = matchMedia('(max-width: 50rem)').matches ? 'short' : 'full';
+    const display = new RaceDisplay(this.element, everything(usual), this.mine.size > 0);
     const cameras = h('div', { className: 'race-cameras' }, this.letGo);
     if (isSpare(look)) {
       const list = h('div', { className: 'camera-list' }, ...this.views.values());

@@ -34,6 +34,10 @@ The look's class is on the page's `body`, so dialogs have it too. In the lobby (
 
 ## Showing and hiding
 
+Every look starts with the full order: all 24 cars in one slim column down the left, with their gaps to the leader, their tyres and a spanner by a damaged car (yellow for bent, red for broken). On phones it starts with the short order. `race.css` lays the column out, and a look only sets its type, its panel and `--order-room`, the height the column can't use.
+
+![The full order in the four looks](screenshots/running-order.jpg)
+
 **Full order** switches between the short order and all the cars. **Display** opens a menu for the running order (off, short or full), the player's cars, the track map, the lap and weather, the news and the names on the cars. This works in every look and the browser remembers it. **Hide all** leaves the picture and those buttons. Each choice is a class on the race's element, so a new piece needs a line in `PIECES` in `displayChoices.ts` and one in `display.css`.
 
 ## Trackside
