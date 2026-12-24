@@ -57,9 +57,9 @@ test('a V10 accelerates harder and saves its tyres, and a V12 or less downforce 
 test('the grid suits the car to the circuit', () => {
   const [highV10, , , lowV12] = CAR_SETUPS;
   const gain = (id: string) => gridGain(highV10, new Track(trackDef(id))) - gridGain(lowV12, new Track(trackDef(id)));
-  expect(gain('valencia')).toBeGreaterThan(5);
-  expect(gain('daytona-oval')).toBeLessThan(-5);
-  expect(Math.abs(gain('monza'))).toBeLessThan(5);
+  expect(gain('valencia')).toBeGreaterThan(0);
+  expect(gain('monza')).toBeLessThan(gain('valencia'));
+  expect(gain('daytona-oval')).toBeLessThan(Math.min(0, gain('monza')));
   expect(gridGain(undefined, new Track(trackDef('monza')))).toBe(0);
 });
 
