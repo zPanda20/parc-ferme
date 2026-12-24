@@ -3,6 +3,7 @@ import { blankSample, leaderLap, sampleCar, standingsAt, type CarSample } from '
 import type { RoomState, ServerMessage } from '../../../shared/protocol';
 import type { CarResult, CommandBody, RaceEvent, RacePast, RaceSetup } from '../../../shared/race';
 import type { WeatherReport } from '../../../shared/weather';
+import type { EngineKind } from '../audio/engines';
 import { player } from '../audio/player';
 import { RaceSound } from '../audio/raceSound';
 import { soundControl } from '../audio/soundControl';
@@ -45,6 +46,9 @@ const VIEWS: Record<View, string> = {
   top: 'Above',
   circuit: 'Whole circuit',
 };
+
+/** The team's engine. Until teams can choose, and in races from before that, there is only the V12. */
+const engineOf = (entry: RaceSetup['entries'][number] & { engine?: EngineKind }): EngineKind => entry.engine ?? 'v12';
 
 /** What the results panel shows after a race of a season. */
 const TABS = ['Race', 'Drivers', 'Teams'] as const;
@@ -133,7 +137,7 @@ export class RaceView {
       (error: unknown) => console.error('The car model did not load.', error),
     );
     player.start();
-    this.sound = new RaceSound(setup.entries.map(() => 'v12'), player.send);
+    this.sound = new RaceSound(setup.entries.map(engineOf), player.send);
     this.map = new MiniMap(world.track, colours);
     const follow = (car: number) => this.pick(car === this.picked ? null : car);
     this.tower = new Tower(setup, colours, this.mine, follow, isSpare(look));
