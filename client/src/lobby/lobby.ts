@@ -3,12 +3,14 @@ import type { RoomState, TeamInfo } from '../../../shared/protocol';
 import { SEASON_RACES, type SeasonState } from '../../../shared/season';
 import { trackDef } from '../../../shared/track';
 import { ROLE_NAMES, type Role, type Seat } from '../../../shared/roles';
+import type { CarSetup } from '../../../shared/carSetup';
 import type { Weather } from '../../../shared/weather';
 import { h } from '../dom';
 import { type Look, lookFor } from '../theme/theme';
 import { forecastBefore } from '../race/weatherText';
 import { driverCard, openDrivers } from '../drivers/drivers';
 import { teamLogo } from '../teams/teamLogo';
+import { carNames, carPanel } from '../roles/principal/carChoice';
 import { plannedCars } from '../strategy/planner';
 import { heroPictures, teamPicture } from './carPictures';
 import { championText, roundText, seasonPanel } from './season';
@@ -26,6 +28,7 @@ export interface LobbyActions {
   pickTeams(teams: string[]): void;
   pickLaps(laps: number): void;
   pickWeather(weather: Weather): void;
+  pickCar(car: CarSetup): void;
   planStrategy(): void;
   startRace(laps: number): void;
   startSeason(races: number, laps: number): void;
@@ -70,6 +73,7 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
       { className: `team${team.id === mySeat?.teamId ? ' my-team' : ''}`, style: teamColours(team) },
       teamPicture(look, team),
       h('h3', { title: team.name }, teamLogo(team.id, look === 'plain' ? 'badge' : 'bare'), look === 'plain' || look === 'club' ? team.name : team.short),
+      carNames(team),
       ...room.seats
         .filter((s) => s.teamId === team.id)
         .map((s) => seatButton(s, s.role === 'principal' ? ROLE_NAMES.principal : s.label)),
@@ -169,6 +173,7 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
           ? `You are ${mySeat.role === 'driver' ? 'driving as' : 'at'} ${mySeat.label}. Click another seat to move, or yours to give it up.`
           : 'Pick a seat, or stay a spectator. The AI runs every seat nobody takes.',
       ),
+      carPanel(room, me, actions.pickCar),
       ...(look === 'glam' ? [...paddock, teams] : [teams, ...paddock]),
       h(
         'div',

@@ -15,7 +15,6 @@ import {
   type PitPlan,
 } from '../../shared/race';
 import type { PlannedStop, Strategy } from '../../shared/strategy';
-import { wearRate } from './drivers';
 import { damagePace, repair, repairSeconds, TYRES as TYRE_PARTS } from './damage';
 import type { OpenWheelCar, OpenWheelRace } from './index';
 import { beyondRepair } from './limping';
@@ -164,7 +163,7 @@ interface LapTimes {
   lap: number;
   corners: number;
   rain: number;
-  /** How many times as fast as usual the driver wears the tyres. */
+  /** How many times as fast as usual the car and its driver wear the tyres. */
   wear: number;
 }
 
@@ -173,7 +172,7 @@ function timesOf(track: Track, wear = 1): LapTimes {
   return { lap, corners: lap * corners, rain: lap * rain, wear };
 }
 
-const wearOf = ({ ext: { driver } }: C) => wearRate(driver.skills, driver.traits);
+const wearOf = ({ ext }: C) => ext.wearing;
 
 /** Where worn tyres cost nothing, on a flat-out oval, this has plans share the laps out evenly all the same (s). */
 const TIE = 0.001;
@@ -241,7 +240,7 @@ export interface RaceSoFar {
   wear: number;
   /** How it is driven, now and until the finish. */
   mode: Mode;
-  /** How many times as fast as usual its driver wears the tyres: `wearRate` in drivers.ts. Left out: 1. */
+  /** How many times as fast as usual the car and its driver wear the tyres: `wearing` in index.ts. Left out: 1. */
   driverWear?: number;
 }
 

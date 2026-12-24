@@ -1,5 +1,6 @@
 /** Rooms, players, seats and season data in the database. All SQL about them is here. */
 import teamsFile from '../../../data/teams.json';
+import { mixedSetups, type CarSetup } from '../../../shared/carSetup';
 import { averageSkills, paceOf, type Skills, type Trait } from '../../../shared/drivers';
 import type { DriverInfo, RoomPhase, TeamInfo } from '../../../shared/protocol';
 import type { Role } from '../../../shared/roles';
@@ -18,7 +19,7 @@ export interface PlayerRow {
   seatId: string | null;
 }
 
-export interface TeamRow {
+export interface TeamRow extends CarSetup {
   id: string;
   name: string;
   short: string;
@@ -74,9 +75,16 @@ export function racingField(season: SeasonData): SeasonData {
   return { ...season, teams, drivers: season.drivers.filter((d) => ids.has(d.teamId)) };
 }
 
-export const teamInfo = (t: TeamRow): TeamInfo => ({ id: t.id, name: t.name, short: t.short, colours: [t.colour1, t.colour2] });
+export const teamInfo = (t: TeamRow): TeamInfo => ({ id: t.id, name: t.name, short: t.short, colours: [t.colour1, t.colour2], chassis: t.chassis, engine: t.engine });
 
 export const driverInfo = ({ id, teamId, name, number, skills, traits }: DriverRow): DriverInfo => ({ id, teamId, name, number, skills, traits });
+
+/** Gives these teams a random mix of cars, evenly among those that race and among the others. */
+export function mixCars<T extends Pick<TeamRow, 'racing'>>(teams: readonly T[], random: () => number): (T & CarSetup)[] {
+  const racing = mixedSetups(teams.filter((t) => t.racing).length, random);
+  const others = mixedSetups(teams.length - racing.length, random);
+  return teams.map((t) => ({ ...t, ...(t.racing ? racing : others).pop()! }));
+}
 
 export class RoomStore {
   constructor(private readonly db: Database) {}
@@ -103,10 +111,11 @@ export class RoomStore {
       number,
       now,
     );
-    teamsFile.teams.forEach((t, i) =>
+    const teams = teamsFile.teams.map((t) => ({ ...t, racing: teamsFile.startingTeams.includes(t.id) ? (1 as const) : (0 as const) }));
+    mixCars(teams, Math.random).forEach((t, i) =>
       this.db.run(
-        'INSERT INTO teams (season_id, id, position, name, short, colour_1, colour_2, racing) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        ...[season, t.id, i, t.name, t.short, t.colours[0]!, t.colours[1]!, Number(teamsFile.startingTeams.includes(t.id))],
+        'INSERT INTO teams (season_id, id, position, name, short, colour_1, colour_2, racing, chassis, engine) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        ...[season, t.id, i, t.name, t.short, t.colours[0]!, t.colours[1]!, t.racing, t.chassis, t.engine],
       ),
     );
     teamsFile.drivers.forEach((d, i) =>
@@ -138,7 +147,7 @@ export class RoomStore {
       plan: season.plan === null ? null : (JSON.parse(season.plan) as SeasonPlan),
       over: season.ended_at !== null,
       teams: this.db.all<TeamRow>(
-        `SELECT id, name, short, colour_1 AS colour1, colour_2 AS colour2, racing
+        `SELECT id, name, short, colour_1 AS colour1, colour_2 AS colour2, racing, chassis, engine
          FROM teams WHERE season_id = ? ORDER BY position`,
         season.id,
       ),
@@ -152,8 +161,11 @@ export class RoomStore {
     };
   }
 
-  /** Starts a season with the teams and drivers as they are now. The one before stays in the database. */
-  beginSeason(roomId: number, plan: SeasonPlan): void {
+  /**
+   * Starts a season with the teams and drivers as they are now. The one before stays in the database.
+   * `players`: the teams with a player as principal keep their cars, and the others get a new mix.
+   */
+  beginSeason(roomId: number, plan: SeasonPlan, players: ReadonlySet<string> = new Set()): void {
     const { id: old, number } = this.currentSeason(roomId);
     this.db.transaction(() => {
       const { insertId: id } = this.db.run(
@@ -161,11 +173,18 @@ export class RoomStore {
         ...[roomId, number + 1, Date.now(), JSON.stringify(plan)],
       );
       for (const [table, columns] of [
-        ['teams', 'id, position, name, short, colour_1, colour_2, racing'],
+        ['teams', 'id, position, name, short, colour_1, colour_2, racing, chassis, engine'],
         ['drivers', 'id, team_id, seat, position, name, code, number, pace, consistency, skills, traits'],
       ])
         this.db.run(`INSERT INTO ${table} (season_id, ${columns}) SELECT ?, ${columns} FROM ${table} WHERE season_id = ?`, id, old);
+      const { teams } = this.currentSeason(roomId);
+      for (const t of mixCars(teams.filter((t) => !players.has(t.id)), Math.random)) this.setCar(id, t.id, t);
     });
+  }
+
+  /** The chassis and engine of a team's cars. */
+  setCar(seasonId: number, teamId: string, { chassis, engine }: CarSetup): void {
+    this.db.run('UPDATE teams SET chassis = ?, engine = ? WHERE season_id = ? AND id = ?', chassis, engine, seasonId, teamId);
   }
 
   setPlan(seasonId: number, plan: SeasonPlan): void {

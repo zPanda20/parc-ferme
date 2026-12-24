@@ -29,3 +29,9 @@
 - **File(s):** `shared/drivers.ts` (new), `shared/race.ts`, `shared/protocol.ts`, `server/src/db/`, `server/src/rooms/room.ts`, `client/src/lobby/lobby.ts`, `client/src/offline/home.ts`, `client/src/strategy/`, `data/teams.json`
 - **Need:** `skills` and `traits` take the place of `pace` and `consistency` for every driver, from the data file to the race, and the screens show them. Migration 5 adds the columns.
 - **Workaround meanwhile:** none: done in the same pull request, because half of it would not run.
+
+## Teams choose a chassis and an engine   (status: done, please check)
+- **To:** Luke (`shared/`), Server/Netcode, Team roles, Cars and liveries, Broadcast/Client
+- **File(s):** `shared/carSetup.ts` (new), `shared/race.ts`, `shared/protocol.ts`, `shared/parse.ts`, `server/src/db/`, `server/src/rooms/room.ts`, `server/src/offline/`, `client/src/lobby/lobby.ts`, `client/src/offline/home.ts`, `client/src/strategy/planner.ts`, `client/src/roles/principal/` (new)
+- **Need:** `chassis` and `engine` for every team, from the lobby to the race. Migration 6 adds the columns. The second car model and the V10's sound read them from `RaceEntry`.
+- **Workaround meanwhile:** none: done in the same pull request, because half of it would not run.

@@ -13,6 +13,7 @@ import {
 import type { CarResult, CommandBody, RaceEntry, RaceSetup } from '../../../shared/race';
 import type { Seat } from '../../../shared/roles';
 import { standings, winnerOf, type SeasonRace, type SeasonState } from '../../../shared/season';
+import type { CarSetup } from '../../../shared/carSetup';
 import type { Weather } from '../../../shared/weather';
 import { strategyProblem, type Strategy } from '../../../shared/strategy';
 import { DEFAULT_TRACK, isTrack, REAL_TRACKS } from '../../../shared/track';
@@ -137,6 +138,11 @@ export class Room {
     return this.season.plan !== null && !this.season.over;
   }
 
+  /** From a season's first race on, every team keeps the car it began with. */
+  private get carsLocked(): boolean {
+    return this.seasonOn && (this.rounds.length > 0 || this.phase === 'racing');
+  }
+
   private get laps(): number {
     return this.seasonOn ? this.season.plan!.laps : this.pickedLaps;
   }
@@ -193,6 +199,7 @@ export class Room {
       laps: this.laps,
       trackReady: this.trackReady,
       weather: { choice: this.weather, forecast: forecastBefore(this.nextWeather, this.trackId, this.laps) },
+      carsLocked: this.carsLocked,
       season: this.seasonState,
     };
   }
@@ -377,11 +384,26 @@ export class Room {
     this.requireHost(player);
     if (this.phase !== 'lobby' || this.starting) throw new Refusal('wrong-phase');
     if (this.seasonOn) throw new Refusal('season-on');
-    this.store.beginSeason(this.id, { laps, tracks: drawTracks(races) });
+    this.store.beginSeason(this.id, { laps, tracks: drawTracks(races) }, this.playersTeams());
     this.season = this.store.currentSeason(this.id);
     this.rounds = [];
     this.strategies.clear();
     void this.nextRound();
+  }
+
+  /** The teams with a player as their principal. */
+  private playersTeams(): Set<string> {
+    return new Set(this.seats.flatMap((s) => (s.role === 'principal' && s.playerId && s.teamId ? [s.teamId] : [])));
+  }
+
+  pickCar(player: Player, car: CarSetup): void {
+    const teamId = this.seats.find((s) => s.role === 'principal' && s.playerId === player.id)?.teamId;
+    if (!teamId) throw new Refusal('principal-only');
+    if (this.carsLocked) throw new Refusal('cars-locked');
+    if (this.phase === 'racing' || this.starting) throw new Refusal('wrong-phase');
+    this.store.setCar(this.season.id, teamId, car);
+    Object.assign(this.season.teams.find((t) => t.id === teamId)!, car);
+    this.broadcastState();
   }
 
   endSeason(player: Player): void {

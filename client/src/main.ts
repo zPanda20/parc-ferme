@@ -136,6 +136,7 @@ function showRoom(): void {
       pickSeat: (seat) => connection.send({ type: 'pickSeat', seat }),
       pickTrack: (trackId) => connection.send({ type: 'pickTrack', trackId }),
       pickTeams: (teams) => connection.send({ type: 'pickTeams', teams }),
+      pickCar: (car) => connection.send({ type: 'pickCar', car }),
       planStrategy,
       pickLaps: (laps) => connection.send({ type: 'pickLaps', laps }),
       pickWeather: (weather) => connection.send({ type: 'pickWeather', weather }),

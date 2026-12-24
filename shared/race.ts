@@ -5,6 +5,7 @@
  */
 import type { WeatherPlan } from './weather';
 import { BASE_STRIDE, F, type CarResult, type RaceEvent as EngineEvent, type TimelineInfo } from 'race-manager-3d-engine';
+import type { CarSetup } from './carSetup';
 import type { Skills, Trait } from './drivers';
 import type { PlannedStop, Strategy } from './strategy';
 
@@ -47,7 +48,8 @@ export type CommandType = CommandBody['type'];
 /** A command in the race's log. It is applied at the start of the step that produces `tick`. */
 export type RaceCommand = CommandBody & { tick: number; car: number };
 
-export interface RaceEntry {
+/** `chassis` and `engine` are the team's. Races from before teams could choose have neither: a car in between. */
+export interface RaceEntry extends Partial<CarSetup> {
   driverId: string;
   teamId: string;
   /** Which of the team's cars it is, from 1. Its livery goes with it, whoever drives. */

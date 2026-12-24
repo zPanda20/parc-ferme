@@ -2,6 +2,7 @@
  * Messages between the client and the server: JSON over one WebSocket at /ws.
  * The explanation is in docs/CONTRACTS.md. Keep the two in step.
  */
+import type { CarSetup } from './carSetup';
 import type { Skills, Trait } from './drivers';
 import type { CarResult, CommandBody, RaceEvent, RacePast, RaceSetup, TimelineInfo } from './race';
 import type { Seat } from './roles';
@@ -36,6 +37,8 @@ export type ClientMessage =
   | { type: 'setStrategy'; driverId: string; strategy: Strategy | null }
   /** Host only, in the lobby: the TEAMS_IN_RACE teams that race, by id. */
   | { type: 'pickTeams'; teams: string[] }
+  /** Between races, for the principal: both cars of the team. In a season only until its first race. */
+  | { type: 'pickCar'; car: CarSetup }
   /** Host only. In a season it is the next round, and the season sets the laps. */
   | { type: 'startRace'; laps: number }
   /** Host only, in the lobby: a season of this many races, on circuits the server draws. */
@@ -62,7 +65,8 @@ export interface PlayerInfo {
   connected: boolean;
 }
 
-export interface TeamInfo {
+/** With the chassis and engine of both its cars, which everybody may see. */
+export interface TeamInfo extends CarSetup {
   id: string;
   name: string;
   short: string;
@@ -95,6 +99,8 @@ export interface RoomState {
   laps: number;
   /** What the host asked for, and the forecast for the next race. */
   weather: { choice: Weather; forecast: ForecastLap[] };
+  /** The season has begun, so the teams' chassis and engines can't change. */
+  carsLocked: boolean;
   /** False while the server is still preparing that track: a race can't start yet. */
   trackReady: boolean;
   /** Every team of the season, for the host to choose from. */
@@ -120,6 +126,8 @@ export type ErrorCode =
   | 'bad-strategy'
   | 'not-your-car'
   | 'season-on'
+  | 'principal-only'
+  | 'cars-locked'
   | 'host-only'
   | 'wrong-phase'
   | 'too-fast'

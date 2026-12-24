@@ -2,13 +2,33 @@
 
 The rules are in `rules/openwheel/`, plugged into `race-manager-3d-engine`. The Race lane owns this file. After changing any of them, raise the rules' `version`.
 
+## Chassis and engine
+
+Settings: `config/cars.ts`. Code: `rules/openwheel/carSetup.ts`. The types and the random mix for the AI's teams are in `shared/carSetup.ts`.
+
+![The choice in the lobby](screenshots/car-choice.jpg)
+
+A team's principal chooses both, for both its cars:
+
+| Choice | What it does |
+|---|---|
+| High downforce | Quicker through corners, most of all fast ones. Lower top speed, and a stronger tow for the cars behind |
+| Low downforce | The other way round |
+| V10 | Lighter: accelerates harder, and its tyres last longer |
+| V12 | Heavier: higher top speed |
+
+- **`npm run cars`** compares the four on every circuit but the ovals: lap times alone on the road, and points from races between equal drivers. Run it after changing the settings, and also after changing tyres or passing. Each car should be the best somewhere and none everywhere.
+- **The grid** reckons with the car too, until there is qualifying: high downforce starts further up on twisty circuits, and low downforce and the V12 on fast ones.
+- **The ovals** are meant to be lopsided: they are nearly all top speed, so low downforce with a V12 wins there. `npm run cars` leaves them out unless you name them.
+- A race from before there was a choice has neither, and gets a car in between.
+
 ## Drivers
 
 Settings: `config/drivers.ts`. Code: `rules/openwheel/drivers.ts`. The drivers themselves are in `data/teams.json`, and `shared/drivers.ts` has the types.
 
 ![A table of the drivers](screenshots/drivers.jpg)
 
-Seven skills from 1 to 20. An average driver has 15, and 12 for aggression. All cars are equally fast on a straight, so a better driver gains in the corners:
+Seven skills from 1 to 20. An average driver has 15, and 12 for aggression. A driver makes no difference on a straight, so a better one gains in the corners:
 
 | Skill | What the driver does with it | Worth, from 15 to 20 |
 |---|---|---|
@@ -24,7 +44,7 @@ Up to two traits:
 
 | Trait | Effect |
 |---|---|
-| Hotlapper, bottlejob | Further up or down the grid. Until there is qualifying, the grid is by pace with some luck |
+| Hotlapper, bottlejob | Further up or down the grid. Until there is qualifying, the grid is by the driver's pace and the car's, with some luck |
 | Tyre whisperer | Tyres wear 10% slower |
 | Overtake artist | Brakes later with a car close ahead, and attacks more |
 | Cautious | Leaves more room and makes fewer mistakes under pressure, but attacks less |

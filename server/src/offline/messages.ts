@@ -1,5 +1,6 @@
 /** What the page tells the offline game's worker. The worker answers with the server's own messages. */
 import type { ClientMessage } from '../../../shared/protocol';
+import type { CarSetup } from '../../../shared/carSetup';
 import type { Weather } from '../../../shared/weather';
 import type { Strategy } from '../../../shared/strategy';
 
@@ -13,6 +14,8 @@ export interface OfflineStart {
   driverId: string | null;
   /** The plan for that car. Without one the crew makes its own. */
   strategy?: Strategy;
+  /** The chassis and engine of the player's team. Without them it gets some of the mix, like the others. */
+  car?: CarSetup;
   /** Where the track's racing lines are (scripts/offlineLines.ts). null: work them out here. */
   linesUrl: string | null;
   /** Default: a new race every time. */

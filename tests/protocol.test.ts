@@ -22,6 +22,8 @@ test('valid messages pass, without unknown fields', () => {
   const strategy = { start: 'soft', stops: [{ lap: 5, tyre: 'hard' }] };
   expect(parse({ type: 'setStrategy', driverId: 'a', strategy: { ...strategy, fuel: 3 } })).toEqual({ type: 'setStrategy', driverId: 'a', strategy });
   expect(parse({ type: 'setStrategy', driverId: 'a', strategy: null })).toEqual({ type: 'setStrategy', driverId: 'a', strategy: null });
+  const car = { chassis: 'low-downforce', engine: 'v10' };
+  expect(parse({ type: 'pickCar', car: { ...car, wings: 9 } })).toEqual({ type: 'pickCar', car });
   expect(parse({ type: 'pickSeat', seat: null })).toEqual({ type: 'pickSeat', seat: null });
 });
 
@@ -34,6 +36,8 @@ test('anything else is turned down', () => {
     { type: 'toString' },
     { type: 'joinRoom', code: 5, name: 'Luke' },
     { type: 'pickTrack' },
+    { type: 'pickCar' },
+    { type: 'pickCar', car: { chassis: 'low-downforce', engine: 'v8' } },
     { type: 'pickTeams', teams: ['one'] },
     { type: 'pickTeams', teams: Array(TEAMS_IN_RACE).fill(1) },
     { type: 'startSeason', races: 1, laps: 3 },
