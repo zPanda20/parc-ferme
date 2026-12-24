@@ -1,13 +1,14 @@
 /** All the cars, mixed to two channels. Runs on the browser's audio thread (processor.ts), and in Node for npm run sound. */
 import type { Recording } from './cycles';
 import { ease, soft, Svf } from './dsp';
+import { Echo } from './echo';
 import { C, CAR_STRIDE, type MixerMessage } from './protocol';
 import { V12Voice, type EngineTarget } from './v12';
 
 export const MIX = {
   engine: 0.4,
   /** Sound that comes back off the stands. */
-  echo: 0.14,
+  echo: 0.3,
   /** Only this many cars are worked out at once, the loudest ones. */
   voices: 9,
   /** Quieter than this is silent. */
@@ -43,10 +44,10 @@ export class RaceMixer {
   private squeeze = 1;
   private mono = new Float32Array(128);
   private readonly to: EngineTarget = { rpm: 0, load: 0, ignition: 0, limiter: 0, speed: 0 };
-  private readonly echoes: { line: Float32Array; at: number; low: number }[];
+  private readonly echo: Echo;
 
   constructor(private readonly sr: number) {
-    this.echoes = [0.0531, 0.0793].map((s) => ({ line: new Float32Array(Math.floor(s * sr)), at: 0, low: 0 }));
+    this.echo = new Echo(sr);
   }
 
   message(m: MixerMessage): void {
@@ -98,7 +99,7 @@ export class RaceMixer {
     const loudest = this.cars.map((_, i) => this.frame[i * CAR_STRIDE + C.gain]!).sort((a, b) => b - a);
     const least = Math.max(MIX.silent, loudest[MIX.voices - 1] ?? 0);
     this.cars.forEach((car, i) => this.car(car, i * CAR_STRIDE, least, left, right, n));
-    this.echo(left, right, n);
+    this.echo.render(left, right, n, MIX.echo);
 
     // Turn loud passages down gently, then round off whatever still sticks out.
     let peak = 0;
@@ -147,25 +148,6 @@ export class RaceMixer {
       car.air.run(mono[i]!);
       left[i]! += car.air.low * (l0 + (l1 - l0) * u);
       right[i]! += car.air.low * (r0 + (r1 - r0) * u);
-    }
-  }
-
-  /** Two crossed delays: a short, soft echo outdoors. */
-  private echo(left: Float32Array, right: Float32Array, n: number): void {
-    const [a, b] = this.echoes as [(typeof this.echoes)[0], (typeof this.echoes)[0]];
-    for (let i = 0; i < n; i++) {
-      const x = (left[i]! + right[i]!) * 0.5;
-      const va = a.line[a.at]!;
-      const vb = b.line[b.at]!;
-      // Every bounce loses some treble.
-      a.low += (x + vb * 0.45 - a.low) * 0.3;
-      b.low += (x - va * 0.45 - b.low) * 0.3;
-      a.line[a.at] = a.low;
-      b.line[b.at] = b.low;
-      a.at = (a.at + 1) % a.line.length;
-      b.at = (b.at + 1) % b.line.length;
-      left[i]! += va * MIX.echo;
-      right[i]! += vb * MIX.echo;
     }
   }
 }

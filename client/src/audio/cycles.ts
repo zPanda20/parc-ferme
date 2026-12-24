@@ -9,7 +9,7 @@ import type { Noise } from './dsp';
 /** Samples in a cycle. */
 export const CYCLE = 768;
 /** Cycles played in one go. Half of them are faded into the next group. */
-const GROUP = 14;
+const GROUP = 24;
 const WAV_HEADER = 44;
 
 export interface Recording {
@@ -24,6 +24,15 @@ export function readRecording(file: ArrayBuffer): Recording {
   const half = all.length / 2;
   if (half % CYCLE !== 0) throw new Error('v12.wav does not hold whole engine cycles');
   return { road: all.slice(0, half), race: all.slice(half) };
+}
+
+/** A smooth curve through four samples. Straight lines between them would add a digital edge. */
+function between(x: Float32Array, i: number, u: number): number {
+  const b = x[i]!;
+  const c = x[i + 1]!;
+  const a = i > 0 ? x[i - 1]! : b;
+  const d = x[i + 2] ?? c;
+  return b + 0.5 * u * (c - a + u * (2 * a - 5 * b + 4 * c - d + u * (3 * (b - c) + d - a)));
 }
 
 /** Plays the cycles at any revs. It hops between random places in the recording, so that no loop is heard. */
@@ -59,8 +68,8 @@ export class CyclePlayer {
       const p = (this.from[k]! + at) * CYCLE;
       const i = Math.floor(p);
       const u = p - i;
-      const a = road[i]! + (road[i + 1]! - road[i]!) * u;
-      const b = hard[i]! + (hard[i + 1]! - hard[i]!) * u;
+      const a = between(road, i, u);
+      const b = between(hard, i, u);
       // Up and down in a soft curve: the two groups always add up to one.
       const t = 1 - Math.abs((2 * at) / GROUP - 1);
       y += (a + (b - a) * race) * t * t * (3 - 2 * t);
