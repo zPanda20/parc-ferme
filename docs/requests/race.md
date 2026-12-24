@@ -35,3 +35,9 @@
 - **File(s):** `shared/carSetup.ts` (new), `shared/race.ts`, `shared/protocol.ts`, `shared/parse.ts`, `server/src/db/`, `server/src/rooms/room.ts`, `server/src/offline/`, `client/src/lobby/lobby.ts`, `client/src/offline/home.ts`, `client/src/strategy/planner.ts`, `client/src/roles/principal/` (new)
 - **Need:** `chassis` and `engine` for every team, from the lobby to the race. Migration 6 adds the columns. The second car model and the V10's sound read them from `RaceEntry`.
 - **Workaround meanwhile:** none: done in the same pull request, because half of it would not run.
+
+## Tyre life differs per circuit   (status: open)
+- **To:** Broadcast/Client, Team roles
+- **File(s):** `client/src/race/carHead.ts`, `client/src/strategy/raceStrategy.ts`
+- **Need:** both work out wear ahead, or wear never seen, from `TYRES[tyre].life`. Tyres now wear up to 20% slower or 18% faster by circuit, so multiply by `circuitWear(track)` from `rules/openwheel/tyres.ts`. Everything that comes from `outlook()` or the `wear` channel is right already.
+- **Workaround meanwhile:** none needed: it is only a small error in those two lines.

@@ -36,14 +36,14 @@ import {
 } from './pits';
 import { grass, recovery, runoff } from './runoff';
 import { leaveRoom } from './spacing';
-import { tyreGrip, wearTyres, type TyreCar } from './tyres';
+import { circuitWear, dragTyres, tyreGrip, wearTyres, type TyreCar } from './tyres';
 import type { RaceWeather } from '../../shared/weather';
 import { gripOn, runWeather, weatherOf, type WeatherSetup } from './weather';
 
 export interface OpenWheelCar extends DamageState {
   mode: Mode;
   car: CarState;
-  /** How many times as fast as usual the car and its driver wear the tyres. */
+  /** How many times as fast as usual the car, its driver and the circuit wear the tyres. */
   wearing: number;
   driver: DriverState;
   overtaking: Overtaking;
@@ -99,7 +99,7 @@ const knobs: RaceKnobs = {
 export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
   id: 'openwheel',
   // Change this whenever the same race would come out differently.
-  version: '19',
+  version: '20',
   vehicle: {
     // The size of assets/cars/open-wheel.glb.
     length: 5,
@@ -148,7 +148,7 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
     const driver = newDriver(entry.driver.ratings);
     const setupOf = (entry as CarEntry).car;
     const own = newCar(setupOf);
-    const wearing = wearRate(driver.skills, driver.traits) * engineWear(setupOf?.engine);
+    const wearing = wearRate(driver.skills, driver.traits) * engineWear(setupOf?.engine) * circuitWear(track);
     // On a straight only the chassis and the engine count. Better drivers gain in the corners: drivers.ts.
     const ownPace = { asphalt: own.top, grass: 1 };
     const water = weatherOf(track, setup)?.waterAt(0) ?? 0;
@@ -199,6 +199,7 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
     // A diving driver doesn't lift for the car they are diving past.
     target.v = leaveRoom(race, car, target.v, car.ext.overtaking.dive?.target);
     driveInPits(race, car, target);
+    dragTyres(race, car, target);
   },
   mayPass: (race, car) => !race.onBranch(car) && car.ext.limp === 1 && !limpingAhead(race, car),
 

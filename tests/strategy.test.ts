@@ -7,6 +7,7 @@ import { openWheel, type OpenWheelCar, type OpenWheelRace } from '../rules/openw
 import { breakPart } from '../rules/openwheel/damage';
 import lapTimes from '../rules/openwheel/lapTimes.json';
 import { bestStrategies, outlook } from '../rules/openwheel/pits';
+import { circuitWear } from '../rules/openwheel/tyres';
 import { addStop, canAdd, moveStop, stopsAhead, waterFrom } from '../client/src/strategy/plans';
 import { startServer, type RunningServer } from '../server/src/app';
 import type { WeatherSetup } from '../rules/openwheel/weather';
@@ -122,17 +123,18 @@ test('the outlook says how worn the tyres get, and when else a stop would do', (
   const plan = (lap: number) => outlook(track, 14, fresh('soft'), [{ lap, tyre: 'soft' }]);
   const { time, wear, windows } = plan(7);
   expect(wear).toHaveLength(2);
-  for (const worn of wear) expect(worn).toBeCloseTo(1);
+  // A soft lasts 7 laps on an average circuit.
+  for (const worn of wear) expect(worn).toBeCloseTo(circuitWear(track));
   expect(windows[0]!.from).toBeLessThan(7);
   expect(windows[0]!.to).toBeGreaterThan(7);
   expect(windows[0]!.to).toBeLessThan(13);
   expect(plan(13).time).toBeGreaterThan(time + 5);
   // Half way, with tyres as worn as they should be, only the rest is left.
   const later = outlook(track, 14, { lap: 3.5, tyre: 'soft', wear: 0.5, mode: 'balanced' }, [{ lap: 7, tyre: 'soft' }]);
-  expect(later.wear[0]).toBeCloseTo(1);
+  expect(later.wear[0]).toBeCloseTo(0.5 + 0.5 * circuitWear(track));
   expect(later.time).toBeLessThan(time * 0.8);
   const pushing = outlook(track, 14, { ...fresh('soft'), mode: 'push' }, [{ lap: 7, tyre: 'soft' }]);
-  expect(pushing.wear[0]).toBeCloseTo(1.35);
+  expect(pushing.wear[0]).toBeCloseTo(1.35 * circuitWear(track));
 });
 
 test('the estimate and the wear are close to what a car alone on the road really does', async () => {
@@ -201,7 +203,7 @@ test('the estimate and the plans follow the forecast', () => {
   expect(wet!.at(-1)![1]).toBe(drying.wear[0]);
 });
 
-test('on a flat-out oval, where worn tyres cost nothing, the plans still share out the laps', () => {
+test('on a flat-out oval, where worn tyres cost little, the plans still share out the laps', () => {
   for (const id of ['daytona-oval', 'indianapolis-oval']) {
     const [best] = bestStrategies(new Track(trackDef(id)), 14, 1);
     expect(best!.stops.map((s) => s.lap)).toEqual([7]);
