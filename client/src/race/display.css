@@ -24,7 +24,7 @@
 .race.no-map .mini-map,
 .race.no-lap .race-title,
 .race.no-lap .weather,
-.race.no-news .feed,
+.race.no-news :is(.feed, .battle, .fastest),
 .race.no-names .car-labels,
 .race.bare :is(.camera, .camera-open),
 .race.bare .race-exits,

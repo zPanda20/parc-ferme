@@ -1,7 +1,7 @@
 import type { Standing } from 'race-manager-3d-engine';
 import { describe, expect, it } from 'vitest';
 import { everything, isBare, nothing, readShown } from '../client/src/race/displayChoices';
-import { nearestText, placeMarks } from '../client/src/race/gaps';
+import { battleOf, nearestText, placeMarks } from '../client/src/race/gaps';
 
 const standing = (car: number, position: number, gap: number | null, more: Partial<Standing> = {}): Standing => ({
   car, position, lap: 1, gap, onBranch: false, branchDone: false, finished: false, retired: false, ...more,
@@ -67,5 +67,22 @@ describe('the nearest car', () => {
     expect(nearestText([standing(0, 1, null, { retired: true })], 0, names)).toBe('Out of the race');
     expect(nearestText([standing(0, 1, null, { onBranch: true })], 0, names)).toBe('In the pits');
     expect(nearestText([standing(0, 1, null)], 0, names)).toBe('');
+  });
+});
+
+describe('the battle caption', () => {
+  const order = [standing(0, 1, null), standing(1, 2, 3), standing(2, 3, 3.4), standing(3, 4, 5), standing(4, 5, 5.2, { onBranch: true })];
+
+  it('is about the car in the picture and its nearest neighbour, in race order', () => {
+    const fight = battleOf(order, 1, 2)!;
+    expect([fight.ahead.car, fight.behind.car]).toEqual([1, 2]);
+    expect(fight.gap).toBeCloseTo(0.4);
+    expect(battleOf(order, 2, 2)!.ahead.car).toBe(1);
+  });
+
+  it('stays away without anyone close on the road', () => {
+    expect(battleOf(order, 0, 2)).toBeNull();
+    expect(battleOf(order, 4, 2)).toBeNull();
+    expect(battleOf([order[0]!], 0, 2)).toBeNull();
   });
 });

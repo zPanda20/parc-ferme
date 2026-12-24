@@ -1,0 +1,282 @@
+/* The lobby in the retro broadcast look: captions over the whole field on the grid. */
+.look-retro .lobby {
+  grid-template-columns: minmax(0, 42rem) minmax(0, 1fr);
+  gap: 1rem;
+  max-width: none;
+  min-height: 100vh;
+  align-content: start;
+  padding: 2.25rem 2.75rem 3rem;
+}
+.look-retro .lobby-car {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.look-retro .lobby h2 {
+  font-size: 1rem;
+}
+.look-retro .lobby-race {
+  grid-area: 1 / 1;
+  gap: 2px;
+}
+.look-retro .lobby-race > :is(h1, p) {
+  padding: 0 1rem;
+  background: var(--panel);
+}
+.look-retro .lobby-race h1 {
+  font-stretch: 115%;
+  font-size: min(3.6rem, 60rem / var(--letters));
+  font-weight: 800;
+  line-height: 1.2;
+}
+.look-retro :is(.lobby-round, .lobby-wait) {
+  color: var(--dim);
+  font-size: 1.3rem;
+}
+.look-retro .lobby-hint {
+  color: var(--dim);
+  line-height: 1.9rem;
+}
+.look-retro .lobby-race .lobby-hint b {
+  color: var(--text);
+}
+.look-retro .lobby-top {
+  grid-area: 1 / 2;
+  align-self: start;
+  justify-content: flex-end;
+  gap: 2px;
+}
+.look-retro .lobby-code {
+  margin: 0;
+  padding: 0 0.9rem;
+  background: var(--panel);
+  line-height: 2.75rem;
+}
+.look-retro .lobby-top button,
+.look-retro .start-race button {
+  min-height: 2.75rem;
+  border: 0;
+}
+.look-retro .lobby-top .quiet {
+  color: var(--text);
+}
+.look-retro .start-choices,
+.look-retro .start-race {
+  gap: 2px;
+}
+.look-retro .field {
+  gap: 0;
+  height: 2.75rem;
+  padding-left: 0.9rem;
+  background: var(--panel);
+  color: var(--dim);
+}
+.look-retro .field :is(input, select) {
+  height: 100%;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  padding-block: 0;
+}
+.look-retro .field select {
+  max-width: 15rem;
+}
+.look-retro .field option {
+  background: #1b1c1e;
+}
+.look-retro .start-race .small {
+  flex-basis: 100%;
+  padding: 0.2rem 0.9rem;
+  background: var(--panel);
+}
+
+.look-retro .lobby-people {
+  grid-area: 2 / 2;
+  justify-self: end;
+  align-self: start;
+  width: 17rem;
+  padding: 0.5rem 0.9rem;
+  background: var(--panel);
+}
+.look-retro .lobby-people li {
+  padding: 0.35rem 0;
+}
+.look-retro .lobby-people .remove {
+  background: none;
+}
+.look-retro .tag {
+  color: var(--dim);
+}
+
+/* The teams: a table, a row each */
+.look-retro .lobby-seats {
+  grid-area: 2 / 1;
+}
+.look-retro .lobby-seats > .lobby-hint {
+  padding: 0 1rem;
+  background: var(--panel);
+}
+.look-retro .teams-head {
+  gap: 2px;
+  margin: 1rem 0 2px;
+}
+.look-retro .teams-head h2,
+.look-retro .lobby-seats > h2 {
+  width: fit-content;
+  padding: 0 1rem;
+  background: var(--panel);
+  line-height: 2rem;
+}
+.look-retro .lobby-seats > h2 {
+  margin: 1rem 0 2px;
+}
+.look-retro .teams {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+}
+.look-retro .team {
+  display: grid;
+  grid-template-columns: 1.3fr 1.15fr 1fr 1fr;
+  background: var(--panel);
+  border-radius: 0;
+}
+.look-retro .team h3 {
+  gap: 0.6rem;
+  padding: 0 0.9rem;
+  background: none;
+  color: var(--text);
+}
+.look-retro .team h3 .team-logo {
+  --logo-size: 1.4rem;
+  margin: 0;
+}
+.look-retro .seat {
+  min-height: 2.1rem;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  padding: 0.1rem 0.5rem;
+  border: 0;
+  background: none;
+  color: var(--dim);
+  font-size: 0.95rem;
+  line-height: 1.15;
+}
+.look-retro .seat:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.18);
+}
+/* The line above the seats says who runs these. */
+.look-retro .seat.free .seat-who {
+  position: absolute;
+  clip-path: inset(50%);
+}
+.look-retro .seat:is(.mine, .taken) .seat-who {
+  padding: 0 0.4rem;
+  background: var(--accent);
+  color: #000;
+  text-shadow: none;
+}
+.look-retro .seat.mine,
+.look-retro .seat.mine:hover:not(:disabled) {
+  background: none;
+  color: var(--text);
+}
+.look-retro .paddock {
+  grid-template-columns: repeat(4, auto);
+}
+.look-retro .paddock .team {
+  grid-template-columns: minmax(0, 1fr);
+  height: 100%;
+  align-content: start;
+  padding-bottom: 0.4rem;
+}
+.look-retro .paddock h3 {
+  color: var(--dim);
+  line-height: 2rem;
+  font-size: 0.95rem;
+}
+.look-retro .paddock .seat {
+  white-space: nowrap;
+  padding-inline: 0.9rem;
+  color: var(--text);
+}
+
+.look-retro .season {
+  margin-top: 1rem;
+  padding: 0.5rem 1rem 1rem;
+  background: var(--panel);
+}
+.look-retro .season-parts h3 {
+  background: none;
+  position: static;
+}
+.look-retro .season td {
+  color: var(--dim);
+}
+
+/* Choosing the teams */
+.look-retro .teams-head.choosing {
+  background: none;
+}
+.look-retro .teams-head [role='status'] {
+  padding: 0 1rem;
+  background: var(--panel);
+  color: var(--dim);
+  line-height: 2.75rem;
+}
+.look-retro .team-options {
+  gap: 3px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.look-retro .team-option,
+.look-retro .team-option[aria-pressed='true'] {
+  min-height: 3rem;
+  background: var(--panel);
+  color: var(--dim);
+  font-weight: 700;
+}
+.look-retro .team-option[aria-pressed='true'] {
+  color: var(--text);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.look-retro .team-option .team-logo {
+  --logo-size: 2.6rem;
+}
+
+@media (max-width: 70rem) {
+  .look-retro .lobby {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 1rem;
+  }
+  .look-retro :is(.lobby-top, .lobby-race, .lobby-people, .lobby-seats) {
+    grid-area: auto;
+    justify-self: stretch;
+    width: auto;
+  }
+  .look-retro .lobby-top {
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 50rem) {
+  .look-retro .lobby-race h1 {
+  font-stretch: 115%;
+    font-size: min(3rem, 105vw / var(--letters));
+  }
+  .look-retro .team {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .look-retro .team h3 {
+    grid-column: 1 / -1;
+  }
+  .look-retro .paddock,
+  .look-retro .team-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .look-retro .paddock .seat {
+    white-space: normal;
+  }
+}

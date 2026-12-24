@@ -17,8 +17,8 @@ const page = await browser.newPage();
 page.on('pageerror', (error) => console.error(error.message));
 await page.goto(server.resolvedUrls.local[0]);
 await page.waitForFunction(() => window.pictures, null, { timeout: 60_000 });
-const { shots, teams } = await page.evaluate(() => ({ shots: window.pictures.shots, teams: window.pictures.teams }));
-for (const shot of shots.filter((s) => !onlyShot || s === onlyShot)) {
+const shots = await page.evaluate(() => window.pictures.shots);
+for (const { name: shot, teams } of shots.filter(({ name }) => !onlyShot || name === onlyShot)) {
   mkdirSync(`${root}${shot}`, { recursive: true });
   for (const team of teams.filter((t) => !onlyTeam || t === onlyTeam)) {
     const data = await page.evaluate(([s, t]) => window.pictures.take(s, t), [shot, team]);

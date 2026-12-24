@@ -5,17 +5,17 @@
 import type { Role } from '../../../shared/roles';
 import './looks.css';
 
-/** `plain` is the game's first look, until a role has its own. `club` is old money. */
-export type Look = 'plain' | 'modern' | 'club';
+/** `plain` is the game's first look, until a role has its own. `club` is old money, `retro` the old Formula 1 broadcasts. */
+export type Look = 'plain' | 'modern' | 'club' | 'retro';
 
 const LOOKS: Record<Role, Look> = {
   principal: 'modern',
   driver: 'modern',
   sponsor: 'club',
-  gambler: 'plain',
+  gambler: 'retro',
   governing: 'club',
   wag: 'plain',
-  spectator: 'plain',
+  spectator: 'retro',
 };
 
 export const lookFor = (role: Role | undefined): Look => LOOKS[role ?? 'spectator'];

@@ -1,4 +1,4 @@
-/** What the gaps between the cars say: where each goes on the ribbon, and who is nearest to a car. */
+/** What the gaps between the cars say: where each goes on the ribbon, who is nearest to a car, and who fights whom. */
 import type { Standing } from 'race-manager-3d-engine';
 
 /** The line covers one of these (s): the smallest that has most of the cars on it. */
@@ -35,6 +35,21 @@ export function placeMarks(order: readonly Standing[], width: number, first: Rea
     taken[row]!.push(x);
   }
   return { span, marks, behind: cars.length - marks.length };
+}
+
+/** The car in the picture and the nearer of its neighbours, in race order, or null if neither is on the road close by. */
+export function battleOf(order: readonly Standing[], car: number, within: number): { ahead: Standing; behind: Standing; gap: number } | null {
+  const cars = onRoad(order);
+  const i = cars.findIndex((c) => c.car === car);
+  if (i < 0) return null;
+  const pairs = [i - 1, i].flatMap((k) => {
+    const [ahead, behind] = [cars[k], cars[k + 1]];
+    return ahead && behind ? [{ ahead: ahead.car, behind: behind.car, gap: behind.gap - ahead.gap }] : [];
+  });
+  const closest = pairs.sort((a, b) => a.gap - b.gap)[0];
+  if (!closest || closest.gap > within) return null;
+  const of = (c: number) => order.find((s) => s.car === c)!;
+  return { ahead: of(closest.ahead), behind: of(closest.behind), gap: closest.gap };
 }
 
 const surname = (name: string) => name.split(' ').slice(1).join(' ') || name;

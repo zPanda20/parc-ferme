@@ -16,6 +16,7 @@ import { lapsInput, racesInput, trackSelect, weatherSelect } from './raceChoice'
 import { teamColours, teamPicker } from './teamPicker';
 import './modern.css';
 import './club.css';
+import './retro.css';
 
 export interface LobbyActions {
   pickSeat(seat: string | null): void;
@@ -67,7 +68,7 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
       'section',
       { className: `team${team.id === mySeat?.teamId ? ' my-team' : ''}`, style: teamColours(team) },
       teamPicture(look, team),
-      h('h3', { title: team.name }, teamLogo(team.id, look === 'plain' ? 'badge' : 'bare'), look === 'modern' ? team.short : team.name),
+      h('h3', { title: team.name }, teamLogo(team.id, look === 'plain' ? 'badge' : 'bare'), look === 'plain' || look === 'club' ? team.name : team.short),
       ...room.seats
         .filter((s) => s.teamId === team.id)
         .map((s) => seatButton(s, s.role === 'principal' ? ROLE_NAMES.principal : s.label)),

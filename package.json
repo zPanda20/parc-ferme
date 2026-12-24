@@ -24,6 +24,7 @@
     "car-pictures": "node liveries/pictures/render.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.1",
     "@fontsource-variable/geist": "^5.3.1",
     "@fontsource/libre-caslon-display": "^5.3.1",
     "@fontsource/libre-caslon-text": "^5.3.1",
