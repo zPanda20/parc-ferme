@@ -22,6 +22,8 @@
 | `scenery.ts` | Kerbs, verges, barriers and the chequered line, and puts the trackside around them |
 | `trackside/` | What stands around a circuit: see Trackside |
 
+The engines you hear are in `client/src/audio/`: see [sound.md](sound.md). The camera is the microphone.
+
 ## Looks
 
 Each role has a look. `client/src/theme/theme.ts` says which role gets which, and `client/src/theme/looks.css` holds each look's colours, type and panels as variables. Principals and drivers have `modern`, sponsors and the governing body `club` (old money), spectators and gamblers `retro` (old Formula 1 broadcasts), WAGs `glam` (full glam). `plain` is for the screens outside a room. To change a look, start with its variables. `--glass-blur` is the part that costs the most to draw: `none` turns the blur off.
