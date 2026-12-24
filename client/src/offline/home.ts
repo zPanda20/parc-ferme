@@ -70,7 +70,7 @@ export function offlineHome(start: (choice: OfflineChoice) => void): HTMLElement
   const cars = h('div', {});
   const showCars = () =>
     cars.replaceChildren(
-      carChoice(car, (picked) => {
+      carChoice(car, DRIVERS.find((d) => d.id === choice.driverId)!.teamId, (picked) => {
         car = picked;
         showCars();
       }),
@@ -86,6 +86,7 @@ export function offlineHome(start: (choice: OfflineChoice) => void): HTMLElement
       onchange: () => {
         choice.driverId = driver.value;
         showCard();
+        showCars();
       },
     },
     ...TEAMS.map((team) =>

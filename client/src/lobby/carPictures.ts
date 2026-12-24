@@ -1,5 +1,6 @@
 /** Pictures of the teams' cars. `npm run car-pictures` takes them. */
 import type { TeamInfo } from '../../../shared/protocol';
+import type { Chassis } from '../../../shared/carSetup';
 import { h } from '../dom';
 import type { Look } from '../theme/theme';
 
@@ -20,8 +21,12 @@ const SHOTS: Partial<Record<Look, { hero: string; over?: string; team?: string }
   glam: { hero: 'glam', over: 'glam-car' },
 };
 
-/** The folder with a shot of the car this team drives. The first ones are of the high downforce car. */
-const shotOf = (shot: string, team: TeamInfo) => (team.chassis === 'low-downforce' ? `${shot}/low-downforce` : shot);
+/** The folder with a shot of a chassis. The first ones are of the high downforce car. */
+const shotOf = (shot: string, { chassis }: { chassis: Chassis }) => (chassis === 'low-downforce' ? `${shot}/low-downforce` : shot);
+
+/** One of the two cars from the side, in a team's livery, whatever the team drives now. */
+export const chassisPicture = (teamId: string, chassis: Chassis): HTMLImageElement | null =>
+  picture(shotOf('side', { chassis }), teamId, 'chassis-picture', 520, 135);
 
 export function heroPictures(look: Look, team: TeamInfo): (HTMLImageElement | null)[] {
   const shots = SHOTS[look];
