@@ -1,0 +1,265 @@
+/* The race in the full glam look: satin cards on the right, the leaders at the top left. */
+.look-glam :is(.race-title, .tower, .weather, .mini-map, .feed, .race-bar, .results) {
+  background: var(--glass);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-edge);
+  border-radius: var(--round);
+}
+.look-glam .race-left {
+  position: static;
+  width: auto;
+  max-height: none;
+  overflow: visible;
+  background: none;
+}
+
+/* The order: everyone on a slim card, or three names. */
+.look-glam .tower {
+  --bent: #a86a00;
+  --broken: #b3261e;
+  --order-room: 4.5rem;
+  position: absolute;
+  left: 2rem;
+  top: 1.5rem;
+}
+.look-glam .tower-row b {
+  font: italic 500 1.1rem/1.2 var(--title);
+  letter-spacing: -0.01em;
+}
+.look-glam .tower-row .place {
+  color: #7a4336;
+}
+.look-glam .tower-row.followed {
+  background: none;
+}
+.look-glam .tower-row.followed b,
+.look-glam .tower-row:hover b {
+  color: var(--accent);
+}
+.look-glam .tower-row .gap {
+  color: #5d322b;
+}
+.look-glam .tower-row .tyre {
+  flex: none;
+  outline: 1px solid rgb(93 50 43 / 0.45);
+}
+.look-glam.order-full .tower {
+  width: 15rem;
+  padding: 0.7rem 0.8rem 0.7rem 0.5rem;
+}
+.look-glam.order-short .tower {
+  flex-direction: row;
+  align-items: center;
+  gap: 1.4rem;
+  height: 3.25rem;
+  padding: 0 1.5rem;
+}
+.look-glam.order-short .tower-row {
+  display: flex;
+  gap: 0.45rem;
+}
+.look-glam.order-short .tower-row b {
+  font-size: 1.3rem;
+}
+.look-glam.order-short .tower-row.off-podium,
+.look-glam.order-short .tower-row .damage[data-level='0'] {
+  display: none;
+}
+
+/* On the right, from the top: the buttons, the lap, the weather, the map, the news. */
+.look-glam .race-bottom {
+  top: 1.5rem;
+  right: 2rem;
+  bottom: auto;
+  left: auto;
+}
+.look-glam .race-bar {
+  display: flex;
+  align-items: center;
+  height: 3.25rem;
+  padding: 0 0.35rem;
+}
+.look-glam :is(.race-cameras, .race-display, .race-exits) {
+  gap: 0;
+}
+.look-glam .race-bottom button {
+  height: 2.6rem;
+  padding: 0 0.95rem;
+  border: 0;
+  background: none;
+  white-space: nowrap;
+}
+.look-glam .race-bottom button.on {
+  background: var(--lacquer);
+}
+.look-glam .race-bottom .follow {
+  color: var(--accent);
+}
+.look-glam .camera-list {
+  right: auto;
+  left: 0;
+  top: calc(100% + 0.75rem);
+  bottom: auto;
+  padding: 0.5rem;
+}
+.look-glam .camera-list button {
+  text-align: left;
+}
+.look-glam .display-menu {
+  right: 2rem;
+  top: 5.5rem;
+  bottom: auto;
+  width: 19rem;
+  max-height: calc(100% - 7rem);
+  padding: 1.2rem 1.4rem;
+}
+.look-glam .switch i {
+  background: #d9b3a2;
+}
+.look-glam .switch i::after {
+  background: #fff;
+}
+.look-glam .switch[aria-checked='true'] i {
+  background: linear-gradient(100deg, #d9694a, #7c251c);
+}
+.look-glam .race-title {
+  position: absolute;
+  right: 2rem;
+  top: 5.5rem;
+  align-items: center;
+  height: 2.5rem;
+  padding: 0 1.2rem;
+  font-size: 1rem;
+}
+.look-glam .race-title > span {
+  display: none;
+}
+.look-glam .lap,
+.look-glam .lap strong {
+  font-weight: 400;
+}
+.look-glam .race-right {
+  right: 2rem;
+  top: 8.75rem;
+  width: 18.5rem;
+  display: grid;
+  justify-items: end;
+  gap: 0.75rem;
+}
+.look-glam.no-lap .race-right {
+  top: 5.5rem;
+}
+.look-glam .race-glance {
+  display: grid;
+  justify-items: end;
+  gap: 0.75rem;
+}
+.look-glam .weather {
+  margin: 0;
+  padding: 0.6rem 1.2rem;
+  border-radius: 1.4rem;
+  text-align: right;
+}
+.look-glam .weather b {
+  font: italic 400 1.3rem/1.2 var(--title);
+}
+.look-glam .feed {
+  width: 100%;
+  margin: 0;
+  padding: 0.6rem 1.3rem;
+}
+.look-glam .feed:empty {
+  display: none;
+}
+.look-glam .feed li {
+  margin: 0;
+  padding: 0.5rem 0;
+  background: none;
+  line-height: 1.25;
+}
+.look-glam .feed li + li {
+  border-top: 1px solid var(--line);
+}
+.look-glam .feed li:first-child .feed-text {
+  font: 400 1.2rem/1.2 var(--title);
+}
+.look-glam .feed .small,
+.look-glam .feed li:nth-child(n + 4) {
+  display: none;
+}
+.look-glam .car-label {
+  border-radius: 6px 6px 0 0;
+  background: rgb(255 243 234 / 0.92);
+  font-weight: 500;
+}
+
+@media (max-height: 46rem) {
+  .look-glam .mini-map {
+    zoom: 0.8;
+  }
+  .look-glam .feed li:nth-child(n + 3) {
+    display: none;
+  }
+}
+/* The three names would run into the buttons: they go under them. */
+@media (max-width: 80rem) {
+  .look-glam.order-short .tower {
+    top: 5.5rem;
+  }
+}
+@media (max-width: 50rem) {
+  .look-glam .race-right {
+    display: none;
+  }
+  .look-glam .race-bottom {
+    top: auto;
+    left: 0.5rem;
+    right: 0.5rem;
+    bottom: 0.5rem;
+    justify-content: center;
+  }
+  .look-glam .race-bar {
+    flex-wrap: wrap;
+    justify-content: center;
+    height: auto;
+    padding: 0.35rem;
+  }
+  .look-glam .camera-list {
+    top: auto;
+    bottom: calc(100% + 0.75rem);
+  }
+  .look-glam .display-menu {
+    right: 0.5rem;
+    top: auto;
+    bottom: 7rem;
+  }
+  .look-glam .race-title {
+    right: 0.5rem;
+    top: 3.75rem;
+  }
+  .look-glam .tower {
+    left: 0.5rem;
+    top: 0.5rem;
+  }
+  .look-glam.order-short .tower {
+    top: 0.5rem;
+    gap: 0.7rem;
+    height: 2.75rem;
+    padding: 0 0.9rem;
+  }
+  .look-glam.order-short .tower-row {
+    gap: 0.3rem;
+  }
+  .look-glam.order-short .tower-row b {
+    font-size: 1.05rem;
+  }
+  .look-glam.order-short .tower-row :is(.gap, .tyre) {
+    display: none;
+  }
+  .look-glam.order-full .tower {
+    --order-room: 11rem;
+  }
+  .look-glam.order-full .race-title {
+    top: 0.5rem;
+  }
+}

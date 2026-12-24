@@ -52,22 +52,24 @@
   filter: drop-shadow(1.5px 1.5px 0 #000);
 }
 
-/* The order: the first six, or everyone in two columns like the results. */
+/* The order: a caption per car. */
 .look-retro .tower {
+  --order-room: 7.5rem;
   position: absolute;
   left: 2.75rem;
   top: 2rem;
-  gap: 2px;
+  gap: 1px;
+  width: 14.75rem;
 }
 .look-retro .tower-row {
   display: flex;
   gap: 0;
   align-items: stretch;
-  padding: 0;
-  border: 0;
   background: none;
-  font-size: 1.25rem;
-  line-height: 1.85rem;
+  font-size: 0.95rem;
+}
+.look-retro.order-short .tower-row {
+  height: 1.65rem;
 }
 .look-retro .tower-row > * {
   display: flex;
@@ -77,52 +79,35 @@
 }
 .look-retro .tower-row .place {
   justify-content: flex-end;
-  width: 2.7rem;
-  margin-right: 2px;
-  padding-right: 0.55rem;
+  width: 1.75rem;
+  margin-right: 1px;
+  padding-right: 0.35rem;
   color: var(--text);
 }
 .look-retro .tower-row .team-logo {
-  --logo-size: 1.3rem;
   box-sizing: content-box;
   height: auto;
-  padding: 0 0.45rem 0 0.6rem;
+  padding: 0 0.35rem;
   background-origin: content-box;
 }
 .look-retro .tower-row b {
-  flex: 1 0 auto;
-  min-width: 10rem;
+  flex: 1;
+  min-width: 0;
   font-weight: 700;
   color: var(--text);
 }
-.look-retro .tower-row .mode,
-.look-retro .tower-row .damage,
-.look-retro.order-short .tower-row :is(.gap, .tyre) {
-  display: none;
-}
-.look-retro .tower-row.followed :is(.place, .team-logo, b) {
+.look-retro .tower-row.followed > * {
   background-color: rgb(110 100 0 / 0.85);
-}
-.look-retro.order-full .tower {
-  display: grid;
-  grid: repeat(12, auto) / auto-flow 19.5rem;
-  gap: 2px 0.8rem;
-}
-.look-retro.order-full .tower-row b {
-  min-width: 0;
-}
-.look-retro.order-full .tower-row {
-  font-size: 1.05rem;
-  line-height: min(1.55rem, calc((100vh - 18rem) / 12));
 }
 .look-retro .tower-row .gap {
   justify-content: flex-end;
-  padding-right: 0.6rem;
+  padding-left: 0.3rem;
+  font-size: 0.85rem;
   color: var(--dim);
 }
 .look-retro .tower-row .tyre {
   justify-content: center;
-  width: 1.7rem;
+  width: 1.5rem;
   height: auto;
   border: 0;
   border-radius: 0;
@@ -266,7 +251,12 @@
   background: var(--glass);
 }
 .look-retro .results {
-  background: rgb(0 0 0 / 0.86);
+  background: rgb(0 0 0 / 0.9);
+  white-space: nowrap;
+}
+/* The results say it all. */
+.look-retro:has(.results:not([hidden])) :is(.feed, .battle, .fastest) {
+  display: none;
 }
 .look-retro .results td {
   color: var(--dim);
@@ -275,6 +265,22 @@
   color: var(--text);
 }
 
+/* Beside the full order. */
+@media (min-width: 50.01rem) {
+  .look-retro.order-full :is(.feed, .battle) {
+    left: 18.5rem;
+  }
+  .look-retro.order-full .battle {
+    font-size: 1.5rem;
+    line-height: 2.3rem;
+  }
+  .look-retro.order-full .battle-name {
+    width: 15rem;
+  }
+  .look-retro.order-full .battle b {
+    width: 5rem;
+  }
+}
 @media (max-width: 80rem) {
   .battle {
     bottom: 6rem;
@@ -294,17 +300,9 @@
     left: 0.5rem;
     top: 0.5rem;
   }
-  .look-retro .tower-row,
-  .look-retro.order-full .tower-row {
-    font-size: 0.9rem;
-    line-height: 1.4rem;
-  }
-  .look-retro .tower-row b {
-    min-width: 7rem;
-  }
   .look-retro.order-full .tower {
-    top: 3rem;
-    grid: repeat(24, auto) / 17rem;
+    /* The news and the fight are under it. */
+    --order-room: 19rem;
   }
   .look-retro .race-bottom {
     left: 0.5rem;

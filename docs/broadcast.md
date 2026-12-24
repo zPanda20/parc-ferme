@@ -13,7 +13,7 @@
 | `gapRibbon.ts` | The short running order in the hyper-modern look: every car on a line, by gap |
 | `gaps.ts` | Works out the ribbon's marks and the nearest car |
 | `carHead.ts` | The top of a car's panel: place, the nearest car and tyre life lap by lap |
-| `modern.css`, `club.css`, `retro.css` | Where everything goes in the hyper-modern, the old money and the retro broadcast look |
+| `modern.css`, `club.css`, `retro.css`, `glam.css` | Where everything goes in the hyper-modern, old money, retro broadcast and full glam look |
 | `captions.ts` | The retro look's captions: the fight in the picture, and the fastest lap |
 | `popover.ts` | A button that opens a panel: the Display menu, and the cameras in the looks that have them behind one button |
 | `damageText.ts` | What is broken on a car, in words, for the tower and the news |
@@ -24,7 +24,7 @@
 
 ## Looks
 
-Each role has a look. `client/src/theme/theme.ts` says which role gets which, and `client/src/theme/looks.css` holds each look's colours, type and panels as variables. Principals and drivers have `modern`, sponsors and the governing body `club` (old money), spectators and gamblers `retro` (old Formula 1 broadcasts); WAGs still have `plain`, the first look. To change a look, start with its variables. `--glass-blur` is the part that costs the most to draw: `none` turns the blur off.
+Each role has a look. `client/src/theme/theme.ts` says which role gets which, and `client/src/theme/looks.css` holds each look's colours, type and panels as variables. Principals and drivers have `modern`, sponsors and the governing body `club` (old money), spectators and gamblers `retro` (old Formula 1 broadcasts), WAGs `glam` (full glam). `plain` is for the screens outside a room. To change a look, start with its variables. `--glass-blur` is the part that costs the most to draw: `none` turns the blur off.
 
 The look's class is on the page's `body`, so dialogs have it too. In the lobby (`client/src/lobby/`), `lobby.ts` builds the same parts for every look and a look's own file, such as `modern.css`, places them. The pictures of the cars are in `liveries/pictures/`.
 
@@ -33,6 +33,10 @@ The look's class is on the page's `body`, so dialogs have it too. In the lobby (
 `client/src/teams/teamLogo.ts` makes every team logo, from the files in `liveries/logos/`. Call it with a team's id and set the size with `--logo-size`. On a place painted in the team's own colours, ask for the `badge`, which has a dark square behind it. A look with light panels sets `--logos-on-light` in `looks.css`.
 
 ## Showing and hiding
+
+Every look starts with the full order: all 24 cars in one slim column down the left, with their gaps to the leader, their tyres and a spanner by a damaged car (yellow for bent, red for broken). On phones it starts with the short order. `race.css` lays the column out, and a look only sets its type, its panel and `--order-room`, the height the column can't use.
+
+![The full order in the four looks](screenshots/running-order.jpg)
 
 **Full order** switches between the short order and all the cars. **Display** opens a menu for the running order (off, short or full), the player's cars, the track map, the lap and weather, the news and the names on the cars. This works in every look and the browser remembers it. **Hide all** leaves the picture and those buttons. Each choice is a class on the race's element, so a new piece needs a line in `PIECES` in `displayChoices.ts` and one in `display.css`.
 

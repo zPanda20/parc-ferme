@@ -12,16 +12,22 @@ function picture(shot: string, name: string, className: string, width: number, h
   return src ? h('img', { className, src, width, height, alt: '' }) : null;
 }
 
-/** Which pictures a look has: of the car at the top of the lobby, and of every team's car in the list. */
-const SHOTS: Partial<Record<Look, { hero: string; team?: string }>> = {
+/** Which pictures a look has: of the car at the top of the lobby, of only that car to lay over the title, and of every team's car in the list. */
+const SHOTS: Partial<Record<Look, { hero: string; over?: string; team?: string }>> = {
   modern: { hero: 'modern', team: 'top' },
   club: { hero: 'club', team: 'side' },
   retro: { hero: 'grid' },
+  glam: { hero: 'glam', over: 'glam-car' },
 };
 
-export function heroPicture(look: Look, team: TeamInfo): HTMLImageElement | null {
-  const shot = SHOTS[look]?.hero;
-  return shot ? picture(shot, shot === 'grid' ? 'start' : team.id, 'lobby-car', 1920, 1000) : null;
+export function heroPictures(look: Look, team: TeamInfo): (HTMLImageElement | null)[] {
+  const shots = SHOTS[look];
+  if (!shots) return [];
+  const { hero, over } = shots;
+  return [
+    picture(hero, hero === 'grid' ? 'start' : team.id, 'lobby-car', 1920, 1000),
+    over ? picture(over, team.id, 'lobby-car over', 1920, 1000) : null,
+  ];
 }
 
 export function teamPicture(look: Look, team: TeamInfo): HTMLImageElement | null {
