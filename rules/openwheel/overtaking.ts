@@ -1,5 +1,5 @@
 /** The slipstream and the dive bomb. The numbers to tune are in config/overtaking.ts. */
-import type { Car, DriveTarget, Race } from 'race-manager-3d-engine';
+import { TICK, type Car, type DriveTarget, type Race } from 'race-manager-3d-engine';
 import { DIVE_BOMB, SLIPSTREAM } from '../../config/overtaking';
 import { DIVE_ORDERS, DIVE_STATES, type DiveState, type Mode } from '../../shared/race';
 import type { Battling } from './battles';
@@ -47,6 +47,11 @@ type OvertakingCar = Car<OvertakingExt>;
 
 /** A bend gentler than this (1/m) is a straight. */
 const STRAIGHT = 1 / 250;
+/** Where the lap allows this share of top speed, here and a little further on (m), nobody has to slow down. */
+const FLAT_OUT = 0.985;
+const CARRY_AHEAD = 60;
+/** A car that is only just too fast still slows down by this much (m/s²). */
+const LEAST_DRAG = 0.1;
 /** Look this far ahead (m) for the end of the straight, and for a corner to dive into. */
 const NEAR_BRAKING = 25;
 const LOOK_AHEAD = 320;
@@ -125,6 +130,21 @@ export function drive(race: OvertakingRace, car: OvertakingCar, target: DriveTar
   if (race.t < own.giveWayUntil) target.v *= 1 - DIVE_BOMB.giveWay;
   if (own.dive) keepDiving(race, car, own.dive, target);
   else considerDive(race, car);
+}
+
+/**
+ * In `drive`, after everything a car wants for itself: pulled out of a tow, it keeps its speed and only
+ * drag slows it. Without this it would brake down to its own top speed at once, and never get past.
+ */
+export function carrySpeed(race: OvertakingRace, car: OvertakingCar, target: DriveTarget): void {
+  if (!onLap(car) || car.ext.limp < 1 || car.mistakeTimer > 0 || race.t < car.ext.overtaking.giveWayUntil) return;
+  const { accel, maxSpeed } = race.rules.vehicle;
+  const own = maxSpeed * car.ext.car.top;
+  if (car.v <= target.v || car.v <= own * FLAT_OUT) return;
+  const { vCap, path } = race.line(car);
+  if (Math.min(vCap[car.i]!, vCap[path.indexAt(car.s + CARRY_AHEAD)]!) < maxSpeed * FLAT_OUT) return;
+  const ratio = car.v / own;
+  target.v = Math.max(target.v, car.v - Math.max(LEAST_DRAG, accel * (ratio * ratio - 1)) * TICK);
 }
 
 /** A player's order. The answer is true, or why not. */
