@@ -134,6 +134,8 @@ test("a player's team gets the chassis and engine they chose, and the race uses 
   const car = { chassis: chassis === 'high-downforce' ? 'low-downforce' : 'high-downforce', engine: engine === 'v10' ? 'v12' : 'v10' } as const;
   const log = await offline({ seed, driverId, car });
   const expected = entries.map((e) => (e.teamId === teamId ? { ...e, ...car } : e));
-  expect(of(log, 'raceStart')[0]!.setup.entries).toEqual(expected);
+  // The car also counts for the grid.
+  const byId = (list: typeof entries) => list.toSorted((a, b) => a.driverId.localeCompare(b.driverId));
+  expect(byId(of(log, 'raceStart')[0]!.setup.entries)).toEqual(byId(expected));
   expect(of(log, 'room')[0]!.room.teams.find((t) => t.id === teamId)).toMatchObject(car);
 });

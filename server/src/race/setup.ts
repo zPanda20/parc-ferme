@@ -1,3 +1,6 @@
+import { Track } from 'race-manager-3d-engine';
+import { gridGain } from '../../../rules/openwheel/carSetup';
+import { trackDef } from '../../../shared/track';
 import { TRAIT } from '../../../config/drivers';
 import { paceOf } from '../../../shared/drivers';
 import type { RaceSetup } from '../../../shared/race';
@@ -13,7 +16,7 @@ export const gridPace = ({ skills, traits }: Pick<DriverRow, 'skills' | 'traits'
   (traits.includes('hotlapper') ? TRAIT.hotlapper.grid : 0) +
   (traits.includes('bottlejob') ? TRAIT.bottlejob.grid : 0);
 
-/** A race for the whole field. Until there is qualifying, the grid is by pace with some luck. */
+/** A race for the whole field. Until there is qualifying, the grid is by pace, the driver's and the car's, with some luck. */
 export function newRaceSetup(
   season: SeasonData,
   trackId: string,
@@ -24,9 +27,10 @@ export function newRaceSetup(
   weather: WeatherPlan | null = null,
 ): RaceSetup {
   const rng = createRng(seed);
+  const track = new Track(trackDef(trackId));
   const cars = new Map(season.teams.map(({ id, chassis, engine }) => [id, { chassis, engine }]));
   const grid = season.drivers
-    .map((driver) => ({ driver, score: gridPace(driver) + rng() * 20 }))
+    .map((driver) => ({ driver, score: gridPace(driver) + gridGain(cars.get(driver.teamId), track) + rng() * 20 }))
     .sort((a, b) => b.score - a.score);
   return {
     seed,

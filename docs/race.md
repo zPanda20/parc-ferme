@@ -18,6 +18,7 @@ A team's principal chooses both, for both its cars:
 | V12 | Heavier: higher top speed |
 
 - **`npm run cars`** compares the four on every circuit: lap times alone on the road, and points from races between equal drivers. Run it after changing the settings, and also after changing tyres or passing. Each car should be the best somewhere and none everywhere.
+- **The grid** reckons with the car too, until there is qualifying: high downforce starts further up on twisty circuits, and low downforce and the V12 on fast ones.
 - **The ovals** are the exception to watch: they are nearly all top speed, so the choice counts for much more there.
 - A race from before there was a choice has neither, and gets a car in between.
 
@@ -43,7 +44,7 @@ Up to two traits:
 
 | Trait | Effect |
 |---|---|
-| Hotlapper, bottlejob | Further up or down the grid. Until there is qualifying, the grid is by pace with some luck |
+| Hotlapper, bottlejob | Further up or down the grid. Until there is qualifying, the grid is by the driver's pace and the car's, with some luck |
 | Tyre whisperer | Tyres wear 10% slower |
 | Overtake artist | Brakes later with a car close ahead, and attacks more |
 | Cautious | Leaves more room and makes fewer mistakes under pressure, but attacks less |
