@@ -57,7 +57,8 @@
   content: none;
 }
 
-.look-club .car-names {
+.look-club .car-names,
+.look-glam .car-names {
   padding: 0 0 0.4rem;
 }
 /* Under the team's name, beside its seats. */
