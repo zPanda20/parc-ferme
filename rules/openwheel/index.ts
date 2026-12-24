@@ -16,7 +16,7 @@ import { damagedSpeed, newDamage, wearDamage, type DamageState } from './damage'
 import { driveBySkill, newDriver, wearRate, type DriverState } from './drivers';
 import { handle } from './handling';
 import { driveRoundLimping, findLimping, limpingAhead } from './limping';
-import { diveChannel, drive as driveToPass, newOvertaking, orderDive, slipstream, type Overtaking } from './overtaking';
+import { carrySpeed, diveChannel, drive as driveToPass, newOvertaking, orderDive, slipstream, type Overtaking } from './overtaking';
 import {
   callPit,
   changePlan,
@@ -99,7 +99,7 @@ const knobs: RaceKnobs = {
 export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
   id: 'openwheel',
   // Change this whenever the same race would come out differently.
-  version: '18',
+  version: '19',
   vehicle: {
     // The size of assets/cars/open-wheel.glb.
     length: 5,
@@ -194,6 +194,7 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
     handle(race, car, target);
     driveToPass(race, car, target);
     battle(race, car, target);
+    carrySpeed(race, car, target);
     driveRoundLimping(race, car, target);
     // A diving driver doesn't lift for the car they are diving past.
     target.v = leaveRoom(race, car, target.v, car.ext.overtaking.dive?.target);

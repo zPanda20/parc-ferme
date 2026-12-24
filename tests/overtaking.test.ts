@@ -12,13 +12,13 @@ beforeAll(async () => {
   context = createRaceContext(new Track(trackDef('test-circuit')), openWheel);
 }, 60_000);
 
-function newRace(cars: number, seed = 5): Race<OpenWheelCar> {
+function newRace(cars: number, seed = 5, on = context, laps = 3): Race<OpenWheelCar> {
   const ratings = { pace: 75, racecraft: 75, aggression: 60, consistency: 75, starts: 75 };
   const entries = Array.from({ length: cars }, (_, i) => ({
     driver: { id: `d${i}`, team: 't', name: `D${i}`, code: `D${i}`, number: i, ratings },
     calls: null,
   }));
-  return createRace(context, { seed, laps: 3, entries }, { frames: 'none' }) as Race<OpenWheelCar>;
+  return createRace(on, { seed, laps, entries }, { frames: 'none' }) as Race<OpenWheelCar>;
 }
 
 /** The tow of a car this many seconds behind another, nose to tail, on a straight. The car ahead goes at `speed`. */
@@ -141,3 +141,25 @@ test('a driver dives when told to, even in a mode that never does, and not when 
   expect(run(['next', 'cancel'])).toEqual({ dives: [], states: [0] });
   expect(run([])).toEqual({ dives: [], states: [0] });
 });
+
+test('on an oval, two equal cars slingshot past each other and swap the lead', () => {
+  const oval = createRaceContext(new Track(trackDef('indianapolis-oval')), openWheel);
+  const seeds = [1, 2, 3];
+  let swaps = 0;
+  for (const seed of seeds) {
+    const race = newRace(2, seed, oval, 10);
+    let leader = -1;
+    while (!race.finished) {
+      step(race);
+      if (race.t < race.startTime + 20) continue;
+      const [a, b] = race.cars;
+      const lead = a!.progress - b!.progress;
+      // Properly past, not ahead by a nose.
+      if (Math.abs(lead) < 3) continue;
+      const now = lead > 0 ? 0 : 1;
+      if (leader >= 0 && now !== leader) swaps++;
+      leader = now;
+    }
+  }
+  expect(swaps / seeds.length).toBeGreaterThan(3);
+}, 120_000);

@@ -76,7 +76,7 @@ test('smooth drivers and tyre whisperers save their tyres', () => {
 test('drivers without composure make mistakes with a car close behind, and nobody does alone', () => {
   const rattled = (...kind: Kind) => {
     let count = 0;
-    for (const seed of [1, 2, 3, 4, 5, 6]) {
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
       const race = newRace(Array<Kind>(12).fill(kind), seed);
       while (!race.finished) count += step(race).events.filter((e) => e.note === 'under pressure').length;
     }
