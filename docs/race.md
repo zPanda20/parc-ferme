@@ -2,13 +2,32 @@
 
 The rules are in `rules/openwheel/`, plugged into `race-manager-3d-engine`. The Race lane owns this file. After changing any of them, raise the rules' `version`.
 
+## Chassis and engine
+
+Settings: `config/cars.ts`. Code: `rules/openwheel/carSetup.ts`. The types and the random mix for the AI's teams are in `shared/carSetup.ts`.
+
+![The choice in the lobby](screenshots/car-choice.jpg)
+
+A team's principal chooses both, for both its cars:
+
+| Choice | What it does |
+|---|---|
+| High downforce | Quicker through corners, most of all fast ones. Lower top speed, and a stronger tow for the cars behind |
+| Low downforce | The other way round |
+| V10 | Lighter: accelerates harder, and its tyres last longer |
+| V12 | Heavier: higher top speed |
+
+- **`npm run cars`** compares the four on every circuit: lap times alone on the road, and points from races between equal drivers. Run it after changing the settings, and also after changing tyres or passing. Each car should be the best somewhere and none everywhere.
+- **The ovals** are the exception to watch: they are nearly all top speed, so the choice counts for much more there.
+- A race from before there was a choice has neither, and gets a car in between.
+
 ## Drivers
 
 Settings: `config/drivers.ts`. Code: `rules/openwheel/drivers.ts`. The drivers themselves are in `data/teams.json`, and `shared/drivers.ts` has the types.
 
 ![A table of the drivers](screenshots/drivers.jpg)
 
-Seven skills from 1 to 20. An average driver has 15, and 12 for aggression. All cars are equally fast on a straight, so a better driver gains in the corners:
+Seven skills from 1 to 20. An average driver has 15, and 12 for aggression. A driver makes no difference on a straight, so a better one gains in the corners:
 
 | Skill | What the driver does with it | Worth, from 15 to 20 |
 |---|---|---|

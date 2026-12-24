@@ -17,6 +17,8 @@ export const ERROR_TEXT: Record<ErrorCode, string> = {
   'bad-strategy': 'That plan doesn’t fit this race. Check the laps of the stops.',
   'not-your-car': 'That isn’t your car.',
   'season-on': 'A season is on. Finish it or end it first.',
+  'principal-only': 'Only the team principal can choose the car.',
+  'cars-locked': 'Your chassis and engine are locked in until the season is over.',
   'host-only': 'Only the host can do that.',
   'wrong-phase': 'That can’t be done right now.',
   'too-fast': 'Too many clicks at once. Wait a second.',

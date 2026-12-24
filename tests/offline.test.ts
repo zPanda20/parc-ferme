@@ -23,7 +23,7 @@ import { DEFAULT_TRACK, trackDef } from '../shared/track';
 const SPEED = 60;
 const WORKER = resolve(import.meta.dirname, 'offlineWorkerInNode.ts');
 const TSX = pathToFileURL(createRequire(import.meta.url).resolve('tsx')).href;
-const field = racingField(newSeason());
+const field = (seed: number) => racingField(newSeason(seed));
 
 let linesUrl = '';
 beforeAll(async () => {
@@ -66,7 +66,7 @@ function offline(
 /** The same from a race on the server. */
 async function online(seed: number, weather: Weather): Promise<ServerMessage[]> {
   const log: ServerMessage[] = [];
-  const setup = newRaceSetup(field, DEFAULT_TRACK, 1, seed, undefined, newWeather(weather, seed));
+  const setup = newRaceSetup(field(seed), DEFAULT_TRACK, 1, seed, undefined, newWeather(weather, seed));
   await new Promise<void>((done, fail) => {
     const options = {
       setup,
@@ -85,14 +85,14 @@ async function online(seed: number, weather: Weather): Promise<ServerMessage[]> 
 
 test.each([[1, 'dry'], [2, 'wet'], [3, 'dry']] as const)('seed %i (%s) gives the same race offline as on the server', async (seed, weather) => {
   const [here, there] = await Promise.all([offline({ seed, weather }), online(seed, weather)]);
-  expect(of(here, 'raceStart')[0]!.setup).toEqual(publicSetup(newRaceSetup(field, DEFAULT_TRACK, 1, seed)));
+  expect(of(here, 'raceStart')[0]!.setup).toEqual(publicSetup(newRaceSetup(field(seed), DEFAULT_TRACK, 1, seed)));
   expect(of(there, 'snapshot').length).toBeGreaterThan(900);
   for (const type of ['snapshot', 'events', 'raceEnd'] as const) expect(of(here, type)).toEqual(of(there, type));
 });
 
 test("a player's command changes the race as it does on the server, and only for their own car", async () => {
   const seed = 4;
-  const setup = newRaceSetup(field, DEFAULT_TRACK, 1, seed);
+  const setup = newRaceSetup(field(seed), DEFAULT_TRACK, 1, seed);
   const car = 5;
   const command = { type: 'mode', value: 'push' } as const;
   const log = await offline({ seed, driverId: setup.entries[car]!.driverId }, (m, worker) => {
@@ -120,5 +120,20 @@ test('the offline teams and drivers are those of a new room', () => {
   const store = new RoomStore(new Database(':memory:'));
   const { id } = store.createRoom('TEST')!;
   const { teams, drivers } = store.currentSeason(id);
-  expect(newSeason()).toMatchObject({ teams, drivers });
+  // But for their chassis and engines, which are drawn for every room.
+  const cars = new Map(teams.map(({ id, chassis, engine }) => [id, { chassis, engine }]));
+  const season = newSeason();
+  season.teams = season.teams.map((t) => ({ ...t, ...cars.get(t.id) }));
+  expect(season).toMatchObject({ teams, drivers });
+});
+
+test("a player's team gets the chassis and engine they chose, and the race uses them", async () => {
+  const seed = 6;
+  const { entries } = newRaceSetup(field(seed), DEFAULT_TRACK, 1, seed);
+  const { driverId, teamId, chassis, engine } = entries[0]!;
+  const car = { chassis: chassis === 'high-downforce' ? 'low-downforce' : 'high-downforce', engine: engine === 'v10' ? 'v12' : 'v10' } as const;
+  const log = await offline({ seed, driverId, car });
+  const expected = entries.map((e) => (e.teamId === teamId ? { ...e, ...car } : e));
+  expect(of(log, 'raceStart')[0]!.setup.entries).toEqual(expected);
+  expect(of(log, 'room')[0]!.room.teams.find((t) => t.id === teamId)).toMatchObject(car);
 });

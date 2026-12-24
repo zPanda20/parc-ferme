@@ -1,7 +1,9 @@
 /** The strategy planner before a race: several plans for each of the player's cars, and which one it races to. */
 import { Track } from 'race-manager-3d-engine';
 import { bestStrategies, outlook, stopCost, type Outlook } from '../../../rules/openwheel/pits';
+import { engineWear } from '../../../rules/openwheel/carSetup';
 import { wearRate } from '../../../rules/openwheel/drivers';
+import type { Engine } from '../../../shared/carSetup';
 import type { Skills, Trait } from '../../../shared/drivers';
 import type { RoomState } from '../../../shared/protocol';
 import { LAPS_WITHOUT_STOP } from '../../../shared/race';
@@ -25,9 +27,11 @@ export interface PlannerCar {
   /** Some drivers wear their tyres faster than others. */
   skills: Skills;
   traits: readonly Trait[];
+  /** So does a heavier engine. */
+  engine?: Engine | undefined;
 }
 
-export const driverWear = ({ skills, traits }: Pick<PlannerCar, 'skills' | 'traits'>): number => wearRate(skills, traits);
+export const driverWear = ({ skills, traits, engine }: Pick<PlannerCar, 'skills' | 'traits' | 'engine'>): number => wearRate(skills, traits) * engineWear(engine);
 
 export interface PlannerRace {
   trackId: string;
@@ -69,7 +73,7 @@ export function plannedCars(room: RoomState, me: string): PlannerCar[] {
     .map((seat) => {
       const team = room.teams.find((t) => t.id === seat.teamId)!;
       const { skills, traits } = room.drivers.find((d) => d.id === seat.driverId)!;
-      return { driverId: seat.driverId!, name: seat.label, team: team.name, teamId: team.id, colours: team.colours, skills, traits };
+      return { driverId: seat.driverId!, name: seat.label, team: team.name, teamId: team.id, colours: team.colours, skills, traits, engine: team.engine };
     });
 }
 

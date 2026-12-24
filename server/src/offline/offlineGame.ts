@@ -6,28 +6,32 @@ import teamsFile from '../../../data/teams.json';
 import type { Trait } from '../../../shared/drivers';
 import type { RaceSim } from '../../../shared/liveRace';
 import type { RoomState, ServerMessage } from '../../../shared/protocol';
+import { createRng } from '../../../shared/rng';
 import type { Strategy } from '../../../shared/strategy';
-import { driverInfo, racingField, teamInfo, type SeasonData } from '../db/roomStore';
+import { driverInfo, mixCars, racingField, teamInfo, type SeasonData } from '../db/roomStore';
 import { hostRace, type ToRace } from '../race/hostRace';
 import { newRaceSetup, publicSetup } from '../race/setup';
-import { newWeather } from '../race/weather';
+import { newWeather, randomSeed } from '../race/weather';
 import { seatsFor } from '../rooms/seats';
 import { OFFLINE_PLAYER, type OfflineCommand, type OfflineStart } from './messages';
 
-/** What a new room gets from the database. */
-export function newSeason(): SeasonData {
+/** What a new room gets from the database. `seed` decides which team has which car. */
+export function newSeason(seed = 1): SeasonData {
   const racing = new Set(teamsFile.startingTeams);
   return {
     id: 1,
     number: 1,
     plan: null,
     over: false,
-    teams: teamsFile.teams.map(({ colours, ...team }) => ({
-      ...team,
-      colour1: colours[0]!,
-      colour2: colours[1]!,
-      racing: racing.has(team.id) ? 1 : 0,
-    })),
+    teams: mixCars(
+      teamsFile.teams.map(({ colours, ...team }) => ({
+        ...team,
+        colour1: colours[0]!,
+        colour2: colours[1]!,
+        racing: racing.has(team.id) ? (1 as const) : (0 as const),
+      })),
+      createRng(seed),
+    ),
     drivers: teamsFile.drivers.map(({ team, ...driver }) => ({ ...driver, traits: driver.traits as Trait[], teamId: team })),
   };
 }
@@ -48,6 +52,7 @@ function roomFor({ trackId, laps, driverId, weather }: OfflineStart, season: Sea
     laps,
     trackReady: true,
     weather: { choice: weather, forecast: [] },
+    carsLocked: false,
     season: null,
   };
 }
@@ -58,8 +63,10 @@ export async function startOffline(
   start: OfflineStart,
   send: (message: ServerMessage) => void,
 ): Promise<(command: OfflineCommand) => void> {
-  const { trackId, laps, weather, driverId, strategy, seed, speed = 1 } = start;
-  const season = newSeason();
+  const { trackId, laps, weather, driverId, strategy, car, seed = randomSeed(), speed = 1 } = start;
+  const season = newSeason(seed);
+  const mine = season.drivers.find((d) => d.id === driverId)?.teamId;
+  if (car) season.teams = season.teams.map((t) => (t.id === mine ? { ...t, ...car } : t));
   const setup = newRaceSetup(racingField(season), trackId, laps, seed, new Map(driverId && strategy ? [[driverId, strategy]] : []), newWeather(weather, seed));
   let tell: (message: ToRace) => void = () => undefined;
   const sendPlan = (plan: Strategy | undefined) => send({ type: 'strategies', strategies: driverId && plan ? { [driverId]: plan } : {} });

@@ -3,6 +3,7 @@ import type { Car, DriveTarget, Race } from 'race-manager-3d-engine';
 import { DIVE_BOMB, SLIPSTREAM } from '../../config/overtaking';
 import { DIVE_ORDERS, DIVE_STATES, type DiveState, type Mode } from '../../shared/race';
 import type { Battling } from './battles';
+import type { CarState } from './carSetup';
 import type { DamageState } from './damage';
 import { diveSkill, diveSpinRisk, type DriverState } from './drivers';
 import { limpingAhead } from './limping';
@@ -36,6 +37,7 @@ interface Dive {
 
 interface OvertakingExt extends DamageState {
   driver: DriverState;
+  car: CarState;
   mode: Mode;
   overtaking: Overtaking;
   battle: Battling;
@@ -100,7 +102,7 @@ export function slipstream(race: OvertakingRace, dt: number): void {
         let share = inLine * towLeft((along - length) / Math.max(1, car.v));
         // Not Math.pow, which may differ between browsers.
         for (let p = 0; p < SLIPSTREAM.speedPower; p++) share *= Math.min(1, other.v / maxSpeed);
-        tow = Math.max(tow, share * SLIPSTREAM.strength);
+        tow = Math.max(tow, share * SLIPSTREAM.strength * other.ext.car.tow);
       }
     }
     own.tow = Math.max(tow, own.tow - (SLIPSTREAM.strength * dt) / SLIPSTREAM.fade);

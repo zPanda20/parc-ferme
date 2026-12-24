@@ -24,6 +24,7 @@ export function newRaceSetup(
   weather: WeatherPlan | null = null,
 ): RaceSetup {
   const rng = createRng(seed);
+  const cars = new Map(season.teams.map(({ id, chassis, engine }) => [id, { chassis, engine }]));
   const grid = season.drivers
     .map((driver) => ({ driver, score: gridPace(driver) + rng() * 20 }))
     .sort((a, b) => b.score - a.score);
@@ -40,6 +41,7 @@ export function newRaceSetup(
       number: d.number,
       skills: d.skills,
       traits: d.traits,
+      ...cars.get(d.teamId),
       ...(strategies.has(d.id) && { strategy: strategies.get(d.id)! }),
     })),
   };

@@ -1,4 +1,5 @@
 /** Checks everything a client sends before the server acts on it. */
+import { CHASSIS, ENGINES, type CarSetup } from './carSetup';
 import { LAPS, TEAMS_IN_RACE, type ClientMessage } from './protocol';
 import { COMPOUNDS, DIVE_ORDERS, MODES, type CommandBody } from './race';
 import { SEASON_RACES } from './season';
@@ -29,6 +30,12 @@ function parseStrategy(v: unknown): Strategy | null {
   const start = isObject(v) && parseTyre(v.start);
   const stops = isObject(v) && parseStops(v.stops);
   return start && stops ? { start, stops } : null;
+}
+
+function parseCar(v: unknown): CarSetup | null {
+  const chassis = isObject(v) && CHASSIS.find((c) => c === v.chassis);
+  const engine = isObject(v) && ENGINES.find((e) => e === v.engine);
+  return chassis && engine ? { chassis, engine } : null;
 }
 
 function parseCommand(v: unknown): CommandBody | null {
@@ -87,6 +94,10 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return isText(m.driverId, 100) && (strategy || m.strategy === null)
         ? { type: 'setStrategy', driverId: m.driverId, strategy }
         : null;
+    }
+    case 'pickCar': {
+      const car = parseCar(m.car);
+      return car && { type: 'pickCar', car };
     }
     case 'startRace':
       return isWithin(m.laps, LAPS) ? { type: 'startRace', laps: m.laps } : null;

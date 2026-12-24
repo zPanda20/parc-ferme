@@ -16,6 +16,7 @@
     "tracks": "tsx scripts/prepareTracks.ts",
     "drama": "tsx scripts/drama.ts",
     "skills": "tsx scripts/skills.ts",
+    "cars": "tsx scripts/cars.ts",
     "lap-times": "tsx scripts/lapTimes.ts",
     "cameras": "tsx scripts/cameras.ts",
     "template": "tsx liveries/build/template.ts",

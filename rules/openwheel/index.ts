@@ -10,6 +10,7 @@ import { DAMAGE_CHANNEL, encodeDamage } from '../../shared/damage';
 import { DIVE_CHANNEL, LATER_CHANNEL, MODE_CHANNEL, MODES, PLAN_CHANNEL, STOPS_CHANNEL, TYRE_CHANNEL, WEAR_CHANNEL, type Mode } from '../../shared/race';
 import type { Strategy } from '../../shared/strategy';
 import { battle, findBattles, newBattling, type Battling } from './battles';
+import { driveCar, engineWear, newCar, type CarEntry, type CarState } from './carSetup';
 import { onBarrier, onContact } from './contact';
 import { damagedSpeed, newDamage, wearDamage, type DamageState } from './damage';
 import { driveBySkill, newDriver, wearRate, type DriverState } from './drivers';
@@ -41,6 +42,9 @@ import { gripOn, runWeather, weatherOf, type WeatherSetup } from './weather';
 
 export interface OpenWheelCar extends DamageState {
   mode: Mode;
+  car: CarState;
+  /** How many times as fast as usual the car and its driver wear the tyres. */
+  wearing: number;
   driver: DriverState;
   overtaking: Overtaking;
   battle: Battling;
@@ -142,11 +146,14 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
   setupCar: ({ track, setup, entry, rng }) => {
     const { aggression, starts } = entry.driver.ratings;
     const driver = newDriver(entry.driver.ratings);
-    // Every car is as fast on a straight. Better drivers gain in the corners: drivers.ts.
-    const ownPace = { asphalt: 1, grass: 1 };
+    const setupOf = (entry as CarEntry).car;
+    const own = newCar(setupOf);
+    const wearing = wearRate(driver.skills, driver.traits) * engineWear(setupOf?.engine);
+    // On a straight only the chassis and the engine count. Better drivers gain in the corners: drivers.ts.
+    const ownPace = { asphalt: own.top, grass: 1 };
     const water = weatherOf(track, setup)?.waterAt(0) ?? 0;
     const start = drawStart(knobs, rng, starts, 'normal', 1 + WET_WHEELSPIN * water);
-    const plan = planRace(track, setup, entry.calls as Strategy | null, rng, wearRate(driver.skills, driver.traits));
+    const plan = planRace(track, setup, entry.calls as Strategy | null, rng, wearing);
     return {
       pace: ownPace,
       grip: gripOn(plan.tyre.compound, water),
@@ -154,7 +161,7 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
       // The engine lets a clean driver leave more room.
       style: driver.traits.includes('cautious') ? 'clean' : 'balanced',
       start,
-      ext: { mode: 'balanced', driver, overtaking: newOvertaking(ownPace), battle: newBattling(), ...newDamage(), ...plan },
+      ext: { mode: 'balanced', car: own, wearing, driver, overtaking: newOvertaking(ownPace), battle: newBattling(), ...newDamage(), ...plan },
     };
   },
 
@@ -182,6 +189,7 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
 
   drive(race, car, target) {
     target.v = damagedSpeed(car, target.v * MODE_PACE[car.ext.mode] * tyreGrip(race, car), race.rules.vehicle.maxSpeed);
+    driveCar(race, car, target);
     driveBySkill(race, car, target);
     handle(race, car, target);
     driveToPass(race, car, target);

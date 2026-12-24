@@ -110,4 +110,13 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE drivers ADD COLUMN skills TEXT;
   ALTER TABLE drivers ADD COLUMN traits TEXT;
   `,
+
+  // 6: each team's chassis and engine. Teams from before get a random one.
+  `
+  ALTER TABLE teams ADD COLUMN chassis TEXT NOT NULL DEFAULT 'high-downforce' CHECK (chassis IN ('high-downforce', 'low-downforce'));
+  ALTER TABLE teams ADD COLUMN engine TEXT NOT NULL DEFAULT 'v12' CHECK (engine IN ('v10', 'v12'));
+  UPDATE teams SET
+    chassis = CASE WHEN random() < 0 THEN 'high-downforce' ELSE 'low-downforce' END,
+    engine = CASE WHEN random() < 0 THEN 'v10' ELSE 'v12' END;
+  `,
 ];

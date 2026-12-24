@@ -24,6 +24,7 @@ One WebSocket at `/ws`, JSON both ways (`shared/protocol.ts`).
 | Pick the track (host) | `pickTrack` | `room` with `trackReady: false`, and again when it is ready |
 | Set how long the next race is (host) | `pickLaps` | `room` |
 | Plan a car's race | `setStrategy` | `strategies`, to that car's team only |
+| Choose the team's chassis and engine (principal) | `pickCar` | `room` |
 | Choose the weather (host, in a season too) | `pickWeather` | `room` with the forecast for the next race |
 | Choose the teams that race (host) | `pickTeams` | `room` |
 | Start a season (host) | `startSeason` | `room`, and again when the first circuit is ready |
@@ -41,6 +42,7 @@ One WebSocket at `/ws`, JSON both ways (`shared/protocol.ts`).
 - **Names** are unique within a room.
 - **Seats** (`shared/roles.ts`): one principal per team, one driver per car, and a few each for sponsors, gamblers, the governing body and WAGs. An empty seat is AI. A player without a seat is a spectator, and there can be any number of them.
 - **Teams.** A season has more teams than race: `room.roster` has all of them, `room.teams` the `TEAMS_IN_RACE` (12) that race. Only those have seats. The host changes them in the lobby, always all twelve at once. Whoever sat at a team that drops out becomes a spectator. A new room starts with `startingTeams` from `data/teams.json`.
+- **Cars.** Each team has a `chassis` and an `engine` (`shared/carSetup.ts`) for both its cars, in `TeamInfo` and in every `RaceEntry`, and everybody may see them. Only the team's principal can change them, between races. In a season they are locked from its first race until it is over (`room.carsLocked`). Teams without a player as principal get a random mix, drawn when the room is made and again for every season.
 - **Drivers.** `room.drivers` has the drivers of those teams with their skills and traits (`shared/drivers.ts`), which everybody may see. A `RaceEntry` has them too.
 - **A season** (`room.season`, `shared/season.ts`) is a calendar of circuits the server draws, raced in order with the same teams. While it is on, the room moves to the next circuit by itself, `startRace` starts that round with the season's laps, and `pickTrack` and `pickTeams` are refused with `season-on`. A round counts once its race has finished: one that is stopped or breaks is raced again. A circuit that can't be prepared is replaced by the test circuit. The last season's standings stay until another starts.
 - **Strategies** (`shared/strategy.ts`): the starting tyres and the stops, for the next race. Whoever may command a car may plan its race. A plan must fit the track and the laps (`strategyProblem`), and is dropped when it no longer does or nobody at the team is a player. **Plans are secret:** they go out in `strategies`, a driver's own to them and both cars' to the principal, and `raceStart` comes without them. The tyres and the next stop of every car can be seen in the race, as before.

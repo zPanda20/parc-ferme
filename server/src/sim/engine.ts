@@ -14,6 +14,7 @@ import {
 } from 'race-manager-3d-engine';
 import { openWheel } from '../../../rules/openwheel';
 import { ratingsOf } from '../../../rules/openwheel/drivers';
+import type { CarEntry } from '../../../rules/openwheel/carSetup';
 import type { WeatherSetup } from '../../../rules/openwheel/weather';
 import type { LiveRace, RaceSim, StepResult } from '../../../shared/liveRace';
 import type { CarResult, RaceCommand, RaceEntry, RaceSetup, TimelineInfo } from '../../../shared/race';
@@ -28,12 +29,14 @@ const driverOf = (e: RaceEntry): DriverDef => ({
   ratings: ratingsOf(e.skills, e.traits),
 });
 
+const entryOf = (e: RaceEntry): CarEntry => ({ driver: driverOf(e), calls: e.strategy ?? null, car: { chassis: e.chassis, engine: e.engine } });
+
 class EngineRace implements LiveRace {
   readonly info: TimelineInfo;
   private readonly race: Race;
 
   constructor(context: RaceContext, { seed, laps, entries, weather = null }: RaceSetup) {
-    const setup: WeatherSetup = { seed, laps, weatherPlan: weather, entries: entries.map((e) => ({ driver: driverOf(e), calls: e.strategy ?? null })) };
+    const setup: WeatherSetup = { seed, laps, weatherPlan: weather, entries: entries.map(entryOf) };
     this.race = createRace(context, setup, { frames: 'latest' });
     this.info = this.race.info();
   }
