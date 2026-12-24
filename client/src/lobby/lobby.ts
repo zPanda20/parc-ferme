@@ -10,13 +10,14 @@ import { forecastBefore } from '../race/weatherText';
 import { driverCard, openDrivers } from '../drivers/drivers';
 import { teamLogo } from '../teams/teamLogo';
 import { plannedCars } from '../strategy/planner';
-import { heroPicture, teamPicture } from './carPictures';
+import { heroPictures, teamPicture } from './carPictures';
 import { championText, roundText, seasonPanel } from './season';
 import { lapsInput, racesInput, trackSelect, weatherSelect } from './raceChoice';
 import { teamColours, teamPicker } from './teamPicker';
 import './modern.css';
 import './club.css';
 import './retro.css';
+import './glam.css';
 
 export interface LobbyActions {
   pickSeat(seat: string | null): void;
@@ -77,6 +78,18 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
   /** The drivers this player drives as, or runs. */
   const myDrivers = room.drivers.filter((d) => d.id === mySeat?.driverId || (mySeat?.role === 'principal' && d.teamId === mySeat.teamId));
   const compare = () => openDrivers(room.drivers, (id) => room.teams.find((t) => t.id === id)!.name, myDrivers.map((d) => d.id));
+  const teams = teamPicker(room, isHost && !seasonOn, () => room.teams.map(teamCard), actions.pickTeams);
+  // The glam look opens with its own guests.
+  const paddock = [
+    h('h2', {}, 'Paddock'),
+    h(
+      'div',
+      { className: 'teams paddock' },
+      ...(look === 'glam' ? PADDOCK.toReversed() : PADDOCK).map((role) =>
+        h('section', { className: `team role-${role}` }, h('h3', {}, ROLE_NAMES[role]), ...room.seats.filter((s) => s.role === role).map((s) => seatButton(s, s.label))),
+      ),
+    ),
+  ];
   const invite = `${location.origin}${location.pathname}#${room.code}`;
   const copy = h('button', {}, 'Copy invite link');
   copy.onclick = () =>
@@ -98,7 +111,7 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
     h(
       'section',
       { className: 'lobby-race' },
-      hero(look, room, mySeat),
+      ...hero(look, room, mySeat),
       h('h1', { style: { '--letters': String(track.length) } }, track),
       room.season && h('p', { className: 'lobby-round' }, room.season.over ? championText(room.season) : roundText(room.season)),
       isHost
@@ -156,20 +169,7 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
           ? `You are ${mySeat.role === 'driver' ? 'driving as' : 'at'} ${mySeat.label}. Click another seat to move, or yours to give it up.`
           : 'Pick a seat, or stay a spectator. The AI runs every seat nobody takes.',
       ),
-      teamPicker(room, isHost && !seasonOn, () => room.teams.map(teamCard), actions.pickTeams),
-      h('h2', {}, 'Paddock'),
-      h(
-        'div',
-        { className: 'teams paddock' },
-        ...PADDOCK.map((role) =>
-          h(
-            'section',
-            { className: 'team' },
-            h('h3', {}, ROLE_NAMES[role]),
-            ...room.seats.filter((s) => s.role === role).map((s) => seatButton(s, s.label)),
-          ),
-        ),
-      ),
+      ...(look === 'glam' ? [...paddock, teams] : [teams, ...paddock]),
       h(
         'div',
         { className: 'teams-head' },
@@ -183,8 +183,8 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
 }
 
 /** The player's own car, or else the first team's, for the looks that have a picture of it. */
-function hero(look: Look, room: RoomState, seat: Seat | undefined): HTMLElement | null {
-  return heroPicture(look, room.teams.find((t) => t.id === seat?.teamId) ?? room.teams[0]!);
+function hero(look: Look, room: RoomState, seat: Seat | undefined): (HTMLElement | null)[] {
+  return heroPictures(look, room.teams.find((t) => t.id === seat?.teamId) ?? room.teams[0]!);
 }
 
 /** The first time a track is used on a server. */
