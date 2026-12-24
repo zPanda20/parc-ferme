@@ -1,0 +1,9 @@
+.sound-control {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.sound-control input {
+  width: 5.5rem;
+  accent-color: var(--accent);
+}
