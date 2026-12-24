@@ -118,6 +118,7 @@ export const MIGRATIONS: readonly string[] = [
 
   // 6: driver ids without a team in them, also in the seats people hold and in stored races, and
   // which of the team's cars a driver has. Until now a team's drivers were in the order of its cars.
+  // json() goes around the subquery: inside it, some versions of SQLite give back a string, not a list.
   `
   CREATE TEMP TABLE new_ids (old TEXT PRIMARY KEY, id TEXT NOT NULL);
   INSERT INTO new_ids VALUES ${DRIVER_IDS};
@@ -129,14 +130,14 @@ export const MIGRATIONS: readonly string[] = [
   );
   UPDATE drivers SET id = n.id FROM new_ids n WHERE n.old = drivers.id;
   UPDATE roles SET seat_id = 'driver:' || n.id FROM new_ids n WHERE seat_id = 'driver:' || n.old;
-  UPDATE races SET setup = json_set(setup, '$.entries', (
-    SELECT json('[' || coalesce(group_concat(
+  UPDATE races SET setup = json_set(setup, '$.entries', json((
+    SELECT '[' || coalesce(group_concat(
       json_set(e.value, '$.driverId', coalesce(n.id, e.value ->> 'driverId'), '$.seat', coalesce(d.seat, 1)), ',' ORDER BY e.key
-    ), '') || ']')
+    ), '') || ']'
     FROM json_each(races.setup, '$.entries') e
     LEFT JOIN new_ids n ON n.old = e.value ->> 'driverId'
     LEFT JOIN drivers d ON d.season_id = races.season_id AND d.id = coalesce(n.id, e.value ->> 'driverId')
-  ));
+  )));
   DROP TABLE new_ids;
   `,
 ];

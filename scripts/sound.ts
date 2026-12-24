@@ -94,7 +94,7 @@ for (const kind of ENGINE_KINDS) render(`sweep-${kind}`, 9, (mixer) => {
 
 // A real race, as a client gets it.
 const drivers = teams.drivers.filter((d) => teams.startingTeams.includes(d.team));
-const entries = drivers.map(({ id, team, name, code, number, skills, traits }) => ({ driverId: id, teamId: team, name, code, number, skills, traits: traits as Trait[] }));
+const entries = drivers.map(({ id, team, seat, name, code, number, skills, traits }) => ({ driverId: id, teamId: team, seat, name, code, number, skills, traits: traits as Trait[] }));
 const race = await sim.create({ seed: 4, trackId: circuit, laps: 3, entries });
 const buffer = new TimelineBuffer(race.info, SNAPSHOT_TICKS);
 const frame = new Float32Array(race.info.carCount * race.info.stride);
