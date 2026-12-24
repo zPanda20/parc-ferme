@@ -56,9 +56,9 @@ export const PRESSURE = {
 };
 
 export const TRAIT = {
-  /** On the grid, in points of pace out of 100. Luck is worth up to 20. */
-  hotlapper: { grid: 5 },
-  bottlejob: { grid: -6 },
+  /** In qualifying: points added to each skill that makes a lap quick, for the one lap that counts. */
+  hotlapper: { oneLap: 2 },
+  bottlejob: { oneLap: -2 },
   /** Tyre wear is multiplied by this. */
   'tyre-whisperer': { wear: 0.9 },
   /** Points of braking with a car to pass this close ahead (m). `attack` and `aggression` are for fights, out of 100. */

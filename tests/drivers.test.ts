@@ -4,8 +4,7 @@ import { PRESSURE, TRAIT } from '../config/drivers';
 import { drivers } from '../data/teams.json';
 import { openWheel, type OpenWheelCar } from '../rules/openwheel';
 import { newDriver, ratingsOf, wearRate } from '../rules/openwheel/drivers';
-import { gridPace } from '../server/src/race/setup';
-import { averageSkills, MOST_TRAITS, paceOf, SKILLS, TRAITS, type Skills, type Trait } from '../shared/drivers';
+import { averageSkills, MOST_TRAITS, SKILLS, TRAITS, type Skills, type Trait } from '../shared/drivers';
 import { trackDef } from '../shared/track';
 
 let context: RaceContext;
@@ -102,11 +101,4 @@ test('cautious drivers leave more room, and overtake artists attack more', () =>
   expect(cautious!.style).toBe('clean');
   expect(cautious!.aggr).toBeLessThan(plain!.aggr);
   expect(artist!.aggr).toBeGreaterThan(plain!.aggr);
-});
-
-test('hotlappers start further forward, and bottlejobs further back', () => {
-  const at = (traits: Trait[]) => gridPace({ skills: averageSkills(), traits });
-  expect(at([])).toBe(5 * paceOf(averageSkills()));
-  expect(at(['hotlapper'])).toBeGreaterThan(at([]));
-  expect(at(['bottlejob'])).toBeLessThan(at([]));
 });

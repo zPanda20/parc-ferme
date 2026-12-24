@@ -67,14 +67,15 @@ export async function startOffline(
   const season = newSeason(seed);
   const mine = season.drivers.find((d) => d.id === driverId)?.teamId;
   if (car) season.teams = season.teams.map((t) => (t.id === mine ? { ...t, ...car } : t));
-  const setup = newRaceSetup(racingField(season), trackId, laps, seed, new Map(driverId && strategy ? [[driverId, strategy]] : []), newWeather(weather, seed));
+  let setup = newRaceSetup(racingField(season), trackId, laps, seed, new Map(driverId && strategy ? [[driverId, strategy]] : []), newWeather(weather, seed));
   let tell: (message: ToRace) => void = () => undefined;
   const sendPlan = (plan: Strategy | undefined) => send({ type: 'strategies', strategies: driverId && plan ? { [driverId]: plan } : {} });
-  await hostRace(sim, { setup, speed }, {
+  await hostRace(sim, { setup, speed, qualifying: true }, {
     listen: (receive) => (tell = receive),
     post(m) {
       switch (m.type) {
         case 'ready':
+          ({ setup } = m);
           send({ type: 'room', room: roomFor(start, season) });
           send({
             type: 'raceStart',

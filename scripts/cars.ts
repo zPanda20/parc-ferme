@@ -13,15 +13,13 @@ import { fork } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { Track } from 'race-manager-3d-engine';
-import { gridGain } from '../rules/openwheel/carSetup';
 import { sim } from '../server/src/sim';
 import { CAR_SETUPS, mixedSetups, type CarSetup } from '../shared/carSetup';
 import { averageSkills } from '../shared/drivers';
 import { F, TICK_RATE, type RaceEntry } from '../shared/race';
 import { createRng } from '../shared/rng';
 import { POINTS } from '../shared/season';
-import { isTrack, REAL_TRACKS, trackDef } from '../shared/track';
+import { isTrack, REAL_TRACKS } from '../shared/track';
 
 const NAMES = ['high V10', 'high V12', 'low V10', 'low V12'];
 const TEAMS = 12;
@@ -58,18 +56,17 @@ async function lapOf(trackId: string, car: CarSetup): Promise<number> {
 async function measure({ trackId, laps, races }: Job): Promise<Answer> {
   const lap: number[] = [];
   for (const car of CAR_SETUPS) lap.push(await lapOf(trackId, car));
-  const track = new Track(trackDef(trackId));
   const [points, cars] = [[0, 0, 0, 0], [0, 0, 0, 0]];
   for (let seed = 1; seed <= races; seed++) {
     // In every four races each car has each team's luck once, because a place on the grid counts for a lot.
     const turn = (seed - 1) % 4;
     const draw = [...trackId].reduce((sum, letter) => sum * 31 + letter.charCodeAt(0), (seed - 1) >> 2);
     const mix = mixedSetups(TEAMS, createRng(draw)).map((car) => CAR_SETUPS[(CAR_SETUPS.indexOf(car) + turn) % 4]!);
-    // The grid is by the car and some luck, as in the game.
+    // The grid is by the car's lap and some luck, about as much as in qualifying.
     const luck = createRng(draw + 1);
     const grid = Array.from({ length: 2 * TEAMS }, (_, i) => mix[i % TEAMS]!)
-      .map((car, i) => ({ car, i, score: gridGain(car, track) + luck() * 20 }))
-      .sort((a, b) => b.score - a.score);
+      .map((car, i) => ({ car, i, time: lap[CAR_SETUPS.indexOf(car)]! * (1 + luck() * 0.01) }))
+      .sort((a, b) => a.time - b.time);
     const race = await sim.create({ seed, trackId, laps, entries: grid.map(({ car, i }) => ({ ...entryOf(i, car), teamId: `t${i % TEAMS}` })) });
     while (!race.finished) race.step([]);
     for (const { car, position, totalTime } of race.results()) {

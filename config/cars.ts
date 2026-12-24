@@ -18,22 +18,6 @@ export const ENGINE_EFFECT: Record<Engine, EngineEffect> = {
   v12: { push: -0.021, top: 0.008, wear: 0.04 },
 };
 
-/**
- * Until there is qualifying, the grid reckons with the car too: roughly what a chassis or an engine gains
- * over a lap of 90 s, from the share of the lap that is corners. `fixed` is on a circuit without any, and
- * `corners` is added to it on one with nothing else (s). The low-downforce chassis and the V12 lose as much.
- * Both are fitted to the lap times of `npm run cars`, so do that again after changing anything above.
- */
-export const GRID = {
-  'high-downforce': { fixed: -0.8, corners: 1.6 },
-  v10: { fixed: -0.39, corners: 0.75 },
-  /**
-   * What a second is worth, in points of a driver's pace out of 100. Luck is worth up to 20. A second from
-   * the driver is worth about 20, but with that here the wrong car would never score on a twisty circuit.
-   */
-  perSecond: 6,
-};
-
 interface ChassisEffect {
   /** Speed in slow corners, and in the fastest ones, where the air presses harder. In between it changes evenly. */
   slow: number;

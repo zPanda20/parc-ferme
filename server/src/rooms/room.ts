@@ -91,6 +91,8 @@ export class Room {
   private season: SeasonData;
   /** The rounds of the season that have been raced. */
   private rounds: SeasonRace[] = [];
+  /** Those of the season before, for the running order of the first qualifying. */
+  private lastRounds: SeasonRace[] = [];
   private seats: Seat[];
   private phase: RoomPhase;
   /** In the order they joined. */
@@ -197,7 +199,8 @@ export class Room {
       roster: this.season.teams.map(teamInfo),
       trackId: this.trackId,
       laps: this.laps,
-      trackReady: this.trackReady,
+      // During qualifying another race can't start either.
+      trackReady: this.trackReady && !this.starting,
       weather: { choice: this.weather, forecast: forecastBefore(this.nextWeather, this.trackId, this.laps) },
       carsLocked: this.carsLocked,
       season: this.seasonState,
@@ -386,6 +389,7 @@ export class Room {
     if (this.seasonOn) throw new Refusal('season-on');
     this.store.beginSeason(this.id, { laps, tracks: drawTracks(races) }, this.playersTeams());
     this.season = this.store.currentSeason(this.id);
+    if (this.rounds.length) this.lastRounds = this.rounds;
     this.rounds = [];
     this.strategies.clear();
     void this.nextRound();
@@ -439,6 +443,14 @@ export class Room {
     this.broadcastState();
   }
 
+  /** The field in championship order: this season's, or last season's before the first race. It is the running order in qualifying. */
+  private get runningOrder(): SeasonData {
+    const { field } = this;
+    const byId = new Map(field.drivers.map((d) => [d.id, d]));
+    const order = standings(field.drivers, this.rounds.length ? this.rounds : this.lastRounds, (e) => e.driverId);
+    return { ...field, drivers: order.map(({ id }) => byId.get(id)!) };
+  }
+
   async startRace(player: Player, laps: number): Promise<void> {
     this.requireHost(player);
     if (this.phase === 'racing' || this.starting) throw new Refusal('wrong-phase');
@@ -450,10 +462,13 @@ export class Room {
       const round = this.seasonOn ? this.rounds.length : null;
       if (round === null) this.pickedLaps = laps;
       this.dropStrategies();
-      const setup = newRaceSetup(this.field, this.trackId, this.laps, undefined, this.strategies, this.nextWeather);
+      const field = newRaceSetup(this.runningOrder, this.trackId, this.laps, undefined, this.strategies, this.nextWeather);
+      // Qualifying takes some seconds: show that the race is on its way.
+      this.broadcastState();
       const thread = await RaceThread.create({
-        setup,
+        setup: field,
         speed: raceSpeed,
+        qualifying: true,
         ...(raceWorker && { worker: raceWorker }),
         send: (message) => this.broadcast(message),
         finished: (tick, results) => this.raceFinished(tick, results),
@@ -465,6 +480,7 @@ export class Room {
         },
       });
       if (this.stopped) return thread.stop();
+      const { setup } = thread;
       races.begin(id, this.season.id, sim.id, setup, round);
       this.race = { id, setup, round, thread, plans: new Map(this.strategies), end: null };
       this.nextWeather = newWeather(this.weather);
@@ -478,8 +494,9 @@ export class Room {
       if (after) sim.prepare(after).catch(() => undefined);
     } finally {
       this.starting = false;
+      // Also when it failed, so that the host can try again.
+      if (!this.stopped) this.broadcastState();
     }
-    this.broadcastState();
   }
 
   private raceFinished(tick: number, results: CarResult[]): void {

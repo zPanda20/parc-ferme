@@ -6,6 +6,7 @@ import { Worker } from 'node:worker_threads';
 import { Track } from 'race-manager-3d-engine';
 import { beforeAll, expect, test } from 'vitest';
 import { Database } from '../server/src/db/database';
+import { qualify } from '../rules/openwheel/qualifying';
 import { racingField, RoomStore } from '../server/src/db/roomStore';
 import type { OfflineStart } from '../server/src/offline/messages';
 import { newSeason } from '../server/src/offline/offlineGame';
@@ -17,6 +18,7 @@ import { sim } from '../server/src/sim';
 import { linesFor } from '../server/src/sim/lines';
 import { linesToJson, pack } from '../server/src/sim/packedLines';
 import type { ServerMessage } from '../shared/protocol';
+import type { RaceSetup } from '../shared/race';
 import type { Weather } from '../shared/weather';
 import { DEFAULT_TRACK, trackDef } from '../shared/track';
 
@@ -64,13 +66,14 @@ function offline(
 }
 
 /** The same from a race on the server. */
-async function online(seed: number, weather: Weather): Promise<ServerMessage[]> {
+async function online(seed: number, weather: Weather): Promise<{ log: ServerMessage[]; setup: RaceSetup }> {
   const log: ServerMessage[] = [];
-  const setup = newRaceSetup(field(seed), DEFAULT_TRACK, 1, seed, undefined, newWeather(weather, seed));
+  let setup = newRaceSetup(field(seed), DEFAULT_TRACK, 1, seed, undefined, newWeather(weather, seed));
   await new Promise<void>((done, fail) => {
     const options = {
       setup,
       speed: SPEED,
+      qualifying: true,
       failed: fail,
       send: (message: ServerMessage) => void log.push(message),
       finished(tick: number, results: Extract<ServerMessage, { type: 'raceEnd' }>['results']) {
@@ -78,21 +81,24 @@ async function online(seed: number, weather: Weather): Promise<ServerMessage[]> 
         done();
       },
     };
-    RaceThread.create(options).then((thread) => thread.start(), fail);
+    RaceThread.create(options).then((thread) => {
+      ({ setup } = thread);
+      thread.start();
+    }, fail);
   });
-  return log;
+  return { log, setup };
 }
 
 test.each([[1, 'dry'], [2, 'wet'], [3, 'dry']] as const)('seed %i (%s) gives the same race offline as on the server', async (seed, weather) => {
-  const [here, there] = await Promise.all([offline({ seed, weather }), online(seed, weather)]);
-  expect(of(here, 'raceStart')[0]!.setup).toEqual(publicSetup(newRaceSetup(field(seed), DEFAULT_TRACK, 1, seed)));
+  const [here, { log: there, setup }] = await Promise.all([offline({ seed, weather }), online(seed, weather)]);
+  expect(of(here, 'raceStart')[0]!.setup).toEqual(publicSetup(setup));
   expect(of(there, 'snapshot').length).toBeGreaterThan(900);
   for (const type of ['snapshot', 'events', 'raceEnd'] as const) expect(of(here, type)).toEqual(of(there, type));
 });
 
 test("a player's command changes the race as it does on the server, and only for their own car", async () => {
   const seed = 4;
-  const setup = newRaceSetup(field(seed), DEFAULT_TRACK, 1, seed);
+  const setup = await qualify(sim, newRaceSetup(field(seed), DEFAULT_TRACK, 1, seed));
   const car = 5;
   const command = { type: 'mode', value: 'push' } as const;
   const log = await offline({ seed, driverId: setup.entries[car]!.driverId }, (m, worker) => {
@@ -135,7 +141,7 @@ test("a player's team gets the chassis and engine they chose, and the race uses 
   const log = await offline({ seed, driverId, car });
   const expected = entries.map((e) => (e.teamId === teamId ? { ...e, ...car } : e));
   // The car also counts for the grid.
-  const byId = (list: typeof entries) => list.toSorted((a, b) => a.driverId.localeCompare(b.driverId));
+  const byId = (list: typeof entries) => list.map(({ qualifying: _, ...e }) => e).sort((a, b) => a.driverId.localeCompare(b.driverId));
   expect(byId(of(log, 'raceStart')[0]!.setup.entries)).toEqual(byId(expected));
   expect(of(log, 'room')[0]!.room.teams.find((t) => t.id === teamId)).toMatchObject(car);
 });

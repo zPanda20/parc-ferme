@@ -17,8 +17,8 @@ const SKILL_TEXT: Record<Skill, [name: string, does: string]> = {
 };
 
 const TRAIT_TEXT: Record<Trait, [name: string, does: string]> = {
-  hotlapper: ['Hotlapper', 'Starts further up the grid'],
-  bottlejob: ['Bottlejob', 'Starts further down the grid'],
+  hotlapper: ['Hotlapper', 'Quicker when one lap counts: in qualifying'],
+  bottlejob: ['Bottlejob', 'Slower when one lap counts: in qualifying'],
   'tyre-whisperer': ['Tyre whisperer', 'Tyres last about 10% longer'],
   'overtake-artist': ['Overtake artist', 'Brakes later with a car to pass, and tries more passes'],
   cautious: ['Cautious', 'Leaves more room and makes fewer mistakes, but attacks less'],

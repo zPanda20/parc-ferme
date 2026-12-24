@@ -54,6 +54,7 @@ One WebSocket at `/ws`, JSON both ways (`shared/protocol.ts`).
 `shared/race.ts` has the formats and `shared/liveRace.ts` the simulation interface. Frames, events and results are the formats of `race-manager-3d-engine`: its `docs/API.md` (in `node_modules/race-manager-3d-engine/`) describes them.
 
 - **Ticks.** The simulation runs at `TICK_RATE` (60) ticks a second. Every command, event and snapshot carries a whole-number tick. Seconds are for display only.
+- **The grid** comes from qualifying (`rules/openwheel/qualifying.ts`), which the race's thread drives before the race: `RaceThread.create` with `qualifying: true`, and `thread.setup` has the grid. Each `RaceEntry.qualifying` is its flying lap in seconds, or null without one. It takes some seconds, and `room.trackReady` is false meanwhile, because no race can start then.
 - **`RaceSetup`** is all a simulation needs to start. A car is always referred to by its index in `entries`.
 - **Deterministic.** The same sim, the same setup and the same command log give exactly the same race. Simulation code uses the seeded random generator only, never `Math.random` or the clock.
 

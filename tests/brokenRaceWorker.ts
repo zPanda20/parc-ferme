@@ -6,6 +6,8 @@ await serveRace({
   ...sim,
   async create(setup) {
     const race = await sim.create(setup);
+    // One car alone is qualifying.
+    if (setup.entries.length === 1) return race;
     const step = race.step.bind(race);
     race.step = (commands) => {
       if (race.tick === 300 && setup.laps === 2) for (;;);

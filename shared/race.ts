@@ -62,6 +62,8 @@ export interface RaceEntry extends Partial<CarSetup> {
   traits: Trait[];
   /** A player's plan. Without one the crew makes its own. Clients never see it: it would tell their rivals. */
   strategy?: Strategy;
+  /** Its flying lap in qualifying (s), or null if it never finished one. Left out: there was no qualifying. */
+  qualifying?: number | null;
 }
 
 /** All a simulation needs. The same setup and the same command log always give the same race. */

@@ -15,6 +15,7 @@ import { parseArgs } from 'node:util';
 import { Track } from 'race-manager-3d-engine';
 import { TICK_RATE, type RaceEvent } from '../shared/race';
 import { racingField } from '../server/src/db/roomStore';
+import { qualify } from '../rules/openwheel/qualifying';
 import { newSeason } from '../server/src/offline/offlineGame';
 import { newRaceSetup } from '../server/src/race/setup';
 import { newWeather } from '../server/src/race/weather';
@@ -73,7 +74,7 @@ async function run({ trackId, laps, weather, seeds }: Job): Promise<Tally> {
   const bends = bendsOf((await linesFor(new Track(trackDef(trackId)))).lines.main!);
   const lap = new Track(trackDef(trackId)).paths.main!.length;
   for (const seed of seeds) {
-    const race = await sim.create(newRaceSetup(field, trackId, laps, seed, undefined, newWeather(weather, seed)));
+    const race = await sim.create(await qualify(sim, newRaceSetup(field, trackId, laps, seed, undefined, newWeather(weather, seed))));
     const events: RaceEvent[] = [];
     const finder = new BattleFinder(race.info, lap, bends);
     const frame = new Float32Array(race.info.carCount * race.info.stride);

@@ -18,7 +18,6 @@ A team's principal chooses both, for both its cars:
 | V12 | Heavier: higher top speed |
 
 - **`npm run cars`** compares the four on every circuit but the ovals: lap times alone on the road, and points from races between equal drivers. Run it after changing the settings, and also after changing tyres or passing. Each car should be the best somewhere and none everywhere.
-- **The grid** reckons with the car too, until there is qualifying: high downforce starts further up on twisty circuits, and low downforce and the V12 on fast ones.
 - **The ovals** are meant to be lopsided: they are nearly all top speed, so low downforce with a V12 wins there. `npm run cars` leaves them out unless you name them.
 - A race from before there was a choice has neither, and gets a car in between.
 
@@ -44,7 +43,7 @@ Up to two traits:
 
 | Trait | Effect |
 |---|---|
-| Hotlapper, bottlejob | Further up or down the grid. Until there is qualifying, the grid is by the driver's pace and the car's, with some luck |
+| Hotlapper, bottlejob | Quicker or slower on the flying lap in qualifying: 2 points on every skill for pace. In the race they are like anyone else |
 | Tyre whisperer | Tyres wear 10% slower |
 | Overtake artist | Brakes later with a car close ahead, and attacks more |
 | Cautious | Leaves more room and makes fewer mistakes under pressure, but attacks less |
@@ -55,6 +54,17 @@ Up to two traits:
 - **`npm run skills`** measures what each one is worth a lap. Run it after changing the settings.
 - **For other rules:** `car.ext.driver` has the skills and traits. `car.entry.driver.ratings.attack` and `.composure` (0 to 100, 75 is average) and `car.aggr` (60 is average) are for wheel-to-wheel fights, with the traits already in them.
 - The strategy page and the crews reckon with how fast each driver wears the tyres.
+
+## Qualifying
+
+Code: `rules/openwheel/qualifying.ts`. One shot: every car drives an out lap and one flying lap, alone on the road, and the flying laps make the grid.
+
+- **They go out** in championship order: this season's, or last season's before the first race. With no season yet, in the order of `data/teams.json`. After a server restart, last season's order is forgotten.
+- **Everyone** gets the quickest tyres for the road, new at the start of the out lap. A player's plan for the race doesn't count here.
+- **The road** is as wet as at the start of the race, and stays that way, so nobody is lucky with the weather.
+- **A mistake** costs what it costs. A car that never finishes its lap starts at the back. Times count to the thousandth, and in a tie the first to set it keeps the place.
+- It runs in the race's own thread just before the race, in about 5 to 15 seconds. The lobby shows the race as being prepared. Nobody can watch it yet, and players have no choices in it.
+- The time is in `RaceEntry.qualifying`.
 
 ## Leaving the road
 

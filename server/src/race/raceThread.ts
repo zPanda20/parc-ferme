@@ -32,6 +32,8 @@ export interface RaceThreadOptions {
   setup: RaceSetup;
   /** 1 is real time. */
   speed: number;
+  /** Drive qualifying first, for the grid. */
+  qualifying?: boolean;
   /** The file the thread runs. Another one is for tests. */
   worker?: string;
   send(message: ServerMessage): void;
@@ -56,6 +58,8 @@ export class RaceThread {
   private constructor(
     private readonly worker: Worker,
     readonly info: TimelineInfo,
+    /** With the grid from qualifying, if there was one. */
+    readonly setup: RaceSetup,
     private readonly options: RaceThreadOptions,
   ) {
     worker.on('message', (message: FromRace) => this.receive(message));
@@ -63,28 +67,28 @@ export class RaceThread {
     worker.on('exit', () => this.fail(new Error('The race thread ended.')));
   }
 
-  /** Sets the race up. It waits for start(). */
+  /** Sets the race up, after qualifying if it is asked for, which takes some seconds. It waits for start(). */
   static async create(options: RaceThreadOptions): Promise<RaceThread> {
-    const { setup, speed } = options;
+    const { setup, speed, qualifying } = options;
     const worker = new Worker(options.worker ?? RACE_WORKER, {
-      workerData: { setup, speed },
+      workerData: { setup, speed, qualifying },
       execArgv: ['--import', TSX],
       resourceLimits: { maxOldGenerationSizeMb: 256, maxYoungGenerationSizeMb: 8 },
     });
-    const info = await new Promise<TimelineInfo>((ready, fail) => {
+    const { info, setup: grid } = await new Promise<Extract<FromRace, { type: 'ready' }>>((ready, fail) => {
       const settle = (how: () => void) => {
         worker.off('message', first).off('error', fail).off('exit', ended);
         how();
       };
       const first = (m: FromRace) =>
         settle(() => {
-          if (m.type === 'ready') ready(m.info);
+          if (m.type === 'ready') ready(m);
           else fail(m.type === 'failed' ? m.error : new Error(`Unexpected '${m.type}' from the race thread.`));
         });
       const ended = () => settle(() => fail(new Error('The race thread ended before the race was ready.')));
       worker.on('message', first).on('error', fail).on('exit', ended);
     });
-    return new RaceThread(worker, info, options);
+    return new RaceThread(worker, info, grid, options);
   }
 
   /** For someone who joins now. */

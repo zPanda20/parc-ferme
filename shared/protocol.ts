@@ -101,7 +101,7 @@ export interface RoomState {
   weather: { choice: Weather; forecast: ForecastLap[] };
   /** The season has begun, so the teams' chassis and engines can't change. */
   carsLocked: boolean;
-  /** False while the server is still preparing that track: a race can't start yet. */
+  /** False while the server is still preparing that track, or driving qualifying: a race can't start yet. */
   trackReady: boolean;
   /** Every team of the season, for the host to choose from. */
   roster: TeamInfo[];

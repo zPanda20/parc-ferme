@@ -1,8 +1,8 @@
 /** How a team's chassis and engine change the way its cars drive. The numbers to tune are in config/cars.ts. */
-import { TICK, type Car, type DriveTarget, type Race, type RaceSetup, type Track } from 'race-manager-3d-engine';
-import { CHASSIS_EFFECT, ENGINE_EFFECT, GRID } from '../../config/cars';
+import { TICK, type Car, type DriveTarget, type Race, type RaceSetup } from 'race-manager-3d-engine';
+import { CHASSIS_EFFECT, ENGINE_EFFECT } from '../../config/cars';
 import type { CarSetup } from '../../shared/carSetup';
-import { gripOf, measuredAt } from './weather';
+import { gripOf } from './weather';
 
 /** What the engine's race setup carries for us. */
 export type CarEntry = RaceSetup['entries'][number] & { car?: Partial<CarSetup> };
@@ -24,14 +24,6 @@ export function newCar({ chassis, engine }: Partial<CarSetup> = {}): CarState {
 
 /** How many times as fast as usual a car wears its tyres. */
 export const engineWear = (engine?: CarSetup['engine']): number => 1 + (engine ? ENGINE_EFFECT[engine].wear : 0);
-
-/** What the car is worth on the grid here, in points of a driver's pace out of 100. */
-export function gridGain({ chassis, engine }: Partial<CarSetup> = {}, track: Track): number {
-  const { corners } = measuredAt(track);
-  const worth = (from: { fixed: number; corners: number }) => (from.fixed + from.corners * corners) * GRID.perSecond;
-  const body = chassis ? worth(GRID['high-downforce']) * (chassis === 'high-downforce' ? 1 : -1) : 0;
-  return body + (engine ? worth(GRID.v10) * (engine === 'v10' ? 1 : -1) : 0);
-}
 
 /** Slower than this share of top speed is a corner, all of it from 0.2 below. The same as for tyres. */
 const FULL_CORNER = 0.8;

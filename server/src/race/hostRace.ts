@@ -1,4 +1,5 @@
 /** One race in a thread of its own, seen from inside. The same on the server (serveRace.ts) and in a browser (../offline). */
+import { qualify } from '../../../rules/openwheel/qualifying';
 import type { RaceSim } from '../../../shared/liveRace';
 import type { ServerMessage } from '../../../shared/protocol';
 import {
@@ -16,7 +17,8 @@ export type ToRace = { type: 'start' } | { type: 'command'; ref: number; car: nu
 
 /** What the thread tells the server. */
 export type FromRace =
-  | { type: 'ready'; info: TimelineInfo }
+  /** `setup`: with the grid from qualifying, if there was one. */
+  | { type: 'ready'; info: TimelineInfo; setup: RaceSetup }
   /** Something for the clients. `reached` adds to RacePast.firstReach. */
   | { type: 'send'; tick: number; message: ServerMessage; reached: number[] }
   /** The command as it was stamped, or null if the race was over. */
@@ -34,9 +36,12 @@ export interface HostedRace {
   setup: RaceSetup;
   /** 1 is real time. */
   speed: number;
+  /** Drive qualifying first: the entries are in the order they go out, and it makes the grid. Without it they are the grid. */
+  qualifying?: boolean;
 }
 
-export async function hostRace(sim: RaceSim, { setup, speed }: HostedRace, port: RacePort): Promise<void> {
+export async function hostRace(sim: RaceSim, { setup: asked, speed, qualifying }: HostedRace, port: RacePort): Promise<void> {
+  const setup = qualifying ? await qualify(sim, asked) : asked;
   const race = await sim.create(setup);
   let reached = 0;
   let askedAt = -Infinity;
@@ -60,5 +65,5 @@ export async function hostRace(sim: RaceSim, { setup, speed }: HostedRace, port:
     if (m.type === 'start') return loop.start();
     port.post({ type: 'command', ref: m.ref, command: loop.running ? loop.command(m.car, m.body) : null });
   });
-  port.post({ type: 'ready', info: race.info });
+  port.post({ type: 'ready', info: race.info, setup });
 }
