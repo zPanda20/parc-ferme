@@ -1,10 +1,11 @@
 /**
- * How the four cars a principal can choose compare on every circuit, to tune config/cars.ts by.
+ * How the four cars a principal can choose compare on the circuits, to tune config/cars.ts by.
  *
  *   npm run cars                               lap times alone on the road, and points from races
  *   npm run cars -- --tracks monza,spa --races 20 --laps 8
  *   npm run cars -- --races 0                  lap times only
  *
+ * The ovals are left out unless you name them: the cars are not meant to be even there.
  * Every driver is an average one, so only the car counts. In the races every team has a random car. Keep --races a multiple of four.
  * The first run on a circuit also works out its racing lines, which can take a minute.
  */
@@ -92,7 +93,7 @@ const inChild = (job: Job): Promise<Answer> =>
 
 async function main(): Promise<void> {
   const { values } = parseArgs({
-    options: { tracks: { type: 'string', default: REAL_TRACKS.join(',') }, races: { type: 'string', default: '8' }, laps: { type: 'string', default: '5' } },
+    options: { tracks: { type: 'string', default: REAL_TRACKS.filter((id) => !id.endsWith('-oval')).join(',') }, races: { type: 'string', default: '8' }, laps: { type: 'string', default: '5' } },
   });
   const tracks = values.tracks.split(',');
   const unknown = tracks.filter((id) => !isTrack(id));

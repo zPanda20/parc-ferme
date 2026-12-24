@@ -1,21 +1,21 @@
 /**
  * What a team's choice of chassis and engine does: every number to tune is here. Change one, run
  * `npm run cars` before and after, and raise `version` in rules/openwheel/index.ts, because the same
- * race now comes out differently. No car should be the best everywhere, and over all the circuits they
- * should come out about even.
+ * race now comes out differently. No car should be the best everywhere, and over all the circuits but
+ * the ovals they should come out about even. Luke wants the ovals lopsided: they are nearly all top speed.
  *
  * Everything is a share, next to a car in between.
  */
 import type { Chassis, Engine } from '../shared/carSetup';
 
 export const CHASSIS_EFFECT: Record<Chassis, ChassisEffect> = {
-  'high-downforce': { slow: 0.005, fast: 0.015, top: -0.011, tow: 0.05 },
-  'low-downforce': { slow: -0.005, fast: -0.015, top: 0.011, tow: -0.05 },
+  'high-downforce': { slow: 0.004, fast: 0.013, top: -0.012, tow: 0.05 },
+  'low-downforce': { slow: -0.004, fast: -0.013, top: 0.012, tow: -0.05 },
 };
 
 export const ENGINE_EFFECT: Record<Engine, EngineEffect> = {
-  v10: { push: 0.025, top: -0.008, wear: -0.04 },
-  v12: { push: -0.025, top: 0.008, wear: 0.04 },
+  v10: { push: 0.021, top: -0.008, wear: -0.04 },
+  v12: { push: -0.021, top: 0.008, wear: 0.04 },
 };
 
 /**
@@ -25,8 +25,8 @@ export const ENGINE_EFFECT: Record<Engine, EngineEffect> = {
  * Both are fitted to the lap times of `npm run cars`, so do that again after changing anything above.
  */
 export const GRID = {
-  'high-downforce': { fixed: -0.91, corners: 1.99 },
-  v10: { fixed: -0.6, corners: 1.24 },
+  'high-downforce': { fixed: -0.8, corners: 1.6 },
+  v10: { fixed: -0.39, corners: 0.75 },
   /**
    * What a second is worth, in points of a driver's pace out of 100. Luck is worth up to 20. A second from
    * the driver is worth about 20, but with that here the wrong car would never score on a twisty circuit.

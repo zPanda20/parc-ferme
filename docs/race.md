@@ -17,9 +17,9 @@ A team's principal chooses both, for both its cars:
 | V10 | Lighter: accelerates harder, and its tyres last longer |
 | V12 | Heavier: higher top speed |
 
-- **`npm run cars`** compares the four on every circuit: lap times alone on the road, and points from races between equal drivers. Run it after changing the settings, and also after changing tyres or passing. Each car should be the best somewhere and none everywhere.
+- **`npm run cars`** compares the four on every circuit but the ovals: lap times alone on the road, and points from races between equal drivers. Run it after changing the settings, and also after changing tyres or passing. Each car should be the best somewhere and none everywhere.
 - **The grid** reckons with the car too, until there is qualifying: high downforce starts further up on twisty circuits, and low downforce and the V12 on fast ones.
-- **The ovals** are the exception to watch: they are nearly all top speed, so the choice counts for much more there.
+- **The ovals** are meant to be lopsided: they are nearly all top speed, so low downforce with a V12 wins there. `npm run cars` leaves them out unless you name them.
 - A race from before there was a choice has neither, and gets a car in between.
 
 ## Drivers
