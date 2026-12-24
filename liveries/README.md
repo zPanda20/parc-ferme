@@ -39,6 +39,7 @@ A car without a livery wears its team's two colours.
 - `npm run template` draws the template from the car model. Run it after changing the car's shape.
 - `npm run test-livery` draws `test-arrows.png`, which shows that every panel lands on the right side and nothing is mirrored.
 - `npm run car-pictures` takes the lobby's pictures of the cars again, for every team or, for example, `npm run car-pictures top veyra-motorsport`. Add `low-downforce` for just that chassis. Run it after changing a team's first livery, a number or the car. `pictures/shots.ts` has the light and the camera of each picture. It needs Playwright with Chromium, which isn't installed with the game.
+- `npm run build:pages` ends with `build/garage.ts`, which writes `garage.json` and a small picture of every livery next to the offline game. The [livery garage](https://zpanda20.github.io/livery-garage/garage.html) reads them, so a new livery shows up there by itself.
 - The projection itself, a shader, is the engine's.
 
 ![Every livery on the car](../docs/screenshots/liveries.jpg)
