@@ -18,7 +18,7 @@ import type { PlannedStop, Strategy } from '../../shared/strategy';
 import { damagePace, repair, repairSeconds, TYRES as TYRE_PARTS } from './damage';
 import type { OpenWheelCar, OpenWheelRace } from './index';
 import { beyondRepair } from './limping';
-import { cornerSpeed, MODE_WEAR, TYRES, waterSlows, waterWear, type TyreCar } from './tyres';
+import { circuitWear, cornerSpeed, MODE_WEAR, TYRES, waterSlows, waterWear, type TyreCar } from './tyres';
 import { measuredAt, weatherOf } from './weather';
 
 type R = Race<OpenWheelCar, OpenWheelRace>;
@@ -163,7 +163,7 @@ interface LapTimes {
   lap: number;
   corners: number;
   rain: number;
-  /** How many times as fast as usual the car and its driver wear the tyres. */
+  /** How many times as fast as usual the car, its driver and the circuit wear the tyres. */
   wear: number;
 }
 
@@ -174,7 +174,7 @@ function timesOf(track: Track, wear = 1): LapTimes {
 
 const wearOf = ({ ext }: C) => ext.wearing;
 
-/** Where worn tyres cost nothing, on a flat-out oval, this has plans share the laps out evenly all the same (s). */
+/** Where worn tyres cost next to nothing, this has plans share the laps out evenly all the same (s). */
 const TIE = 0.001;
 
 /** Seconds lost over a stint, next to new mediums on a dry road all the way. `rate` is how fast they wear. */
@@ -240,7 +240,7 @@ export interface RaceSoFar {
   wear: number;
   /** How it is driven, now and until the finish. */
   mode: Mode;
-  /** How many times as fast as usual the car and its driver wear the tyres: `wearing` in index.ts. Left out: 1. */
+  /** How many times as fast as usual the car and its driver wear the tyres, without the circuit. Left out: 1. */
   driverWear?: number;
 }
 
@@ -288,7 +288,8 @@ function secondsLeft(track: Track, laps: number, now: RaceSoFar, stops: readonly
  * `stops` must be in order, and after the lap the car is on. `water`: how wet the forecast expects the
  * road to be on the lap the car is on, the next, and so on. Left out: dry.
  */
-export function outlook(track: Track, laps: number, now: RaceSoFar, stops: readonly PlannedStop[], water?: Water): Outlook {
+export function outlook(track: Track, laps: number, soFar: RaceSoFar, stops: readonly PlannedStop[], water?: Water): Outlook {
+  const now = { ...soFar, driverWear: (soFar.driverWear ?? 1) * circuitWear(track) };
   const window = (_: PlannedStop, i: number) => {
     const after = stops[i - 1]?.lap ?? Math.floor(now.lap);
     const before = stops[i + 1]?.lap ?? laps;
@@ -329,12 +330,12 @@ const strategyOf = ([start, ...rest]: Stint[]): Strategy => {
 
 /** The best plans for a race, best first. `water` as for outlook(). */
 export const bestStrategies = (track: Track, laps: number, count: number, water?: Water, driverWear = 1): Strategy[] =>
-  sensiblePlans(track, laps, water, driverWear)
+  sensiblePlans(track, laps, water, driverWear * circuitWear(track))
     .slice(0, count)
     .map(({ stints }) => strategyOf(stints));
 
-/** A car's tyres and first stop, before the start: a player's plan, or the crew's. Always draws two random numbers, and one more if it may rain. */
-export function planRace(track: Track, setup: RaceSetup, strategy: Strategy | null, rng: Rng, driverWear = 1): { tyre: TyreCar; pit: PitCar } {
+/** A car's tyres and first stop, before the start: a player's plan, or the crew's. `wear`: as in LapTimes. Always draws two random numbers, and one more if it may rain. */
+export function planRace(track: Track, setup: RaceSetup, strategy: Strategy | null, rng: Rng, wear = 1): { tyre: TyreCar; pit: PitCar } {
   const pick = rng();
   const early = rng();
   const { laps } = setup;
@@ -345,7 +346,7 @@ export function planRace(track: Track, setup: RaceSetup, strategy: Strategy | nu
     const [first, ...later] = strategy.stops;
     return { tyre: { compound: strategy.start, wear: 0 }, pit: { ...pit, plan: first ? { ...first, called: false } : null, later } };
   }
-  const plans = sensiblePlans(track, laps, weather?.forecastWater(0, laps), driverWear);
+  const plans = sensiblePlans(track, laps, weather?.forecastWater(0, laps), wear);
   const good = plans.filter((p) => p.loss <= plans[0]!.loss + PLAN_SPREAD);
   // The better plans more often.
   const { stints } = good[Math.floor(pick * pick * good.length)]!;

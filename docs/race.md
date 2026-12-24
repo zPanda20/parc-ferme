@@ -92,14 +92,28 @@ Settings: `config/battles.ts`. Code: `rules/openwheel/battles.ts`. No battle is 
 
 `tyres.ts` has the tyres and `pits.ts` the stops. The numbers to tune are the constants at the top of each.
 
-| Tyre | Corner speed when new | Lasts, in balanced mode |
+| Tyre | Corner speed when new | Lasts, in balanced mode on an average circuit |
 |---|---|---|
-| Soft (red) | +1.2% | 7 laps |
+| Soft (red) | +1.8% | 7 laps |
 | Medium (yellow) | the yardstick | 12 laps |
-| Hard (white) | −1% | 19 laps |
+| Hard (white) | −1.8% | 19 laps |
 
-- A tyre loses 3.5% of its corner speed by the time it is worn out, and then goes off quickly. Flat out on a straight, tyres make no difference.
-- Wear is counted in laps, not kilometres, so a soft means the same on every circuit. Push wears them 35% faster and save 30% slower.
+- A tyre loses 6.5% of its corner speed by the time it is worn out, and then goes off quickly. Flat out on a straight, tyres make no difference.
+- **Fast bends:** where the lap is flat out, harder and worn tyres scrub off speed (`SCRUB`). That is nearly all they do on the ovals.
+- **Exits:** worn tyres put the power down later out of slow corners (`WORN_TRACTION`).
+
+What that comes to, for one car alone with an average driver in balanced mode, dry (median of 9 races, laps with a mistake left out):
+
+| Circuit | Soft to hard, new | Medium, lap 2 to 9 | Soft, lap 2 to 9 | Medium quicker than soft from |
+|---|---|---|---|---|
+| Silverstone | 1.37 s | +2.08 s | +5.07 s | lap 5 |
+| Monza | 1.02 s | +1.27 s | +2.30 s | lap 6 |
+| Norisring | 0.46 s | +0.90 s | +1.94 s | lap 5 |
+| Indianapolis oval | 0.15 s | +0.22 s | +0.37 s | lap 6 |
+
+- Wear is counted in laps, not kilometres, so a soft means much the same on every circuit.
+- **Circuits differ:** where tyres count for more of the lap they wear faster, from 20% slower (ovals, Le Mans) to 18% faster (Sachsenring), see `circuitWear`. Without that the same plan was the best on every circuit. `bestStrategies()` now starts on softs at some and mediums at others in races of 8 and 10 laps. From 12 laps, with the stop, softs are the best start everywhere.
+- Push wears them 35% faster and save 30% slower.
 - **Intermediate and wet** tyres (green and blue) last 14 and 18 laps on a wet road. On a dry one they overheat and wear three to four times as fast.
 
 ## Rain
@@ -145,7 +159,7 @@ Players plan their race on a page of its own (`client/src/strategy/`), from the 
 - **The weather row** above it has the forecast lap by lap, and below it the water on the road. During the race the laps gone by keep the weather they had. The suggested plans, the pit windows, the wear and the race time all follow the forecast, so they are as wrong as it is.
 - **The pit window** of a stop holds the laps that cost at most 1 s more than the best one, with the other stops where they are (`WINDOW_COST` in `pits.ts`).
 - **The estimated race time** is the circuit's lap time, what the start and the tyres cost, and for every planned stop the way through the pit lane and the time standing (`stopCost()`). Repairs aren't counted. A car alone on the road finishes within about 3 s of it, start aside. In full races of 12 and 14 laps on five circuits, the middle one of the cars without trouble was 1 to 4 s slower on four of them and 13 s quicker on the fifth. Single cars differ by up to 35 s: traffic, mistakes and the driver count too. On a wet or drying road, with a forecast that comes true, a car alone finished within 16 s on four circuits.
-- **The numbers per circuit** are measured: `npm run lap-times` drives a car alone on every circuit and writes `rules/openwheel/lapTimes.json`, with the lap time, the part of it that tyres count for, how much rain slows it (`rain`: fast corners lose the most, so Silverstone far more than Monza), and what the pit lane costs. Run it after a change that makes the cars clearly faster or slower, and for a new circuit or pit lane. On the two ovals worn tyres cost nothing, because a dry lap is flat out all the way: every lap is as good for a stop, and plans just share the laps out evenly.
+- **The numbers per circuit** are measured: `npm run lap-times` drives a car alone on every circuit and writes `rules/openwheel/lapTimes.json`, with the lap time, the part of it that tyres count for, how much rain slows it (`rain`: fast corners lose the most, so Silverstone far more than Monza), and what the pit lane costs. Run it after a change that makes the cars clearly faster or slower, and for a new circuit or pit lane. On the two ovals a dry lap is flat out all the way, so tyres cost little: many laps are about as good for a stop.
 - `outlook()` in `pits.ts` works all of this out, for the page and from any point in a race. `bestStrategies()` gives the plans to start from.
 - **Calling the car in** during the race takes the place of its next planned stop. The ones after it stay.
 

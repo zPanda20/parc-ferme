@@ -1,11 +1,13 @@
 /**
  * Tyres: how much each compound grips, how long it lasts, and how it goes off.
  *
- * Wear is counted in laps, not kilometres, so a soft tyre means the same on every circuit.
+ * Wear is counted in laps, not kilometres, so a soft tyre means much the same on every circuit. Those
+ * with more cornering wear it somewhat faster: circuitWear().
  */
-import type { Car, Race } from 'race-manager-3d-engine';
+import { TICK, type Car, type DriveTarget, type Race, type Track } from 'race-manager-3d-engine';
 import type { Compound, Mode } from '../../shared/race';
 import type { OpenWheelCar, OpenWheelRace } from './index';
+import { gripOf, measuredAt } from './weather';
 
 export interface TyreCar {
   compound: Compound;
@@ -28,9 +30,9 @@ interface CompoundDef {
 const SLICK: CompoundDef['water'] = [[0, 1], [0.1, 0.9], [0.3, 0.68], [0.6, 0.5], [1, 0.4]];
 
 export const TYRES: Record<Compound, CompoundDef> = {
-  soft: { grip: 1.012, life: 7, water: SLICK },
+  soft: { grip: 1.018, life: 7, water: SLICK },
   medium: { grip: 1, life: 12, water: SLICK },
-  hard: { grip: 0.99, life: 19, water: SLICK },
+  hard: { grip: 0.982, life: 19, water: SLICK },
   // Quicker than slicks from about 0.15, and slower than wets from about 0.6.
   intermediate: {
     grip: 1,
@@ -47,8 +49,27 @@ export const TYRES: Record<Compound, CompoundDef> = {
 };
 
 /** Corner speed lost by the time a tyre is worn out, and for each further life after that. */
-const WORN_LOSS = 0.035;
+const WORN_LOSS = 0.065;
 const DEAD_LOSS = 0.16;
+
+/**
+ * Tyres scrub off speed in a bend that is flat out: a drag that grows with how hard the car turns.
+ * This is its share of the sideways acceleration, for each 1% that a new tyre grips less than a new
+ * soft, and for a tyre that is worn out. Nearly all that tyres do on an oval.
+ */
+export const SCRUB = { grip: 0.0021, worn: 0.017 };
+
+/** Out of slow corners worn-out tyres lose this share of the drive. It fades to nothing at `until` (m/s). */
+export const WORN_TRACTION = { loss: 0.06, until: 65 };
+/** Both of these stop growing here: by then the corners are slow enough. */
+const MOST_WEAR = 1.5;
+
+/** How much faster tyres wear on a circuit where they count for more of the lap, the share where they last as TYRES says, and the least wear (the ovals). */
+export const CIRCUIT_WEAR = { perCorners: 1, usual: 0.58, least: 0.8 };
+
+/** How many times as fast as usual this circuit wears the tyres. Without it the same plan would be the best everywhere. */
+export const circuitWear = (track: Track): number =>
+  Math.max(CIRCUIT_WEAR.least, 1 + CIRCUIT_WEAR.perCorners * (measuredAt(track).corners - CIRCUIT_WEAR.usual));
 
 export const MODE_WEAR: Record<Mode, number> = { push: 1.35, balanced: 1, save: 0.7 };
 
@@ -74,12 +95,27 @@ export function waterWear(compound: Compound, water: number): number {
   return overheats ? 1 + (overheats.times - 1) * Math.max(0, 1 - water / overheats.until) : 1;
 }
 
-/** What wear and compound do to a car's speed here: all of it in corners and braking zones, nothing flat out. Water is not in it: see weather.ts. */
+/** What wear and compound do to a car's speed here: all of it in corners and braking zones. Flat out there is only dragTyres(). Water is not in it: see weather.ts. */
 export function tyreGrip(race: Race<OpenWheelCar, OpenWheelRace>, car: Car<OpenWheelCar>): number {
   const { compound, wear } = car.ext.tyre;
+  return 1 + (cornerSpeed(compound, wear) - 1) * cornering(race, car);
+}
+
+/** 0 where the lap is flat out, 1 in corners at 80% of top speed or less. */
+function cornering(race: Race<OpenWheelCar, OpenWheelRace>, car: Car<OpenWheelCar>): number {
   const flatOut = race.line(car).vCap[car.i]! / race.rules.vehicle.maxSpeed;
-  const cornering = Math.max(0, Math.min(1, (1 - flatOut) * 5));
-  return 1 + (cornerSpeed(compound, wear) - 1) * cornering;
+  return Math.max(0, Math.min(1, (1 - flatOut) * 5));
+}
+
+/** In `drive`, once it is clear how fast the car wants to go: scrub in fast bends, and wheels that spin on the way out of slow ones. */
+export function dragTyres(race: Race<OpenWheelCar, OpenWheelRace>, car: Car<OpenWheelCar>, target: DriveTarget): void {
+  if (car.path !== 'main' || car.state !== 'drive') return;
+  const { compound } = car.ext.tyre;
+  const wear = Math.min(MOST_WEAR, car.ext.tyre.wear);
+  const sideways = car.v * car.v * Math.abs(race.line(car).k[car.i]!) * (1 - cornering(race, car));
+  let lost = sideways * (SCRUB.grip * (TYRES.soft.grip - TYRES[compound].grip) * 100 + SCRUB.worn * wear);
+  if (car.v < target.v) lost += race.rules.vehicle.accel * gripOf(car) * WORN_TRACTION.loss * wear * Math.max(0, 1 - car.v / WORN_TRACTION.until);
+  car.v = Math.max(0, car.v - lost * TICK);
 }
 
 /** After the start: until then the cars stand still. */
