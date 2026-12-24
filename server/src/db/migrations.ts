@@ -1,3 +1,8 @@
+import driverIds from '../../../data/driverIds.json';
+
+/** Old and new driver ids as rows for step 6, so nothing in that file may change or go. */
+const DRIVER_IDS = Object.entries(driverIds).map(([old, id]) => `('${old}', '${id}')`).join(', ');
+
 /**
  * The database schema, as a list of steps. Append only: never edit a step that is on main,
  * because databases that already ran it won't run it again.
@@ -109,5 +114,29 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE drivers ADD COLUMN skills TEXT;
   ALTER TABLE drivers ADD COLUMN traits TEXT;
+  `,
+
+  // 6: driver ids without a team in them, also in the seats people hold and in stored races, and
+  // which of the team's cars a driver has. Until now a team's drivers were in the order of its cars.
+  `
+  CREATE TEMP TABLE new_ids (old TEXT PRIMARY KEY, id TEXT NOT NULL);
+  INSERT INTO new_ids VALUES ${DRIVER_IDS};
+
+  ALTER TABLE drivers ADD COLUMN seat INTEGER NOT NULL DEFAULT 1;
+  UPDATE drivers SET seat = (
+    SELECT count(*) FROM drivers d
+    WHERE d.season_id = drivers.season_id AND d.team_id = drivers.team_id AND d.position <= drivers.position
+  );
+  UPDATE drivers SET id = n.id FROM new_ids n WHERE n.old = drivers.id;
+  UPDATE roles SET seat_id = 'driver:' || n.id FROM new_ids n WHERE seat_id = 'driver:' || n.old;
+  UPDATE races SET setup = json_set(setup, '$.entries', (
+    SELECT json('[' || coalesce(group_concat(
+      json_set(e.value, '$.driverId', coalesce(n.id, e.value ->> 'driverId'), '$.seat', coalesce(d.seat, 1)), ',' ORDER BY e.key
+    ), '') || ']')
+    FROM json_each(races.setup, '$.entries') e
+    LEFT JOIN new_ids n ON n.old = e.value ->> 'driverId'
+    LEFT JOIN drivers d ON d.season_id = races.season_id AND d.id = coalesce(n.id, e.value ->> 'driverId')
+  ));
+  DROP TABLE new_ids;
   `,
 ];

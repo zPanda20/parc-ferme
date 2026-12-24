@@ -25,9 +25,9 @@ const template = prepareCar(model.scene, { ...OPEN_WHEEL, layout: LAYOUT });
 
 async function dress(teamId: string, { car: pose, roughness, shine }: Shot, second = false): Promise<THREE.Object3D> {
   const team = teams.find((t) => t.id === teamId)!;
-  const driver = drivers.filter((d) => d.team === teamId)[second ? 1 : 0]!;
+  const driver = drivers.find((d) => d.team === teamId && d.seat === (second ? 2 : 1))!;
   const car = new RaceCar(template);
-  await wearLivery(car, toLivery(findLivery({ driverId: driver.id, teamId }), team.colours as [string, string]), driver.number);
+  await wearLivery(car, toLivery(findLivery({ teamId, seat: driver.seat }), team.colours as [string, string]), driver.number);
   setTyres(car, 'soft');
   if (pose?.steer) car.steer(pose.steer);
   car.object.rotation.y = pose?.turn ?? 0;

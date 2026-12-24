@@ -50,6 +50,8 @@ export type RaceCommand = CommandBody & { tick: number; car: number };
 export interface RaceEntry {
   driverId: string;
   teamId: string;
+  /** Which of the team's cars it is, from 1. Its livery goes with it, whoever drives. */
+  seat: number;
   name: string;
   /** Three-letter code for the timing tower. */
   code: string;

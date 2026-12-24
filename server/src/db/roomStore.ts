@@ -29,8 +29,11 @@ export interface TeamRow {
 }
 
 export interface DriverRow {
+  /** Their own, for good: it never has a team in it. */
   id: string;
   teamId: string;
+  /** Which of the team's cars they drive, from 1. */
+  seat: number;
   name: string;
   code: string;
   number: number;
@@ -108,9 +111,9 @@ export class RoomStore {
     );
     teamsFile.drivers.forEach((d, i) =>
       this.db.run(
-        `INSERT INTO drivers (season_id, id, team_id, position, name, code, number, pace, consistency, skills, traits)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        ...[season, d.id, d.team, i, d.name, d.code, d.number, Math.round(paceOf(d.skills) * 5), d.skills.consistency * 5, JSON.stringify(d.skills), JSON.stringify(d.traits)],
+        `INSERT INTO drivers (season_id, id, team_id, seat, position, name, code, number, pace, consistency, skills, traits)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ...[season, d.id, d.team, d.seat, i, d.name, d.code, d.number, Math.round(paceOf(d.skills) * 5), d.skills.consistency * 5, JSON.stringify(d.skills), JSON.stringify(d.traits)],
       ),
     );
   }
@@ -141,7 +144,7 @@ export class RoomStore {
       ),
       drivers: this.db
         .all<StoredDriver>(
-          `SELECT id, team_id AS teamId, name, code, number, pace, consistency, skills, traits
+          `SELECT id, team_id AS teamId, seat, name, code, number, pace, consistency, skills, traits
            FROM drivers WHERE season_id = ? ORDER BY position`,
           season.id,
         )
@@ -159,7 +162,7 @@ export class RoomStore {
       );
       for (const [table, columns] of [
         ['teams', 'id, position, name, short, colour_1, colour_2, racing'],
-        ['drivers', 'id, team_id, position, name, code, number, pace, consistency, skills, traits'],
+        ['drivers', 'id, team_id, seat, position, name, code, number, pace, consistency, skills, traits'],
       ])
         this.db.run(`INSERT INTO ${table} (season_id, ${columns}) SELECT ?, ${columns} FROM ${table} WHERE season_id = ?`, id, old);
     });

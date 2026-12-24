@@ -50,7 +50,7 @@ interface Lap {
 
 /** One car alone, as good as the average driver. Gives its laps, the first one left out. In the rain it is on RAIN's tyres. */
 async function drive(trackId: string, laps: number, stops: PlannedStop[], seed: number, rain = false): Promise<{ laps: Lap[]; standing: number }> {
-  const entry = { driverId: 'a', teamId: 'a', name: 'A', code: 'AAA', number: 1, skills: averageSkills(), traits: [] };
+  const entry = { driverId: 'a', teamId: 'a', seat: 1, name: 'A', code: 'AAA', number: 1, skills: averageSkills(), traits: [] };
   const { tyre, water } = RAIN;
   const race = await sim.create({
     seed,

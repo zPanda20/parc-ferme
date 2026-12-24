@@ -4,31 +4,33 @@ import { expect, test } from 'vitest';
 import { type Face, facesOf, reached, share, viewPanel } from '../liveries/build/view';
 import { openWheelCar } from '../assets/cars/build/openWheel';
 import { drivers, startingTeams, teams } from '../data/teams.json';
+import driverIds from '../data/driverIds.json';
 import { TEAMS_IN_RACE } from '../shared/protocol';
 import { LAYOUT } from '../liveries/layout';
 import { findLivery, LIVERIES, toLivery } from '../liveries/liveries';
+import before from './liveriesBeforeSeats.json';
 
 const folder = new URL('../liveries/', import.meta.url);
 
 test('every livery in the list has its picture, in the size of the template, and an owner that exists', () => {
   expect(new Set(LIVERIES.map((l) => l.id)).size).toBe(LIVERIES.length);
   const files = readdirSync(folder);
-  for (const { image, team, driver } of LIVERIES) {
+  for (const { image, team, seat } of LIVERIES) {
     if (image) {
       expect(files).toContain(image);
       const png = readFileSync(new URL(image, folder));
       expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([LAYOUT.width, LAYOUT.height]);
     }
     if (team) expect(teams.map((t) => t.id)).toContain(team);
-    if (driver) expect(drivers.map((d) => d.id)).toContain(driver);
+    if (seat) expect(drivers.some((d) => d.team === team && d.seat === seat)).toBe(true);
   }
 });
 
 test('every car of every team has a livery of its own, and no two cars share a number', () => {
-  const worn = drivers.map((d) => findLivery({ driverId: d.id, teamId: d.team })?.id);
-  expect(worn).toEqual(drivers.map((d) => d.id));
+  const worn = drivers.map((d) => findLivery({ teamId: d.team, seat: d.seat })?.id);
+  expect(worn).toEqual(drivers.map((d) => `${d.team}-${d.seat}`));
   expect(new Set(drivers.map((d) => d.number)).size).toBe(drivers.length);
-  for (const { id } of teams) expect(drivers.filter((d) => d.team === id)).toHaveLength(2);
+  for (const { id } of teams) expect(drivers.filter((d) => d.team === id).map((d) => d.seat)).toEqual([1, 2]);
 });
 
 test('the teams a new room starts with fill a race', () => {
@@ -48,11 +50,33 @@ test('the template stays as it was when liveries were painted on it', () => {
   ]);
 });
 
-test("a driver's own livery comes before the team's", () => {
-  const list = [{ id: 'theirs', team: 'a', driver: 'x' }, { id: 'team', team: 'a' }];
-  expect(findLivery({ driverId: 'x', teamId: 'a' }, list)?.id).toBe('theirs');
-  expect(findLivery({ driverId: 'y', teamId: 'a' }, list)?.id).toBe('team');
-  expect(findLivery({ driverId: 'z', teamId: 'b' }, list)).toBeUndefined();
+test("a seat's livery comes before the team's, and is never another team's", () => {
+  const list = [{ id: 'second', team: 'a', seat: 2 }, { id: 'team', team: 'a' }, { id: 'other', team: 'c', seat: 1 }];
+  expect(findLivery({ teamId: 'a', seat: 2 }, list)?.id).toBe('second');
+  expect(findLivery({ teamId: 'a', seat: 1 }, list)?.id).toBe('team');
+  expect(findLivery({ teamId: 'b', seat: 2 }, list)).toBeUndefined();
+  expect(findLivery({ teamId: 'c', seat: 2 }, list)).toBeUndefined();
+});
+
+/**
+ * liveriesBeforeSeats.json is what the game itself said each driver wore, by their old id, just
+ * before liveries moved from drivers to seats. It proves that change and nothing else: once a
+ * livery, a number or a line-up changes on purpose, delete this test and that file.
+ */
+test('every car looks exactly as it did when liveries belonged to drivers', () => {
+  const now = Object.entries(driverIds).map(([old, id]) => {
+    const { team, seat, number: raceNumber } = drivers.find((d) => d.id === id)!;
+    const entry = findLivery({ teamId: team, seat })!;
+    const livery = toLivery(entry, teams.find((t) => t.id === team)!.colours as [string, string]);
+    return [old, { raceNumber, livery: entry.id, ...livery, image: livery.image!.split('/').pop() }];
+  });
+  expect(now).toHaveLength(drivers.length);
+  expect(Object.fromEntries(now)).toEqual(before);
+});
+
+test("no driver's id has a team in it", () => {
+  expect(new Set(drivers.map((d) => d.id)).size).toBe(drivers.length);
+  for (const { id } of drivers) expect(teams.filter((t) => id.includes(t.id))).toEqual([]);
 });
 
 test("without a livery a car wears its team's colours", () => {

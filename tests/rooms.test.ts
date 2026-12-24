@@ -35,24 +35,24 @@ async function join2(code: string, name: string) {
 test('everyone sees who is in and which role they picked; other seats stay AI', async () => {
   const luke = await create('Luke');
   const sam = await join2(luke.code.toLowerCase(), 'Sam');
-  sam.client.send({ type: 'pickSeat', seat: 'driver:veyra-motorsport-2' });
+  sam.client.send({ type: 'pickSeat', seat: 'driver:tilda-voss' });
 
   for (const { client } of [luke, sam]) {
     const { room } = await client.next('room', (m) => m.room.seats.some((s) => s.playerId));
     expect(room.players.map((p) => p.name)).toEqual(['Luke', 'Sam']);
     expect(room.hostId).toBe(luke.playerId);
     expect(room.seats.filter((s) => s.playerId).map((s) => [s.id, s.playerId])).toEqual([
-      ['driver:veyra-motorsport-2', sam.playerId],
+      ['driver:tilda-voss', sam.playerId],
     ]);
   }
 
-  luke.client.send({ type: 'pickSeat', seat: 'driver:veyra-motorsport-2' });
+  luke.client.send({ type: 'pickSeat', seat: 'driver:tilda-voss' });
   expect((await luke.client.next('error')).code).toBe('seat-taken');
 
   // Moving to another seat frees the first.
   sam.client.send({ type: 'pickSeat', seat: 'governing:1' });
   const { room } = await luke.client.next('room', (m) => m.room.seats.some((s) => s.role === 'governing' && s.playerId));
-  expect(room.seats.find((s) => s.id === 'driver:veyra-motorsport-2')!.playerId).toBeNull();
+  expect(room.seats.find((s) => s.id === 'driver:tilda-voss')!.playerId).toBeNull();
 });
 
 test('a room has the agreed number of seats for each role', async () => {
@@ -73,7 +73,7 @@ test('the host chooses which teams race; seats at the others are given up', asyn
   const newcomer = before.roster.find((t) => !racing.includes(t.id))!.id;
   const teams = [...racing.slice(1), newcomer];
 
-  sam.client.send({ type: 'pickSeat', seat: `driver:${out}-1` });
+  sam.client.send({ type: 'pickSeat', seat: `driver:${before.drivers.find((d) => d.teamId === out)!.id}` });
   luke.client.send({ type: 'pickSeat', seat: `principal:${stays}` });
   await luke.client.next('room', (m) => m.room.seats.filter((s) => s.playerId).length === 2);
 

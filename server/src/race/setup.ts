@@ -35,6 +35,7 @@ export function newRaceSetup(
     entries: grid.map(({ driver: d }) => ({
       driverId: d.id,
       teamId: d.teamId,
+      seat: d.seat,
       name: d.name,
       code: d.code,
       number: d.number,

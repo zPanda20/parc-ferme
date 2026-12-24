@@ -22,12 +22,13 @@ Every car has the same shape. A livery is a 2048 × 1024 PNG painted on a templa
 |---|---|
 | `id` | A name of its own |
 | `image` | The PNG |
-| `team` or `driver` | Who wears it, by their id in `data/teams.json`. A driver's own livery comes before the team's |
+| `team` | Whose cars wear it, by the team's id in `data/teams.json` |
+| `seat` | Optional: only the team's car 1 or 2. It comes before the team's livery. A livery is never tied to a driver |
 | `paint`, `paint2` | Optional: other colours than the team's for the transparent parts |
 | `number.plate` | `none` (the default: the number straight on the paint), `white`, `black`, `yellow` or a colour such as `#1b2a49` |
 | `number.color` | Optional: the colour of the number |
 
-Every team has two: `<team>-1` is the team's livery, which car 1 wears, and `<team>-2` belongs to the driver of car 2.
+Every team has two: `<team>-1` is the team's livery, which car 1 wears, and `<team>-2` has `"seat": 2`, so car 2 wears it, whoever drives.
 
 A car without a livery wears its team's two colours.
 

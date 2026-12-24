@@ -10,7 +10,7 @@ import type { ForecastLap, Weather } from './weather';
 import type { Strategy } from './strategy';
 
 /** Raise this when an old client could no longer talk to the server. */
-export const PROTOCOL_VERSION = 7;
+export const PROTOCOL_VERSION = 8;
 
 export const NAME_MAX = 20;
 export const ROOM_CODE_LENGTH = 4;

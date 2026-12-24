@@ -7,9 +7,10 @@ export interface LiveryEntry {
   id: string;
   /** A PNG in this folder, painted on the template. */
   image?: string;
-  /** Who wears it: a whole team, or one driver. */
+  /** Whose cars wear it. */
   team?: string;
-  driver?: string;
+  /** Only this one of the team's cars, from 1. Without a seat it is the team's standard livery. */
+  seat?: number;
   /** What shows through transparent parts. Default: the team's own two colours. */
   paint?: string;
   paint2?: string;
@@ -21,12 +22,13 @@ export const LIVERIES = (file as { liveries: LiveryEntry[] }).liveries;
 /** The number goes straight on the paint unless a livery asks for a plate. */
 const PLAIN_NUMBER: NumberStyle = { plate: 'none' };
 
-/** The entry for a driver: their own, or else their team's. */
+/** The entry for a car: the one for its seat, or else its team's. It never depends on who drives. */
 export function findLivery(
-  who: { driverId: string; teamId: string },
+  car: { teamId: string; seat: number },
   entries: readonly LiveryEntry[] = LIVERIES,
 ): LiveryEntry | undefined {
-  return entries.find((l) => l.driver === who.driverId) ?? entries.find((l) => !l.driver && l.team === who.teamId);
+  const ofTeam = entries.filter((l) => l.team === car.teamId);
+  return ofTeam.find((l) => l.seat === car.seat) ?? ofTeam.find((l) => !l.seat);
 }
 
 const images = import.meta.glob<string>('./*.png', { eager: true, query: '?url', import: 'default' });

@@ -31,7 +31,7 @@ interface Test {
 
 /** Each lap (s), without the first. null: something went wrong in it. */
 async function drive(trackId: string, { skills, traits = [], wet = false }: Omit<Test, 'name'>, seed: number): Promise<(number | null)[]> {
-  const entry = { driverId: 'a', teamId: 'a', name: 'A', code: 'AAA', number: 1, skills: { ...averageSkills(), ...skills }, traits, strategy: { start: wet ? 'intermediate' as const : 'medium' as const, stops: [] } };
+  const entry = { driverId: 'a', teamId: 'a', seat: 1, name: 'A', code: 'AAA', number: 1, skills: { ...averageSkills(), ...skills }, traits, strategy: { start: wet ? 'intermediate' as const : 'medium' as const, stops: [] } };
   const race = await sim.create({ seed, trackId, laps: LAPS, entries: [entry], weather: wet ? RAIN : null });
   const frame = new Float32Array(race.info.stride);
   const laps: (number | null)[] = [];
