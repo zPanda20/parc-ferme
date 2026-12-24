@@ -1,6 +1,6 @@
 # Liveries
 
-Every car has the same shape. A livery is a 2048 × 1024 PNG painted on a template, and the game projects it onto the car. It works like RallyX Manager's liveries, but the template is this car's, so a RallyX livery won't fit.
+There are two chassis, and every livery fits both. The template shows the high downforce car: the other has smaller wings and slimmer sidepods, so a little less of the paint shows. A livery is a 2048 × 1024 PNG painted on a template, and the game projects it onto the car. It works like RallyX Manager's liveries, but the template is this car's, so a RallyX livery won't fit.
 
 ## Paint one
 
@@ -37,7 +37,7 @@ A car without a livery wears its team's two colours.
 - `liveries.ts`: `findLivery()`, `toLivery()` and `wearLivery()`, for the race view.
 - `npm run template` draws the template from the car model. Run it after changing the car's shape.
 - `npm run test-livery` draws `test-arrows.png`, which shows that every panel lands on the right side and nothing is mirrored.
-- `npm run car-pictures` takes the lobby's pictures of the cars again, for every team or, for example, `npm run car-pictures top veyra-motorsport`. Run it after changing a team's first livery, a number or the car. `pictures/shots.ts` has the light and the camera of each picture. It needs Playwright with Chromium, which isn't installed with the game.
+- `npm run car-pictures` takes the lobby's pictures of the cars again, for every team or, for example, `npm run car-pictures top veyra-motorsport`. Add `low-downforce` for just that chassis. Run it after changing a team's first livery, a number or the car. `pictures/shots.ts` has the light and the camera of each picture. It needs Playwright with Chromium, which isn't installed with the game.
 - The projection itself, a shader, is the engine's.
 
 ![Every livery on the car](../docs/screenshots/liveries.jpg)

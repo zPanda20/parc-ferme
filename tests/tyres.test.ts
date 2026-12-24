@@ -3,12 +3,12 @@ import { cloneCar, prepareCar, type RaceCar } from 'race-manager-3d-engine/rende
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { expect, test } from 'vitest';
-import { OPEN_WHEEL } from '../assets/cars/openWheel';
+import { CARS } from '../assets/cars/openWheel';
 import { setTyres, TYRE_COLOURS } from '../assets/cars/tyres';
 
 const file = readFileSync(new URL('../assets/cars/open-wheel.glb', import.meta.url));
 const { scene } = await new GLTFLoader().parseAsync(new Uint8Array(file).buffer, '');
-const template = prepareCar(scene, OPEN_WHEEL);
+const template = prepareCar(scene, CARS['high-downforce']);
 /** As much of a RaceCar as this needs: the number plates only work in a browser. */
 const newCar = () => ({ car: cloneCar(template, {}) }) as unknown as RaceCar;
 

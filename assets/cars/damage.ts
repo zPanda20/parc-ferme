@@ -1,7 +1,7 @@
 /**
  * What is broken on a car, on screen.
  *
- *   const parts = await loadCarParts(partsUrl);         // once, open-wheel-parts.glb
+ *   const parts = await loadCarParts(partsUrl);         // once for each chassis, its -parts.glb
  *   const damage = new DamageView(raceCar, parts);      // once per car, after castShadows()
  *   damage.show({ frontWingLeft: 2, tyreRL: 2 });
  *   damage.show({});                                    // repaired
@@ -64,6 +64,8 @@ export class DamageView {
   private readonly body: THREE.Object3D;
   /** Made when the car is first damaged. */
   private pieces: Map<string, THREE.Object3D> | null = null;
+  /** How high the top of the rear wing sits. The two chassis differ. */
+  private readonly wingHeight: number;
   private readonly hubs = new Map<Corner, THREE.Group>();
   /** The whole wheels' own meshes, hidden while the tyre is flat. */
   private readonly wheelMeshes = new Map<Corner, THREE.Object3D[]>();
@@ -74,6 +76,7 @@ export class DamageView {
     private readonly parts: CarParts,
   ) {
     this.body = car.object.getObjectByName('Body')!;
+    this.wingHeight = new THREE.Box3().setFromObject(parts.get('RearWing_Top')!).min.y;
   }
 
   show(damage: CarDamage): void {
@@ -116,7 +119,7 @@ export class DamageView {
     const [top, low, left, right] = ['Top', 'Low', 'Plate_L', 'Plate_R'].map(piece) as [THREE.Object3D, THREE.Object3D, THREE.Object3D, THREE.Object3D];
     if (state === 1) {
       // One endplate has let go, and the wing hangs from the other.
-      const fallen: Bend = { about: [-0.5, 0.86, -2.2], turn: [-0.18, 0.1, -0.24] };
+      const fallen: Bend = { about: [-0.5, this.wingHeight, -2.2], turn: [-0.18, 0.1, -0.24] };
       bend(top, fallen);
       bend(left, { about: [0.51, 0.42, -2.2], turn: [-0.12, 0, -0.5] });
       bend(right, { about: [-0.51, 0.42, -2.2], turn: [-0.05, 0, 0.08] });

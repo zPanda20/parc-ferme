@@ -125,7 +125,7 @@ export class RaceView {
 
     this.mine = carsOf(room, me, setup);
     this.broadcast = new Broadcast(world, [...this.mine]);
-    void Promise.all([buildCars(setup, colours), loadParts()]).then(
+    void Promise.all([buildCars(setup, colours), loadParts(setup)]).then(
       ([cars, parts]) => this.broadcast.setCars(cars, parts),
       (error: unknown) => console.error('The car model did not load.', error),
     );

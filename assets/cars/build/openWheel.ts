@@ -1,9 +1,12 @@
 /**
  * The open-wheel car, in the style of a mid-1990s single-seater: low needle nose, big slick
- * tyres, long sidepods with a narrow tail, an airbox over an open cockpit and tall wing endplates.
- * No halo. Change a number here and run `npx tsx assets/cars/build/main.ts`.
+ * tyres, long sidepods with a narrow tail and an airbox over an open cockpit. No halo.
+ * What differs between the two chassis is in shapes.ts, the rest is here.
+ * Change a number and run `npx tsx assets/cars/build/main.ts`.
  */
+import type { Chassis } from '../../../shared/carSetup';
 import { type CarNode, type MaterialDef, Part, type Vec3 } from './mesh';
+import { type Point, type Section, SHAPES, type Shape, type Sidepod } from './shapes';
 
 /** Few, because each one on each node is a draw call, and there are 24 cars. */
 export const MATERIALS: Record<string, MaterialDef> = {
@@ -31,7 +34,6 @@ export const FRONT = { x: 0.835, z: 1.5, width: 0.31 };
 export const REAR = { x: 0.795, z: -1.42, width: 0.4 };
 
 export const SIDES = [1, -1] as const;
-type Point = readonly [x: number, y: number];
 
 /** Half an outline, bottom to top, mirrored into a whole ring. Point i's mirror image is point (2n - 1 - i). */
 const mirrored = (z: number, half: readonly Point[]): Vec3[] => [
@@ -67,15 +69,6 @@ const ENGINE_COVER: [z: number, half: Point[]][] = [
   [-1.08, [[0.225, 0.35], [0.155, 0.54], [0.085, 0.68], [0.055, 0.745], [0.025, 0.785]]],
   [-1.45, [[0.16, 0.32], [0.12, 0.44], [0.07, 0.535], [0.04, 0.585], [0.02, 0.61]]],
   [-1.82, [[0.09, 0.3], [0.08, 0.35], [0.05, 0.4], [0.035, 0.425], [0.015, 0.44]]],
-];
-
-/** One sidepod, front first: how far out it goes and how high its shoulder and top are. */
-const SIDEPOD: { z: number; rake: number; out: number; shoulder: number; top: number; inner: number }[] = [
-  { z: 0.46, rake: 0.13, out: 0.7, shoulder: 0.45, top: 0.53, inner: 0.345 },
-  { z: 0.05, rake: 0, out: 0.75, shoulder: 0.46, top: 0.55, inner: 0.3 },
-  { z: -0.5, rake: 0, out: 0.74, shoulder: 0.4, top: 0.5, inner: 0.24 },
-  { z: -0.95, rake: 0, out: 0.56, shoulder: 0.33, top: 0.42, inner: 0.16 },
-  { z: -1.36, rake: 0, out: 0.3, shoulder: 0.26, top: 0.33, inner: 0.1 },
 ];
 
 /** A wing section, leading edge first: a wedge with a rounded nose. Angle in radians, tail up. */
@@ -195,8 +188,8 @@ function hole(part: Part, edge: Vec3[], back: number): void {
   part.cap('Trim', end, [0, 0, 1]);
 }
 
-export function sidepod(part: Part, s: 1 | -1, near: boolean): void {
-  const ring = ({ z, rake, out, shoulder, top, inner }: (typeof SIDEPOD)[number]): Vec3[] => [
+export function sidepod(part: Part, { sidepod: sections }: Shape, s: 1 | -1, near: boolean): void {
+  const ring = ({ z, rake, out, shoulder, top, inner }: Sidepod): Vec3[] => [
     [s * inner, 0.08, z],
     [s * (out - 0.03), 0.08, z],
     [s * out, 0.2, z - rake * 0.25],
@@ -205,7 +198,7 @@ export function sidepod(part: Part, s: 1 | -1, near: boolean): void {
     [s * (out - 0.09), top, z - rake],
     [s * inner, top + 0.02, z - rake],
   ];
-  const rings = SIDEPOD.map(ring);
+  const rings = sections.map(ring);
   const skin = (side: number) => (side === 0 ? null : side === 6 ? null : side === 2 ? 'Paint2' : 'Paint');
   rings.slice(1).forEach((r, i) => part.band(skin, rings[i]!, r));
   part.cap('Trim', rings.at(-1)!, [0, 0, -1]);
@@ -254,32 +247,30 @@ export function floor(part: Part, near: boolean): void {
   }
 }
 
-export const FRONT_ENDPLATE: Point[] = [[2.64, 0.06], [2.62, 0.17], [2.4, 0.27], [1.99, 0.35], [1.95, 0.32], [1.98, 0.06]];
 export const NOSE_PILLAR: Point[] = [[2.5, 0.11], [2.42, 0.26], [2.14, 0.26], [2.28, 0.11]];
-export const REAR_ENDPLATE: Point[] = [[-1.82, 0.42], [-1.8, 0.93], [-1.88, 0.99], [-2.34, 1.05], [-2.36, 0.62], [-2.24, 0.4]];
 export const WING_PILLAR: Point[] = [[-1.95, 0.32], [-1.95, 0.5], [-2.12, 0.55], [-2.12, 0.32]];
 
-function frontWing(part: Part, near: boolean): void {
-  part.slab('Paint2', aerofoil(near, -0.94, 0.1, 2.6, 0.36, 0.035, 0.08), aerofoil(near, 0.94, 0.1, 2.6, 0.36, 0.035, 0.08));
+/** The wing section at one end of a plane, on side `s`. */
+const sectionAt = (near: boolean, s: number, [x, ...rest]: Section) => aerofoil(near, s * x, ...rest);
+
+function frontWing(part: Part, { frontWing: planes, frontEndplate }: Shape, near: boolean): void {
+  // The main plane runs from one endplate to the other.
+  const main = planes[0]!;
+  part.slab(main.material, sectionAt(near, -1, main.tip), sectionAt(near, 1, main.tip));
   for (const s of SIDES) {
-    // The flaps are deeper towards the endplates.
-    part.slab('Paint', aerofoil(near, s * 0.17, 0.15, 2.28, 0.12, 0.018, 0.3), aerofoil(near, s * 0.94, 0.15, 2.28, 0.22, 0.02, 0.42));
-    if (near) part.slab('Paint2', aerofoil(near, s * 0.3, 0.2, 2.17, 0.07, 0.014, 0.5), aerofoil(near, s * 0.94, 0.245, 2.08, 0.11, 0.016, 0.75));
-    plate(part, 'Paint2', s * 0.95, 0.022, FRONT_ENDPLATE);
+    for (const { material, root, tip, nearOnly } of planes.slice(1))
+      if (near || !nearOnly) part.slab(material, sectionAt(near, s, root), sectionAt(near, s, tip));
+    plate(part, 'Paint2', s * 0.95, 0.022, frontEndplate);
     // What holds it to the nose.
     if (near) plate(part, 'Trim', s * 0.055, 0.02, NOSE_PILLAR);
   }
 }
 
-function rearWing(part: Part, near: boolean): void {
-  const across = (material: string, y: number, front: number, chord: number, thick: number, angle: number) =>
-    part.slab(material, aerofoil(near, -0.5, y, front, chord, thick, angle), aerofoil(near, 0.5, y, front, chord, thick, angle));
-  across('Paint2', 0.86, -1.88, 0.3, 0.04, 0.16);
-  across('Paint', 0.925, -2.14, 0.2, 0.025, 0.55);
-  across('Paint2', 0.5, -1.92, 0.26, 0.03, 0.25);
-  if (near) across('Trim', 0.57, -2.14, 0.12, 0.02, 0.6);
+function rearWing(part: Part, { rearWingTop, rearWingLow, rearEndplate }: Shape, near: boolean): void {
+  for (const { material, tip, nearOnly } of [...rearWingTop, ...rearWingLow])
+    if (near || !nearOnly) part.slab(material, sectionAt(near, -1, tip), sectionAt(near, 1, tip));
   for (const s of SIDES) {
-    plate(part, 'Paint', s * 0.51, 0.024, REAR_ENDPLATE);
+    plate(part, 'Paint', s * 0.51, 0.024, rearEndplate);
     if (near) plate(part, 'Trim', s * 0.05, 0.018, WING_PILLAR);
   }
 }
@@ -318,13 +309,14 @@ function suspension(part: Part): void {
   }
 }
 
-export function trimmings(part: Part): void {
+export function trimmings(part: Part, { bargeboards }: Shape): void {
   for (const s of SIDES) {
     // Mirrors.
     part.bar('Trim', [s * 0.29, 0.6, 0.55], [s * 0.42, 0.7, 0.52], 0.03, 0.015);
     box(part, 'Paint', [s * 0.45, 0.72, 0.52], [0.15, 0.075, 0.06]);
     part.quad('Metal', ...([[0.39, 0.69], [0.39, 0.75], [0.51, 0.75], [0.51, 0.69]] as const).map(([x, y]): Vec3 => [s * x, y, 0.488]) as [Vec3, Vec3, Vec3, Vec3], [0, 0, -1]);
-    // Bargeboards, between the front wheels and the sidepods.
+    if (!bargeboards) continue;
+    // Between the front wheels and the sidepods.
     plate(part, 'Paint2', s * 0.46, 0.018, [[1.02, 0.07], [0.98, 0.33], [0.62, 0.38], [0.58, 0.07]]);
     part.bar('Trim', [s * 0.24, 0.22, 0.85], [s * 0.455, 0.22, 0.85], 0.04, 0.015);
   }
@@ -333,19 +325,19 @@ export function trimmings(part: Part): void {
   part.bar('Trim', [0, 0.58, 0.88], [0, 0.74, 0.8], 0.014, 0.014);
 }
 
-function body(detail: Detail): Part {
+function body(shape: Shape, detail: Detail): Part {
   const part = new Part();
   const near = detail === 'near';
   tub(part, near);
   driver(part, near);
   engineCover(part, near);
-  for (const s of SIDES) sidepod(part, s, near);
+  for (const s of SIDES) sidepod(part, shape, s, near);
   floor(part, near);
-  frontWing(part, near);
-  rearWing(part, near);
+  frontWing(part, shape, near);
+  rearWing(part, shape, near);
   if (near) {
     suspension(part);
-    trimmings(part);
+    trimmings(part, shape);
   }
   return centred(part);
 }
@@ -410,14 +402,14 @@ export function disc(part: Part, material: string | ((side: number) => string), 
   });
 }
 
-export function openWheelCar(detail: Detail): CarNode[] {
+export function openWheelCar(chassis: Chassis, detail: Detail): CarNode[] {
   const corner = (name: string, s: 1 | -1, axle: typeof FRONT): CarNode => ({
     name,
     part: wheel(s, axle.width, detail),
     at: [s * axle.x, WHEEL_RADIUS, axle.z - CENTRE],
   });
   return [
-    { name: 'Body', part: body(detail) },
+    { name: 'Body', part: body(SHAPES[chassis], detail) },
     corner('Wheel_FL', 1, FRONT),
     corner('Wheel_FR', -1, FRONT),
     corner('Wheel_RL', 1, REAR),

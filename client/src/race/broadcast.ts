@@ -78,11 +78,11 @@ export class Broadcast {
     this.resolution = new AdaptiveResolution(this.stage.renderer);
   }
 
-  /** The cars, in entry order, once they have loaded. `parts`: the pieces of a broken one, if there are any. */
-  setCars(cars: RaceCar[], parts: CarParts | null): void {
+  /** The cars, in entry order, once they have loaded. `parts`: the pieces of each one for when it breaks, if there are any. */
+  setCars(cars: RaceCar[], parts: readonly CarParts[] | null): void {
     if (this.disposed) return cars.forEach((car) => car.dispose());
     this.field.setCars(cars);
-    this.damage = parts ? cars.map((car) => new DamageView(car, parts)) : [];
+    this.damage = parts ? cars.map((car, i) => new DamageView(car, parts[i]!)) : [];
     this.scaleCars();
   }
 

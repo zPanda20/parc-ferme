@@ -4,6 +4,7 @@ import { expect, test } from 'vitest';
 import { type Face, facesOf, reached, share, viewPanel } from '../liveries/build/view';
 import { openWheelCar } from '../assets/cars/build/openWheel';
 import { drivers, startingTeams, teams } from '../data/teams.json';
+import { CHASSIS } from '../shared/carSetup';
 import { TEAMS_IN_RACE } from '../shared/protocol';
 import { LAYOUT } from '../liveries/layout';
 import { findLivery, LIVERIES, toLivery } from '../liveries/liveries';
@@ -71,8 +72,8 @@ test('a panel shows the face nearest to it, and flat faces take all their paint 
   expect(reached(LAYOUT, [0, -1, 0])).toBe(false);
 });
 
-test('nothing painted sticks out of a panel', () => {
-  for (const { points } of facesOf(openWheelCar('near')).filter((f) => f.material.startsWith('Paint'))) {
+test.each(CHASSIS)('nothing painted sticks out of a panel on a %s car', (chassis) => {
+  for (const { points } of facesOf(openWheelCar(chassis, 'near')).filter((f) => f.material.startsWith('Paint'))) {
     for (const panel of LAYOUT.panels) {
       for (const p of points) {
         const u = p.reduce((sum, v, i) => sum + v * panel.uAxis[i]!, 0) - panel.u0;
