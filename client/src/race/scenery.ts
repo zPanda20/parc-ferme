@@ -5,12 +5,14 @@
 import { barriersOf, roadLift, type Side, type Track } from 'race-manager-3d-engine';
 import type { Solid } from 'race-manager-3d-engine/director';
 import * as THREE from 'three';
+import { gravelBeside } from '../../../rules/openwheel/gravel';
 import { apronBeside, inChicane, runoff } from '../../../rules/openwheel/runoff';
 import { buildBridge } from './bridge';
 import { plainGrass, type GroundShape } from './ground';
 import { buildPitLane } from './pitLane';
 import type { Land } from './land';
 import { buildSea } from './sea';
+import { hash2 } from './trackside/build';
 import { buildCity } from './trackside/city';
 import { lookOf } from './trackside/looks';
 import { Room } from './trackside/room';
@@ -28,6 +30,9 @@ const BARRIER_HEIGHT = 0.95;
 const BARRIER_THICKNESS = 0.4;
 /** A barrier is drawn up to this near another road (m). The engine keeps them 0.6 m from the pit lane. */
 const WALL_CLEAR = 0.5;
+/** Raked gravel, a shade per piece, this far above the verge (m). */
+const GRAVEL = ['#b9ab8f', '#b2a488', '#beb196'];
+const GRAVEL_LIFT = 0.06;
 const CONCRETE = '#b9bdc0';
 const CONCRETE_JOINT = '#a4a9ad';
 const KERB_WIDTH = 1.4;
@@ -113,6 +118,29 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
     };
     const verge = (s: number) =>
       crossed(s, side * (edge(s) + 2)) || barrier(s) <= edge(s) || paved(s) ? null : palette.verge;
+    /** From where to where the gravel is, in metres from the middle of the road. */
+    const gravel = (s: number): [from: number, to: number] | null => {
+      const bed = gravelBeside(track, s, side);
+      return bed && [Math.min(half(s) + bed[0], barrier(s)), Math.min(half(s) + bed[1], barrier(s))];
+    };
+    /** The lines the verge is drawn between, from the road to the barrier. */
+    const vergeEdges = (s: number): Edge[] => {
+      const [from, to] = [bend(s), barrier(s)];
+      const across = Array.from({ length: VERGE_STRIPS + 1 }, (_, i): Edge => [side * (from + ((to - from) * i) / VERGE_STRIPS), 0]);
+      return [[side * edge(s), ROAD - 0.02], ...across];
+    };
+    /** Gravel lies on the verge, so it bends where the verge does. */
+    const gravelEdges = (s: number): Edge[] => {
+      // The last piece of a trap ends where there is none any more: as wide as it was.
+      const [from, to] = gravel(s) ?? gravel(s - KERB_LENGTH) ?? [barrier(s), barrier(s)];
+      const lines = vergeEdges(s).map((line) => ({ at: Math.abs(line[0]), y: onLap(track, s, line)[1] }));
+      return [from, ...lines.map(({ at }) => Math.min(to, Math.max(from, at))), to].map((lateral) => {
+        const k = Math.max(1, lines.findIndex(({ at }, i) => i > 0 && at >= lateral));
+        const [a, b] = [lines[k - 1]!, lines[k]!];
+        const y = a.y + (b.y - a.y) * Math.min(1, Math.max(0, (lateral - a.at) / Math.max(0.01, b.at - a.at)));
+        return [side * lateral, y + GRAVEL_LIFT - onLap(track, s, [side * lateral, 0])[1]];
+      });
+    };
     const wall = (s: number) =>
       crossed(s, side * barrier(s), WALL_CLEAR) || tyres(s, side)
         ? null
@@ -120,15 +148,17 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
     return [
       band(
         track,
-        (s) => {
-          const [from, to] = [bend(s), barrier(s)];
-          const across = Array.from({ length: VERGE_STRIPS + 1 }, (_, i): Edge => [
-            side * (from + ((to - from) * i) / VERGE_STRIPS),
-            0,
-          ]);
-          return [[side * edge(s), ROAD - 0.02], ...across];
-        },
+        vergeEdges,
         verge,
+        KERB_LENGTH,
+      ),
+      band(
+        track,
+        gravelEdges,
+        (s) => {
+          const bed = gravel(s);
+          return bed && bed[1] - bed[0] > 0.3 && verge(s) && !crossed(s, side * bed[1]) ? GRAVEL[Math.floor(hash2(Math.round(s), side) * GRAVEL.length)]! : null;
+        },
         KERB_LENGTH,
       ),
       band(
