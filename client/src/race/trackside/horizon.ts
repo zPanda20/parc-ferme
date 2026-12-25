@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { createRng } from '../../../../shared/rng';
 import { FlatBuilder, hash2, type V3 } from './build';
 import type { Look } from './looks';
+import { towardsSun } from './sunset';
 
 const SUN = new THREE.Vector3(-0.55, 0.75, 0.4).normalize();
 const TURN = Math.PI * 2;
@@ -18,7 +19,7 @@ const towards = (bearing: number, distance: number): [x: number, z: number] => {
   return [Math.sin(a) * distance, -Math.cos(a) * distance];
 };
 
-export function buildHorizon({ palette, horizon = {} }: Look): THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> {
+export function buildHorizon({ palette, horizon = {}, evening }: Look): THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> {
   const faces = new FlatBuilder();
   if (horizon.volcano !== undefined) volcano(faces, towards(horizon.volcano, 3300));
   if (horizon.peaks) peaks(faces, horizon.peaks);
@@ -26,7 +27,7 @@ export function buildHorizon({ palette, horizon = {} }: Look): THREE.Mesh<THREE.
   if (palette.relief > 0) hills(faces, palette.hills, palette.relief);
 
   const geometry = faces.build();
-  bake(geometry, new THREE.Color(palette.sky));
+  bake(geometry, new THREE.Color(palette.sky), evening ? new THREE.Vector3(...towardsSun(evening)) : SUN);
   // Lit and hazed already: it has to end up in exactly the colour of the sky.
   const material = new THREE.MeshBasicMaterial({
     vertexColors: true,
@@ -44,14 +45,14 @@ export function buildHorizon({ palette, horizon = {} }: Look): THREE.Mesh<THREE.
 }
 
 /** Works out the light on every face, and lets it fade into the sky towards the ground. */
-function bake(geometry: THREE.BufferGeometry, sky: THREE.Color): void {
+function bake(geometry: THREE.BufferGeometry, sky: THREE.Color, sun: THREE.Vector3): void {
   const { position, normal, color } = geometry.attributes as Record<string, THREE.BufferAttribute>;
   const c = new THREE.Color();
   const n = new THREE.Vector3();
   for (let i = 0; i < position!.count; i++) {
     n.fromBufferAttribute(normal!, i);
     if (n.y < 0) n.negate();
-    c.fromBufferAttribute(color!, i).multiplyScalar(0.72 + 0.42 * Math.max(0, n.dot(SUN)));
+    c.fromBufferAttribute(color!, i).multiplyScalar(0.72 + 0.42 * Math.max(0, n.dot(sun)));
     const angle = position!.getY(i) / Math.hypot(position!.getX(i), position!.getZ(i));
     c.lerp(sky, THREE.MathUtils.lerp(0.95, 0.3, THREE.MathUtils.smoothstep(angle, 0, 0.1)));
     color!.setXYZ(i, c.r, c.g, c.b);

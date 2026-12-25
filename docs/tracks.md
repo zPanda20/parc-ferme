@@ -45,7 +45,7 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 
 ![Height and banking, Suzuka](screenshots/tracks-6.png)
 
-![Mount Panorama in the race view, without decoration](screenshots/mount-panorama.jpg)
+![Mount Panorama at sunset](screenshots/mount-panorama.jpg)
 
 ## How far to trust it
 

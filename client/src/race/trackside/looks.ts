@@ -20,6 +20,8 @@ export interface Palette {
   hills: readonly string[];
   /** Height of the hills on the horizon; 1 is up to 460 m. */
   relief: number;
+  /** Gum trees instead: pale trunks that fork, under a loose crown. */
+  gums?: boolean;
 }
 
 const PALETTES = {
@@ -114,6 +116,20 @@ const PALETTES = {
     hills: ['#8f9f8c', '#96a592', '#869684'],
     relief: 0.22,
   },
+  /** Australian farmland in the evening: dry grass and grey-green gum trees under an orange sky. */
+  bathurst: {
+    sky: '#e9a878',
+    bounce: '#80736c',
+    grass: ['#a08a4c', '#b59d5a', '#8f8a4b', '#a99654'],
+    verge: '#b39c60',
+    trees: ['#6d7d4e', '#5f7147', '#7a8858', '#566a45', '#87905f'],
+    round: 1,
+    woods: 1.05,
+    tall: 1.15,
+    hills: ['#6f6288', '#7a6a8c', '#655b80'],
+    relief: 0.75,
+    gums: true,
+  },
   /** Hot, wet and very green. */
   tropical: {
     sky: '#a9d2ea',
@@ -131,13 +147,15 @@ const PALETTES = {
 
 /** Something that stands at one place beside the lap. */
 export interface Extra {
-  what: 'timbered-house' | 'old-pits' | 'farmhouse' | 'church' | 'ferris-wheel' | 'cows' | 'floodlights' | 'palms';
-  /** Metres from the start line, or for the last three a stretch of the lap. */
+  what:
+    | 'timbered-house' | 'old-pits' | 'farmhouse' | 'church' | 'ferris-wheel' | 'hill-sign' | 'windmill'
+    | 'cows' | 'floodlights' | 'palms' | 'camps' | 'kangaroos';
+  /** Metres from the start line, or for those on the second line a stretch of the lap. */
   at: number | [from: number, to: number];
   side: 'left' | 'right';
   /** Metres between the barrier and the front of it, at least. */
   gap: number;
-  /** Metres. How long it is, how high floodlights are, or how far apart palms stand. */
+  /** Metres. How long it is, how high floodlights and windmills are, or how far apart palms, camps and kangaroos are. */
   size: number;
 }
 
@@ -148,6 +166,18 @@ export interface Horizon {
   volcano?: number;
   /** The towers of a city. */
   city?: { bearing: number; spread: number; towers: number; height: number };
+}
+
+/** A race at sunset. */
+export interface Evening {
+  /** Where the sun is, in degrees clockwise from north, and how far above the horizon. */
+  bearing: number;
+  height: number;
+  /** Its light. */
+  sun: string;
+  /** The sky around it, and overhead. At the horizon it is the palette's. */
+  glow: string;
+  high: string;
 }
 
 export interface Look {
@@ -161,6 +191,7 @@ export interface Look {
   /** Where the footbridge is, as metres from the start line. Without it there is none. */
   bridge?: number;
   horizon?: Horizon;
+  evening?: Evening;
   /** Only the track itself, the pits and the barriers: no stands, crowds, paddock, flags or trees. */
   plain?: boolean;
   extras?: readonly Extra[];
@@ -173,7 +204,7 @@ const BLUE = '#1f56a8';
 const GREEN = '#2f7d46';
 const NAVY = '#1b2b4a';
 
-const { ardennes, lowland, mediterranean, golden, alpine, forest, highveld, tropical } = PALETTES;
+const { ardennes, lowland, mediterranean, golden, alpine, forest, highveld, tropical, bathurst } = PALETTES;
 
 const DEFAULT: Look = { palette: lowland, kerbs: [RED, WHITE], colours: [NAVY, RED, WHITE], stands: [6, 3] };
 
@@ -304,8 +335,31 @@ const LOOKS: Record<string, Look> = {
       { what: 'palms', at: [2500, 4000], side: 'right', gap: 10, size: 50 },
     ],
   },
-  // No decoration yet. Without hills on the horizon, because from the top of the mountain they would lie below it.
-  'mount-panorama': { ...DEFAULT, palette: { ...highveld, relief: 0 }, plain: true },
+  'mount-panorama': {
+    ...DEFAULT,
+    palette: bathurst,
+    colours: [BLUE, RED, WHITE, YELLOW],
+    stands: [5, 2],
+    // The footbridge over Conrod Straight, on the crest before The Chase.
+    bridge: 4860,
+    // The sun goes down in the west, over Mountain Straight.
+    evening: { bearing: 262, height: 13, sun: '#ffc590', glow: '#ffc873', high: '#5d6fa3' },
+    extras: [
+      { what: 'hill-sign', at: 1560, side: 'left', gap: 45, size: 150 },
+      { what: 'windmill', at: 760, side: 'right', gap: 45, size: 11 },
+      { what: 'windmill', at: 4300, side: 'right', gap: 50, size: 12 },
+      // The camps are on top of the mountain, from Reid Park to Skyline and beside the Esses.
+      { what: 'camps', at: [2130, 3060], side: 'right', gap: 5, size: 11 },
+      { what: 'camps', at: [2130, 3060], side: 'right', gap: 17, size: 11 },
+      { what: 'camps', at: [2230, 3040], side: 'left', gap: 5, size: 11 },
+      { what: 'camps', at: [2300, 3000], side: 'left', gap: 18, size: 11 },
+      { what: 'camps', at: [3130, 3640], side: 'right', gap: 6, size: 12 },
+      { what: 'cows', at: [450, 1150], side: 'right', gap: 14, size: 0 },
+      { what: 'cows', at: [4350, 4750], side: 'right', gap: 14, size: 0 },
+      { what: 'kangaroos', at: [3900, 4250], side: 'left', gap: 7, size: 38 },
+      { what: 'kangaroos', at: [1420, 1540], side: 'right', gap: 6, size: 30 },
+    ],
+  },
   kyalami: { ...DEFAULT, palette: highveld, colours: [GREEN, YELLOW, RED, BLUE] },
 };
 

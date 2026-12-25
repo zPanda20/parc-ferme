@@ -45,15 +45,39 @@ export function plantTrees(track: Track, room: Room, { woods, round }: Palette):
   return trees;
 }
 
+/** A gum tree: a bare pale trunk that forks, with a loose cloud of leaves on each limb. */
+function gumTree(): { wood: THREE.BufferGeometry; leaves: THREE.BufferGeometry } {
+  const limb = (from: THREE.Vector3, to: THREE.Vector3, r0: number, r1: number) => {
+    const way = to.clone().sub(from);
+    const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way.clone().normalize());
+    return new THREE.CylinderGeometry(r1, r0, way.length(), 4, 1, true).applyQuaternion(turn).translate(...from.clone().add(to).multiplyScalar(0.5).toArray()).toNonIndexed();
+  };
+  const fork = new THREE.Vector3(0.2, 3.6, 0);
+  const tips = [[-2, 7.2, 0.5, 2], [1.9, 8.2, -0.7, 2.2], [0.5, 6.6, 2, 1.7]] as const;
+  const wood = [limb(new THREE.Vector3(0, -0.5, 0), fork, 0.36, 0.26)];
+  const leaves: THREE.BufferGeometry[] = [];
+  for (const [x, y, z, r] of tips) {
+    wood.push(limb(fork, new THREE.Vector3(x, y, z), 0.2, 0.09));
+    leaves.push(new THREE.IcosahedronGeometry(r, 0).scale(1.15, 0.62, 1.15).translate(x, y + 0.5, z));
+  }
+  return { wood: joined(wood), leaves: joined(leaves) };
+}
+
+function joined(parts: readonly THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const all = parts.flatMap((part) => [...part.attributes.position!.array]);
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(all, 3));
+}
+
 /** Where a map square of trees starts, so that those out of the picture aren't drawn (m). */
 const PLOT = 500;
 
-export function drawTrees(track: Track, trees: readonly Tree[], { trees: greens, tall }: Palette): THREE.Mesh[] {
+export function drawTrees(track: Track, trees: readonly Tree[], { trees: greens, tall, gums }: Palette): THREE.Mesh[] {
   const rng = createRng(6);
   const cone = new THREE.ConeGeometry(2.7, 8.6, 6, 1, true).translate(0, 5.1, 0).toNonIndexed();
   const crown = new THREE.IcosahedronGeometry(3.2, 0).scale(1.02, 0.86, 1.02).translate(0, 5.9, 0);
   const trunk = new THREE.CylinderGeometry(0.26, 0.36, 4.4, 4, 1, true).translate(0, 1.7, 0).toNonIndexed();
-  const bark = new THREE.Color('#6b5a45');
+  const bark = new THREE.Color(gums ? '#d9cdb8' : '#6b5a45');
+  const gum = gums ? gumTree() : null;
   const plots = new Map<string, { positions: number[]; colours: number[] }>();
   for (const { x, z, size, round } of trees) {
     const key = `${Math.floor(x / PLOT)},${Math.floor(z / PLOT)}`;
@@ -71,6 +95,11 @@ export function drawTrees(track: Track, trees: readonly Tree[], { trees: greens,
         plot.colours.push(colour.r, colour.g, colour.b);
       }
     };
+    if (gum) {
+      add(gum.wood, bark);
+      add(gum.leaves, leaves);
+      continue;
+    }
     add(trunk, bark);
     add(round ? crown : cone, leaves);
   }
