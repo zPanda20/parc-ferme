@@ -29,6 +29,7 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 | `indianapolis-oval` | 4 turns | 4,068 m | 4,023 m | 4.4 m | laser survey, 1 m grid | laser survey |
 | `interlagos` | Grand Prix | 4,302 m | 4,309 m | 43.4 m | laser survey, about 1.5 points per m² | laser survey |
 | `fuji` | Grand Prix, 16 corners | 4,555 m | 4,563 m | 37.2 m | laser survey, 1 m grid | laser survey |
+| `surfers-paradise` | the longer layout, 12 corners | 4,519 m | 4,470 m | 5.5 m | laser survey, 5 m grid | **estimated** |
 | `chang` | 12 corners | 4,554 m | 4,554 m | 13.2 m | satellite, 30 m grid: **approximate** | **estimated** |
 
 ![Height and banking, set 1](screenshots/tracks.png)
@@ -40,6 +41,8 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 ![Height and banking, set 4](screenshots/tracks-4.png)
 
 ![Height and banking, set 5](screenshots/tracks-5.png)
+
+![Surfers Paradise in the race view, without decoration](screenshots/surfers-paradise.jpg)
 
 ## How far to trust it
 
@@ -131,6 +134,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 | Indianapolis Motor Speedway (oval) | 2129 m | 244 to 826 m | 366 to 756 m | estimate |
 | Autódromo José Carlos Pace (Interlagos) | 1454 m | 320 to 794 m | 478 to 698 m | F1 cars |
 | Fuji Speedway | 1329 m | 568 to 947 m | 668 to 887 m | estimate |
+| Surfers Paradise Street Circuit | 564 m | 100 to 408 m | 170 to 340 m | estimate |
 | Chang International Circuit | 1291 m | 460 to 791 m | 560 to 730 m | estimate |
 
 **Estimates.**
@@ -139,13 +143,15 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 - *Barcelona, turns 10 and 11:* rebuilt in 2021, after the survey. Heights there are from the F1 cars and banking is estimated.
 - *Mugello's survey* is from 2006 and 2007, so newer resurfacing doesn't show in the banking. The heights still match the 2020 F1 cars.
 - *Chang heights and banking:* no open survey was found. The satellite data was collected from 2010 to 2015 and the circuit opened in 2014, so it may show the land from before the track was built. Treat the 13 m fall to turn 3 as a guess. Banking as at Monza.
-- *Short gaps in the survey:* where a ditch or stream runs under the road or a bridge stands beside it, height and tilt are carried straight across (60 m at Hockenheim, 50 m at Norisring, 66 m at Montreal).
+- *Surfers Paradise banking:* the open survey has a 5 m grid, too coarse to see across a road. Corners get up to 1 degree, less than Monza's, because these are flat public streets. The city's own height model may be finer: data.gov.au, which has it, is shut until 4 January 2027.
+- *Short gaps in the survey:* where a ditch or stream runs under the road or a bridge stands beside it, height and tilt are carried straight across (60 m at Hockenheim, 50 m at Norisring, 66 m at Montreal, 148 m on the highway bridge at Surfers Paradise).
 - *Road width* is one number for the whole lap (11 or 12 m; the pit lane 9 m), except on the ovals.
 - *The land* more than about 15 m from the road follows the real hills to within 1 to 3 m on average.
 
 **Notes on the layouts.**
 - *Portimão:* Luke's map has the lap with the extra bend at turn 2 (4,684 m, the length the FIA lists). Formula 1 cut it out in 2020 and ran 4,653 m.
 - *Norisring:* the lap is on public streets that OpenStreetMap doesn't mark as a race track, so it was drawn by hand over the streets and the survey, using the centre line in TUM's racetrack-database (LGPL 3.0) as a guide to where cars run. Luke's map, from 2006, gives 2,170 m and the FIA lists 2,162 m, but the corners are the same as today's 2,300 m lap. The built lap is 16 m (0.7%) short of that.
+- *Surfers Paradise:* the longer layout on Luke's red map (used until 2009), on public streets. The streets come from OpenStreetMap. The three chicanes and the pit lane only existed on race weekends, so they were traced from Luke's map, which fits the streets to about 3 m. The light rail has since changed the junction where the highway meets Surfers Paradise Boulevard, so that piece is drawn by hand too. The built lap is 1.1% longer than the official one. The boxes and the speed limit are estimates.
 - *Montreal:* the map is from 2008. The 2025 F1 cars drove the same lap.
 - *Daytona:* the built lap is 0.4% long, probably because the oval is measured along the middle of the banked road.
 - *Fuji:* runs clockwise, as the arrow on the map shows.
@@ -188,7 +194,7 @@ python3 build.py spa      # or no name, for all of them
 ## Credits (must be shown in the game)
 
 - Track shapes: **© OpenStreetMap contributors**, Open Database License, by way of Protomaps. The shapes in these files stay under that licence.
-- Heights, by way of Mapterhorn: Spa, Service public de Wallonie (CC BY 4.0). Barcelona and Valencia, scne.es / CNIG (CC BY 4.0). Le Mans, IGN (Licence Ouverte 2.0). Land around Monza, Regione Lombardia (CC BY 4.0). Silverstone, © Environment Agency (Open Government Licence). Portimão, Direção-Geral do Território (CC BY 4.0). Nürburgring, © GeoBasis-DE / LVermGeoRP 2025 (dl-de/by-2-0). Hockenheim, LGL, www.lgl-bw.de (dl-de/by-2-0). Red Bull Ring, BEV (CC BY 4.0). Sachsenring, GeoSN (dl-de/by-2-0). Norisring, Bayerische Vermessungsverwaltung (CC BY 4.0). Montreal and Mosport, Natural Resources Canada (Open Government Licence - Canada). Fuji, Geospatial Information Authority of Japan (under GSI's terms for its map data).
+- Heights, by way of Mapterhorn: Spa, Service public de Wallonie (CC BY 4.0). Barcelona and Valencia, scne.es / CNIG (CC BY 4.0). Le Mans, IGN (Licence Ouverte 2.0). Land around Monza, Regione Lombardia (CC BY 4.0). Silverstone, © Environment Agency (Open Government Licence). Portimão, Direção-Geral do Território (CC BY 4.0). Nürburgring, © GeoBasis-DE / LVermGeoRP 2025 (dl-de/by-2-0). Hockenheim, LGL, www.lgl-bw.de (dl-de/by-2-0). Red Bull Ring, BEV (CC BY 4.0). Sachsenring, GeoSN (dl-de/by-2-0). Norisring, Bayerische Vermessungsverwaltung (CC BY 4.0). Montreal and Mosport, Natural Resources Canada (Open Government Licence - Canada). Fuji, Geospatial Information Authority of Japan (under GSI's terms for its map data). Surfers Paradise, © Commonwealth of Australia (Geoscience Australia), 5 m DEM from LiDAR (CC BY 4.0).
 - Watkins Glen, Laguna Seca, Daytona and Indianapolis: U.S. Geological Survey (public domain).
 - Interlagos: Prefeitura Municipal de São Paulo, 2017 laser survey, by way of the Registry of Open Data on AWS (listed there under GPL 3.0).
 - Kyalami and Chang: Copernicus DEM, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA.

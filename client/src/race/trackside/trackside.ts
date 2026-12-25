@@ -110,8 +110,8 @@ export function buildTrackside(track: Track, room: Room, tyres: TyreWalls): Trac
   for (const extra of look.extras ?? []) if (typeof extra.at === 'number') landmark(extra, extra.at);
   startLights();
   if (look.bridge !== undefined) bridge(look.bridge);
-  if (lane && boxes) paddock(lane, boxes);
-  seats();
+  if (lane && boxes && !look.plain) paddock(lane, boxes);
+  if (!look.plain) seats();
   for (const extra of look.extras ?? []) if (typeof extra.at !== 'number') alongside(extra, extra.at);
 
   function landmark({ what, side: name, gap, size }: Extra, s: number): void {
@@ -269,7 +269,7 @@ export function buildTrackside(track: Track, room: Room, tyres: TyreWalls): Trac
       }
   }
 
-  const trees = plantTrees(track, room, look.palette);
+  const trees = look.plain ? [] : plantTrees(track, room, look.palette);
   const woods = drawTrees(track, trees, look.palette);
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true,

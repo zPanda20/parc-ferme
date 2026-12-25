@@ -193,9 +193,9 @@ def runs_of(on, length):
     return [[int(a) * STEP, int(b) * STEP] for a, b in zip(starts, ends)]
 
 
-def guessed(k):
-    """Banking where no survey shows it: into every corner, up to STEEPEST_GUESS."""
-    return gaussian_filter1d(np.radians(STEEPEST_GUESS) * np.clip(-k * 150, -1, 1), 10, mode='wrap')
+def guessed(k, most=STEEPEST_GUESS):
+    """Banking where no survey shows it: into every corner, up to `most` degrees."""
+    return gaussian_filter1d(np.radians(most) * np.clip(-k * 150, -1, 1), 10, mode='wrap')
 
 
 def bank_rows(line, slope, half_width, edge):
@@ -425,6 +425,8 @@ def build(track_id):
         widths = gaussian_filter1d(widths + (ring_widths[j] - widths) * on_ring, 10, mode='wrap')
     if c['heights'] == 'survey':
         road, slope, tunnels = measured(lap, height, True, c.get('mend', ()))
+        if c['banking'] == 'estimate':  # a survey too coarse to see across the road
+            slope = guessed(k, c.get('guess', STEEPEST_GUESS))
         pit_road = measured(pit, height, False)[0]
         newer = HERE / f'{track_id}-f1-heights.csv'
         if newer.exists():  # a stretch rebuilt since the survey: heights from the cars, banking guessed

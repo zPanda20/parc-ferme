@@ -22,6 +22,7 @@
   "sachsenring": {"lap":64.42,"corners":0.757,"rain":1.57,"pit":17.5},
   "silverstone": {"lap":96.3,"corners":0.616,"rain":1.48,"pit":14.9},
   "spa": {"lap":108.8,"corners":0.499,"rain":1.22,"pit":15.7},
+  "surfers-paradise": {"lap":89.31,"corners":0.593,"rain":0.97,"pit":16.3},
   "test-circuit": {"lap":48.51,"corners":0.682,"rain":1.98},
   "valencia": {"lap":77.82,"corners":0.729,"rain":1.32,"pit":21.1},
   "watkins-glen-long": {"lap":82.53,"corners":0.56,"rain":1.39,"pit":13.1},

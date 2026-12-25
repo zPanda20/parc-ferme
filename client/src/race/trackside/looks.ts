@@ -161,6 +161,8 @@ export interface Look {
   /** Where the footbridge is, as metres from the start line. Without it there is none. */
   bridge?: number;
   horizon?: Horizon;
+  /** Only the track itself, the pits and the barriers: no stands, crowds, paddock, flags or trees. */
+  plain?: boolean;
   extras?: readonly Extra[];
 }
 
@@ -294,6 +296,8 @@ const LOOKS: Record<string, Look> = {
       { what: 'palms', at: [2500, 4000], side: 'right', gap: 10, size: 50 },
     ],
   },
+  // Luke, 2026-12-25: no decoration yet.
+  'surfers-paradise': { ...DEFAULT, palette: { ...tropical, relief: 0 }, plain: true },
   kyalami: { ...DEFAULT, palette: highveld, colours: [GREEN, YELLOW, RED, BLUE] },
 };
 

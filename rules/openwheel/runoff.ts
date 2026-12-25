@@ -22,6 +22,7 @@ interface Wall {
 const WALLS: Record<string, { room?: number; walls?: Wall[] }> = {
   // Public streets between barriers.
   norisring: { room: 2 },
+  'surfers-paradise': { room: 2 },
   // On an island, with walls most of the way round.
   montreal: {
     room: 5,
