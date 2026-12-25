@@ -201,6 +201,8 @@ export interface Look {
   plain?: boolean;
   /** Floors on top of the garages. */
   pitFloors?: number;
+  /** The circuit's real pit buildings instead of the garages of pitLane.ts. */
+  ownPits?: boolean;
   /** Where the haze starts and ends (m), for a circuit with real mountains around it. */
   haze?: [near: number, far: number];
   extras?: readonly Extra[];
@@ -253,7 +255,7 @@ const LOOKS: Record<string, Look> = {
     bridge: 2950,
     horizon: { peaks: { height: 420, from: -70, to: 60 } },
   },
-  imola: { ...DEFAULT, palette: { ...lowland, relief: 0.35 }, colours: [GREEN, WHITE, RED], plain: true },
+  imola: { ...DEFAULT, palette: { ...lowland, relief: 0.35 }, colours: [GREEN, WHITE, RED], plain: true, ownPits: true },
   mugello: {
     ...DEFAULT,
     palette: { ...mediterranean, grass: ['#7c8a4c', '#95995a', '#7d9147', '#8a9a50'], verge: '#8f9c5c', woods: 1.4 },

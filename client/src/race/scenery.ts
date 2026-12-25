@@ -14,6 +14,7 @@ import type { Land } from './land';
 import { buildSea } from './sea';
 import { hash2 } from './trackside/build';
 import { buildCity } from './trackside/city';
+import { imolaPits } from './trackside/imolaPits';
 import { lookOf } from './trackside/looks';
 import { Room } from './trackside/room';
 import { buildTown } from './trackside/town';
@@ -196,7 +197,8 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
   const left = city ? new Room(track, barriers, city.closed) : room;
   const around = buildTrackside(track, left, tyres, city?.ground.heightAt);
   const plants = city?.plant(left) ?? { meshes: [], solids: [] };
-  const pits = buildPitLane(track, look.street || look.pitFloors ? look.colours : null, look.pitFloors);
+  const own = look.ownPits ? imolaPits(track) : null;
+  const pits = buildPitLane(track, look.street || look.pitFloors || own ? look.colours : null, look.pitFloors, !own);
   const bridge = buildBridge(track);
   group.add(
     land,
@@ -208,11 +210,12 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
     ...(town?.meshes ?? []),
     ...plants.meshes,
     pits.group,
+    ...(own ? [own.group] : []),
     ...bridge.meshes,
   );
   return {
     group,
-    solids: [...around.solids, ...pits.solids, ...bridge.solids, ...(city?.solids ?? []), ...plants.solids, ...(town?.solids ?? [])],
+    solids: [...around.solids, ...pits.solids, ...(own?.solids ?? []), ...bridge.solids, ...(city?.solids ?? []), ...plants.solids, ...(town?.solids ?? [])],
     ground: city?.ground ?? null,
   };
 }

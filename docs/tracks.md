@@ -202,6 +202,9 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 - *Fuji:* runs clockwise, as the arrow on the map shows.
 
 - *Imola:* anticlockwise. Luke's map has the lap used since 2008; the grey part near the start is the motorcycles' chicane and is left out. The 2025 F1 cars drove the same lap. The survey shows an underpass 680 to 730 m after the start line, and the road is carried straight over it.
+- *Imola's pit buildings and tower* (`client/src/race/trackside/imolaPits.ts`, `ownPits` in `looks.ts`) are the real ones: the end block by the pit entry, the long row of garages with a white cover and three stair towers, the two halls with sloping roofs, and the tower at the pit exit. Outlines are measured from OpenStreetMap and the region's 2023 aerial photo, and looks from photos. OpenStreetMap gives the heights of the garages (5 m), the end block (11 m) and the tower's floors (23 m). The halls' roofs (9 to 12 m) and the red frames of the tower (30 m) are **estimates**. Our pit lane runs a little nearer to the buildings than the real one, so the hall by the tower stands about 1 m and the tower about 3 m further back. The tower's yellow shields have no logo, and there are no sponsors. The rest of the circuit has no decoration yet (`plain`).
+
+![Imola's pit buildings and tower](screenshots/imola-pits.jpg)
 
 **Gravel traps.** Only Imola has them so far: `data.gravel` (below), and a circuit gets them with `gravel` in `circuits.py`.
 - *Where they are* comes from OpenStreetMap, which has 14 at Imola. Ours are cut off at the barrier, 15 m from the road, so some are much less deep than the real ones (up to 50 m).
