@@ -5,7 +5,7 @@
 import { barriersOf, roadLift, type Side, type Track } from 'race-manager-3d-engine';
 import type { Solid } from 'race-manager-3d-engine/director';
 import * as THREE from 'three';
-import { apronBeside, runoff } from '../../../rules/openwheel/runoff';
+import { apronBeside, inChicane, runoff } from '../../../rules/openwheel/runoff';
 import { buildBridge } from './bridge';
 import { plainGrass } from './ground';
 import { buildPitLane } from './pitLane';
@@ -68,6 +68,7 @@ export function buildScenery(track: Track): Scenery {
 
   /** The two colours of the kerbs in turn in a corner, null elsewhere. */
   const kerb = (s: number) => {
+    if (inChicane(track, main.wrap(s))) return kerbs[Math.floor(s / KERB_LENGTH) % 2 ? 0 : 1];
     let turn = 0;
     for (let d = -KERB_REACH; d <= KERB_REACH; d += 2) turn += main.ks[main.indexAt(main.wrap(s + d))]!;
     if (Math.abs(turn) / (KERB_REACH + 1) < 1 / KERB_RADIUS) return null;
@@ -97,7 +98,7 @@ export function buildScenery(track: Track): Scenery {
     const wall = (s: number) =>
       crossed(s, side * barrier(s), WALL_CLEAR) || tyres(s, side)
         ? null
-        : (kerb(s) ?? (Math.floor(s / KERB_LENGTH) % 2 ? CONCRETE : CONCRETE_JOINT));
+        : ((inChicane(track, main.wrap(s)) ? null : kerb(s)) ?? (Math.floor(s / KERB_LENGTH) % 2 ? CONCRETE : CONCRETE_JOINT));
     return [
       band(
         track,
@@ -114,10 +115,9 @@ export function buildScenery(track: Track): Scenery {
       ),
       band(
         track,
-        (s) => [
-          [side * half(s), ROAD - 0.01],
-          [side * edge(s), ROAD - 0.02],
-        ],
+        // In strips, or a wide one would cut through the kerb where the ground isn't flat.
+        (s) =>
+          [0, 0.1, 0.3, 0.6, 1].map((t): Edge => [side * (half(s) + (edge(s) - half(s)) * t), ROAD - 0.02]),
         (s) => (edge(s) > half(s) && !crossed(s, side * half(s)) ? APRON : null),
         KERB_LENGTH,
       ),
@@ -127,7 +127,7 @@ export function buildScenery(track: Track): Scenery {
           [side * half(s), ROAD],
           [side * (half(s) + KERB_WIDTH), ROAD],
         ],
-        (s) => (crossed(s, side * half(s)) ? null : kerb(s)),
+        (s) => (crossed(s, side * half(s)) || barrier(s) < half(s) + KERB_WIDTH ? null : kerb(s)),
       ),
       band(
         track,

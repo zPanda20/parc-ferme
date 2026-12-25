@@ -29,7 +29,7 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 | `indianapolis-oval` | 4 turns | 4,068 m | 4,023 m | 4.4 m | laser survey, 1 m grid | laser survey |
 | `interlagos` | Grand Prix | 4,302 m | 4,309 m | 43.4 m | laser survey, about 1.5 points per m² | laser survey |
 | `fuji` | Grand Prix, 16 corners | 4,555 m | 4,563 m | 37.2 m | laser survey, 1 m grid | laser survey |
-| `surfers-paradise` | the longer layout, 12 corners | 4,519 m | 4,470 m | 5.5 m | laser survey, 5 m grid | **estimated** |
+| `surfers-paradise` | the longer layout, 12 corners | 4,526 m | 4,470 m | 5.5 m | laser survey, 5 m grid | **estimated** |
 | `suzuka` | Grand Prix, 18 corners | 5,810 m | 5,807 m | 40.3 m | laser survey, 1 m grid; 280 m of the back straight from F1 car data, 2025 | laser survey; same 280 m **estimated** |
 | `chang` | 12 corners | 4,554 m | 4,554 m | 13.2 m | satellite, 30 m grid: **approximate** | **estimated** |
 
@@ -43,7 +43,7 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 
 ![Height and banking, set 5](screenshots/tracks-5.png)
 
-![Surfers Paradise in the race view, without decoration](screenshots/surfers-paradise.jpg)
+![Surfers Paradise: its chicanes and run-off, without decoration](screenshots/surfers-paradise.jpg)
 
 ![Height and banking, Suzuka](screenshots/tracks-6.png)
 
@@ -158,7 +158,8 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 **Notes on the layouts.**
 - *Portimão:* Luke's map has the lap with the extra bend at turn 2 (4,684 m, the length the FIA lists). Formula 1 cut it out in 2020 and ran 4,653 m.
 - *Norisring:* the lap is on public streets that OpenStreetMap doesn't mark as a race track, so it was drawn by hand over the streets and the survey, using the centre line in TUM's racetrack-database (LGPL 3.0) as a guide to where cars run. Luke's map, from 2006, gives 2,170 m and the FIA lists 2,162 m, but the corners are the same as today's 2,300 m lap. The built lap is 16 m (0.7%) short of that.
-- *Surfers Paradise:* the longer layout on Luke's red map (used until 2009), on public streets. The streets come from OpenStreetMap. The three chicanes and the pit lane only existed on race weekends, so they were traced from Luke's map, which fits the streets to about 3 m. The light rail has since changed the junction where the highway meets Surfers Paradise Boulevard, so that piece is drawn by hand too. The built lap is 1.1% longer than the official one. The boxes and the speed limit are estimates.
+- *Surfers Paradise:* the longer layout on Luke's red map (used until 2009), on public streets, except that the chicanes on Main Beach Parade are today's, as in Luke's photo. The streets come from OpenStreetMap. The chicanes and the pit lane only exist on race weekends. Turns 1 and 2 and the pit lane were traced from Luke's map, which fits the streets to about 3 m. On Main Beach Parade the photo gives the four kerbed points, their sides and how far they reach over the road; their spacing (42 to 50 m) and the width of the street (17.5 m) are estimates from it. The light rail has since changed the junction where the highway meets Surfers Paradise Boulevard, so that piece is drawn by hand too. The built lap is 1.2% longer than the official one. The boxes and the speed limit are estimates.
+- *Surfers Paradise's run-off:* tarmac from wall to wall. At turns 3 to 6, 8, 9, 11 and 12 a real street carries straight on, so there the barriers open out to as much as 14 m from the road. The engine lets a barrier move out by a metre in four, so these are wide bays, not narrow escape roads. The depth is an estimate.
 - *Montreal:* the map is from 2008. The 2025 F1 cars drove the same lap.
 - *Daytona:* the built lap is 0.4% long, probably because the oval is measured along the middle of the banked road.
 - *Suzuka:* the only lap that goes over itself, between Degner and the hairpin. The road on top is 6.2 m above the one below, in the survey and in the F1 cars' data alike. `elevation.bridge` holds it, and the road is made level across the bridge. Luke's map is from 2005; the 2025 F1 cars drove the same lap.
@@ -180,6 +181,8 @@ Beyond the engine's own fields, `data` has:
 | `pitBoxes` | `{ from, spacing, side, count }`: one box per team, by distance along `pit` |
 | `pitLimit` | `{ from, to }`: where the pit speed limit starts and ends, by distance along `pit` |
 | `pitStops` | where `pitBoxes` and `pitLimit` come from: `f1` or `estimate` |
+| `chicanes` | `[from, to]` for each chicane marked out with kerbs on a wider street |
+| `walls` | on a street circuit: `{ left, right }`, `[distance, metres]` pairs, how far the walls are from the edges of the road. All of it is tarmac |
 | `oval` | on the ovals and their road courses: `{ outside, apron, runs }`, the side of the wall, the apron's width on the other side, and where the lap is on the oval |
 | `safetyCarLines` | distances along the lap where the pit lane leaves and joins |
 | `altitude` | metres above sea level at the start line. Heights in the file count from there |

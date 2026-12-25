@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from scipy.ndimage import gaussian_filter1d, maximum_filter1d, median_filter
+from scipy.ndimage import gaussian_filter1d, maximum_filter1d, median_filter, minimum_filter1d
 from scipy.sparse import coo_matrix, diags
 from scipy.sparse.linalg import spsolve
 from scipy.spatial import cKDTree
@@ -17,6 +17,7 @@ HERE = Path(__file__).parent
 STEP = 2  # metres between samples of a road while building
 CARS = 24
 EASE = 20  # metres over which banking changes from one value to the next
+ESCAPE = 14  # metres of run-off at most where a street carries straight on at a corner
 STEEPEST_GUESS = 2.0  # degrees of banking given to corners where no survey shows it
 
 
@@ -209,6 +210,45 @@ def width_pairs(widths, length):
             b += 1
         keep.append(b)
     return [[round(i * length / n, 1), round(float(widths[i]), 2)] for i in keep]
+
+
+def wall_to_wall(lap, widths, tarmac, chicanes, to_track, reach=26):
+    """Metres from the road's edges to where the tarmac of the streets ends, as (left, right) for each point of the lap."""
+    along, streets = tarmac
+    streets = [(half, to_track(resample(np.array(line, float), 60, False)[0])) for half, line in streets]
+    t = tangents(lap, True)
+    right = np.column_stack([-t[:, 1], t[:, 0]])
+    trees = [(half, cKDTree(resample(line, max(2, round(np.hypot(*np.diff(line, axis=0).T).sum())), False)[0])) for half, line in streets]
+    # In a chicane the walls follow the street, not the way through the kerbs.
+    own = np.full(len(lap), float(along))
+    for a, b in chicanes:
+        own[a // STEP : b // STEP + 1] = 0
+    k = curvature(lap, True)
+    out = []
+    for side in (-1, 1):
+        room = np.zeros(len(lap))
+        going = np.ones(len(lap), bool)
+        for d in np.arange(0.25, reach, 0.25):
+            p = lap + side * right * (widths / 2 + d)[:, None]
+            on = widths / 2 + d <= own
+            for half, tree in trees:
+                on |= tree.query(p)[0] <= half
+            going &= on
+            room[going] = d
+        # Inside a bend, never as far as its middle.
+        bend = gaussian_filter1d(k, 2, mode='wrap') * side
+        limit = np.where(bend > 1e-3, 0.7 / np.maximum(bend, 1e-3) - widths / 2, reach)
+        room = np.minimum(room, minimum_filter1d(limit, 13, mode='wrap'))
+        # Barriers can only open out by a metre in four (the engine's rule, so that there is no wall to hit head on), so
+        # the way on at a corner is a wide bay that starts before it: up to ESCAPE metres deep.
+        bay = np.where(own > 0, np.minimum(room, ESCAPE), 0)
+        for shift in range(1, round(ESCAPE / 0.25 / STEP) + 1):
+            for by in (-shift, shift):
+                room = np.where(own > 0, np.maximum(room, np.roll(bay, by) - 0.25 * STEP * shift), room)
+        room = np.minimum(room, minimum_filter1d(limit, 13, mode='wrap'))
+        # Walls don't jump: rounded off over a few metres.
+        out.append(np.maximum(gaussian_filter1d(room, 1.5, mode='wrap'), 0.5))
+    return out
 
 
 def runs_of(on, length):
@@ -411,7 +451,7 @@ def build(track_id):
     elif 'oval_of' in c:
         lap = smooth(*onto(net.points[route], mapped, ring), True, c.get('stiff', 60))
     else:
-        lap = smooth(net.points[route], mapped, True)
+        lap = smooth(net.points[route], mapped, True, c.get('stiff', 60))
     first = cKDTree(lap).query(c['start'])[1]
     lap = np.roll(lap, -first, 0)
     legs = [net.route(leg, lambda road: road in PIT_ROADS or c.get('pit_unnamed', False), closed=False) for leg in (c['pit'], c.get('pit_after_gap')) if leg]
@@ -443,6 +483,11 @@ def build(track_id):
     widths = np.full(len(lap), float(c['width']))
     if 'oval' in c:
         widths = oval_widths(c, k)
+    chicanes = [[int(ends.query(to_track(np.array(p, float)))[1]) * STEP for p in (a, b)] for a, b, _ in c.get('chicanes', ())]
+    for (a, b), (*_, wide) in zip(chicanes, c.get('chicanes', ())):
+        widths[a // STEP : b // STEP + 1] = wide
+    if chicanes:
+        widths = gaussian_filter1d(widths, 5, mode='wrap')
     if 'oval_of' in c:
         ring = to_track(ring)
         ring, ring_length = resample(ring, round(np.hypot(*np.diff(np.r_[ring, ring[:1]], axis=0).T).sum() / STEP), True)
@@ -568,6 +613,12 @@ def build(track_id):
         track['elevation']['bridge'] = {key: round(float(v), 4 if key.startswith('dir') else 2) for key, v in bridge.items()}
     if pairs := width_pairs(widths, length):
         track['paths']['main'] = {'closed': True, 'width': c['width'], 'widths': pairs, 'points': track['paths']['main']['points']}
+    if chicanes:
+        track['data']['chicanes'] = chicanes
+    if 'tarmac' in c:
+        # A street circuit: tarmac up to the walls, and how far those are from the road's edges.
+        left, right = wall_to_wall(lap, widths, c['tarmac'], chicanes, to_track)
+        track['data']['walls'] = {'left': width_pairs(left, length), 'right': width_pairs(right, length)}
     if 'oval' in c or 'oval_of' in c:
         # Where the lap is on the oval, which side its wall is on, and how wide the flat apron along its other side is.
         on = np.ones(len(lap), bool) if 'oval' in c else d_ring < 1.2

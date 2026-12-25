@@ -6,7 +6,7 @@
 import { barriersOf, type Side, type Track, type TrackPath } from 'race-manager-3d-engine';
 import type { Solid } from 'race-manager-3d-engine/director';
 import * as THREE from 'three';
-import { runoff } from '../../../../rules/openwheel/runoff';
+import { inChicane, runoff } from '../../../../rules/openwheel/runoff';
 import { createRng } from '../../../../shared/rng';
 import * as around from './around';
 import { FlatBuilder, hash2, Site, type Frame, type V3 } from './build';
@@ -60,7 +60,7 @@ export function tyreWalls(track: Track, room: Room, piece: number): TyreWalls {
     };
     return Array.from({ length: count }, (_, i) => {
       const s = i * long;
-      if (onOval(s) || !deep(s) || !deep(s + long / 2) || !deep(s + long)) return false;
+      if (onOval(s) || inChicane(track, s) || !deep(s) || !deep(s + long / 2) || !deep(s + long)) return false;
       for (let d = 0; d <= TYRES_AFTER; d += long)
         if (main.ks[main.indexAt(main.wrap(s - d))]! * -side > 1 / TYRE_RADIUS) return true;
       return false;
