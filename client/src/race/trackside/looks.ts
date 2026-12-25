@@ -161,9 +161,9 @@ export interface Look {
   /** Where the footbridge is, as metres from the start line. Without it there is none. */
   bridge?: number;
   horizon?: Horizon;
+  /** Only the track itself, the pits and the barriers: no stands, crowds, paddock, flags or trees. */
+  plain?: boolean;
   extras?: readonly Extra[];
-  /** Only the road, the pits and the barriers: nothing around them yet. */
-  bare?: boolean;
 }
 
 const RED = '#c93434';
@@ -261,7 +261,7 @@ const LOOKS: Record<string, Look> = {
   norisring: { ...german, palette: { ...flat, woods: 1.4 }, stands: [3, 1] },
   sachsenring: { ...german, palette: { ...ardennes, relief: 0.3, woods: 1.1 } },
   portimao: { ...DEFAULT, palette: { ...mediterranean, relief: 0.4 }, colours: [GREEN, RED, YELLOW] },
-  monaco: { ...DEFAULT, palette: { ...mediterranean, relief: 0 }, colours: [RED, WHITE], bare: true },
+  monaco: { ...DEFAULT, palette: { ...mediterranean, relief: 0 }, colours: [RED, WHITE], plain: true },
   montreal: {
     ...canadian,
     palette: { ...forest, relief: 0.1, woods: 1.8 },

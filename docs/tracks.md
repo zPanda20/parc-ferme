@@ -160,7 +160,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 - *Norisring:* the lap is on public streets that OpenStreetMap doesn't mark as a race track, so it was drawn by hand over the streets and the survey, using the centre line in TUM's racetrack-database (LGPL 3.0) as a guide to where cars run. Luke's map, from 2006, gives 2,170 m and the FIA lists 2,162 m, but the corners are the same as today's 2,300 m lap. The built lap is 16 m (0.7%) short of that.
 - *Montreal:* the map is from 2008. The 2025 F1 cars drove the same lap.
 - *Daytona:* the built lap is 0.4% long, probably because the oval is measured along the middle of the banked road.
-- *Monaco:* OpenStreetMap marks only parts of the lap as a race track, so the rest follows the ordinary streets. The tunnel follows the F1 cars, and the way down to the hairpin the middle of the road in the survey. The garages stand between the pit lane and the start straight, and the pit exit is a strip of the start straight that cuts inside Sainte Dévote, as in 2025. The land is only right near the road: there is no sea, tunnel roof or city yet (`bare` in `client/src/race/trackside/looks.ts`).
+- *Monaco:* OpenStreetMap marks only parts of the lap as a race track, so the rest follows the ordinary streets. The tunnel follows the F1 cars, and the way down to the hairpin the middle of the road in the survey. The garages stand between the pit lane and the start straight, and the pit exit is a strip of the start straight that cuts inside Sainte Dévote, as in 2025. The land is only right near the road: there is no sea, tunnel roof or city yet (`plain` in `client/src/race/trackside/looks.ts`).
 
 ![Monaco: the hairpin, Sainte Dévote and a race](screenshots/monaco.jpg)
 

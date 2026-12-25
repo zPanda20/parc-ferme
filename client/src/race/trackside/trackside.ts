@@ -43,8 +43,7 @@ export type TyreWalls = (s: number, side: Side) => string | null;
 /** @param piece the plain barrier is drawn in pieces about this long (m) */
 export function tyreWalls(track: Track, room: Room, piece: number): TyreWalls {
   const { main } = track.paths;
-  const { kerbs, bare } = lookOf(track.def.id);
-  if (bare) return () => null;
+  const { kerbs } = lookOf(track.def.id);
   const barriers = barriersOf(track, runoff.width);
   const count = Math.round(main.length / piece);
   const long = main.length / count;
@@ -76,7 +75,6 @@ export function tyreWalls(track: Track, room: Room, piece: number): TyreWalls {
 
 export function buildTrackside(track: Track, room: Room, tyres: TyreWalls): Trackside {
   const look = lookOf(track.def.id);
-  if (look.bare) return { meshes: [], solids: [] };
   const { main } = track.paths;
   const lane = track.paths.pit as TrackPath | undefined;
   const { turns = [], pitBoxes: boxes } = (track.def.data ?? {}) as TurnData;
@@ -112,8 +110,8 @@ export function buildTrackside(track: Track, room: Room, tyres: TyreWalls): Trac
   for (const extra of look.extras ?? []) if (typeof extra.at === 'number') landmark(extra, extra.at);
   startLights();
   if (look.bridge !== undefined) bridge(look.bridge);
-  if (lane && boxes) paddock(lane, boxes);
-  seats();
+  if (lane && boxes && !look.plain) paddock(lane, boxes);
+  if (!look.plain) seats();
   for (const extra of look.extras ?? []) if (typeof extra.at !== 'number') alongside(extra, extra.at);
 
   function landmark({ what, side: name, gap, size }: Extra, s: number): void {
@@ -271,7 +269,7 @@ export function buildTrackside(track: Track, room: Room, tyres: TyreWalls): Trac
       }
   }
 
-  const trees = plantTrees(track, room, look.palette);
+  const trees = look.plain ? [] : plantTrees(track, room, look.palette);
   const woods = drawTrees(track, trees, look.palette);
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true,

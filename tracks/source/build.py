@@ -221,9 +221,9 @@ def runs_of(on, length):
     return [[int(a) * STEP, int(b) * STEP] for a, b in zip(starts, ends)]
 
 
-def guessed(k, steepest=STEEPEST_GUESS):
-    """Banking where no survey shows it: into every corner, up to `steepest` degrees."""
-    return gaussian_filter1d(np.radians(steepest) * np.clip(-k * 150, -1, 1), 10, mode='wrap')
+def guessed(k, most=STEEPEST_GUESS):
+    """Banking where no survey shows it: into every corner, up to `most` degrees."""
+    return gaussian_filter1d(np.radians(most) * np.clip(-k * 150, -1, 1), 10, mode='wrap')
 
 
 def bank_rows(line, slope, half_width, edge):
