@@ -146,15 +146,28 @@ def level_bridge(line, road, slope, place):
     return {'x': x, 'z': z, 'dirX': t[0], 'dirZ': t[1], **DECK, 'base': top, 'top': top}, top - float(road[under])
 
 
+def edges_of(track_id):
+    """An oval's outside wall (map coordinates, the way it is raced) and the road's width beside each point, from edges.py."""
+    file = HERE / f'{track_id}-edges.csv'
+    if not file.exists():
+        return None
+    known = np.loadtxt(file, delimiter=',')
+    wall, _ = resample(known[:, :2], len(known) * 5, True)
+    return wall, gaussian_filter1d(np.interp(np.arange(len(wall)) / 5, np.arange(len(known) + 1), np.r_[known[:, 2], known[0, 2]]), 5, mode='wrap')
+
+
 def oval(c, net, height):
     """The middle of an oval's racing surface, in map coordinates and the way it is raced.
 
     The map gives the way round to a metre or two, which is enough to make cars weave at 300 km/h. The survey shows both
     edges of the surface, where the tilt changes, so the middle comes from there wherever they are clear.
-
-    With `wall` in the circuit's `oval`, only the outside edge counts, and the middle is half the road's width in from
-    there: for ovals whose banking fades in gradually from the inside. `wall` is the change of tilt at that edge, in degrees.
+    Where edges.py has found the wall and the road's width in the laser points, they give the middle.
     """
+    if edges := edges_of(c['id']):
+        wall, width = edges
+        t = tangents(wall, True)
+        inward = np.column_stack([-t[:, 1], t[:, 0]])  # ovals turn left
+        return smooth(wall + inward * (WALL_GAP + width / 2)[:, None], np.ones(len(wall), bool), True, 1e5)
     named = c.get('roads')
     route = net.route([c['start'], *c['via']], (lambda road: str(road).startswith(named)) if named else lambda road: True)
     line = smooth(net.points[route], net.vertex[route], True, 1e6)
@@ -164,10 +177,6 @@ def oval(c, net, height):
         t = tangents(line, True)
         right = np.column_stack([t[:, 1], -t[:, 0]])  # outside: ovals turn left
         h = gaussian_filter1d(height(line[:, None] + right[:, None] * across[None, :, None]), 5, axis=0, mode='wrap')
-        if 'wall' in c['oval']:
-            off = from_wall(c, line, h, across)
-            line = smooth(line + right * off[:, None], np.ones(len(line), bool), True, c['oval'].get('stiff', 3e6))
-            continue
         bend = np.gradient(np.gradient(h, 0.5, axis=1), 0.5, axis=1)
         middle = (across[inner][bend[:, inner].argmax(1)] + across[outer][bend[:, outer].argmin(1)]) / 2
         clear = np.minimum(np.minimum(bend[:, inner].max(1), -bend[:, outer].min(1)) / 0.03, 1) ** 2
@@ -176,19 +185,6 @@ def oval(c, net, height):
         off = wide(middle * clear) / (wide(clear) + 0.1)
         line = smooth(line + right * off[:, None], np.ones(len(line), bool), True, 3e6)
     return line
-
-
-def from_wall(c, line, h, across):
-    """How far the middle of an oval's road is from `line`, to the outside, going by where its tilt ends at the outside wall."""
-    tilt = np.degrees(np.arctan(np.gradient(h, 0.5, axis=1)))
-    usual = np.median(tilt[:, np.abs(across) <= 2], axis=1)
-    outside = across >= 1
-    away = np.abs(tilt[:, outside] - usual[:, None]) > c['oval']['wall']
-    edge, clear = across[outside][away.argmax(1)], away.any(1).astype(float)
-    # The tilt is measured over a metre, so it starts to change half a metre early.
-    middle = median_filter(edge + 0.5 - WALL_GAP - oval_widths(c, curvature(line, True)) / 2, 51, mode='wrap')
-    wide = lambda v: gaussian_filter1d(v, 15, mode='wrap')
-    return wide(middle * clear) / (wide(clear) + 0.1)
 
 
 def oval_widths(c, k):
@@ -405,20 +401,25 @@ def along_inside(pit, lap, c, first, last):
     """An oval's pit lane made longer at both ends, along the inside of the turns, so that cars slow down and get up to speed off the road.
 
     It leaves the lap at index `first` and joins it at `last`; in between it is the mapped lane where that is clear of the turns.
+    Without `first` it starts as mapped.
     """
     n, t = len(lap), tangents(lap, True)
     inside = np.column_stack([t[:, 1], -t[:, 0]])  # ovals turn left
-    i = np.arange(first, first + (last - first) % n + 1)
-    clear = c['oval']['turns'] / 2 + PIT_WIDTH / 2 + 0.5
+    clear = c['oval']['turns'] / 2 + PIT_WIDTH / 2 + 0.5  # the turns' width, or a little more
     _, j = cKDTree(lap).query(pit)
     away = ((pit - lap[j]) * inside[j]).sum(1)
+    as_mapped = first is None
+    if as_mapped:
+        first = int(j[0])
+    i = np.arange(first, first + (last - first) % n + 1)
     at = (j - first) % n
-    mapped = away > clear
+    mapped = (away > clear) | (as_mapped & (at < at[away.argmax()]))
     order = np.argsort(at[mapped])
     known, off = at[mapped][order], away[mapped][order]
     m = round(BESIDE / STEP)
     ahead = i - first
-    offset = np.interp(ahead, np.r_[0, m, known[0] - m / 2, known, known[-1] + m / 2, ahead[-1] - m, ahead[-1]], np.r_[0, clear, clear, off, clear, clear, 0])
+    start, far = ([], []) if as_mapped else ([0, m, known[0] - m / 2], [0, clear, clear])
+    offset = np.interp(ahead, np.r_[start, known, known[-1] + m / 2, ahead[-1] - m, ahead[-1]], np.r_[far, off, clear, clear, 0])
     offset = gaussian_filter1d(offset, 8, mode='nearest')
     offset[[0, -1]] = 0
     return lap[i % n] + inside[i % n] * offset[:, None]
@@ -483,7 +484,7 @@ LAND = {
 
 
 def build(track_id):
-    c = CIRCUITS[track_id]
+    c = {**CIRCUITS[track_id], 'id': track_id}
     # 'trace': streets that aren't mapped as a race track, drawn by hand over the map and the survey. 'kinds' adds mapped roads to them.
     kinds = c.get('kinds', () if 'trace' in c else ('raceway',))
     net = geo.Network(c['data'], c['box'], kinds, c.get('trace', ()))
@@ -493,7 +494,7 @@ def build(track_id):
         mapped = mapped & (np.hypot(*(net.points[route] - [x, y]).T) > r)
     land = LAND.get(c['data'], geo.copernicus if c['heights'] == 'satellite' else geo.survey)(c['data'], c['box'])
     if 'oval' in c or 'oval_of' in c:
-        around = CIRCUITS[c.get('oval_of', track_id)]
+        around = {**CIRCUITS[c.get('oval_of', track_id)], 'id': c.get('oval_of', track_id)}
         ring = oval(around, net, lambda p: land(*net.lonlat(p)))
     if 'oval' in c:
         lap = ring
@@ -520,7 +521,7 @@ def build(track_id):
     ends = cKDTree(lap)
     pit = to_track(pit)
     if 'pit_inside' in c:
-        pit = along_inside(pit, lap, c, *(int(ends.query(to_track(np.array(p, float)))[1]) for p in c['pit_inside']))
+        pit = along_inside(pit, lap, c, *(p and int(ends.query(to_track(np.array(p, float)))[1]) for p in c['pit_inside']))
     pit[0], pit[-1] = lap[ends.query(pit[0])[1]], lap[ends.query(pit[-1])[1]]
     pit_length = np.hypot(*np.diff(pit, axis=0).T).sum()
     pit, _ = resample(pit, round(pit_length / STEP) + 1, False)
@@ -537,6 +538,9 @@ def build(track_id):
         widths = gaussian_filter1d(widths, 5, mode='wrap')
     if 'oval' in c:
         widths = oval_widths(c, k)
+        if edges := edges_of(track_id):
+            wall, width = edges
+            widths = gaussian_filter1d(width[cKDTree(to_track(wall)).query(lap)[1]], 3, mode='wrap')
     chicanes = [[int(ends.query(to_track(np.array(p, float)))[1]) * STEP for p in (a, b)] for a, b, _ in c.get('chicanes', ())]
     for (a, b), (*_, wide) in zip(chicanes, c.get('chicanes', ())):
         widths[a // STEP : b // STEP + 1] = wide

@@ -1045,14 +1045,16 @@ CIRCUITS = {
         'data': 'michigan',
         'box': (-84.254, 42.055, -84.228, 42.077),
         'length': 3219,
-        'width': 13.7,  # 45 feet, and 73 in the turns
-        'oval': {'turns': 22.3, 'apron': 3.4, 'wall': 3},
+        'width': 13.5,  # on the straights; edges.py has it all the way round
+        'oval': {'turns': 18, 'apron': 4.4},
         'heights': 'survey',
         'banking': 'survey',
         'start': (-310, 189),
         'via': [(-344, -58), (-307, -378), (-158, -526), (55, -517), (190, -359), (252, -143), (302, 60), (359, 295), (380, 524), (257, 703), (66, 731), (-75, 647), (-193, 478)],
         'roads': 'Speedway',
         'pit': [(-137, 568), (-193, 359), (-296, -58), (-337, -226)],
+        # The survey shows a white line leading the lane onto the apron inside turn 1. Where it ends isn't clear: here, on the back straight.
+        'pit_inside': [None, (262, -100)],
         'boxes': [(-190, 370), (-286, -20)],
         'limit': [(-172, 440), (-303, -90)],
         'stops': 'estimate',
@@ -1071,8 +1073,8 @@ CIRCUITS = {
         'data': 'milwaukee',
         'box': (-88.022, 43.010, -88.001, 43.030),
         'length': 1661,  # 1.032 miles, as IndyCar measured it from 1997
-        'width': 15.2,
-        'oval': {'turns': 18.3, 'apron': 3, 'wall': 2},
+        'width': 15,  # edges.py has it all the way round
+        'oval': {'turns': 20.8, 'apron': 4},
         'heights': 'survey',
         'banking': 'survey',
         'start': (-115, 50),
