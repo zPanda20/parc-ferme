@@ -11,6 +11,7 @@ import longBeach from '../../../../tracks/city/long-beach.json';
 import surfersParadise from '../../../../tracks/city/surfers-paradise.json';
 import type { GroundShape } from '../ground';
 import * as around from './around';
+import { boats } from './boats';
 import { FlatBuilder, hash2, type V3 } from './build';
 import { besideLandmark, longBeach as drawLongBeach, type Outlines } from './longBeach';
 import type { Palette } from './looks';
@@ -36,6 +37,10 @@ interface CityMap {
   palms: number[];
   trees: number[];
   umbrellas: number[];
+  /** x, z of each point. */
+  docks?: number[][];
+  /** x, z, heading, kind and size of each: see boats.ts. */
+  boats?: number[][];
 }
 
 const CITIES: Record<string, CityMap> = { 'long-beach': longBeach, 'surfers-paradise': surfersParadise };
@@ -75,7 +80,9 @@ const UMBRELLAS = ['#e25b4a', '#f3c64b', '#f4f1e8', '#3f9fb5'];
 export interface City {
   /** What to build the ground from. */
   ground: GroundShape;
+  /** All but the boats. */
   meshes: THREE.Mesh[];
+  boats: THREE.InstancedMesh[];
   /** Is there a building or water within `margin` metres? */
   closed: (x: number, z: number, margin: number) => boolean;
   /** Palms, umbrellas and the trees in the parks, where there is still room for them. */
@@ -96,7 +103,8 @@ export function buildCity(track: Track, room: Room, palette: Palette): City | nu
   const buildings = drawBuildings(map, ground.heightAt);
   return {
     ground,
-    meshes: [...buildings, ...landmarks, drawStreets(map, room, ground.heightAt), drawWater(map), ...(map.coast.length > 0 ? [drawFoam(map)] : [])],
+    meshes: [...buildings, ...landmarks, drawStreets(map, room, ground.heightAt), drawWater(map), ...(map.coast.length > 0 ? [drawFoam(map)] : []), ...(map.docks ? [drawDocks(map.docks, map.sea)] : [])],
+    boats: map.boats ? boats(map.boats, map.sea).filter(({ count }) => count > 0) : [],
     closed: closedBy(map, ground.toShore),
     plant: (left) => plant(map, left, ground.heightAt, palette),
     land: map.coast.length > 0 ? landWest(map) : landNorth(map),
@@ -519,6 +527,17 @@ function drawFoam({ coast, sea }: CityMap): THREE.Mesh {
   });
   const mesh = new THREE.Mesh(faces.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
   mesh.name = 'Foam';
+  return mesh;
+}
+
+/** Floating docks: narrow grey decks just above the water. */
+function drawDocks(docks: readonly number[][], sea: number): THREE.Mesh {
+  const faces = new FlatBuilder();
+  for (const line of docks)
+    for (let i = 0; i + 3 < line.length; i += 2) faces.wall([line[i]!, sea - 0.2, line[i + 1]!], [line[i + 2]!, sea - 0.2, line[i + 3]!], 0.75, 2.4, '#b8b2a4');
+  const mesh = new THREE.Mesh(faces.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+  mesh.name = 'Docks';
+  mesh.receiveShadow = true;
   return mesh;
 }
 

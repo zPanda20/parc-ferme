@@ -31,6 +31,20 @@ LANDMARKS = {
     'convention centre': [(-118.19126, 33.76464), (-118.19018, 33.76446)],
     'villa riviera': [(-118.18276, 33.76591)],
 }
+DRAWN = [
+    (12, [(-118.19176, 33.76214)]),
+    (62, [(-118.18837, 33.76409)]),
+    (44, [(-118.18940, 33.76525)]),
+    (16, [(-118.19204, 33.75988)]),
+    (6, [(-118.19411, 33.76024)]),
+    (16, [(-118.19359, 33.76390)]),
+    (11, [(-118.19018, 33.76160), (-118.19019, 33.76081), (-118.19110, 33.76057), (-118.19169, 33.76043), (-118.19185, 33.76007)]),
+    (22, [(-118.19109, 33.75336), (-118.18828, 33.75235)]),
+]
+FOOTBRIDGES = [
+    [(-118.19504, 33.76373), (-118.19439, 33.76471)],
+    [(-118.19168, 33.76378), (-118.19168, 33.76218)],
+]
 CITIES = {
     'surfers-paradise': {
         # The map area, as west, south, east, north.
@@ -43,15 +57,22 @@ CITIES = {
     },
     'long-beach': {
         'area': (-118.212, 33.750, -118.170, 33.778),
-        'reach': 900,
+        'reach': 600,
+        'towers': 40,
         'margin': 900,
-        # Only the land, the water and the streets: no buildings, palms, trees or umbrellas.
-        'plain': True,
         'highways': True,
+        # Streets are seen to go on right behind the barriers: the game cuts them off there.
+        'through': True,
         # The harbour is to the south, not a sea with a beach to the east.
         'sea': 'south',
         # Drawn by hand in client/src/race/trackside/longBeach.ts: a place inside each, as longitude and latitude.
         'landmarks': LANDMARKS,
+        # Those without an outline: a line through each, and how far they reach from it (m).
+        'drawn': DRAWN,
+        # No palms or trees grow through these.
+        'footbridges': FOOTBRIDGES,
+        # Boats lie along the docks this near the lap (m), so many at most.
+        'marina': (400, 420),
     },
 }
 # Spacing of the grid of water (m), and how far from the shore the first one looks (m).
@@ -204,6 +225,51 @@ def outlines_of(layer, places, to_track, clear):
     return out
 
 
+def harbour_palms(rng, points, walls, water, taken, lap):
+    """Palms in rows: behind the barriers on both sides of the lap, and along the water."""
+    shapely.prepare(taken)
+    step = np.roll(points, -1, 0) - points
+    normal = np.column_stack([-step[:, 1], step[:, 0]]) / np.hypot(*step.T)[:, None]
+    rows = [points[i] + normal[i] * side * (walls[k][i] + 7) for k, side in ((0, -1), (1, 1)) for i in range(0, len(points), 9)]
+    for g in polygons([water.buffer(7)]):
+        for ring in (g.exterior, *g.interiors):
+            rows += [np.array(ring.interpolate(s).coords[0]) for s in np.arange(0, ring.length, 17)]
+    kept = []
+    for at in rows:
+        p = Point(at + rng.uniform(-1.2, 1.2, 2))
+        if p.distance(lap) < 330 and rng.random() < 0.88 and not taken.contains(p) and all(p.distance(q) > 8 for q in kept):
+            kept.append(p)
+    return kept
+
+
+def marina(rng, roads, water, lap, reach, most):
+    """The docks as lines, and boats on both sides of them: x, z, heading, kind and size of each."""
+    lines = unary_union([g for t, g in roads if t.get('kind_detail') == 'pier' and 'Line' in g.geom_type])
+    lines = shapely.line_merge(lines).intersection(lap.buffer(reach)).intersection(water.buffer(3))
+    docks = [g for g in getattr(lines, 'geoms', [lines]) if 'Line' in g.geom_type and g.length > 8]
+    clear = water.buffer(-1).difference(unary_union(docks).buffer(1.6))
+    shapely.prepare(clear)
+    slips = [(line, s, side) for line in docks for s in np.arange(4, line.length - 2, 5.4) for side in (-1, 1)]
+    boats, placed = [], []
+    for i in rng.permutation(len(slips)):
+        line, s, side = slips[i]
+        if len(boats) >= most:
+            break
+        kind = 1 if rng.random() < 0.4 else 2
+        size = round(rng.uniform(0.48, 0.62) if kind == 1 else rng.uniform(0.75, 1), 2)
+        long, wide = (24 * size, 6.2 * size) if kind == 1 else (13 * size, 4.2 * size)
+        p, q = (np.array(line.interpolate(v).coords[0]) for v in (s - 1, s + 1))
+        d = (q - p) / (np.hypot(*(q - p)) or 1)
+        n = np.array([-d[1], d[0]]) * side
+        middle = (p + q) / 2 + n * (long / 2 + 2)
+        hull = LineString([middle - n * long / 2, middle + n * long / 2]).buffer(wide / 2 + 0.3, cap_style='flat')
+        if clear.contains(hull) and not any(hull.intersects(other) for other in placed):
+            placed.append(hull)
+            # The engine turns from +z towards +x.
+            boats.append([round(float(middle[0]), 1), round(float(middle[1]), 1), round(math.atan2(n[0], n[1]), 2), kind, size])
+    return {'docks': [[round(v, 1) for p in shapely.simplify(g, 0.5).coords for v in p] for g in docks], 'boats': boats}
+
+
 def scattered(rng, inside, apart, most):
     """Places at least `apart` metres from each other in a shape."""
     x0, z0, x1, z1 = inside.bounds
@@ -262,20 +328,27 @@ def build(track_id):
     paved = unary_union([lap.buffer(14), LineString(pit).buffer(10)]).union(clear)
     for kind, width in {**STREETS, **({'highway': HIGHWAY} if c.get('highways') else {})}.items():
         lines = [g for t, g in map_['roads'] if t['kind'] == kind and t.get('kind_detail') != 'service' and 'Line' in g.geom_type]
-        # Where nothing else stands around the track, the streets are seen to go on right behind the barriers.
-        # The game cuts them off there.
-        gone = lap.buffer(6) if c.get('plain') else paved
+        gone = lap.buffer(6) if c.get('through') else paved
         merged = shapely.line_merge(unary_union(lines)).intersection(frame).difference(gone)
         for g in getattr(merged, 'geoms', [merged]):
             if 'Line' in g.geom_type and g.length > 25 and (kind != 'minor_road' or g.distance(lap) < c['reach']):
                 streets.append([width, *[round(v, 1) for p in shapely.simplify(g, 1.5).coords for v in p]])
 
+    # What longBeach.ts draws by hand is not drawn twice.
+    drawn = {'landmarks': outlines_of(map_['buildings'], c['landmarks'], to_track, clear)} if 'landmarks' in c else {}
+    by_hand = [Polygon(np.reshape(ring, (-1, 2))).buffer(0) for ring in drawn.get('landmarks', {}).values()]
+    for reach, line in c.get('drawn', []):
+        at = to_track(*np.array(line).T)
+        by_hand.append((LineString(at) if len(at) > 1 else Point(at[0])).buffer(reach))
+    by_hand = unary_union(by_hand)
+    layer = map_['buildings'] if by_hand.is_empty else [(t, g.difference(by_hand.buffer(1))) for t, g in map_['buildings'] if g.area == 0 or g.intersection(by_hand).area < 0.25 * g.area]
+
     # Palms along the top of the beach, and a few trees in the parks.
-    plain = c.get('plain', False)
+    southern = c.get('sea') == 'south'
     rng = np.random.default_rng(3)
     solid = unary_union([g for _, g in map_['buildings']]).buffer(3)
     palms = []
-    for z in [] if plain else np.arange(z0 + 20, z1 - 20, 13):
+    for z in [] if southern else np.arange(z0 + 20, z1 - 20, 13):
         cut = sand.intersection(LineString([(x0, z), (x1, z)]))
         # The ocean beach is the last sand to the east.
         edges = [g.bounds[0] for g in getattr(cut, 'geoms', [cut]) if not g.is_empty and g.length > 20]
@@ -283,11 +356,14 @@ def build(track_id):
             p = Point(max(edges) - 6 + rng.uniform(-4, 4), z + rng.uniform(-4, 4))
             if rng.random() < 0.8 and not clear.buffer(2).contains(p) and not solid.contains(p):
                 palms.append(p)
-    lawns = green.intersection(lap.buffer(260)).difference(unary_union([clear.buffer(5), solid, water.buffer(5), sand, *(LineString(np.reshape(s[1:], (-1, 2))).buffer(s[0] / 2 + 2) for s in streets)]))
-    trees = [] if plain else scattered(rng, lawns, 13, 420)
-    umbrellas = [] if plain else scattered(rng, sand.intersection(lap.buffer(230)).difference(ocean.buffer(16)).buffer(-14), 11, 110)
+    on_streets = unary_union([*(LineString(to_track(*np.array(line).T)).buffer(7) for line in c.get('footbridges', [])), *(LineString(np.reshape(s[1:], (-1, 2))).buffer(s[0] / 2 + 2) for s in streets)])
+    if southern:
+        palms = harbour_palms(rng, points, (left, right), water, unary_union([clear.buffer(1.5), solid, by_hand.buffer(3), on_streets, water.buffer(2)]), lap)
+    lawns = green.intersection(lap.buffer(260)).difference(unary_union([clear.buffer(5), solid, water.buffer(5), sand, by_hand.buffer(4), on_streets, *(p.buffer(4) for p in palms)]))
+    trees = scattered(rng, lawns, 13, 420)
+    umbrellas = scattered(rng, sand.intersection(lap.buffer(230)).difference(ocean.buffer(16)).buffer(-14), 11, 110)
 
-    buildings = [] if plain else buildings_of(map_['buildings'], clear, flight(points[::3]), lap, c)
+    buildings = buildings_of(layer, clear, flight(points[::3]), lap, c)
     out = {
         'notes': 'Built by tracks/source/city.py from OpenStreetMap. (c) OpenStreetMap contributors, ODbL.',
         'sea': round(-level, 2),
@@ -296,11 +372,12 @@ def build(track_id):
         'cover': {'step': COVER, 'columns': cover.shape[1], 'rows': cover.shape[0], 'runs': runs(cover)},
         'coast': [] if c.get('sea') == 'south' else [[round(v) for v in p] for p in coast_of(ocean, z0, z1)],
         'buildings': buildings,
-        **({'landmarks': outlines_of(map_['buildings'], c['landmarks'], to_track, clear)} if 'landmarks' in c else {}),
+        **drawn,
         'streets': streets,
         'palms': [round(v, 1) for p in palms for v in p.coords[0]],
         'trees': [round(float(v), 1) for p in trees for v in p],
         'umbrellas': [round(float(v), 1) for p in umbrellas for v in p],
+        **(marina(rng, map_['roads'], water, lap, *c['marina']) if 'marina' in c else {}),
     }
     folder = HERE.parent / 'city'
     folder.mkdir(exist_ok=True)
@@ -310,7 +387,7 @@ def build(track_id):
     (folder / f'{track_id}.json').write_text(text.replace('],[', '],\n[') + '\n')
     corners = [len(b[3:]) // 2 for b in buildings]
     print(
-        f'{track_id}: sea at {-level:.2f} m, {len(buildings)} blocks ({sum(b[2] == 2 for b in buildings)} beside the track, {sum(b[1] >= 40 for b in buildings)} of 40 m or more),'
+        f'{track_id}: {len(out.get("boats", []))} boats, {len(out.get("docks", []))} docks, sea at {-level:.2f} m, {len(buildings)} blocks ({sum(b[2] == 2 for b in buildings)} beside the track, {sum(b[1] >= 40 for b in buildings)} of 40 m or more),'
         f' about {sum(3 * n - 2 for n in corners)} triangles, {len(streets)} streets, {len(palms)} palms, {len(trees)} trees, {len(umbrellas)} umbrellas, {len(text) / 1000:.0f} kB'
     )
 
