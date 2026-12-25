@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { runoff } from '../../../../rules/openwheel/runoff';
 import { createRng } from '../../../../shared/rng';
 import * as around from './around';
+import { camp, hillSign, kangaroo, PITCH, windmill } from './bathurst';
 import { FlatBuilder, hash2, Site, type Frame, type V3 } from './build';
 import { lookOf, type Extra } from './looks';
 import { LEAN, oldPits } from './oldPits';
@@ -79,6 +80,8 @@ export function buildTrackside(track: Track, room: Room, tyres: TyreWalls): Trac
   const lane = track.paths.pit as TrackPath | undefined;
   const { turns = [], pitBoxes: boxes } = (track.def.data ?? {}) as TurnData;
   const barriers = barriersOf(track, runoff.width);
+  /** What shines by itself in the evening: fires and lamps. */
+  const lit = new FlatBuilder();
   const rng = createRng(4100);
   const heightAt = (x: number, z: number) => track.heightAt(x, z);
 
@@ -110,17 +113,17 @@ export function buildTrackside(track: Track, room: Room, tyres: TyreWalls): Trac
   for (const extra of look.extras ?? []) if (typeof extra.at === 'number') landmark(extra, extra.at);
   startLights();
   if (look.bridge !== undefined) bridge(look.bridge);
-  if (lane && boxes) paddock(lane, boxes);
-  seats();
+  if (lane && boxes && !look.plain) paddock(lane, boxes);
+  if (!look.plain) seats();
   for (const extra of look.extras ?? []) if (typeof extra.at !== 'number') alongside(extra, extra.at);
 
   function landmark({ what, side: name, gap, size }: Extra, s: number): void {
     const side: Side = name === 'right' ? 1 : -1;
-    const depth = { 'old-pits': 10 + LEAN, 'ferris-wheel': 22, church: 9 }[what as string] ?? size * 0.7;
+    const depth = { 'old-pits': 10 + LEAN, 'ferris-wheel': 22, church: 9, 'hill-sign': 8, windmill: 5 }[what as string] ?? size * 0.7;
     // The old pits step down a bend in short lengths; everything else is one building.
     const parts = what === 'old-pits' ? Math.round(size / 51) : 1;
     for (let i = 0; i < parts; i++) {
-      const length = size / parts;
+      const length = what === 'windmill' ? 10 : size / parts;
       const frame = room.beside(s + (i + 0.5 - parts / 2) * length, side, length - 1, depth, gap, 40);
       if (!frame) continue;
       const { site, people } = siteOf(frame);
@@ -131,6 +134,12 @@ export function buildTrackside(track: Track, room: Room, tyres: TyreWalls): Trac
       } else if (what === 'timbered-house') around.timberedHouse(site, size, depth);
       else if (what === 'farmhouse') around.farmhouse(site, size, depth);
       else if (what === 'church') around.church(site, size, depth);
+      else if (what === 'hill-sign') {
+        hillSign(site, length - 1, lit);
+        // Nothing grows in front of it.
+        for (let u = 0; u < length; u += 15) for (const v of [-32, -14]) room.take(...site.at(u, v), 12);
+      }
+      else if (what === 'windmill') windmill(site, size);
       // The wheel is as deep as its legs are wide, about its middle.
       else if (what === 'ferris-wheel') around.ferrisWheel(back(site, 11), size);
     }
@@ -140,7 +149,14 @@ export function buildTrackside(track: Track, room: Room, tyres: TyreWalls): Trac
     const side: Side = name === 'right' ? 1 : -1;
     const step = what === 'floodlights' ? 160 : what === 'cows' ? 22 : size;
     for (let s = from, k = 0; s < to; s += step, k++) {
-      const more = what === 'cows' ? hash2(k, 1) * 45 : what === 'palms' ? hash2(k, 2) * 14 : 0;
+      if (what === 'camps') {
+        const frame = room.beside(s, side, PITCH, PITCH, gap, 6);
+        if (!frame) continue;
+        const { site, people } = siteOf(frame);
+        camp(site, Math.round(s) * 7 + gap, people, lit);
+        continue;
+      }
+      const more = what === 'cows' || what === 'kangaroos' ? hash2(k, 1) * 45 : what === 'palms' ? hash2(k, 2) * 14 : 0;
       const along = s + (what === 'floodlights' ? 0 : (hash2(k, 3) - 0.5) * step * 0.7);
       const frame = room.beside(along, side, 3, 3, gap + more);
       if (!frame) continue;
@@ -148,6 +164,7 @@ export function buildTrackside(track: Track, room: Room, tyres: TyreWalls): Trac
       const [x, z] = site.at(1.5, 1.5);
       if (what === 'floodlights') around.floodlight(back(site, 1.5, 1.5), size);
       else if (what === 'cows') around.cow(site.faces, heightAt, x, z, k);
+      else if (what === 'kangaroos') kangaroo(site.faces, heightAt, x, z, k);
       else around.palm(site.faces, heightAt, x, z, k);
     }
   }
@@ -269,7 +286,7 @@ export function buildTrackside(track: Track, room: Room, tyres: TyreWalls): Trac
       }
   }
 
-  const trees = plantTrees(track, room, look.palette);
+  const trees = look.plain ? [] : plantTrees(track, room, look.palette);
   const woods = drawTrees(track, trees, look.palette);
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true,
@@ -286,12 +303,18 @@ export function buildTrackside(track: Track, room: Room, tyres: TyreWalls): Trac
       mesh.castShadow = mesh.receiveShadow = true;
       return mesh;
     });
+  const lights: THREE.Mesh[] = [];
+  if (lit.positions.length > 0) {
+    const mesh = new THREE.Mesh(lit.build(), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false }));
+    mesh.name = 'Lights';
+    lights.push(mesh);
+  }
   const solids = [...woods, ...buildings].map(({ geometry }) => ({
     positions: geometry.attributes.position!.array,
     index: null,
   }));
   const crowds = [...blocks.values()].filter(({ people }) => people.length > 0).map(({ people }) => drawPeople(people));
-  return { meshes: [...woods, ...buildings, ...crowds, ...drawTyres(track, tyres)], solids };
+  return { meshes: [...woods, ...buildings, ...lights, ...crowds, ...drawTyres(track, tyres)], solids };
 }
 
 const TRUCKS = ['#f1f1ee', '#e3e5e7', '#c8262c', '#1f5fae', '#2d2f33', '#f2c230', '#f1f1ee'];

@@ -19,6 +19,7 @@ import { h } from '../dom';
 import { TV } from './directorConfig';
 import { lapBand } from './scenery';
 import { tyreOf } from './tyreText';
+import { eveningSky, towardsSun } from './trackside/sunset';
 import { WeatherLook, WetEffects } from './weatherLook';
 import { unload, type World } from './world';
 
@@ -33,6 +34,10 @@ const CIRCUIT_CARS = 1 / 250;
 const CIRCUIT_ROAD = 1 / 90;
 /** Width of the timing tower and the map together, with their margins (CSS pixels). */
 const SIDE_PANELS = 520;
+/** A sun this low hardly lights the ground, so it has to shine harder than the engine's. */
+const EVENING_SUN = 4.6;
+/** How much brighter the sky's own light is then, so that cars in the long shadows can still be seen. */
+const EVENING_SHADE = 1.35;
 
 export class Broadcast {
   readonly canvas = h('canvas', {});
@@ -63,16 +68,28 @@ export class Broadcast {
     private readonly world: World,
     private readonly mine: readonly number[],
   ) {
-    const { track, scene, spots, palette } = world;
-    this.stage = createStage(this.canvas, track, { sky: palette.sky, ground: palette.bounce });
+    const { track, scene, spots, palette, evening } = world;
+    this.stage = createStage(this.canvas, track, {
+      sky: palette.sky,
+      ground: palette.bounce,
+      ...(evening && { sun: evening.sun, sunFrom: towardsSun(evening) }),
+    });
     this.fog = this.stage.scene.fog;
     this.reach = [this.stage.camera.near, this.stage.camera.far];
     this.stage.scene.traverse((o) => {
       // The engine's bias comes to a third of a metre, which makes cars as low as ours seem to float.
-      if (o instanceof THREE.DirectionalLight) o.shadow.bias = -0.00005;
+      if (o instanceof THREE.DirectionalLight) {
+        o.shadow.bias = -0.00005;
+        if (evening) o.intensity = EVENING_SUN;
+      }
+      // What the sun doesn't reach is lit by the blue overhead.
+      if (evening && o instanceof THREE.HemisphereLight) {
+        o.color.set(evening.high).lerp(new THREE.Color('#ffffff'), 0.45);
+        o.intensity *= EVENING_SHADE;
+      }
     });
     this.stage.scene.add(scene, this.effects.object);
-    this.weather = new WeatherLook(this.stage, scene);
+    this.weather = new WeatherLook(this.stage, scene, evening ? eveningSky(evening, palette.sky) : null);
     this.field = new CarField(this.stage.scene, this.effects, track);
     // Our car is lower than the rally car these distances were made for.
     this.rig = new CameraRig(this.stage, track, spots, this.effects, { chase: 8, rear: 7 });
