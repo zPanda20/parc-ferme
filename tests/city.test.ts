@@ -53,11 +53,11 @@ test('it stays light enough for a laptop', () => {
   expect(city.meshes.length).toBeLessThan(110);
 });
 
-test('Long Beach has its streets and its harbour, and nothing else yet', () => {
+test('Long Beach has its streets, its harbour and its landmarks, and nothing else yet', () => {
   const beach = new Track(trackDef('long-beach'));
   const space = new Room(beach, barriersOf(beach, runoff.width));
   const plain = buildCity(beach, space, lookOf('long-beach').palette)!;
-  expect(plain.meshes.map(({ name }) => name).sort()).toEqual(['Streets', 'Water']);
+  expect(plain.meshes.map(({ name }) => name).sort()).toEqual(['Landmarks', 'Landmarks', 'Spray', 'Streets', 'Water']);
   expect(plain.plant(space).meshes).toEqual([]);
   const water = (plain.meshes.find(({ name }) => name === 'Water')!.geometry.attributes.position as THREE.BufferAttribute).getY(0);
   const lap = beach.paths.main;
@@ -68,4 +68,23 @@ test('Long Beach has its streets and its harbour, and nothing else yet', () => {
   }
   // The sea is to the south.
   expect(plain.ground.heightAt(0, beach.bounds()[3] + 700)).toBeLessThan(water);
+});
+
+test('the landmarks of Long Beach keep off the track, and its footbridges go over it', () => {
+  const beach = new Track(trackDef('long-beach'));
+  const space = new Room(beach, barriersOf(beach, runoff.width));
+  const plain = buildCity(beach, space, lookOf('long-beach').palette)!;
+  const landmarks = plain.meshes.filter(({ name }) => name === 'Landmarks');
+  let over = 0;
+  for (const { geometry } of landmarks) {
+    const { array } = geometry.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < array.length; i += 3) {
+      const [x, y, z] = [array[i]!, array[i + 1]!, array[i + 2]!];
+      if (space.free(x, z)) continue;
+      over++;
+      expect(y - beach.heightAt(x, z)).toBeGreaterThan(4.5);
+    }
+  }
+  expect(over).toBeGreaterThan(0);
+  expect(landmarks.reduce((sum, { geometry }) => sum + geometry.attributes.position!.count / 3, 0)).toBeLessThan(35_000);
 });

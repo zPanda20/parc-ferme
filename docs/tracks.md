@@ -48,7 +48,7 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 
 ![Surfers Paradise: its pits, stands, beach chicanes and a race](screenshots/surfers-paradise.jpg)
 
-![Long Beach: the lap, its streets and its run-off](screenshots/long-beach.jpg)
+![Long Beach: the lap, its streets and its landmarks](screenshots/long-beach.jpg)
 
 ![Height and banking, Suzuka](screenshots/tracks-6.png)
 
@@ -188,7 +188,8 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 - *Surfers Paradise's stands, pit building, fences and boards* are our own arrangement, not the real event's. They stand where there is room between the buildings.
 - *Long Beach:* the plain map Luke sent, with 11 corners, on public streets. That map fits the streets of OpenStreetMap to about 3 m. The corners, the hairpin and the pit lane were traced from it, because they only exist on race weekends. The lap is 50 m (1.6%) long, because it follows the middle of the road. The start line is where the map has it. The width (11 m), the pit boxes and the walls (1.5 m from the road) are estimates.
 - *Long Beach's run-off:* tarmac from wall to wall, built like Surfers Paradise's. At turns 1, 4, 5, 6, 8, 9 and 11 a street carries straight on, so there the barriers open out by up to about 14 m.
-- *Long Beach's surroundings:* `tracks/city/long-beach.json` has only the streets, the land and the water, from OpenStreetMap: `plain` in `city.py` leaves out buildings and trees, and `plain` in `looks.ts` the stands and the paddock. Streets on bridges lie on the ground. The heights come from the USGS survey of 2023. Mapterhorn's, from 2016, is 3 m too high under the convention centre on Seaside Way.
+- *Long Beach's landmarks:* built by hand in `client/src/race/trackside/longBeach.ts`: the "Rainbow Riders" dolphin fountain, the Pike's roller-coaster footbridge and big wheel, the promenade's footbridge, the Aquarium of the Pacific, the Hyatt Regency, the convention centre with the Terrace Theater and the arena under Wyland's whales, the Lions Lighthouse, Shoreline Village, the Villa Riviera and the Queen Mary. They stand where OpenStreetMap has them. The heights of the dolphins (3 m), arena (32 m), lighthouses (20 and 19 m), Villa Riviera (84 m), Aquarium (18 m) and Queen Mary's length are real; the bridges, the wheel, the Hyatt, the convention centre and all details are estimates. In reality the lap also runs under the deck of the Terrace Plaza on Seaside Way, which isn't built.
+- *Long Beach's surroundings:* `tracks/city/long-beach.json` has the streets, the land, the water and the outlines of a few landmarks, from OpenStreetMap: `plain` in `city.py` leaves out buildings and trees, and `plain` in `looks.ts` the stands and the paddock. Streets on bridges lie on the ground. The heights come from the USGS survey of 2023. Mapterhorn's, from 2016, is 3 m too high under the convention centre on Seaside Way.
 - *Montreal:* the map is from 2008. The 2025 F1 cars drove the same lap.
 - *Daytona:* the built lap is 0.4% long, probably because the oval is measured along the middle of the banked road.
 - *Monaco:* OpenStreetMap marks only parts of the lap as a race track, so the rest follows the ordinary streets. The tunnel follows the F1 cars, and the way down to the hairpin the middle of the road in the survey. The garages stand between the pit lane and the start straight, and the pit exit is a strip of the start straight that cuts inside Sainte Dévote, as in 2025. The harbour and the hills are real too: see The land around a circuit. There are no grandstands or crowds yet (`plain` in `client/src/race/trackside/looks.ts`).

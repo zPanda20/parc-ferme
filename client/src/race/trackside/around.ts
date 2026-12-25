@@ -136,12 +136,12 @@ export function church(s: Site, length: number, depth: number): void {
   s.hipRoof([-T - 0.5, 0.5], [depth / 2 - T / 2 - 0.5, depth / 2 + T / 2 + 0.5], y + H, 15, 0, '#7f3b2f');
 }
 
-/** A white wheel `d` m across with 42 cabins, on two pairs of splayed legs. */
-export function ferrisWheel(s: Site, d: number): void {
+/** A white wheel `d` m across with cabins all around, on two pairs of splayed legs. */
+export function ferrisWheel(s: Site, d: number, cabins = 42): void {
   const R = d / 2;
   const g = s.g(R, 0);
   const hub = g + R + 4.5;
-  const N = 42;
+  const N = cabins;
   const [white, shade] = ['#f3f4f4', '#dde1e3'];
   /** A point on the wheel: angle, radius, and distance from its middle plane. */
   const w = (k: number, r: number, v: number): V3 => {

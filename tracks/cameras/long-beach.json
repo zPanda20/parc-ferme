@@ -1,6 +1,6 @@
 [
   {"kind":"corner","path":"main","s":1375.58,"lateral":10.15,"height":2.6,"aim":634.14},
-  {"kind":"corner","path":"main","s":775.54,"lateral":10.5,"height":2.6,"aim":770.56},
+  {"kind":"corner","path":"main","s":805.54,"lateral":10.5,"height":2.6,"aim":770.56},
   {"kind":"corner","path":"main","s":816.16,"lateral":-10.5,"height":2.6,"aim":811.16},
   {"kind":"corner","path":"main","s":969.22,"lateral":-10.5,"height":2.6,"aim":964.17},
   {"kind":"corner","path":"main","s":1117.18,"lateral":-10.5,"height":2.6,"aim":1112.18},

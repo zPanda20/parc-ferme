@@ -25,6 +25,12 @@ from build import LAND, NOT_THE_LAP, smooth
 from circuits import CIRCUITS
 
 HERE = Path(__file__).parent
+LANDMARKS = {
+    'aquarium': [(-118.19696, 33.76216)],
+    'hyatt': [(-118.19115, 33.76352), (-118.19072, 33.76320)],
+    'convention centre': [(-118.19126, 33.76464), (-118.19018, 33.76446)],
+    'villa riviera': [(-118.18276, 33.76591)],
+}
 CITIES = {
     'surfers-paradise': {
         # The map area, as west, south, east, north.
@@ -44,6 +50,8 @@ CITIES = {
         'highways': True,
         # The harbour is to the south, not a sea with a beach to the east.
         'sea': 'south',
+        # Drawn by hand in client/src/race/trackside/longBeach.ts: a place inside each, as longitude and latitude.
+        'landmarks': LANDMARKS,
     },
 }
 # Spacing of the grid of water (m), and how far from the shore the first one looks (m).
@@ -185,6 +193,17 @@ def buildings_of(layer, clear, air, lap, c):
     return sorted(out, key=lambda b: (b[3], b[4]))
 
 
+def outlines_of(layer, places, to_track, clear):
+    """{name: [corners]} of the buildings that are drawn by hand."""
+    whole = [g for t, g in layer if t['kind'] == 'building']
+    out = {}
+    for name, inside in places.items():
+        at = [Point(to_track(np.array([lon]), np.array([lat]))[0]) for lon, lat in inside]
+        g = unary_union([g.buffer(0.15) for g in whole if any(g.contains(p) for p in at)]).difference(clear)
+        out[name] = ring_of(shapely.geometry.polygon.orient(max(polygons([shapely.simplify(g, 0.9)]), key=lambda p: p.area)))
+    return out
+
+
 def scattered(rng, inside, apart, most):
     """Places at least `apart` metres from each other in a shape."""
     x0, z0, x1, z1 = inside.bounds
@@ -277,6 +296,7 @@ def build(track_id):
         'cover': {'step': COVER, 'columns': cover.shape[1], 'rows': cover.shape[0], 'runs': runs(cover)},
         'coast': [] if c.get('sea') == 'south' else [[round(v) for v in p] for p in coast_of(ocean, z0, z1)],
         'buildings': buildings,
+        **({'landmarks': outlines_of(map_['buildings'], c['landmarks'], to_track, clear)} if 'landmarks' in c else {}),
         'streets': streets,
         'palms': [round(v, 1) for p in palms for v in p.coords[0]],
         'trees': [round(float(v), 1) for p in trees for v in p],

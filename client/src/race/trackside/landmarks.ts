@@ -5,8 +5,8 @@
 import * as THREE from 'three';
 import type { FlatBuilder, V3 } from './build';
 
-type HeightAt = (x: number, z: number) => number;
-type Ring = THREE.Vector2[];
+export type HeightAt = (x: number, z: number) => number;
+export type Ring = THREE.Vector2[];
 
 const WHITE = '#f4f1ea';
 const CREAM = '#f0e1bf';
@@ -16,19 +16,19 @@ const COPPER = '#7fa596';
 const SLATE = '#77858a';
 const WATER = '#35b3d6';
 
-const ringOf = (flat: readonly number[]): Ring =>
+export const ringOf = (flat: readonly number[]): Ring =>
   Array.from({ length: flat.length / 2 }, (_, i) => new THREE.Vector2(flat[2 * i], flat[2 * i + 1]));
 
-const middleOf = (ring: Ring): THREE.Vector2 =>
+export const middleOf = (ring: Ring): THREE.Vector2 =>
   ring.reduce((sum, p) => sum.add(p), new THREE.Vector2()).divideScalar(ring.length);
 
-const shrunk = (ring: Ring, share: number): Ring => {
+export const shrunk = (ring: Ring, share: number): Ring => {
   const middle = middleOf(ring);
   return ring.map((p) => p.clone().lerp(middle, share));
 };
 
 /** A block over an outline. Without a `top` it is open. */
-function block(faces: FlatBuilder, ring: Ring, from: number, to: number, walls: string, top: string | null): void {
+export function block(faces: FlatBuilder, ring: Ring, from: number, to: number, walls: string, top: string | null): void {
   ring.forEach((p, i) => {
     const q = ring[(i + 1) % ring.length]!;
     faces.quad([p.x, from, p.y], [p.x, to, p.y], [q.x, to, q.y], [q.x, from, q.y], walls);
@@ -41,7 +41,7 @@ function block(faces: FlatBuilder, ring: Ring, from: number, to: number, walls: 
 }
 
 /** A round thing: rings of `sides` corners, each [radius, height]. */
-function turned(faces: FlatBuilder, x: number, z: number, y: number, profile: [r: number, h: number][], sides: number, colour: string): void {
+export function turned(faces: FlatBuilder, x: number, z: number, y: number, profile: [r: number, h: number][], sides: number, colour: string): void {
   const at = (r: number, h: number, i: number): V3 => {
     const a = ((i + 0.5) / sides) * Math.PI * 2;
     return [x + Math.cos(a) * r, y + h, z + Math.sin(a) * r];

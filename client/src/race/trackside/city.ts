@@ -12,6 +12,7 @@ import surfersParadise from '../../../../tracks/city/surfers-paradise.json';
 import type { GroundShape } from '../ground';
 import * as around from './around';
 import { FlatBuilder, hash2, type V3 } from './build';
+import { besideLandmark, longBeach as drawLongBeach, type Outlines } from './longBeach';
 import type { Palette } from './looks';
 import type { Room } from './room';
 import { drawTrees } from './trees';
@@ -28,6 +29,8 @@ interface CityMap {
   coast: number[][];
   /** Bottom and top (m above the ground), detail (0 to 2), then x, z of each corner. */
   buildings: number[][];
+  /** Outlines, as x, z of each corner, of what longBeach.ts builds by hand. */
+  landmarks?: Outlines;
   /** Width, then x, z of each point. */
   streets: number[][];
   palms: number[];
@@ -89,17 +92,18 @@ export function buildCity(track: Track, room: Room, palette: Palette): City | nu
   const map = CITIES[track.def.id];
   if (!map) return null;
   const ground = shapeOf(track, room, map, palette);
+  const landmarks = map.landmarks ? drawLongBeach(map.landmarks, room, ground.heightAt, map.sea) : [];
   const buildings = drawBuildings(map, ground.heightAt);
   return {
     ground,
-    meshes: [...buildings, drawStreets(map, room, ground.heightAt), drawWater(map), ...(map.coast.length > 0 ? [drawFoam(map)] : [])],
+    meshes: [...buildings, ...landmarks, drawStreets(map, room, ground.heightAt), drawWater(map), ...(map.coast.length > 0 ? [drawFoam(map)] : [])],
     closed: closedBy(map, ground.toShore),
     plant: (left) => plant(map, left, ground.heightAt, palette),
     land: map.coast.length > 0 ? landWest(map) : landNorth(map),
     // Under the water beside it, where the ground is drawn.
     landHeight: map.sea - 3,
     landColour: SUBURBS,
-    solids: buildings.map(solidOf),
+    solids: [...buildings, ...landmarks.filter(({ name }) => name === 'Landmarks')].map(solidOf),
   };
 }
 
@@ -128,12 +132,12 @@ function plant(map: CityMap, room: Room, heightAt: (x: number, z: number) => num
 }
 
 /** Finds the buildings near a place by map square. */
-function closedBy({ buildings }: CityMap, toShore: (x: number, z: number) => number): City['closed'] {
+function closedBy({ buildings, landmarks }: CityMap, toShore: (x: number, z: number) => number): City['closed'] {
   const CELL = 24;
   /** Nothing is asked for with more room than this (m). */
   const MOST = 6;
   const cells = new Map<string, number[][]>();
-  for (const [, , , ...ring] of buildings) {
+  for (const ring of [...buildings.map((b) => b.slice(3)), ...Object.values(landmarks ?? {})]) {
     const [xs, zs] = [0, 1].map((k) => ring.filter((_, i) => i % 2 === k)) as [number[], number[]];
     const from = [Math.min(...xs) - MOST, Math.min(...zs) - MOST].map((v) => Math.floor(v / CELL)) as [number, number];
     const to = [Math.max(...xs) + MOST, Math.max(...zs) + MOST].map((v) => Math.floor(v / CELL)) as [number, number];
@@ -156,6 +160,7 @@ function closedBy({ buildings }: CityMap, toShore: (x: number, z: number) => num
   };
   return (x, z, margin) =>
     toShore(x, z) < 4 + margin ||
+    (landmarks !== undefined && besideLandmark(x, z, margin)) ||
     (cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`)?.some((ring) => near(ring, x, z, Math.min(MOST, margin + 0.5))) ?? false);
 }
 
