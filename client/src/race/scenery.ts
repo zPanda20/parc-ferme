@@ -9,9 +9,12 @@ import { apronBeside, inChicane, runoff } from '../../../rules/openwheel/runoff'
 import { buildBridge } from './bridge';
 import { plainGrass, type GroundShape } from './ground';
 import { buildPitLane } from './pitLane';
+import type { Land } from './land';
+import { buildSea } from './sea';
 import { buildCity } from './trackside/city';
 import { lookOf } from './trackside/looks';
 import { Room } from './trackside/room';
+import { buildTown } from './trackside/town';
 import { buildTrackside, tyreWalls } from './trackside/trackside';
 
 const APRON = '#5b5e62';
@@ -43,7 +46,9 @@ export interface Scenery {
   ground: GroundShape | null;
 }
 
-export function buildScenery(track: Track): Scenery {
+/** @param real the real land, for a circuit that has it: with its sea instead of grass all around, and the town on it */
+export function buildScenery(track: Track, real: Land | null = null): Scenery {
+  const sea = real?.sea;
   const look = lookOf(track.def.id);
   const { palette, kerbs } = look;
   const { main } = track.paths;
@@ -57,7 +62,7 @@ export function buildScenery(track: Track): Scenery {
   const group = new THREE.Group();
 
   // Grass to the horizon, under the ground the engine draws, in the middle of its shades: from high up, its edge would show.
-  const land = new THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>(
+  const land: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> = sea !== undefined ? buildSea(sea, palette.sky) : new THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>(
     new THREE.PlaneGeometry(40_000, 40_000).rotateX(-Math.PI / 2),
     new THREE.MeshStandardMaterial({ color: plainGrass(palette.grass), roughness: 1 }),
   );
@@ -68,11 +73,13 @@ export function buildScenery(track: Track): Scenery {
   for (let at = 0; at < main.length; at += 10)
     for (const lateral of [-VERGE_REACH, -VERGE_REACH / 2, 0, VERGE_REACH / 2, VERGE_REACH])
       lowest = Math.min(lowest, track.heightAt(...main.pointAt(at, lateral)));
-  land.position.y = lowest - 1;
+  if (sea === undefined) land.position.y = lowest - 1;
   // Where the race stops cars, so that they never hit anything people can't see.
   const barriers = barriersOf(track, runoff.width);
   const room = new Room(track, barriers);
   const city = buildCity(track, room, palette);
+  const town = real && buildTown(track, real, room, palette);
+  if (town) real!.over.push(...town.over);
   if (city) {
     land.geometry.dispose();
     land.geometry = city.land;
@@ -159,7 +166,7 @@ export function buildScenery(track: Track): Scenery {
   const left = city ? new Room(track, barriers, city.closed) : room;
   const around = buildTrackside(track, left, tyres, city?.ground.heightAt);
   const plants = city?.plant(left) ?? { meshes: [], solids: [] };
-  const pits = buildPitLane(track, look.street ? look.colours : null);
+  const pits = buildPitLane(track, look.street || look.pitFloors ? look.colours : null, look.pitFloors);
   const bridge = buildBridge(track);
   group.add(
     land,
@@ -168,13 +175,14 @@ export function buildScenery(track: Track): Scenery {
     chequers(track),
     ...around.meshes,
     ...(city?.meshes ?? []),
+    ...(town?.meshes ?? []),
     ...plants.meshes,
     pits.group,
     ...bridge.meshes,
   );
   return {
     group,
-    solids: [...around.solids, ...pits.solids, ...bridge.solids, ...(city?.solids ?? []), ...plants.solids],
+    solids: [...around.solids, ...pits.solids, ...bridge.solids, ...(city?.solids ?? []), ...plants.solids, ...(town?.solids ?? [])],
     ground: city?.ground ?? null,
   };
 }

@@ -436,8 +436,8 @@ LAND = {
 
 def build(track_id):
     c = CIRCUITS[track_id]
-    # 'trace': streets that aren't mapped as a race track, drawn by hand over the map and the survey.
-    kinds = () if 'trace' in c else c.get('kinds', ('raceway',))
+    # 'trace': streets that aren't mapped as a race track, drawn by hand over the map and the survey. 'kinds' adds mapped roads to them.
+    kinds = c.get('kinds', () if 'trace' in c else ('raceway',))
     net = geo.Network(c['data'], c['box'], kinds, c.get('trace', ()))
     route = net.route([c['start'], *c['via']], lambda road: road not in NOT_THE_LAP)
     mapped = net.vertex[route]
@@ -482,6 +482,9 @@ def build(track_id):
 
     k = gaussian_filter1d(curvature(lap, True), 4, mode='wrap')
     widths = np.full(len(lap), float(c['width']))
+    for a, b, width in c.get('narrow', ()):  # from, to, metres wide
+        widths[a // STEP : b // STEP + 1] = width
+        widths = gaussian_filter1d(widths, 5, mode='wrap')
     if 'oval' in c:
         widths = oval_widths(c, k)
     chicanes = [[int(ends.query(to_track(np.array(p, float)))[1]) * STEP for p in (a, b)] for a, b, _ in c.get('chicanes', ())]
@@ -503,12 +506,12 @@ def build(track_id):
             slope = guessed(k, c.get('guess', STEEPEST_GUESS))
         pit_road = measured(pit, height, False)[0]
         newer = HERE / f'{track_id}-f1-heights.csv'
-        if newer.exists():  # a stretch rebuilt since the survey: heights from the cars, banking guessed
+        if newer.exists():  # a stretch rebuilt since the survey, or under a roof: heights from the cars, banking guessed
             known = np.loadtxt(newer, delimiter=',')
             d, j = cKDTree(to_track(known[:, :2])).query(lap)
             new = gaussian_filter1d((d < 6).astype(float), 8, mode='wrap')
             road = new * gaussian_filter1d(known[j, 2], 3, mode='wrap') + (1 - new) * road
-            slope = new * guessed(k) + (1 - new) * slope
+            slope = new * guessed(k, c.get('guess', STEEPEST_GUESS)) + (1 - new) * slope
     else:
         tunnels = 0
         if c['heights'] == 'f1':
@@ -569,7 +572,7 @@ def build(track_id):
     limit_from, limit_to = (along_pit(p) for p in c['limit'])
     out_s, in_s = (int(ends.query(p)[1]) * STEP for p in (pit[0], pit[-1]))
     middle = len(pit) // 2
-    side = 1 if lateral[middle] > 0 else -1
+    side = (1 if lateral[middle] > 0 else -1) * (-1 if c.get('garages') == 'lap' else 1)  # normally the far side of the lane from the lap
     # Pole is on the inside of the first corner.
     big = np.nonzero(np.abs(k[: len(k) // 3]) > (1 / 500 if 'oval' in c else 1 / 120))[0][0]
     clear = track_id not in SHORT_GRID

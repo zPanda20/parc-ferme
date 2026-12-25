@@ -217,7 +217,7 @@ function shapeOf(track: Track, room: Room, map: CityMap, palette: Palette): Grou
 }
 
 /** Faces with a place on the wall they belong to: metres along it, metres up, and how much there is to see (0 to 1). */
-class Facades {
+export class Facades {
   readonly positions: number[] = [];
   readonly colours: number[] = [];
   readonly places: number[] = [];
@@ -233,7 +233,17 @@ class Facades {
   }
 }
 
-function drawBuildings(map: CityMap, heightAt: (x: number, z: number) => number): THREE.Mesh[] {
+export interface Paints {
+  walls: readonly string[];
+  roofs: readonly string[];
+  /** On houses, and how high those are at most (m). */
+  tiles: readonly string[];
+  houses: number;
+}
+
+const PALE: Paints = { walls: PAINTS, roofs: ROOFS, tiles: TILES, houses: 9 };
+
+export function drawBuildings(map: Pick<CityMap, 'buildings'>, heightAt: (x: number, z: number) => number, paints = PALE): THREE.Mesh[] {
   const blocks = new Map<string, Facades>();
   map.buildings.forEach(([bottom, top, detail, ...ring], k) => {
     const corners = Array.from({ length: ring.length / 2 }, (_, i) => new THREE.Vector2(ring[2 * i], ring[2 * i + 1]));
@@ -248,7 +258,7 @@ function drawBuildings(map: CityMap, heightAt: (x: number, z: number) => number)
     const base = Math.max(...heights);
     const foot = bottom! > 0 ? base + bottom! : Math.min(...heights) - 0.5;
     const roof = base + top!;
-    const paint = PAINTS[Math.floor(hash2(k, 1) * PAINTS.length)]!;
+    const paint = paints.walls[Math.floor(hash2(k, 1) * paints.walls.length)]!;
     const tint = (hex: string) => new THREE.Color(hex).offsetHSL(0, 0, (hash2(k, 2) - 0.5) * 0.04);
 
     const walls = (ring: readonly THREE.Vector2[], from: number, to: number, colour: THREE.Color, seen: number) => {
@@ -275,7 +285,7 @@ function drawBuildings(map: CityMap, heightAt: (x: number, z: number) => number)
     const shops = detail === 2 && foot < base && top! > 2 * SHOP;
     if (shops) walls(corners, foot, base + SHOP, tint(SHOPS[k % SHOPS.length]!), 0);
     walls(corners, shops ? base + SHOP : foot, roof, tint(paint), detail === 2 ? 1 : detail! * 0.5);
-    const covers = top! < 9 ? TILES : ROOFS;
+    const covers = top! < paints.houses ? paints.tiles : paints.roofs;
     lid(corners, roof, tint(covers[k % covers.length]!));
     if (detail! > 0 && top! >= TOWER) {
       const small = corners.map((p) => p.clone().lerp(middle, 0.6));
@@ -300,7 +310,7 @@ function drawBuildings(map: CityMap, heightAt: (x: number, z: number) => number)
 }
 
 /** Rows of windows between pale floors. From far away they run into one even shade, so they never flicker. */
-function facadeMaterial(): THREE.MeshStandardMaterial {
+export function facadeMaterial(): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader

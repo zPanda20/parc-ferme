@@ -931,6 +931,56 @@ CIRCUITS = {
             (4, '', (-260, 690)),
         ],
     },
+    'monaco': {
+        'name': 'Circuit de Monaco',
+        'country': 'Monaco',
+        'data': 'monaco',
+        'box': (7.4165, 43.7285, 7.4335, 43.7430),
+        'length': 3337,
+        'width': 10,
+        'narrow': [(1120, 1190, 8.5)],  # between the walls above the lower half of the hairpin
+        'heights': 'survey',
+        'banking': 'survey',
+        'guess': 0.5,  # degrees, in the tunnel: about what the road has just before and after it
+        # Public streets, only partly mapped as a race track.
+        'kinds': ('raceway', 'secondary', 'tertiary', 'residential', 'service'),
+        # The tunnel, as the F1 cars of 2025 drove it. Down to the hairpin: the middle of the road in the survey,
+        # because the map is 2 m out there. The pit lane, as the cars drove it: beside the start straight it is a strip of the same road.
+        'trace': [
+            ('lap', [(429.8, 530.0), (430.0, 510.0), (428.0, 494.0), (427.0, 478.0), (425.0, 462.0), (423.0, 446.0), (420.0, 430.0), (416.0, 415.0), (411.0, 399.0), (406.0, 384.0), (401.0, 369.0), (395.0, 354.0), (388.0, 340.0), (381.0, 325.0), (373.0, 312.0), (363.0, 299.0), (352.0, 287.0), (340.0, 277.0), (327.0, 268.0), (313.0, 261.0), (298.0, 254.0), (284.0, 246.0), (270.0, 239.0), (256.0, 231.0), (241.0, 224.0), (227.0, 217.0), (203.8, 207.2)]),
+            ('lap', [(316.2, 593.8), (321.9, 589.1), (326.3, 582.9), (329.2, 576.0), (330.2, 568.3), (330.5, 560.3), (331.6, 552.2), (334.5, 544.4), (339.0, 537.5), (344.2, 531.4), (351.1, 522.3)]),
+            ('Pit Lane', [(-163.1, -374.1), (-167.0, -373.7), (-170.5, -371.5), (-175.4, -358.5), (-176.6, -346.7), (-178.7, -332.9), (-183.0, -323.7), (-193.1, -312.7), (-199.2, -304.9), (-206.3, -294.7), (-212.0, -285.4), (-217.7, -274.4), (-222.3, -264.2), (-227.3, -252.8), (-231.7, -241.5), (-235.6, -230.4), (-239.4, -219.3), (-243.0, -207.4), (-246.5, -195.6), (-250.0, -184.1), (-253.4, -172.7), (-256.4, -161.4), (-259.0, -150.2), (-262.1, -138.5), (-267.5, -126.7), (-272.8, -116.8), (-279.0, -105.9), (-283.3, -94.7), (-286.8, -83.5), (-290.9, -72.7), (-296.0, -50.0), (-297.0, -30.0), (-297.0, -10.0), (-296.5, 10.0), (-295.0, 30.0), (-291.5, 50.0), (-287.0, 68.0), (-281.5, 86.0), (-275.0, 102.0), (-268.0, 116.0), (-259.0, 127.5), (-248.0, 134.5), (-232.2, 141.2)]),
+        ],
+        'start': (-303, -54),
+        'via': [(-305, 16), (-290, 84), (-260, 139), (-191, 147), (-123, 165), (-55, 183), (13, 196), (76, 226), (145, 240), (208, 266), (230, 328), (192, 384), (189, 445), (230, 502), (272, 558), (330.5, 560.3), (377, 517), (353, 573), (418, 594), (430, 529), (425, 460), (409, 392), (382, 327), (337, 275), (275, 242), (212, 211), (147, 185), (53.4, 164.3), (29, 139), (-38, 141), (-108, 132), (-177, 121), (-237, 96), (-259, 30), (-252, -39), (-220, -95), (-207, -164), (-222, -223), (-194, -287), (-142, -331), (-151, -371), (-209, -357), (-244, -297), (-268, -232), (-288, -165), (-299, -96)],
+        'pit': [(-163, -374), (-177, -338), (-222, -264), (-256, -163), (-294, -67), (-296, 10), (-268, 116), (-232, 141)],
+        'garages': 'lap',  # they stand between the lane and the start straight
+        'boxes': [(-207, -293), (-260, -146)],
+        'limit': [(-177, -344), (-295, -64)],
+        'stops': 'f1',
+        'mend': [(2012, 2084)],  # the retaining wall beside the way into the chicane
+        'turns': [
+            (1, 'Sainte Dévote', (-282, 127)),
+            (2, 'Beau Rivage', (67, 222)),
+            (3, 'Massenet', (229, 294)),
+            (4, 'Casino', (176, 409)),
+            (5, 'Mirabeau Haute', (302, 595)),
+            (6, 'Grand Hotel Hairpin', (368, 496)),
+            (7, 'Mirabeau Bas', (346, 564)),
+            (8, 'Portier', (412, 595)),
+            (9, 'Tunnel', (382, 327)),
+            (10, 'Nouvelle Chicane', (40, 165)),
+            (11, '', (35, 144)),
+            (12, 'Tabac', (-222, 114)),
+            (13, 'Louis Chiron', (-253, -37)),
+            (14, '', (-225, -65)),
+            (15, 'Piscine', (-204, -185)),
+            (16, '', (-223, -202)),
+            (17, 'La Rascasse', (-121, -355)),
+            (18, 'Anthony Noghes', (-203, -372)),
+            (19, '', (-211, -345)),
+        ],
+    },
     'surfers-paradise': {
         'name': 'Surfers Paradise Street Circuit',
         'country': 'Australia',
@@ -995,7 +1045,7 @@ CIRCUITS = {
 PIT_ROADS = {
     'Pit Lane', 'Pitlane', 'Grand Prix Pit Lane', 'Pit Entry', 'Safety Car Pit Entry', 'Pit Exit',
     'Entrada al Pit Lane', 'Sortida del Pit Lane', 'International pit lane', 'Enter Pit Line', 'Road Course Pit Lane', 'Boxengasse',
-    'Boxenstraße', 'Pit lane', 'IMS Pit Lane', 'IMS Formula One Pit Lane', 'IMS Road Course - Pit Entry', 'IMS Road Course - Pit Exit',
+    'Boxenstraße', 'Voie des stands', 'Sortie des stands', 'Pit lane', 'IMS Pit Lane', 'IMS Formula One Pit Lane', 'IMS Road Course - Pit Entry', 'IMS Road Course - Pit Exit',
 }
 NOT_THE_LAP = PIT_ROADS | {
     '鈴鹿サーキット国際南コース', 'West Circuit Pit Lane', 'アドバンスカート',

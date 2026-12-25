@@ -25,6 +25,8 @@ const DOOR = '#2b3038';
 const WHITE = '#efefeb';
 const GLASS = '#4a6070';
 const SHIRTS = ['#d33b32', '#2e5aa8', '#f2c230', '#f4f4f0', '#2d2f33', '#3c8d4a'];
+/** Plain floors on top of the garages: how high each is, and the slab over it (m). */
+const FLOOR = { height: 3.3, slab: 0.35, back: 0.7 };
 
 interface PitData {
   pitBoxes?: { from: number; spacing: number; side: number; count: number };
@@ -33,8 +35,11 @@ interface PitData {
 
 type Point = [x: number, y: number, z: number];
 
-/** @param colours of a pit building: suites over the garages, race control and the teams' stands on the pit wall. Null leaves them out. */
-export function buildPitLane(track: Track, colours: readonly string[] | null = null): { group: THREE.Group; solids: Solid[] } {
+/**
+ * @param colours of the teams' stands on the pit wall, and of the suites over the garages with race control. Null leaves them out.
+ * @param floors plain ones to put over the garages instead of the suites
+ */
+export function buildPitLane(track: Track, colours: readonly string[] | null = null, floors = 0): { group: THREE.Group; solids: Solid[] } {
   const group = new THREE.Group();
   group.name = 'PitLane';
   const lane = track.paths.pit;
@@ -98,7 +103,16 @@ export function buildPitLane(track: Track, colours: readonly string[] | null = n
     }
     const eaves = [at(s0, front - GARAGE.canopy, 0), at(s1, front - GARAGE.canopy, 0), corners[1]!, corners[0]!];
     buildings.block(eaves, roof - 0.5, roof - 0.1, ROOF, ROOF);
-    if (colours) suite(s0, s1, roof, i);
+    // Glass all round, a little back from the edge of the slabs.
+    const rooms = [at(s0, front + FLOOR.back, 0), at(s1, front + FLOOR.back, 0), at(s1, back - FLOOR.back, 0), at(s0, back - FLOOR.back, 0)];
+    const slab = [eaves[0]!, eaves[1]!, corners[2]!, corners[3]!];
+    for (let floor = 0; floor < floors; floor++) {
+      const y = roof + floor * FLOOR.height;
+      buildings.block(rooms, y - 0.1, y + FLOOR.height - FLOOR.slab, GLASS, GLASS);
+      buildings.block(slab, y + FLOOR.height - FLOOR.slab, y + FLOOR.height, ROOF, ROOF);
+      for (const post of [corners[0]!, corners[3]!]) buildings.block(square(post, 0.45), y, y + FLOOR.height - FLOOR.slab, ROOF, ROOF);
+    }
+    if (colours && !floors) suite(s0, s1, roof, i);
   }
 
   /** One floor over a team's garages: a balcony with people on it, a glass front and a thin roof. */
@@ -150,6 +164,10 @@ export function buildPitLane(track: Track, colours: readonly string[] | null = n
   if (buildings.positions.length > 0) solids.push({ positions: new Float32Array(buildings.positions), index: null });
   return { group, solids };
 }
+
+/** The corners of a post. */
+const square = ([x, y, z]: Point, half: number): Point[] =>
+  [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [x + a! * half, y, z + b! * half]);
 
 const raise = ([x, y, z]: Point, up: number): Point => [x, y + up, z];
 
