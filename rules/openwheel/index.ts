@@ -1,13 +1,14 @@
 /**
  * Parc Fermé's rules for race-manager-3d-engine: one open-wheel car, driving modes, and the end of
- * the race at the winner's flag. Tyres are in tyres.ts, pit stops in pits.ts and rain in weather.ts. Fuel and the safety car are still to come.
+ * the race at the winner's flag. Tyres are in tyres.ts, pit stops in pits.ts, rain in weather.ts, and the ovals with their fuel in
+ * ovals.ts. The safety car is still to come.
  *
  * Runs in the simulation, so the engine's rules on determinism hold here: random numbers from
  * `race.rng` only, `dmath` instead of Math.sin and friends, all state in `car.ext`.
  */
 import { drawStart, type RaceKnobs, type RulesPlugin } from 'race-manager-3d-engine';
 import { DAMAGE_CHANNEL, encodeDamage } from '../../shared/damage';
-import { DIVE_CHANNEL, LATER_CHANNEL, MODE_CHANNEL, MODES, PLAN_CHANNEL, STOPS_CHANNEL, TYRE_CHANNEL, WEAR_CHANNEL, type Mode } from '../../shared/race';
+import { DIVE_CHANNEL, FUEL_CHANNEL, LATER_CHANNEL, MODE_CHANNEL, MODES, PLAN_CHANNEL, STOPS_CHANNEL, TYRE_CHANNEL, WEAR_CHANNEL, type Mode } from '../../shared/race';
 import type { Strategy } from '../../shared/strategy';
 import { battle, findBattles, newBattling, type Battling } from './battles';
 import { driveCar, engineWear, newCar, type CarEntry, type CarState } from './carSetup';
@@ -17,6 +18,7 @@ import { driveBySkill, newDriver, wearRate, type DriverState } from './drivers';
 import { dragSpins, driveInGravel } from './gravel';
 import { handle } from './handling';
 import { driveRoundLimping, findLimping, limpingAhead } from './limping';
+import { burnFuel, driveOval, minding, newFuel, type FuelState } from './ovals';
 import { carrySpeed, diveChannel, drive as driveToPass, newOvertaking, orderDive, slipstream, type Overtaking } from './overtaking';
 import {
   callPit,
@@ -41,7 +43,7 @@ import { circuitWear, dragTyres, tyreGrip, wearTyres, type TyreCar } from './tyr
 import type { RaceWeather } from '../../shared/weather';
 import { gripOn, runWeather, weatherOf, type WeatherSetup } from './weather';
 
-export interface OpenWheelCar extends DamageState {
+export interface OpenWheelCar extends DamageState, FuelState {
   mode: Mode;
   car: CarState;
   /** How many times as fast as usual the car, its driver and the circuit wear the tyres. */
@@ -100,7 +102,7 @@ const knobs: RaceKnobs = {
 export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
   id: 'openwheel',
   // Change this whenever the same race would come out differently.
-  version: '20',
+  version: '21',
   vehicle: {
     // The size of assets/cars/open-wheel.glb.
     length: 5,
@@ -139,7 +141,7 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
   lapSeconds: 65,
   // A race is called off after this long per lap. Le Mans takes well over the engine's default of 120 s.
   maxLapSeconds: 400,
-  channels: [MODE_CHANNEL, DAMAGE_CHANNEL, TYRE_CHANNEL, WEAR_CHANNEL, STOPS_CHANNEL, PLAN_CHANNEL, LATER_CHANNEL, DIVE_CHANNEL],
+  channels: [MODE_CHANNEL, DAMAGE_CHANNEL, TYRE_CHANNEL, WEAR_CHANNEL, STOPS_CHANNEL, PLAN_CHANNEL, LATER_CHANNEL, DIVE_CHANNEL, FUEL_CHANNEL],
   branches: PIT_BRANCH,
 
   createState: ({ track, setup }) => ({ pits: pitLaneOf(track, setup), weather: weatherOf(track, setup), report: '', reportAt: 0 }),
@@ -162,7 +164,7 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
       // The engine lets a clean driver leave more room.
       style: driver.traits.includes('cautious') ? 'clean' : 'balanced',
       start,
-      ext: { mode: 'balanced', car: own, wearing, driver, overtaking: newOvertaking(ownPace), battle: newBattling(), ...newDamage(), ...plan },
+      ext: { mode: 'balanced', car: own, wearing, driver, overtaking: newOvertaking(ownPace), battle: newBattling(), ...newDamage(), ...newFuel(track, setup.laps), ...plan },
     };
   },
 
@@ -175,6 +177,7 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
     const mode = MODES.find((m) => m === value);
     if (!mode) return 'no such mode';
     car.ext.mode = mode;
+    car.ext.modeSet = true;
     return true;
   },
 
@@ -183,7 +186,12 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
     wearDamage(race, dt);
     dragSpins(race, dt);
     findLimping(race);
-    for (const car of race.cars) if (race.racing(car)) wearTyres(race, car, dt);
+    for (const car of race.cars) {
+      if (!race.racing(car)) continue;
+      wearTyres(race, car, dt);
+      burnFuel(race, car, dt);
+      minding(race, car);
+    }
     runPits(race, dt);
     slipstream(race, dt);
     findBattles(race);
@@ -197,6 +205,7 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
     driveToPass(race, car, target);
     battle(race, car, target);
     carrySpeed(race, car, target);
+    driveOval(race, car, target);
     driveRoundLimping(race, car, target);
     // A diving driver doesn't lift for the car they are diving past.
     target.v = leaveRoom(race, car, target.v, car.ext.overtaking.dive?.target);
@@ -218,6 +227,6 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
   isFinished: (race, car) => car.lap >= race.setup.laps || race.cars.some((other) => other.finished),
   onFinish: missedStop,
 
-  channelValues: (race, car) => [MODES.indexOf(car.ext.mode), encodeDamage(car.ext.damage), ...pitChannels(car), diveChannel(race, car)],
+  channelValues: (race, car) => [MODES.indexOf(car.ext.mode), encodeDamage(car.ext.damage), ...pitChannels(car), diveChannel(race, car), car.ext.fuel ?? -1],
   result: (_race, car) => ({ stops: car.ext.pit.stops }),
 };
