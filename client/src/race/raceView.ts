@@ -151,7 +151,7 @@ export class RaceView {
     for (const car of this.mine) this.heads.set(car, new CarHead(car, setup, world.track.lapLength));
     this.controls = new ModeControls([...this.heads].map(([car, head]) => [car, head.element] as const), send);
     for (const [car, panel] of this.controls.panels) {
-      const pits = new PitControls(car, setup.laps, this.hasPits, send);
+      const pits = new PitControls(car, setup.laps, world.track.lapLength, this.hasPits, send);
       const dive = new DiveControl(car, send);
       this.dives.push(dive);
       panel.append(dive.element, pits.element);

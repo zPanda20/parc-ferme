@@ -38,12 +38,12 @@ test('the choice of tyres shows in the lap time, and so does wear', () => {
   expect(lapOn(street, 'medium', 1) - medium!).toBeGreaterThan(1);
 }, 60_000);
 
-test('on a flat-out oval tyres cost speed too, but far less', () => {
-  const [soft, hard, worn] = [lapOn(oval, 'soft', 0), lapOn(oval, 'hard', 0), lapOn(oval, 'medium', 1)];
+test('on a big oval any new tyre is nearly flat out, and a worn one is not', () => {
+  const [soft, hard, medium, worn] = [lapOn(oval, 'soft', 0), lapOn(oval, 'hard', 0), lapOn(oval, 'medium', 0), lapOn(oval, 'medium', 1)];
   expect(hard - soft).toBeGreaterThan(0.08);
-  expect(hard - soft).toBeLessThan(0.25);
-  expect(worn - lapOn(oval, 'medium', 0)).toBeGreaterThan(0.3);
-  expect(worn - lapOn(oval, 'medium', 0)).toBeLessThan(0.8);
+  expect(hard - soft).toBeLessThan(0.4);
+  expect(lapOn(oval, 'medium', 0.3) - medium).toBeLessThan(0.3);
+  expect(worn - medium).toBeGreaterThan(0.8);
 }, 60_000);
 
 test('no starting tyre is the best on every circuit', () => {

@@ -15,6 +15,7 @@
     "test": "vitest run",
     "tracks": "tsx scripts/prepareTracks.ts",
     "drama": "tsx scripts/drama.ts",
+    "ovals": "tsx scripts/ovals.ts",
     "skills": "tsx scripts/skills.ts",
     "cars": "tsx scripts/cars.ts",
     "lap-times": "tsx scripts/lapTimes.ts",
