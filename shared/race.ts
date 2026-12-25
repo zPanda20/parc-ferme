@@ -99,6 +99,8 @@ export const MODE_CHANNEL = 'mode';
 export const TYRE_CHANNEL = 'tyre';
 /** How worn they are: 0 new, 1 worn out, and on from there. */
 export const WEAR_CHANNEL = 'wear';
+/** Laps of fuel left, driving balanced. Below 0: no need to mind it, on any circuit but an oval. */
+export const FUEL_CHANNEL = 'fuel';
 /** Pit stops made. */
 export const STOPS_CHANNEL = 'stops';
 /** The next stop, read with `decodePlan`. */

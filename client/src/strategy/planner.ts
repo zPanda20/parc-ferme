@@ -1,6 +1,7 @@
 /** The strategy planner before a race: several plans for each of the player's cars, and which one it races to. */
 import { Track } from 'race-manager-3d-engine';
 import { bestStrategies, outlook, stopCost, type Outlook } from '../../../rules/openwheel/pits';
+import { range } from '../../../rules/openwheel/ovals';
 import { engineWear } from '../../../rules/openwheel/carSetup';
 import { wearRate } from '../../../rules/openwheel/drivers';
 import type { Engine } from '../../../shared/carSetup';
@@ -280,6 +281,14 @@ export class Planner {
       ),
     );
     this.facts.append(h('p', { className: 'small' }, 'For balanced driving. Pushing wears tyres 35% faster, saving 30% slower.'));
+    const tank = range(track);
+    if (tank < Infinity) {
+      const tooLong = setsOf(plan, race.laps).some(({ from, to }) => to - from > tank);
+      this.facts.append(
+        h('p', { className: 'small' }, `On an oval a full tank covers a stint of up to ${tank} laps. Pushing burns 20% more, saving 18% less, and running close behind another car up to 20% less.`),
+        tooLong ? h('p', { className: 'small' }, 'Part of this plan is longer than that. Unless the driver saves enough, the crew calls the car in early for fuel.') : '',
+      );
+    }
     if (this.water.some((wet) => wet > 0))
       this.facts.append(h('p', { className: 'small' }, 'The forecast can be up to a quarter out on when the rain comes and goes. If that makes your plan clearly wrong, the crew changes it.'));
     if (!hasPitLane(track.def)) this.facts.append(h('p', { className: 'small' }, 'This circuit has no pit lane, so you only choose the starting tyres.'));
