@@ -15,6 +15,7 @@ import leMans from '../tracks/le-mans.json';
 import montreal from '../tracks/montreal.json';
 import monza from '../tracks/monza.json';
 import mosport from '../tracks/mosport.json';
+import mountPanorama from '../tracks/mount-panorama.json';
 import mugello from '../tracks/mugello.json';
 import norisring from '../tracks/norisring.json';
 import nurburgring from '../tracks/nurburgring.json';
@@ -45,6 +46,7 @@ const REAL = [
   montreal,
   monza,
   mosport,
+  mountPanorama,
   mugello,
   norisring,
   nurburgring,

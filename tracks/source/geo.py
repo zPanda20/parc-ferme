@@ -32,6 +32,7 @@ from scipy.spatial import cKDTree
 CACHE = Path(__file__).parent / 'cache'
 TILES = 'https://s3.us-west-2.amazonaws.com/us-west-2.opendata.source.coop/'
 USGS = 'https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/'
+TERRAIN = 'https://elevation-tiles-prod.s3.amazonaws.com/terrarium/'
 COPERNICUS = 'https://copernicus-dem-30m.s3.amazonaws.com/'
 SAO_PAULO = 'https://ept-m3dc-pmsp.s3.sa-east-1.amazonaws.com/'
 TUSCANY = 'https://www502.regione.toscana.it/geoscopio/download/altimetria/lidar/dtm/'
@@ -266,6 +267,34 @@ def copernicus(name, box):
             tile = f'Copernicus_DSM_COG_10_{"S" if lat < 0 else "N"}{abs(lat):02}_00_{"W" if lon < 0 else "E"}{abs(lon):03}_00_DEM'
             urls.append(f'{COPERNICUS}{tile}/{tile}.tif')
     return geotiff(name, urls, box)
+
+
+def srtm(name, box, z=13):
+    """(lon, lat) -> metres, from the AWS terrain tiles, which outside the better surveyed countries hold NASA's 30 m radar survey."""
+    tiles = tiles_in(box, z)
+    x0, y0 = tiles[0]
+    grid = np.zeros(((tiles[-1][1] - y0 + 1) * 256, (tiles[-1][0] - x0 + 1) * 256))
+    for x, y in tiles:
+        path = CACHE / name / f'srtm_{z}_{x}_{y}.png'
+        if not path.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(fetch(f'{TERRAIN}{z}/{x}/{y}.png'))
+        rgb = np.asarray(Image.open(path).convert('RGB')).astype(float)
+        grid[(y - y0) * 256 : (y - y0 + 1) * 256, (x - x0) * 256 : (x - x0 + 1) * 256] = rgb[..., 0] * 256 + rgb[..., 1] + rgb[..., 2] / 256 - 32768
+
+    def at(lon, lat):
+        n = 2.0**z * 256
+        u = (np.asarray(lon) + 180) / 360 * n - x0 * 256 - 0.5
+        v = (1 - np.arcsinh(np.tan(np.radians(lat))) / np.pi) / 2 * n - y0 * 256 - 0.5
+        return _bilinear(grid, u, v)
+
+    return at
+
+
+def both_satellites(name, box):
+    """(lon, lat) -> metres: the average of the two satellite surveys, whose errors are separate."""
+    a, b = copernicus(name, box), srtm(name, box)
+    return lambda lon, lat: (a(lon, lat) + b(lon, lat)) / 2
 
 
 def sao_paulo(name, box):
