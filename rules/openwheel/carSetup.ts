@@ -1,7 +1,9 @@
 /** How a team's chassis and engine change the way its cars drive. The numbers to tune are in config/cars.ts. */
 import { TICK, type Car, type DriveTarget, type Race, type RaceSetup, type Track } from 'race-manager-3d-engine';
 import { CHASSIS_EFFECT, ENGINE_EFFECT, GRID } from '../../config/cars';
+import { OVAL_GRIP } from '../../config/ovals';
 import type { CarSetup } from '../../shared/carSetup';
+import { isOval } from './ovals';
 import { gripOf, measuredAt } from './weather';
 
 /** What the engine's race setup carries for us. */
@@ -27,7 +29,8 @@ export const engineWear = (engine?: CarSetup['engine']): number => 1 + (engine ?
 
 /** What the car is worth on the grid here, in points of a driver's pace out of 100. */
 export function gridGain({ chassis, engine }: Partial<CarSetup> = {}, track: Track): number {
-  const { corners } = measuredAt(track);
+  // On an oval worn tyres cost more than elsewhere, but the car is worth no more for it.
+  const corners = measuredAt(track).corners / (isOval(track) ? OVAL_GRIP.wear : 1);
   const worth = (from: { fixed: number; corners: number }) => (from.fixed + from.corners * corners) * GRID.perSecond;
   const body = chassis ? worth(GRID['high-downforce']) * (chassis === 'high-downforce' ? 1 : -1) : 0;
   return body + (engine ? worth(GRID.v10) * (engine === 'v10' ? 1 : -1) : 0);

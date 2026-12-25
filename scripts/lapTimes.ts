@@ -2,7 +2,7 @@
  * Sends one car round every circuit on its own and writes down, in rules/openwheel/lapTimes.json:
  *
  *   lap      a lap on new mediums, in balanced mode (s)
- *   corners  how much of a lap the tyres count for: 0.5 if tyres that grip 2% less cost 1% of a lap (0 on a flat-out oval)
+ *   corners  how much of a lap the tyres count for: 0.5 if tyres that grip 2% less cost 1% of a lap (on an oval: how much a lap slows as they wear)
  *   rain     how much of a lap grip counts for on a wet road: 1 if a lap is as much slower as corners with that grip
  *   pit      what going through the pit lane costs, next to driving past it, without the time standing still (s)
  *
@@ -17,6 +17,8 @@ import { fork } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { Track } from 'race-manager-3d-engine';
+import { isOval } from '../rules/openwheel/ovals';
 import { cornerSpeed, waterSlows } from '../rules/openwheel/tyres';
 import { sim } from '../server/src/sim';
 import { averageSkills } from '../shared/drivers';
@@ -33,8 +35,9 @@ interface Measured {
 
 const FILE = fileURLToPath(new URL('../rules/openwheel/lapTimes.json', import.meta.url));
 const SEEDS = [1, 2, 3];
-/** Enough for mediums to go off. */
+/** Enough for mediums to go off, and on an oval as far as the fuel goes. */
 const LONG = 20;
+const LONG_OVAL = 11;
 const SHORT = 6;
 const STOP_AT = 3;
 /** What `rain` is measured with: any tyres and water would do. */
@@ -84,11 +87,10 @@ async function drive(trackId: string, laps: number, stops: PlannedStop[], seed: 
 const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
 
 async function measure(trackId: string): Promise<Measured> {
-  const long = (await Promise.all(SEEDS.map((seed) => drive(trackId, LONG, [], seed)))).flatMap((r) => r.laps).filter((l) => !l.trouble);
+  const long = (await Promise.all(SEEDS.map((seed) => drive(trackId, isOval(new Track(trackDef(trackId))) ? LONG_OVAL : LONG, [], seed)))).flatMap((r) => r.laps).filter((l) => !l.trouble);
   // A straight line through them: the time against the corner speed lost.
   const lost = long.map((l) => 1 - cornerSpeed('medium', l.wear));
   const [x, y] = [mean(lost), mean(long.map((l) => l.seconds))];
-  // Never below 0: on an oval that is flat out all the way round, worn tyres cost nothing.
   const slope = Math.max(0, mean(long.map((l, i) => (lost[i]! - x) * (l.seconds - y))) / mean(lost.map((v) => (v - x) ** 2)));
   const lap = y - slope * x;
   const wet = (await Promise.all(SEEDS.map((seed) => drive(trackId, SHORT, [], seed, true)))).flatMap((r) => r.laps).filter((l) => !l.trouble);
