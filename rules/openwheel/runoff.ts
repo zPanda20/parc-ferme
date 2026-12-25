@@ -32,6 +32,17 @@ const WALLS: Record<string, { room?: number; walls?: Wall[] }> = {
       { from: 4010, to: 4180, side: 'right', room: 1.2 },
     ],
   },
+  // Public roads: concrete walls beside the road over the mountain, a little more room on the long straights.
+  'mount-panorama': {
+    walls: [
+      { from: 330, to: 1200, side: 'both', room: 5 },
+      { from: 1600, to: 2740, side: 'both', room: 2.5 },
+      // The sand trap outside McPhillamy Park is on the right.
+      { from: 2740, to: 2960, side: 'left', room: 2.5 },
+      { from: 2960, to: 3780, side: 'both', room: 2.5 },
+      { from: 3780, to: 4950, side: 'both', room: 5 },
+    ],
+  },
   // Public roads between barriers from Tertre Rouge to the Porsche curves, which have walls of their own.
   'le-mans': {
     walls: [

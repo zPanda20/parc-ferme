@@ -50,6 +50,9 @@ Stands with their crowds, start lights, footbridges, big screens, painted tyre w
 
 - **Change how a circuit looks** in `trackside/looks.ts`: its colours, kerbs, flags, number of stands, footbridge, horizon and landmarks. A circuit without an entry gets a plain look.
 - **Where things go** is worked out, not measured: stands go at the start and the slowest corners, and only landmarks are placed by hand. It is an impression of each circuit, not a survey.
+- **A race at sunset:** give a look an `evening`: the bearing and height of the sun, and the colours of the sky. `trackside/sunset.ts` draws the sky and `broadcast.ts` turns the light and the shadows. Rain clouds cover it. Mount Panorama has one.
+- **Mount Panorama's own pieces** are in `trackside/bathurst.ts`: the campsites, the name on the hill, the kangaroos and the windmills. `gums` in its palette turns its trees into gum trees.
+- **Real land and sea:** a circuit with a file in `tracks/land/` (Monaco) gets `land.ts` instead of `ground.ts`, and water (`sea.ts`) instead of grass to the horizon. The roof of a tunnel fades while the camera looks down on a car inside it (`seeThroughRoof()` in `broadcast.ts`). `haze` in its look sets how far you can see. Run `npm run cameras` after making the file again.
 - **Nothing stands where a car can get to.** `trackside/room.ts` looks for room behind the barriers of every part of the lap and clear of all other roads. `tests/trackside.test.ts` checks every circuit.
 - **Cost:** crowds and tyre stacks are drawn as instances, and the rest is joined into one mesh per 400 m square, so that what is out of view isn't drawn. There are no image files.
 - **From above:** the whole-circuit view hides the crowds and the horizon. Rain hides the horizon.

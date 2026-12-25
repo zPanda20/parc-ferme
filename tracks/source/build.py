@@ -390,6 +390,7 @@ LAND = {
     'glen': lambda name, box: geo.geotiff(name, [geo.USGS + 'NY_FingerLakes_2020_A20/TIFF/USGS_1M_18_x34y469_NY_FingerLakes_2020_A20.tif'], box),
     'interlagos': geo.sao_paulo,
     'mugello': geo.tuscany,
+    'mount-panorama': geo.both_satellites,
 }
 
 
@@ -473,8 +474,11 @@ def build(track_id):
             road = gaussian_filter1d(road, 4, mode='wrap')
         else:
             # 30 m satellite cells, trees and buildings included: only the shape of the land is real.
-            road = gaussian_filter1d(height(lap), 25, mode='wrap')
+            road = gaussian_filter1d(height(lap), c.get('soften', 25), mode='wrap')
         slope = guessed(k)
+        for place, reach, share in c.get('camber', ()):  # corners known not to be banked the usual way
+            at = np.exp(-(((lap - to_track(np.array(place, float))) / reach) ** 2).sum(1))
+            slope = slope * (1 + (share - 1) * at)
         pit_road = road[ends.query(pit)[1]]
         pit_road = gaussian_filter1d(pit_road, 6, mode='nearest')
     bridge = None

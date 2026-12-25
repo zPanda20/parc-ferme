@@ -8,7 +8,7 @@ import { buildGround } from './ground';
 import { buildLand, type Land } from './land';
 import { buildScenery } from './scenery';
 import { buildHorizon } from './trackside/horizon';
-import { lookOf, type Look, type Palette } from './trackside/looks';
+import { lookOf, type Evening, type Look, type Palette } from './trackside/looks';
 import { canGetWet } from './weatherLook';
 
 /** Made by `npm run cameras`. */
@@ -25,6 +25,8 @@ export interface World {
   land: Land | null;
   /** How near and far the haze starts and ends (m), if not as usual. */
   haze: Look['haze'];
+  /** Set if the race is at sunset. */
+  evening?: Evening;
 }
 
 let latest: { id: string; world: World } | null = null;
@@ -56,7 +58,7 @@ function build(id: string): World {
   const horizon = buildHorizon(look);
   horizon.position.y = scenery.group.getObjectByName('Land')!.position.y;
   scene.add(horizon);
-  return { track, scene, spots: buildCameraSpots(track, trackWorld(track, [...scenery.solids, ...(land?.solids ?? [])])), horizon, palette, land, haze: look.haze };
+  return { track, scene, spots: buildCameraSpots(track, trackWorld(track, [...scenery.solids, ...(land?.solids ?? [])])), horizon, palette, land, haze: look.haze, evening: look.evening };
 }
 
 /** Gives back what the graphics card holds. The world can be shown again: it is uploaded anew. */

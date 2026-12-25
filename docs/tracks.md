@@ -31,6 +31,7 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 | `fuji` | Grand Prix, 16 corners | 4,555 m | 4,563 m | 37.2 m | laser survey, 1 m grid | laser survey |
 | `monaco` | Grand Prix, 19 corners | 3,333 m | 3,337 m | 41.9 m | laser survey, about 0.5 m grid; the tunnel from F1 car data, 2025 | laser survey; the tunnel **estimated** |
 | `suzuka` | Grand Prix, 18 corners | 5,810 m | 5,807 m | 40.3 m | laser survey, 1 m grid; 280 m of the back straight from F1 car data, 2025 | laser survey; same 280 m **estimated** |
+| `mount-panorama` | current 23 corners, with The Chase | 6,192 m | 6,213 m | 175.5 m | two satellite surveys, 30 m grids: **approximate** | **estimated** |
 | `chang` | 12 corners | 4,554 m | 4,554 m | 13.2 m | satellite, 30 m grid: **approximate** | **estimated** |
 
 ![Height and banking, set 1](screenshots/tracks.png)
@@ -44,6 +45,8 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 ![Height and banking, set 5](screenshots/tracks-5.png)
 
 ![Height and banking, Suzuka](screenshots/tracks-6.png)
+
+![Mount Panorama at sunset](screenshots/mount-panorama.jpg)
 
 ## How far to trust it
 
@@ -141,6 +144,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 | Fuji Speedway | 1329 m | 568 to 947 m | 668 to 887 m | estimate |
 | Circuit de Monaco | 615 m | 56 to 362 m | 112 to 277 m | F1 cars |
 | Suzuka Circuit | 855 m | 228 to 657 m | 354 to 590 m | F1 cars |
+| Mount Panorama Circuit | 781 m | 224 to 571 m | 288 to 494 m | estimate |
 | Chang International Circuit | 1291 m | 460 to 791 m | 560 to 730 m | estimate |
 
 **Estimates.**
@@ -150,24 +154,35 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 - *Mugello's survey* is from 2006 and 2007, so newer resurfacing doesn't show in the banking. The heights still match the 2020 F1 cars.
 - *Chang heights and banking:* no open survey was found. The satellite data was collected from 2010 to 2015 and the circuit opened in 2014, so it may show the land from before the track was built. Treat the 13 m fall to turn 3 as a guess. Banking as at Monza.
 - *Monaco's tunnel* (about 1,440 to 1,910 m): the survey shows what stands on top of it. Heights are from the F1 cars, and banking is up to 0.5 degrees, about what the road has just before and after.
+- *Mount Panorama heights:* the national laser survey leaves out Bathurst, so the heights are the average of Copernicus and SRTM, two separate satellite surveys. They typically differ by 1.5 m, at most 5.6 m. The built range of 175.5 m compares with the official 174 m, but the steepest climb comes out at about 14%, not the official 1 in 6.13 (16%), because the 30 m cells smooth it. Above sea level the satellites say 875 m at the top, the council 862 m.
+- *Mount Panorama banking:* no figures are published. Banking as at Monza, except the way out of Griffins Bend and Forrest's Elbow, which are described as falling away to the outside: about 1 degree there (`camber`).
 - *Suzuka, back straight after Spoon:* from 3,830 to 4,110 m the survey is up to 2.4 m higher than the 2025 F1 cars, probably because it caught the banks beside the road. Heights there are from the cars and banking is estimated. Published height differences are 40.4 m (Formula 1) and 52 m (several Japanese sites); both the survey and the cars say 40.3 m.
 - *Short gaps in the survey:* where a ditch or stream runs under the road or a bridge stands beside it, height and tilt are carried straight across (60 m at Hockenheim, 50 m at Norisring, 66 m at Montreal). At Monaco the same is done for 72 m beside the retaining wall before the Nouvelle Chicane.
 - *Road width* is one number for the whole lap (11 or 12 m; the pit lane 9 m), except on the ovals and at Monaco (10 m, and 8.5 m between the walls above the lower half of the hairpin).
-- *The land* more than about 15 m from the road follows the real hills to within 1 to 3 m on average.
+- *The land* more than about 15 m from the road follows the real hills to within 1 to 3 m on average. Monaco has a much closer model of its own: see The land around a circuit.
+
+**The land around a circuit.** `tracks/land/<id>.json` holds the real land in as few triangles as it can do with; so far only Monaco has one. `python tracks/source/land.py monaco` makes it, and `client/src/race/land.ts` draws it.
+
+- *Heights* are from the laser survey: half a metre fine near the circuit, coarser up to 4.5 km away, where the mountains are. Triangles are small near the road and big far off. Monaco takes about 25,000, fewer than the plain ground needed before.
+- *Coast, quays, piers and parks* are from OpenStreetMap. Piers are flat, at the height the survey gives for them.
+- *Under the roads* it follows the track, so cars drive on what you see. Where the land is higher or lower beside the road, a wall stands between them.
+- *Monaco's tunnel* has a roof from 1,475 to 1,868 m, where the survey shows something on top of the road. The real tunnel starts a little earlier. The height inside (5.6 m) and the shape of the outer wall are **estimates**: a hotel stands on top, and the survey guesses the ground under buildings.
+- *Buildings* are taken out of the survey, so the ground under them is a guess too.
 
 **Notes on the layouts.**
 - *Portimão:* Luke's map has the lap with the extra bend at turn 2 (4,684 m, the length the FIA lists). Formula 1 cut it out in 2020 and ran 4,653 m.
 - *Norisring:* the lap is on public streets that OpenStreetMap doesn't mark as a race track, so it was drawn by hand over the streets and the survey, using the centre line in TUM's racetrack-database (LGPL 3.0) as a guide to where cars run. Luke's map, from 2006, gives 2,170 m and the FIA lists 2,162 m, but the corners are the same as today's 2,300 m lap. The built lap is 16 m (0.7%) short of that.
 - *Montreal:* the map is from 2008. The 2025 F1 cars drove the same lap.
 - *Daytona:* the built lap is 0.4% long, probably because the oval is measured along the middle of the banked road.
-- *Monaco:* OpenStreetMap marks only parts of the lap as a race track, so the rest follows the ordinary streets. The tunnel follows the F1 cars, and the way down to the hairpin the middle of the road in the survey. The garages stand between the pit lane and the start straight, and the pit exit is a strip of the start straight that cuts inside Sainte Dévote, as in 2025. The land is only right near the road: there is no sea, tunnel roof or city yet (`plain` in `client/src/race/trackside/looks.ts`).
+- *Monaco:* OpenStreetMap marks only parts of the lap as a race track, so the rest follows the ordinary streets. The tunnel follows the F1 cars, and the way down to the hairpin the middle of the road in the survey. The garages stand between the pit lane and the start straight, and the pit exit is a strip of the start straight that cuts inside Sainte Dévote, as in 2025. The harbour and the hills are real too: see The land around a circuit. There are no buildings, boats or trees yet (`plain` in `client/src/race/trackside/looks.ts`).
 
-![Monaco: the hairpin, Sainte Dévote and a race](screenshots/monaco.jpg)
+![Monaco: the harbour, the hills, the hairpin, the chicane, and a race with a car in the tunnel](screenshots/monaco.jpg)
 
 - *Suzuka:* the only lap that goes over itself, between Degner and the hairpin. The road on top is 6.2 m above the one below, in the survey and in the F1 cars' data alike. `elevation.bridge` holds it, and the road is made level across the bridge. Luke's map is from 2005; the 2025 F1 cars drove the same lap.
 
 ![Suzuka's bridge](screenshots/suzuka.jpg)
 
+- *Mount Panorama:* public streets, traced by their names on the map. It goes anticlockwise, with the pit lane leaving Conrod Straight before Murrays Corner and joining Mountain Straight after Hell Corner. The width (11 m) and the walls (`rules/openwheel/runoff.ts`) are estimates. The start line is about 170 m before Hell Corner.
 - *Fuji:* runs clockwise, as the arrow on the map shows.
 
 **Left out.** The crown of the public roads at Le Mans (the engine has no crowned roads).
@@ -212,6 +227,7 @@ python3 build.py spa      # or no name, for all of them
 - Monaco: © Mapterhorn. Which national survey it passes on for Monaco is still to be confirmed.
 - Watkins Glen, Laguna Seca, Daytona and Indianapolis: U.S. Geological Survey (public domain).
 - Interlagos: Prefeitura Municipal de São Paulo, 2017 laser survey, by way of the Registry of Open Data on AWS (listed there under GPL 3.0).
-- Kyalami and Chang: Copernicus DEM, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA.
+- Kyalami, Chang and Mount Panorama: Copernicus DEM, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA.
 - Road heights at Monza and at Barcelona's turns 10 and 11, and on part of Suzuka's back straight and in Monaco's tunnel: TracingInsights-Archive/2025 (Apache 2.0).
+- Mount Panorama, averaged with the above: NASA SRTM (public domain), by way of the Terrain Tiles on AWS.
 - Mugello: Regione Toscana, laser survey "Mugello - Sieve", 2006-07 (CC BY 4.0).

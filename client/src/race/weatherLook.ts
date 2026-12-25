@@ -6,6 +6,7 @@
 import { Effects, type Stage } from 'race-manager-3d-engine/render';
 import * as THREE from 'three';
 import { Rain, rainClock } from './rain';
+import type { EveningSky } from './trackside/sunset';
 
 const GREY = new THREE.Color('#8f9aa4');
 /** The sun, and the haze (m), when it pours. */
@@ -162,6 +163,7 @@ export class WeatherLook {
   constructor(
     private readonly stage: Stage,
     scenery: THREE.Object3D,
+    private readonly evening: EveningSky | null = null,
   ) {
     const { scene } = stage;
     this.sky = (scene.background as THREE.Color).clone();
@@ -176,6 +178,7 @@ export class WeatherLook {
         if (material instanceof THREE.MeshStandardMaterial) this.grounds.push({ material, dry: material.color.clone() });
     });
     scene.add(this.drops.object, this.dome);
+    if (evening) scene.add(evening);
   }
 
   /** How hard it rains and how wet the road looks now, 0 to 1. */
@@ -210,6 +213,11 @@ export class WeatherLook {
     // The cars only dry a line once the rain has let up.
     road.dryLine.value = this.water > 0 ? 0.9 * THREE.MathUtils.clamp((this.water - this.rain) / 0.15, 0, 1) * (1 - THREE.MathUtils.smoothstep(this.water, 0.3, 0.6)) : 0;
 
+    if (this.evening) {
+      this.evening.visible = cover < 1 && !plain;
+      this.evening.position.copy(camera.position);
+      this.evening.material.uniforms.share!.value = 1 - cover;
+    }
     this.dome.visible = cover > 0 && !plain;
     this.dome.position.copy(camera.position);
     this.dome.material.uniforms.cover!.value = cover;
@@ -229,6 +237,9 @@ export class WeatherLook {
     for (const { material, dry } of this.grounds) material.color.copy(dry);
     road.water.value = road.raining.value = 0;
     this.drops.dispose();
+    this.evening?.removeFromParent();
+    this.evening?.geometry.dispose();
+    this.evening?.material.dispose();
     this.dome.removeFromParent();
     this.dome.geometry.dispose();
     this.dome.material.dispose();
