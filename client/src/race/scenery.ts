@@ -6,6 +6,7 @@ import { barriersOf, roadLift, type Side, type Track } from 'race-manager-3d-eng
 import type { Solid } from 'race-manager-3d-engine/director';
 import * as THREE from 'three';
 import { apronBeside, runoff } from '../../../rules/openwheel/runoff';
+import { buildBridge } from './bridge';
 import { plainGrass } from './ground';
 import { buildPitLane } from './pitLane';
 import { lookOf } from './trackside/looks';
@@ -146,6 +147,7 @@ export function buildScenery(track: Track): Scenery {
   };
   const around = buildTrackside(track, room, tyres);
   const pits = buildPitLane(track);
+  const bridge = buildBridge(track);
   group.add(
     land,
     ...beside(-1),
@@ -153,8 +155,9 @@ export function buildScenery(track: Track): Scenery {
     chequers(track),
     ...around.meshes,
     pits.group,
+    ...bridge.meshes,
   );
-  return { group, solids: [...around.solids, ...pits.solids] };
+  return { group, solids: [...around.solids, ...pits.solids, ...bridge.solids] };
 }
 
 const onRoad = (road: Track['paths']['main'], x: number, z: number): boolean => {

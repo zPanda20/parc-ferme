@@ -239,6 +239,14 @@ const LOOKS: Record<string, Look> = {
     colours: [RED, WHITE],
     horizon: { volcano: 285 },
   },
+  suzuka: {
+    ...DEFAULT,
+    palette: { ...ardennes, sky: '#a9cbe6', relief: 0.5, woods: 1.3 },
+    colours: [RED, WHITE, NAVY],
+    stands: [9, 5],
+    // The big wheel of the amusement park beside the main straight.
+    extras: [{ what: 'ferris-wheel', at: 5560, side: 'left', gap: 60, size: 50 }],
+  },
   'le-mans': {
     ...DEFAULT,
     palette: { ...lowland, woods: 1.6 },

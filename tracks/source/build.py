@@ -116,6 +116,34 @@ def measured(line, height, closed, mend=()):
     return gaussian_filter1d(mean, 3, mode=pad), gaussian_filter1d(slope, 4, mode=pad), int(hole.sum()) * STEP
 
 
+DECK = {'up': 12, 'flat': 44, 'down': 4}  # metres along a bridge: long enough for the bank beside the road below to end under it
+
+
+def level_bridge(line, road, slope, place):
+    """The engine's bridge where the lap goes over itself, near `place`. The upper road is made level on it (changes `road` and `slope`)."""
+    n = len(line)
+    near = np.hypot(*(line - place).T)
+    a = int(near.argmin())
+    apart = np.abs((np.arange(n) - a + n // 2) % n - n // 2) * STEP
+    b = int(np.where(apart > 200, near, np.inf).argmin())
+    over, under = (a, b) if road[a] > road[b] else (b, a)
+    # Where the middle lines really cross.
+    t, u = tangents(line, True)[[over, under]]
+    along = np.linalg.solve(np.column_stack([t, -u]), line[under] - line[over])[0]
+    x, z = line[over] + along * t
+    d = ((np.arange(n) - over + n // 2) % n - n // 2) * STEP - along
+    before, after = DECK['flat'] / 2 + DECK['up'], DECK['flat'] / 2 + DECK['down']
+    on = (d >= -before) & (d <= after)
+    top = float(np.mean(road[on]))
+    off = np.maximum(np.maximum(-before - d, d - after) - 6, 0)  # level a little past both ends, then easing off
+    share = np.clip(1 - off / 40, 0, 1)
+    share = share * share * (3 - 2 * share)
+    road += share * (top - road)
+    # An arc of banking reaches half of EASE past its end.
+    slope *= 1 - np.clip(1 - np.maximum(off - EASE / 2, 0) / 10, 0, 1)
+    return {'x': x, 'z': z, 'dirX': t[0], 'dirZ': t[1], **DECK, 'base': top, 'top': top}, top - float(road[under])
+
+
 def oval(c, net, height):
     """The middle of an oval's racing surface, in map coordinates and the way it is raced.
 
@@ -449,6 +477,10 @@ def build(track_id):
         slope = guessed(k)
         pit_road = road[ends.query(pit)[1]]
         pit_road = gaussian_filter1d(pit_road, 6, mode='nearest')
+    bridge = None
+    if 'bridge' in c:
+        bridge, room = level_bridge(lap, road, slope, to_track(np.array(c['bridge'], float)))
+        print(f'{track_id}: the bridge is {room:.1f} m above the road below')
     if 'oval_of' in c:
         # The oval's own banking first; the lap adds only what is left where it has turned off.
         ring_road, ring_slope, _ = measured(ring, height, True)
@@ -531,6 +563,10 @@ def build(track_id):
             'safetyCarLines': [out_s, in_s],
         },
     }
+    if bridge:
+        for end in ('base', 'top'):
+            bridge[end] -= base
+        track['elevation']['bridge'] = {key: round(float(v), 4 if key.startswith('dir') else 2) for key, v in bridge.items()}
     if pairs := width_pairs(widths, length):
         track['paths']['main'] = {'closed': True, 'width': c['width'], 'widths': pairs, 'points': track['paths']['main']['points']}
     if 'oval' in c or 'oval_of' in c:
