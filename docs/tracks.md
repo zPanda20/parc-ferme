@@ -31,6 +31,7 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 | `fuji` | Grand Prix, 16 corners | 4,555 m | 4,563 m | 37.2 m | laser survey, 1 m grid | laser survey |
 | `surfers-paradise` | the longer layout, 12 corners | 4,526 m | 4,470 m | 5.5 m | laser survey, 5 m grid | **estimated** |
 | `suzuka` | Grand Prix, 18 corners | 5,810 m | 5,807 m | 40.3 m | laser survey, 1 m grid; 280 m of the back straight from F1 car data, 2025 | laser survey; same 280 m **estimated** |
+| `mount-panorama` | current 23 corners, with The Chase | 6,192 m | 6,213 m | 175.5 m | two satellite surveys, 30 m grids: **approximate** | **estimated** |
 | `chang` | 12 corners | 4,554 m | 4,554 m | 13.2 m | satellite, 30 m grid: **approximate** | **estimated** |
 
 ![Height and banking, set 1](screenshots/tracks.png)
@@ -46,6 +47,8 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 ![Surfers Paradise: its chicanes and run-off, without decoration](screenshots/surfers-paradise.jpg)
 
 ![Height and banking, Suzuka](screenshots/tracks-6.png)
+
+![Mount Panorama at sunset](screenshots/mount-panorama.jpg)
 
 ## How far to trust it
 
@@ -141,6 +144,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 | Fuji Speedway | 1329 m | 568 to 947 m | 668 to 887 m | estimate |
 | Surfers Paradise Street Circuit | 564 m | 100 to 408 m | 170 to 340 m | estimate |
 | Suzuka Circuit | 855 m | 228 to 657 m | 354 to 590 m | F1 cars |
+| Mount Panorama Circuit | 781 m | 224 to 571 m | 288 to 494 m | estimate |
 | Chang International Circuit | 1291 m | 460 to 791 m | 560 to 730 m | estimate |
 
 **Estimates.**
@@ -150,6 +154,8 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 - *Mugello's survey* is from 2006 and 2007, so newer resurfacing doesn't show in the banking. The heights still match the 2020 F1 cars.
 - *Chang heights and banking:* no open survey was found. The satellite data was collected from 2010 to 2015 and the circuit opened in 2014, so it may show the land from before the track was built. Treat the 13 m fall to turn 3 as a guess. Banking as at Monza.
 - *Surfers Paradise banking:* the open survey has a 5 m grid, too coarse to see across a road. Corners get up to 1 degree, less than Monza's, because these are flat public streets. The city's own height model may be finer: data.gov.au, which has it, is shut until 4 January 2027.
+- *Mount Panorama heights:* the national laser survey leaves out Bathurst, so the heights are the average of Copernicus and SRTM, two separate satellite surveys. They typically differ by 1.5 m, at most 5.6 m. The built range of 175.5 m compares with the official 174 m, but the steepest climb comes out at about 14%, not the official 1 in 6.13 (16%), because the 30 m cells smooth it. Above sea level the satellites say 875 m at the top, the council 862 m.
+- *Mount Panorama banking:* no figures are published. Banking as at Monza, except the way out of Griffins Bend and Forrest's Elbow, which are described as falling away to the outside: about 1 degree there (`camber`).
 - *Suzuka, back straight after Spoon:* from 3,830 to 4,110 m the survey is up to 2.4 m higher than the 2025 F1 cars, probably because it caught the banks beside the road. Heights there are from the cars and banking is estimated. Published height differences are 40.4 m (Formula 1) and 52 m (several Japanese sites); both the survey and the cars say 40.3 m.
 - *Short gaps in the survey:* where a ditch or stream runs under the road or a bridge stands beside it, height and tilt are carried straight across (60 m at Hockenheim, 50 m at Norisring, 66 m at Montreal, 148 m on the highway bridge at Surfers Paradise).
 - *Road width* is one number for the whole lap (11 or 12 m; the pit lane 9 m), except on the ovals.
@@ -166,6 +172,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 
 ![Suzuka's bridge](screenshots/suzuka.jpg)
 
+- *Mount Panorama:* public streets, traced by their names on the map. It goes anticlockwise, with the pit lane leaving Conrod Straight before Murrays Corner and joining Mountain Straight after Hell Corner. The width (11 m) and the walls (`rules/openwheel/runoff.ts`) are estimates. The start line is about 170 m before Hell Corner.
 - *Fuji:* runs clockwise, as the arrow on the map shows.
 
 **Left out.** The crown of the public roads at Le Mans (the engine has no crowned roads).
@@ -211,6 +218,7 @@ python3 build.py spa      # or no name, for all of them
 - Heights, by way of Mapterhorn: Spa, Service public de Wallonie (CC BY 4.0). Barcelona and Valencia, scne.es / CNIG (CC BY 4.0). Le Mans, IGN (Licence Ouverte 2.0). Land around Monza, Regione Lombardia (CC BY 4.0). Silverstone, © Environment Agency (Open Government Licence). Portimão, Direção-Geral do Território (CC BY 4.0). Nürburgring, © GeoBasis-DE / LVermGeoRP 2025 (dl-de/by-2-0). Hockenheim, LGL, www.lgl-bw.de (dl-de/by-2-0). Red Bull Ring, BEV (CC BY 4.0). Sachsenring, GeoSN (dl-de/by-2-0). Norisring, Bayerische Vermessungsverwaltung (CC BY 4.0). Montreal and Mosport, Natural Resources Canada (Open Government Licence - Canada). Fuji and Suzuka, Geospatial Information Authority of Japan (under GSI's terms for its map data). Surfers Paradise, © Commonwealth of Australia (Geoscience Australia), 5 m DEM from LiDAR (CC BY 4.0).
 - Watkins Glen, Laguna Seca, Daytona and Indianapolis: U.S. Geological Survey (public domain).
 - Interlagos: Prefeitura Municipal de São Paulo, 2017 laser survey, by way of the Registry of Open Data on AWS (listed there under GPL 3.0).
-- Kyalami and Chang: Copernicus DEM, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA.
+- Kyalami, Chang and Mount Panorama: Copernicus DEM, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA.
 - Road heights at Monza and at Barcelona's turns 10 and 11, and on part of Suzuka's back straight: TracingInsights-Archive/2025 (Apache 2.0).
+- Mount Panorama, averaged with the above: NASA SRTM (public domain), by way of the Terrain Tiles on AWS.
 - Mugello: Regione Toscana, laser survey "Mugello - Sieve", 2006-07 (CC BY 4.0).

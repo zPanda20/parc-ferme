@@ -7,7 +7,7 @@ import { trackDef } from '../../../shared/track';
 import { buildGround } from './ground';
 import { buildScenery } from './scenery';
 import { buildHorizon } from './trackside/horizon';
-import { lookOf, type Palette } from './trackside/looks';
+import { lookOf, type Evening, type Palette } from './trackside/looks';
 import { canGetWet } from './weatherLook';
 
 /** Made by `npm run cameras`. */
@@ -20,6 +20,8 @@ export interface World {
   /** What is too far away to get nearer to. It has to move along with the camera. */
   horizon: ReturnType<typeof buildHorizon>;
   palette: Palette;
+  /** Set if the race is at sunset. */
+  evening?: Evening;
 }
 
 let latest: { id: string; world: World } | null = null;
@@ -50,7 +52,7 @@ function build(id: string): World {
   const horizon = buildHorizon(look);
   horizon.position.y = scenery.group.getObjectByName('Land')!.position.y;
   scene.add(horizon);
-  return { track, scene, spots: buildCameraSpots(track, trackWorld(track, scenery.solids)), horizon, palette };
+  return { track, scene, spots: buildCameraSpots(track, trackWorld(track, scenery.solids)), horizon, palette, evening: look.evening };
 }
 
 /** Gives back what the graphics card holds. The world can be shown again: it is uploaded anew. */
