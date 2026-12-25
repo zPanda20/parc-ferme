@@ -6,6 +6,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Track, type CameraDef, type TrackDef } from 'race-manager-3d-engine';
 import { buildCameraSpots, trackWorld, type CameraSpot } from 'race-manager-3d-engine/director';
+import { buildLand } from '../client/src/race/land';
 import { buildScenery } from '../client/src/race/scenery';
 import { TRACKS } from '../shared/track';
 
@@ -31,7 +32,9 @@ for (const { id } of TRACKS) {
   if (wanted.length > 0 && !wanted.includes(id)) continue;
   // From the file itself, so that cameras placed earlier don't stop new ones.
   const track = new Track(JSON.parse(readFileSync(`tracks/${id}.json`, 'utf8')) as TrackDef);
-  const spots = buildCameraSpots(track, trackWorld(track, buildScenery(track).solids));
+  const land = buildLand(track);
+  const solids = [...buildScenery(track, land?.sea).solids, ...(land?.solids ?? [])];
+  const spots = buildCameraSpots(track, trackWorld(track, solids));
   const lines = spots.map((spot) => `  ${JSON.stringify(placeOf(track, spot))}`);
   writeFileSync(`tracks/cameras/${id}.json`, `[\n${lines.join(',\n')}\n]\n`);
   console.log(`${id}: ${spots.length} cameras`);

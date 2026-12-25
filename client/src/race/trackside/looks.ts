@@ -163,6 +163,8 @@ export interface Look {
   horizon?: Horizon;
   /** Only the track itself, the pits and the barriers: no stands, crowds, paddock, flags or trees. */
   plain?: boolean;
+  /** Where the haze starts and ends (m), for a circuit with real mountains around it. */
+  haze?: [near: number, far: number];
   extras?: readonly Extra[];
 }
 
@@ -261,7 +263,7 @@ const LOOKS: Record<string, Look> = {
   norisring: { ...german, palette: { ...flat, woods: 1.4 }, stands: [3, 1] },
   sachsenring: { ...german, palette: { ...ardennes, relief: 0.3, woods: 1.1 } },
   portimao: { ...DEFAULT, palette: { ...mediterranean, relief: 0.4 }, colours: [GREEN, RED, YELLOW] },
-  monaco: { ...DEFAULT, palette: { ...mediterranean, relief: 0 }, colours: [RED, WHITE], plain: true },
+  monaco: { ...DEFAULT, palette: { ...mediterranean, relief: 0, bounce: '#8d877c', verge: '#8f8c86' }, colours: [RED, WHITE], plain: true, haze: [700, 5600] },
   montreal: {
     ...canadian,
     palette: { ...forest, relief: 0.1, woods: 1.8 },

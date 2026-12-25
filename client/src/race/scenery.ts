@@ -9,6 +9,7 @@ import { apronBeside, runoff } from '../../../rules/openwheel/runoff';
 import { buildBridge } from './bridge';
 import { plainGrass } from './ground';
 import { buildPitLane } from './pitLane';
+import { buildSea } from './sea';
 import { lookOf } from './trackside/looks';
 import { Room } from './trackside/room';
 import { buildTrackside, tyreWalls } from './trackside/trackside';
@@ -40,7 +41,8 @@ export interface Scenery {
   solids: Solid[];
 }
 
-export function buildScenery(track: Track): Scenery {
+/** @param sea its height, where there is water all around instead of grass */
+export function buildScenery(track: Track, sea?: number): Scenery {
   const { palette, kerbs } = lookOf(track.def.id);
   const { main } = track.paths;
   const half = (s: number) => main.halfAt(main.wrap(s));
@@ -53,7 +55,7 @@ export function buildScenery(track: Track): Scenery {
   const group = new THREE.Group();
 
   // Grass to the horizon, under the ground the engine draws, in the middle of its shades: from high up, its edge would show.
-  const land = new THREE.Mesh(
+  const land = sea !== undefined ? buildSea(sea, palette.sky) : new THREE.Mesh(
     new THREE.PlaneGeometry(40_000, 40_000).rotateX(-Math.PI / 2),
     new THREE.MeshStandardMaterial({ color: plainGrass(palette.grass), roughness: 1 }),
   );
@@ -64,7 +66,7 @@ export function buildScenery(track: Track): Scenery {
   for (let at = 0; at < main.length; at += 10)
     for (const lateral of [-VERGE_REACH, -VERGE_REACH / 2, 0, VERGE_REACH / 2, VERGE_REACH])
       lowest = Math.min(lowest, track.heightAt(...main.pointAt(at, lateral)));
-  land.position.y = lowest - 1;
+  if (sea === undefined) land.position.y = lowest - 1;
 
   /** The two colours of the kerbs in turn in a corner, null elsewhere. */
   const kerb = (s: number) => {
