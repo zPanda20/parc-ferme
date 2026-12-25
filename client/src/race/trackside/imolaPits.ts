@@ -5,7 +5,7 @@
 import type { Track } from 'race-manager-3d-engine';
 import type { Solid } from 'race-manager-3d-engine/director';
 import * as THREE from 'three';
-import { FlatBuilder, hash2, Site, type V3 } from './build';
+import { FlatBuilder, hash2, Site, type Frame, type V3 } from './build';
 
 type Point = [x: number, z: number];
 
@@ -34,6 +34,29 @@ const TOWER = { foot: 2.5, floors: 6, storey: 3.2, band: 1.3, deck: 23, top: 30 
 /** Paving from the edge of the pit lane to the garages, along this stretch of it (m). */
 const PAVED = { from: 296, to: 792, across: 12.6, step: 6 };
 
+/** Fronts of the buildings on the map, from right to left as seen from the pit lane, and how deep they are (m). */
+const BUILDINGS = {
+  end: { from: place(247, 418.2), to: place(211, 418.2), deep: 20 },
+  long: { from: place(211, 420), to: place(30, 420), deep: 22 },
+  hall: { from: place(30, 419.8), to: place(-32, 419.8), deep: 21.5 },
+  wing: { from: place(-40.5, 421.8), to: place(-141.5, 443), deep: 22.5 },
+  tower: { from: place(-199, 455), to: place(-220, 455), deep: 14 },
+};
+
+function frameOf({ from, to }: { from: Point; to: Point }): { frame: Frame; long: number } {
+  const long = Math.hypot(to[0] - from[0], to[1] - from[1]);
+  return { frame: { x: from[0], z: from[1], dirX: (to[0] - from[0]) / long, dirZ: (to[1] - from[1]) / long }, long };
+}
+
+/** Where they stand, and the paddock behind them: the line down its middle, how wide it is, and rows for the trucks. */
+export const PADDOCK = {
+  taken: Object.values(BUILDINGS).map((b) => ({ ...frameOf(b), deep: b.deep })),
+  line: [place(-150, 478), place(-20, 467), place(250, 466)] as Point[],
+  wide: 44,
+  trucks: [[-128, 474], [-84, 466], [-28, 455], [14, 455], [70, 457], [114, 457], [162, 457]].map(([e, n]) => frameOf({ from: place(e! + 38, n!), to: place(e!, n!) })),
+  tents: [[-28, 472.5], [14, 472.5], [70, 474], [114, 474], [162, 474]].map(([e, n]) => frameOf({ from: place(e! + 38, n!), to: place(e!, n!) })),
+};
+
 export function imolaPits(track: Track): { group: THREE.Group; solids: Solid[] } {
   const faces = new FlatBuilder();
   const lane = track.paths.pit!;
@@ -42,22 +65,18 @@ export function imolaPits(track: Track): { group: THREE.Group; solids: Solid[] }
     const { s } = lane.project(x, z);
     return track.heightOn('pit', s, ...lane.pointAt(s, 0));
   };
-  /** A site with its front from one place to another, as seen from the pit lane right to left. */
-  const site = (from: Point, to: Point): { s: Site; long: number } => {
-    const long = Math.hypot(to[0] - from[0], to[1] - from[1]);
-    return { s: new Site({ x: from[0], z: from[1], dirX: (to[0] - from[0]) / long, dirZ: (to[1] - from[1]) / long }, faces, heightAt), long };
+  const site = (building: { from: Point; to: Point }): { s: Site; long: number } => {
+    const { frame, long } = frameOf(building);
+    return { s: new Site(frame, faces, heightAt), long };
   };
 
-  const end = site(place(247, 418.2), place(211, 418.2));
-  raceControl(end.s, end.long, 20);
-  const long = site(place(211, 420), place(30, 420));
-  terrace(long.s, long.long, 22);
-  const hall = site(place(30, 419.8), place(-32, 419.8));
-  hallBlock(hall.s, hall.long, 21.5, false);
-  const wing = site(place(-40.5, 421.8), place(-141.5, 443));
-  hallBlock(wing.s, wing.long, 22.5, true);
+  const { end, long, hall, wing } = BUILDINGS;
+  raceControl(site(end).s, site(end).long, end.deep);
+  terrace(site(long).s, site(long).long, long.deep);
+  hallBlock(site(hall).s, site(hall).long, hall.deep, false);
+  hallBlock(site(wing).s, site(wing).long, wing.deep, true);
   // A closed bridge joins the two halls. Below it is the way through to the paddock.
-  const link = site(place(-31.5, 425), place(-43, 425));
+  const link = site({ from: place(-31.5, 425), to: place(-43, 425) });
   const y = link.s.g(link.long / 2, 0);
   link.s.box(link.long / 2, 3.5, y + GARAGE.floor, [link.long, 7, 3.6], STEEL, ROOF);
   link.s.box(link.long / 2, 3.5, y + GARAGE.floor + 1.1, [link.long - 3, 7.1, 1.5], GLASS);

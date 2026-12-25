@@ -203,6 +203,8 @@ export interface Look {
   pitFloors?: number;
   /** The circuit's real pit buildings instead of the garages of pitLane.ts. */
   ownPits?: boolean;
+  /** Its real woods, houses and river (country.ts). Its stands have their real places too, in `extras`. */
+  country?: boolean;
   /** Where the haze starts and ends (m), for a circuit with real mountains around it. */
   haze?: [near: number, far: number];
   extras?: readonly Extra[];
@@ -255,7 +257,40 @@ const LOOKS: Record<string, Look> = {
     bridge: 2950,
     horizon: { peaks: { height: 420, from: -70, to: 60 } },
   },
-  imola: { ...DEFAULT, palette: { ...lowland, relief: 0.35 }, colours: [GREEN, WHITE, RED], plain: true, ownPits: true },
+  // The stands are where they are on the map and the aerial photo of 2023, at most a few metres off.
+  imola: {
+    ...DEFAULT,
+    palette: { ...lowland, relief: 0.35, woods: 0.25, tall: 1.25 },
+    colours: [GREEN, WHITE, RED],
+    stands: [0, 0],
+    bridge: [481, 4137],
+    ownPits: true,
+    country: true,
+    extras: [
+      // Along the start straight.
+      { what: 'grandstand', at: [298, 472], side: 'left', gap: 3, size: 55 },
+      { what: 'bleachers', at: [482, 545], side: 'left', gap: 1, size: 60 },
+      { what: 'grandstand', at: [190, 274], side: 'left', gap: 10, size: 40 },
+      { what: 'grandstand', at: [4834, 4991], side: 'left', gap: 8, size: 50 },
+      { what: 'bleachers', at: [582, 650], side: 'right', gap: 9, size: 32 },
+      // Variante Villeneuve and Tosa.
+      { what: 'grandstand', at: [1560, 1690], side: 'left', gap: 36, size: 60 },
+      { what: 'bleachers', at: [1880, 1990], side: 'right', gap: 3, size: 34 },
+      { what: 'bleachers', at: [2250, 2325], side: 'right', gap: 20, size: 34 },
+      // Acque Minerali.
+      { what: 'bleachers', at: [3008, 3046], side: 'left', gap: 36, size: 34 },
+      { what: 'bleachers', at: [3061, 3180], side: 'left', gap: 20, size: 36 },
+      { what: 'grandstand', at: [3123, 3196], side: 'right', gap: 3, size: 70 },
+      // Variante Alta.
+      { what: 'bleachers', at: [3500, 3556], side: 'left', gap: 20, size: 50 },
+      { what: 'bleachers', at: [3585, 3730], side: 'right', gap: 3, size: 44 },
+      // Rivazza, and the seats in rows up the hill inside it.
+      { what: 'grandstand', at: [4150, 4234], side: 'right', gap: 2, size: 38 },
+      { what: 'bleachers', at: [4640, 4775], side: 'left', gap: 5, size: 64 },
+      { what: 'bleachers', at: [4640, 4775], side: 'left', gap: 17, size: 64 },
+      { what: 'bleachers', at: [4640, 4775], side: 'left', gap: 29, size: 64 },
+    ],
+  },
   mugello: {
     ...DEFAULT,
     palette: { ...mediterranean, grass: ['#7c8a4c', '#95995a', '#7d9147', '#8a9a50'], verge: '#8f9c5c', woods: 1.4 },
