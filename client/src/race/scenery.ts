@@ -49,7 +49,8 @@ export interface Scenery {
 /** @param real the real land, for a circuit that has it: with its sea instead of grass all around, and the town on it */
 export function buildScenery(track: Track, real: Land | null = null): Scenery {
   const sea = real?.sea;
-  const { palette, kerbs } = lookOf(track.def.id);
+  const look = lookOf(track.def.id);
+  const { palette, kerbs } = look;
   const { main } = track.paths;
   const half = (s: number) => main.halfAt(main.wrap(s));
   const others = track.routes.filter((id) => id !== 'main').map((id) => track.paths[id]!);
@@ -162,8 +163,10 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
       ),
     ];
   };
-  const around = buildTrackside(track, room, tyres);
-  const pits = buildPitLane(track, lookOf(track.def.id).pitFloors);
+  const left = city ? new Room(track, barriers, city.closed) : room;
+  const around = buildTrackside(track, left, tyres, city?.ground.heightAt);
+  const plants = city?.plant(left) ?? { meshes: [], solids: [] };
+  const pits = buildPitLane(track, look.street || look.pitFloors ? look.colours : null, look.pitFloors);
   const bridge = buildBridge(track);
   group.add(
     land,
@@ -173,12 +176,13 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
     ...around.meshes,
     ...(city?.meshes ?? []),
     ...(town?.meshes ?? []),
+    ...plants.meshes,
     pits.group,
     ...bridge.meshes,
   );
   return {
     group,
-    solids: [...around.solids, ...pits.solids, ...bridge.solids, ...(city?.solids ?? []), ...(town?.solids ?? [])],
+    solids: [...around.solids, ...pits.solids, ...bridge.solids, ...(city?.solids ?? []), ...plants.solids, ...(town?.solids ?? [])],
     ground: city?.ground ?? null,
   };
 }

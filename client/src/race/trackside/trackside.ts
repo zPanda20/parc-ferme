@@ -15,6 +15,7 @@ import { lookOf, type Extra } from './looks';
 import { LEAN, oldPits } from './oldPits';
 import type { Room } from './room';
 import * as stands from './stands';
+import { buildStreet, type Watched } from './street';
 import { drawTrees, plantTrees } from './trees';
 
 /** Pieces that stand this near each other share a mesh (m). */
@@ -76,7 +77,13 @@ export function tyreWalls(track: Track, room: Room, piece: number): TyreWalls {
   };
 }
 
-export function buildTrackside(track: Track, room: Room, tyres: TyreWalls): Trackside {
+/** @param heightAt the ground, if that isn't the track's own */
+export function buildTrackside(
+  track: Track,
+  room: Room,
+  tyres: TyreWalls,
+  heightAt: (x: number, z: number) => number = (x, z) => track.heightAt(x, z),
+): Trackside {
   const look = lookOf(track.def.id);
   const { main } = track.paths;
   const lane = track.paths.pit as TrackPath | undefined;
@@ -85,7 +92,8 @@ export function buildTrackside(track: Track, room: Room, tyres: TyreWalls): Trac
   /** What shines by itself in the evening: fires and lamps. */
   const lit = new FlatBuilder();
   const rng = createRng(4100);
-  const heightAt = (x: number, z: number) => track.heightAt(x, z);
+  /** Where people sit or stand along the walls. */
+  const watched: Watched[] = [];
 
   const blocks = new Map<string, { faces: FlatBuilder; people: V3[] }>();
   const blockAt = (x: number, z: number) => {
@@ -114,10 +122,14 @@ export function buildTrackside(track: Track, room: Room, tyres: TyreWalls): Trac
   // What has one right place comes first, then what fits in around it.
   for (const extra of look.extras ?? []) if (typeof extra.at === 'number') landmark(extra, extra.at);
   startLights();
-  if (look.bridge !== undefined) bridge(look.bridge);
+  for (const s of [look.bridge ?? []].flat()) bridge(s);
   if (lane && boxes && !look.plain) paddock(lane, boxes);
+  const stretches = (look.extras ?? []).filter((extra) => typeof extra.at !== 'number');
+  /** Stands with a place of their own go before those at the corners. */
+  const seated = stretches.filter(({ what }) => what === 'grandstand' || what === 'bleachers');
+  for (const extra of seated) alongside(extra, extra.at as [number, number]);
   if (!look.plain) seats();
-  for (const extra of look.extras ?? []) if (typeof extra.at !== 'number') alongside(extra, extra.at);
+  for (const extra of stretches) if (!seated.includes(extra)) alongside(extra, extra.at as [number, number]);
 
   function landmark({ what, side: name, gap, size }: Extra, s: number): void {
     const side: Side = name === 'right' ? 1 : -1;
@@ -149,6 +161,10 @@ export function buildTrackside(track: Track, room: Room, tyres: TyreWalls): Trac
 
   function alongside({ what, side: name, gap, size }: Extra, [from, to]: [number, number]): void {
     const side: Side = name === 'right' ? 1 : -1;
+    if (what === 'grandstand' || what === 'bleachers' || what === 'tents' || what === 'flags') {
+      for (let s = from + size / 2, k = 0; s + size / 2 <= to + 1; s += size + 3, k++) row(what, s, side, size, gap, k);
+      return;
+    }
     const step = what === 'floodlights' ? 160 : what === 'cows' ? 22 : size;
     for (let s = from, k = 0; s < to; s += step, k++) {
       if (what === 'camps') {
@@ -169,6 +185,24 @@ export function buildTrackside(track: Track, room: Room, tyres: TyreWalls): Trac
       else if (what === 'kangaroos') kangaroo(site.faces, heightAt, x, z, k);
       else around.palm(site.faces, heightAt, x, z, k);
     }
+  }
+
+  /** One of several alike beside each other, its middle at `s`. */
+  function row(what: 'grandstand' | 'bleachers' | 'tents' | 'flags', s: number, side: Side, size: number, gap: number, k: number): void {
+    const rows = what === 'grandstand' ? 13 : 9;
+    const depth = { grandstand: stands.standDepth(rows), bleachers: stands.bleacherDepth(rows), tents: 13, flags: 1 }[what];
+    const frame = room.beside(s, side, size, depth, gap, 8);
+    if (!frame) return;
+    const { site, people } = siteOf(frame);
+    if (what === 'tents') return around.tents(site, size, depth);
+    if (what === 'flags') return around.flags(site, size, look.colours);
+    if (what === 'grandstand') stands.grandstand(site, size, rows, people, rng, look.colours);
+    else stands.bleachers(site, size, rows, people, rng, look.colours[k % look.colours.length]!);
+    watch(s, size, side);
+  }
+
+  function watch(s: number, length: number, side: Side): void {
+    watched.push({ from: main.wrap(s - length / 2 - 4), to: main.wrap(s - length / 2 - 4) + length + 8, side });
   }
 
   /** From barrier to barrier at `s`, the left one first. `out` is how far behind their front it stands on each side. */
@@ -242,6 +276,7 @@ export function buildTrackside(track: Track, room: Room, tyres: TyreWalls): Trac
       if (!frame) continue;
       const { site, people } = siteOf(frame);
       stands.grandstand(site, 60, rows, people, rng, look.colours);
+      watch(s, 60, -pitSide as Side);
     }
     // Then on the outside of the corners, the tightest first.
     const corners = turns
@@ -263,6 +298,7 @@ export function buildTrackside(track: Track, room: Room, tyres: TyreWalls): Trac
           const { site, people } = siteOf(frame);
           if (roofed) stands.grandstand(site, length, rows, people, rng, look.colours);
           else stands.bleachers(site, length, rows, people, rng, look.colours[built % look.colours.length]!);
+          watch(s + 28, length + 35, outside);
           const across = built % 2 === 0 ? room.beside(s, -outside as Side, 11, 2, 3, 20) : null;
           if (across) stands.screen(siteOf(across).site, 11, 2);
           built++;
@@ -270,6 +306,7 @@ export function buildTrackside(track: Track, room: Room, tyres: TyreWalls): Trac
       }
       // Where people can stand on the grass, and flags on the way out.
       crowd(s - 25, s + 40, outside);
+      watch(s + 8, 65, outside);
       const row = built % 2 ? room.beside(s - 45, outside, 28, 1, 1.5) : null;
       if (row) around.flags(siteOf(row).site, 28, look.colours);
     }
@@ -316,7 +353,8 @@ export function buildTrackside(track: Track, room: Room, tyres: TyreWalls): Trac
     index: null,
   }));
   const crowds = [...blocks.values()].filter(({ people }) => people.length > 0).map(({ people }) => drawPeople(people));
-  return { meshes: [...woods, ...buildings, ...lights, ...crowds, ...drawTyres(track, tyres)], solids };
+  const street = look.street ? buildStreet(track, barriers, tyres, watched) : [];
+  return { meshes: [...woods, ...buildings, ...lights, ...crowds, ...street, ...drawTyres(track, tyres)], solids };
 }
 
 const TRUCKS = ['#f1f1ee', '#e3e5e7', '#c8262c', '#1f5fae', '#2d2f33', '#f2c230', '#f1f1ee'];

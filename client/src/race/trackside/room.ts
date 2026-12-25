@@ -50,6 +50,8 @@ export class Room {
   constructor(
     track: Track,
     private readonly barriers: Barriers,
+    /** What else is in the way, such as a town: is there anything within `margin` metres of (x, z)? */
+    private readonly closed: (x: number, z: number, margin: number) => boolean = () => false,
   ) {
     const { main } = track.paths;
     this.main = main;
@@ -89,6 +91,7 @@ export class Room {
       return false;
     if (this.roads.some(x, z, 20 + margin, (p) => Math.hypot(x - p.x, z - p.z) < p.half + BESIDE_ROAD + margin))
       return false;
+    if (this.closed(x, z, margin)) return false;
     return !this.taken.some(x, z, this.biggest + margin, (c) => Math.hypot(x - c.x, z - c.z) < c.r + margin);
   }
 

@@ -7,6 +7,7 @@ import { trackDef } from '../../../shared/track';
 import { buildGround } from './ground';
 import { buildLand, type Land } from './land';
 import { buildScenery } from './scenery';
+import { paintBoards } from './trackside/boards';
 import { buildHorizon } from './trackside/horizon';
 import { lookOf, type Evening, type Look, type Palette } from './trackside/looks';
 import { canGetWet } from './weatherLook';
@@ -46,6 +47,7 @@ function build(id: string): World {
   const { palette } = look;
   const land = buildLand(track);
   const scenery = buildScenery(track, land);
+  paintBoards(scenery.group);
   const scene = new THREE.Group();
   const roads = buildTrackModel(track);
   roads.traverse((o) => {
@@ -68,6 +70,9 @@ export function unload({ scene }: World): void {
     if (!(object instanceof THREE.Mesh)) return;
     if (object instanceof THREE.InstancedMesh) object.dispose();
     (object.geometry as THREE.BufferGeometry).dispose();
-    for (const material of [object.material].flat() as THREE.Material[]) material.dispose();
+    for (const material of [object.material].flat() as THREE.Material[]) {
+      (material as THREE.MeshStandardMaterial).map?.dispose();
+      material.dispose();
+    }
   });
 }

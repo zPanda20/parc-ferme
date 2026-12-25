@@ -5,6 +5,7 @@
  * graphics card, not built.
  */
 import type { Track } from 'race-manager-3d-engine';
+import type { Solid } from 'race-manager-3d-engine/director';
 import * as THREE from 'three';
 import surfersParadise from '../../../../tracks/city/surfers-paradise.json';
 import type { GroundShape } from '../ground';
@@ -71,12 +72,16 @@ export interface City {
   /** What to build the ground from. */
   ground: GroundShape;
   meshes: THREE.Mesh[];
+  /** Is there a building or water within `margin` metres? */
+  closed: (x: number, z: number, margin: number) => boolean;
+  /** Palms, umbrellas and the trees in the parks, where there is still room for them. */
+  plant: (room: Room) => { meshes: THREE.Mesh[]; solids: Solid[] };
   /** Far away, where the ground isn't drawn: the land stops at the coast. */
   land: THREE.BufferGeometry;
   landHeight: number;
   landColour: string;
   /** What cameras can't see through. */
-  solids: { positions: ArrayLike<number>; index: null }[];
+  solids: Solid[];
 }
 
 export function buildCity(track: Track, room: Room, palette: Palette): City | null {
@@ -84,14 +89,29 @@ export function buildCity(track: Track, room: Room, palette: Palette): City | nu
   if (!map) return null;
   const ground = shapeOf(track, room, map, palette);
   const buildings = drawBuildings(map, ground.heightAt);
-  const { palms, umbrellas } = map;
+  return {
+    ground,
+    meshes: [...buildings, drawStreets(map, room, ground.heightAt), drawWater(map), drawFoam(map)],
+    closed: closedBy(map, ground.toShore),
+    plant: (left) => plant(map, left, ground.heightAt, palette),
+    land: landWest(map),
+    // Under the water beside it, where the ground is drawn.
+    landHeight: map.sea - 3,
+    landColour: SUBURBS,
+    solids: buildings.map(solidOf),
+  };
+}
 
+const solidOf = ({ geometry }: THREE.Mesh): Solid => ({ positions: geometry.attributes.position!.array, index: null });
+
+function plant(map: CityMap, room: Room, heightAt: (x: number, z: number) => number, palette: Palette): ReturnType<City['plant']> {
   const small = new FlatBuilder();
+  const { palms, umbrellas } = map;
   for (let i = 0; i < palms.length; i += 2) {
     const [x, z] = [palms[i]!, palms[i + 1]!];
-    if (room.free(x, z, 2)) around.palm(small, ground.heightAt, x, z, i);
+    if (room.free(x, z, 2)) around.palm(small, heightAt, x, z, i);
   }
-  for (let i = 0; i < umbrellas.length; i += 2) umbrella(small, ground.heightAt, umbrellas[i]!, umbrellas[i + 1]!, i);
+  for (let i = 0; i < umbrellas.length; i += 2) umbrella(small, heightAt, umbrellas[i]!, umbrellas[i + 1]!, i);
   const details = new THREE.Mesh(small.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }));
   details.name = 'City';
   details.castShadow = true;
@@ -101,21 +121,44 @@ export function buildCity(track: Track, room: Room, palette: Palette): City | nu
     const [x, z] = [map.trees[i]!, map.trees[i + 1]!];
     if (room.free(x, z, 3)) parks.push({ x, z, size: 0.75 + hash2(i, 3) * 0.5, round: true });
   }
-  const trees = drawTrees({ heightAt: ground.heightAt }, parks, palette);
+  const trees = drawTrees({ heightAt }, parks, palette);
+  return { meshes: [details, ...trees], solids: trees.map(solidOf) };
+}
 
-  return {
-    ground,
-    meshes: [...buildings, details, ...trees, drawStreets(map, room, ground.heightAt), drawWater(map), drawFoam(map)],
-    land: landWest(map),
-    // Under the water beside it, where the ground is drawn.
-    landHeight: map.sea - 3,
-    landColour: SUBURBS,
-    solids: [...buildings, ...trees].map(({ geometry }) => ({ positions: geometry.attributes.position!.array, index: null })),
+/** Finds the buildings near a place by map square. */
+function closedBy({ buildings }: CityMap, toShore: (x: number, z: number) => number): City['closed'] {
+  const CELL = 24;
+  /** Nothing is asked for with more room than this (m). */
+  const MOST = 6;
+  const cells = new Map<string, number[][]>();
+  for (const [, , , ...ring] of buildings) {
+    const [xs, zs] = [0, 1].map((k) => ring.filter((_, i) => i % 2 === k)) as [number[], number[]];
+    const from = [Math.min(...xs) - MOST, Math.min(...zs) - MOST].map((v) => Math.floor(v / CELL)) as [number, number];
+    const to = [Math.max(...xs) + MOST, Math.max(...zs) + MOST].map((v) => Math.floor(v / CELL)) as [number, number];
+    for (let i = from[0]; i <= to[0]; i++)
+      for (let j = from[1]; j <= to[1]; j++) {
+        const cell = cells.get(`${i},${j}`);
+        if (cell) cell.push(ring);
+        else cells.set(`${i},${j}`, [ring]);
+      }
+  }
+  const near = (ring: readonly number[], x: number, z: number, margin: number): boolean => {
+    let inside = false;
+    for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
+      const [ax, az, bx, bz] = [ring[i]!, ring[i + 1]!, ring[j]!, ring[j + 1]!];
+      if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) inside = !inside;
+      const t = THREE.MathUtils.clamp(((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2), 0, 1);
+      if (Math.hypot(x - ax - (bx - ax) * t, z - az - (bz - az) * t) < margin) return true;
+    }
+    return inside;
   };
+  return (x, z, margin) =>
+    toShore(x, z) < 4 + margin ||
+    (cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`)?.some((ring) => near(ring, x, z, Math.min(MOST, margin + 0.5))) ?? false);
 }
 
 /** The real land, but with a clean shore, and never in the way of the track. */
-function shapeOf(track: Track, room: Room, map: CityMap, palette: Palette): GroundShape {
+function shapeOf(track: Track, room: Room, map: CityMap, palette: Palette): GroundShape & { toShore: (x: number, z: number) => number } {
   const { grid, sea } = map;
   const shore = Int8Array.from(atob(map.shore), (c) => c.charCodeAt(0));
   const { step, columns, rows, runs } = map.cover;
@@ -154,6 +197,7 @@ function shapeOf(track: Track, room: Room, map: CityMap, palette: Palette): Grou
   return {
     bounds: [grid.x, grid.z, grid.x + (grid.columns - 1) * grid.step, grid.z + (grid.rows - 1) * grid.step],
     heightAt,
+    toShore,
     // The edges of the beach by the track, so that they aren't jagged.
     fineAt: (x, z) => {
       const coast = THREE.MathUtils.mapLinear(z, first[1]!, last[1]!, first[0]!, last[0]!);

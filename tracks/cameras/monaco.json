@@ -36,5 +36,9 @@
   {"kind":"corner","path":"main","s":1840.01,"lateral":9.99,"height":7,"aim":1835},
   {"kind":"corner","path":"main","s":1885.02,"lateral":-9.99,"height":2.6,"aim":1840},
   {"kind":"corner","path":"main","s":3084.99,"lateral":10,"height":2.6,"aim":3110},
-  {"kind":"corner","path":"main","s":3195,"lateral":10,"height":2.6,"aim":3220}
+  {"kind":"corner","path":"main","s":3195,"lateral":10,"height":2.6,"aim":3220},
+  {"kind":"corner","path":"pit","s":240.01,"lateral":18.5,"height":4.5,"aim":195},
+  {"kind":"corner","path":"pit","s":215,"lateral":18.5,"height":2.6,"aim":240},
+  {"kind":"corner","path":"pit","s":250.01,"lateral":13.5,"height":4.5,"aim":245},
+  {"kind":"corner","path":"pit","s":305,"lateral":9.5,"height":7,"aim":260}
 ]
