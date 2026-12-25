@@ -18,7 +18,7 @@ import type { PlannedStop, Strategy } from '../../shared/strategy';
 import { damagePace, repair, repairSeconds, TYRES as TYRE_PARTS } from './damage';
 import type { OpenWheelCar, OpenWheelRace } from './index';
 import { beyondRepair } from './limping';
-import { fillCost, fillTime, fuelFor, needsFuel, range } from './ovals';
+import { fillCost, fillTime, fuelFor, isOval, needsFuel, range } from './ovals';
 import { circuitWear, cornerSpeed, MODE_WEAR, TYRES, waterSlows, waterWear, type TyreCar } from './tyres';
 import { measuredAt, weatherOf } from './weather';
 
@@ -572,6 +572,11 @@ export function driveInPits(race: R, car: C, target: DriveTarget): void {
     if (car.branch !== 'pit' || car.branchLap !== car.lap) return;
     const toLimit = pits.split - car.s + pits.from;
     if (toLimit > 0) target.v = Math.min(target.v, race.brakingSpeed(car, toLimit, PIT_LIMIT));
+    // On an oval the way in is fast and full of cars: stay on the inside, not out wide and then across them.
+    if (isOval(race.track) && car.s < pits.split && target.d * pits.entrySide < OVAL_ENTRY) {
+      target.d = OVAL_ENTRY * pits.entrySide;
+      target.follow = false;
+    }
     return;
   }
   const { work } = car.ext.pit;
@@ -630,6 +635,9 @@ function giveRoom(race: R, pits: PitLane, car: C, target: DriveTarget): void {
     target.follow = false;
   }
 }
+
+/** On the ovals a car that comes in keeps this far to the side of the pit lane before it (m from the middle). */
+const OVAL_ENTRY = 2.2;
 
 /** This far before the split (m). */
 const ENTRY_ROOM = 300;

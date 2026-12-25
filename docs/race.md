@@ -127,6 +127,7 @@ The idea: a pack on fresh tyres, held together by the slipstream, that comes apa
 - **The driver and the car count:** smoothness is worth speed in the turns, and so is high downforce.
 - **Fuel** is counted in laps. A full tank is 12, and a car starts with what the race needs, up to that. Pushing burns 20% more and saving 18% less. Running close behind another car burns up to 20% less, so the leader uses the most. A full tank also makes a car slightly slower in the turns.
 - **Stops** last until the tyres are on and the fuel is in, at 1.6 laps of fuel a second. A usual one takes about 4 to 5 s, and one with more fuel left is quicker.
+- **Coming in,** a car keeps to the inside before the pit lane (`OVAL_ENTRY` in `pits.ts`). Out wide it would have to cut across the pack.
 - **The crew** doesn't plan a stint that is longer than the tank, and calls a car in that can't do another lap, whatever the plan. A player who says to stay out can run dry, and then the car crawls.
 - **Drivers** whose mode no player has chosen save when the fuel is short, and push over the last laps if there is enough. One told to push does, but saves at the last moment rather than run out before the finish.
 - `npm run ovals` shows a race lap by lap: lap times, wear, fuel, how many cars run nose to tail, and passes.
