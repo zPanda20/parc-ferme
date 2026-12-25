@@ -17,6 +17,7 @@ HERE = Path(__file__).parent
 STEP = 2  # metres between samples of a road while building
 CARS = 24
 EASE = 20  # metres over which banking changes from one value to the next
+WALL_GAP = 1  # metres between an oval's road and its outside wall (OVAL_WALL in rules/openwheel/runoff.ts)
 ESCAPE = 14  # metres of run-off at most where a street carries straight on at a corner
 STEEPEST_GUESS = 2.0  # degrees of banking given to corners where no survey shows it
 
@@ -150,6 +151,9 @@ def oval(c, net, height):
 
     The map gives the way round to a metre or two, which is enough to make cars weave at 300 km/h. The survey shows both
     edges of the surface, where the tilt changes, so the middle comes from there wherever they are clear.
+
+    With `wall` in the circuit's `oval`, only the outside edge counts, and the middle is half the road's width in from
+    there: for ovals whose banking fades in gradually from the inside. `wall` is the change of tilt at that edge, in degrees.
     """
     named = c.get('roads')
     route = net.route([c['start'], *c['via']], (lambda road: str(road).startswith(named)) if named else lambda road: True)
@@ -160,6 +164,10 @@ def oval(c, net, height):
         t = tangents(line, True)
         right = np.column_stack([t[:, 1], -t[:, 0]])  # outside: ovals turn left
         h = gaussian_filter1d(height(line[:, None] + right[:, None] * across[None, :, None]), 5, axis=0, mode='wrap')
+        if 'wall' in c['oval']:
+            off = from_wall(c, line, h, across)
+            line = smooth(line + right * off[:, None], np.ones(len(line), bool), True, c['oval'].get('stiff', 3e6))
+            continue
         bend = np.gradient(np.gradient(h, 0.5, axis=1), 0.5, axis=1)
         middle = (across[inner][bend[:, inner].argmax(1)] + across[outer][bend[:, outer].argmin(1)]) / 2
         clear = np.minimum(np.minimum(bend[:, inner].max(1), -bend[:, outer].min(1)) / 0.03, 1) ** 2
@@ -168,6 +176,19 @@ def oval(c, net, height):
         off = wide(middle * clear) / (wide(clear) + 0.1)
         line = smooth(line + right * off[:, None], np.ones(len(line), bool), True, 3e6)
     return line
+
+
+def from_wall(c, line, h, across):
+    """How far the middle of an oval's road is from `line`, to the outside, going by where its tilt ends at the outside wall."""
+    tilt = np.degrees(np.arctan(np.gradient(h, 0.5, axis=1)))
+    usual = np.median(tilt[:, np.abs(across) <= 2], axis=1)
+    outside = across >= 1
+    away = np.abs(tilt[:, outside] - usual[:, None]) > c['oval']['wall']
+    edge, clear = across[outside][away.argmax(1)], away.any(1).astype(float)
+    # The tilt is measured over a metre, so it starts to change half a metre early.
+    middle = median_filter(edge + 0.5 - WALL_GAP - oval_widths(c, curvature(line, True)) / 2, 51, mode='wrap')
+    wide = lambda v: gaussian_filter1d(v, 15, mode='wrap')
+    return wide(middle * clear) / (wide(clear) + 0.1)
 
 
 def oval_widths(c, k):
@@ -376,6 +397,33 @@ def points_of(line, closed, digits=2):
     return [[round(float(x), digits), round(float(z), digits)] for x, z in line[out]]
 
 
+PIT_WIDTH = 9
+BESIDE = 80  # metres over which a pit lane along the inside of an oval moves on and off the road
+
+
+def along_inside(pit, lap, c, first, last):
+    """An oval's pit lane made longer at both ends, along the inside of the turns, so that cars slow down and get up to speed off the road.
+
+    It leaves the lap at index `first` and joins it at `last`; in between it is the mapped lane where that is clear of the turns.
+    """
+    n, t = len(lap), tangents(lap, True)
+    inside = np.column_stack([t[:, 1], -t[:, 0]])  # ovals turn left
+    i = np.arange(first, first + (last - first) % n + 1)
+    clear = c['oval']['turns'] / 2 + PIT_WIDTH / 2 + 0.5
+    _, j = cKDTree(lap).query(pit)
+    away = ((pit - lap[j]) * inside[j]).sum(1)
+    at = (j - first) % n
+    mapped = away > clear
+    order = np.argsort(at[mapped])
+    known, off = at[mapped][order], away[mapped][order]
+    m = round(BESIDE / STEP)
+    ahead = i - first
+    offset = np.interp(ahead, np.r_[0, m, known[0] - m / 2, known, known[-1] + m / 2, ahead[-1] - m, ahead[-1]], np.r_[0, clear, clear, off, clear, clear, 0])
+    offset = gaussian_filter1d(offset, 8, mode='nearest')
+    offset[[0, -1]] = 0
+    return lap[i % n] + inside[i % n] * offset[:, None]
+
+
 def merged(pit, lap, into=None, out=None):
     """The pit lane with ends that ease off and onto the lap, where the map has kinks.
 
@@ -471,6 +519,8 @@ def build(track_id):
     lap, length = resample(to_track(lap), round(length / STEP), True)
     ends = cKDTree(lap)
     pit = to_track(pit)
+    if 'pit_inside' in c:
+        pit = along_inside(pit, lap, c, *(int(ends.query(to_track(np.array(p, float)))[1]) for p in c['pit_inside']))
     pit[0], pit[-1] = lap[ends.query(pit[0])[1]], lap[ends.query(pit[-1])[1]]
     pit_length = np.hypot(*np.diff(pit, axis=0).T).sum()
     pit, _ = resample(pit, round(pit_length / STEP) + 1, False)
@@ -579,7 +629,7 @@ def build(track_id):
         'notes': 'Built by tracks/source/build.py. See docs/tracks.md for where the shape, heights and banking come from.',
         'paths': {
             'main': {'closed': True, 'width': c['width'], 'points': points_of(lap, True, 3 if 'oval' in c or 'oval_of' in c else 2)},
-            'pit': {'closed': False, 'width': 9, 'points': points_of(pit, False), 'from': {'path': 'main'}, 'to': {'path': 'main'}},
+            'pit': {'closed': False, 'width': PIT_WIDTH, 'points': points_of(pit, False), 'from': {'path': 'main'}, 'to': {'path': 'main'}},
         },
         'surfaces': {},
         'elevation': {

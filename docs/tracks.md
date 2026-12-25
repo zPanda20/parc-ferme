@@ -27,6 +27,8 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 | `daytona-oval` | tri-oval, 4 turns | 4,009 m | 4,023 m | 4.2 m | laser survey, 1 m grid | laser survey |
 | `indianapolis` | Grand Prix road course, 14 corners | 3,918 m | 3,925 m | 3.9 m | laser survey, 1 m grid | laser survey |
 | `indianapolis-oval` | 4 turns | 4,068 m | 4,023 m | 4.4 m | laser survey, 1 m grid | laser survey |
+| `michigan-oval` | D-shaped oval, 4 turns | 3,221 m | 3,219 m | 3.0 m | laser survey, 1 m grid | laser survey |
+| `milwaukee-oval` | 4 turns | 1,661 m | 1,661 m | 1.0 m | laser survey, 1 m grid | laser survey |
 | `interlagos` | Grand Prix | 4,302 m | 4,309 m | 43.4 m | laser survey, about 1.5 points per m² | laser survey |
 | `fuji` | Grand Prix, 16 corners | 4,555 m | 4,563 m | 37.2 m | laser survey, 1 m grid | laser survey |
 | `surfers-paradise` | the longer layout, 12 corners | 4,526 m | 4,470 m | 5.5 m | laser survey, 5 m grid | **estimated** |
@@ -109,7 +111,19 @@ The largest gaps are mostly on steep climbs and drops, where a 10 m error in a c
 - *Lap length:* ovals are officially measured nearer the inside. The middle of the road is 1.1% longer at Indianapolis.
 - *Pit lanes:* Daytona's is the real one. Indianapolis's has the real entry after turn 4 and comes out along the warm-up lane inside turns 1 and 2, onto the back straight. Boxes and speed limits are estimates.
 
-**Pit lanes.** Every lane follows the real one: the route, the side of the lap and the places where it leaves and joins come from OpenStreetMap, and match the lanes drawn on Luke's maps (Norisring's is drawn by hand). The last metres at each end are smoothed, because the map joins the roads with a kink. Two lanes differ from the map: Monza has the longer exit used since 2024, and Indianapolis runs through the Speedway's own pit lane.
+**Michigan and Milwaukee.** Only the ovals, raced anticlockwise, and only the track so far: no stands or trees.
+
+![Michigan on the left, Milwaukee on the right](screenshots/michigan-milwaukee.jpg)
+
+- *Middle of the road:* their banking starts gently at the inside, so the inner edge doesn't show clearly in the survey. The outside wall does, so the middle is measured from there (`wall` in `circuits.py`). Both laps come out within 2 m of the official length, which wasn't used to make them.
+- *Michigan's width:* 45 ft (13.7 m) on the straights and 73 ft (22.3 m) in the turns, plus an apron of 12 and 10 ft (3.4 m here): the published widths. With the wall they fit the survey to about 1 m on the back straight and in the turns. The front straight looks about 2 m wider in the survey than built.
+- *Michigan's banking:* the survey finds 15 to 17 degrees in the turns, 12 to 13 on the front straight and 2 to 3 on the back straight. Published are 18, 12 and 5. The real turns get steeper from the inside to the outside; the game has one tilt across the road, that of its middle.
+- *Milwaukee's width:* no published figure was found. The survey shows about 21 m of tarmac in the turns and 18 to 20 m on the straights. How that divides into road (18.3 and 15.2 m) and apron (3 m) is an **estimate**.
+- *Milwaukee's banking:* the survey finds about 4 degrees in the turns and 1 to 2 on the straights, where 9.25 and 2.5 are published everywhere. The same survey is within 2 degrees of the published figure in Michigan's turns, so the game has the measured 4.
+- *Milwaukee's length:* 1.032 miles, as IndyCar's CART series measured it from 1997. Others have used 1.000 and 1.015.
+- *Milwaukee's pit lane* is longer than the real one, which starts after turn 4 and joins in turn 2. Here it also runs along the inside of both ends, from the end of the back straight to its start (`pit_inside`). With the real one, cars slowing for the pits and coming out of them were hit all the time: 19 contacts in a 12-lap race, against 2 now.
+
+**Pit lanes.** Every lane follows the real one: the route, the side of the lap and the places where it leaves and joins come from OpenStreetMap, and match the lanes drawn on Luke's maps (Norisring's is drawn by hand). The last metres at each end are smoothed, because the map joins the roads with a kink. Three lanes differ from the map: Monza has the longer exit used since 2024, Indianapolis runs through the Speedway's own pit lane, and Milwaukee's is longer at both ends (see Ovals).
 
 Where F1 has raced recently, the row of boxes and the speed limit lines come from the cars' own pit stops (2025, 2020 and 2019). The cars' tracks through the lane match the built lanes to within 1 to 2 m. Hockenheim 2019 has no positions in the pits, so its places come from the cars' speed, good to about 15 m. For the others the boxes stand along the real garages, where the map has them (not at Le Mans, Norisring, Daytona and Indianapolis), and the limit is assumed to start 100 m before the first box and end 60 m after the last. The real rows are shared out over 12 teams, at least 15 m apart.
 
@@ -140,6 +154,8 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 | Daytona International Speedway (oval) | 705 m | 134 to 569 m | 234 to 509 m | estimate |
 | Indianapolis Motor Speedway (road course) | 1404 m | 408 to 854 m | 504 to 778 m | estimate |
 | Indianapolis Motor Speedway (oval) | 2129 m | 244 to 826 m | 366 to 756 m | estimate |
+| Michigan International Speedway | 945 m | 202 to 749 m | 274 to 677 m | estimate |
+| The Milwaukee Mile | 1342 m | 610 to 870 m | 650 to 834 m | estimate |
 | Autódromo José Carlos Pace (Interlagos) | 1454 m | 320 to 794 m | 478 to 698 m | F1 cars |
 | Fuji Speedway | 1329 m | 568 to 947 m | 668 to 887 m | estimate |
 | Surfers Paradise Street Circuit | 564 m | 100 to 408 m | 170 to 340 m | estimate |
@@ -218,7 +234,7 @@ python3 build.py spa      # or no name, for all of them
 
 - Track shapes: **© OpenStreetMap contributors**, Open Database License, by way of Protomaps. The shapes in these files stay under that licence.
 - Heights, by way of Mapterhorn: Spa, Service public de Wallonie (CC BY 4.0). Barcelona and Valencia, scne.es / CNIG (CC BY 4.0). Le Mans, IGN (Licence Ouverte 2.0). Land around Monza, Regione Lombardia (CC BY 4.0). Silverstone, © Environment Agency (Open Government Licence). Portimão, Direção-Geral do Território (CC BY 4.0). Nürburgring, © GeoBasis-DE / LVermGeoRP 2025 (dl-de/by-2-0). Hockenheim, LGL, www.lgl-bw.de (dl-de/by-2-0). Red Bull Ring, BEV (CC BY 4.0). Sachsenring, GeoSN (dl-de/by-2-0). Norisring, Bayerische Vermessungsverwaltung (CC BY 4.0). Montreal and Mosport, Natural Resources Canada (Open Government Licence - Canada). Fuji and Suzuka, Geospatial Information Authority of Japan (under GSI's terms for its map data). Surfers Paradise, © Commonwealth of Australia (Geoscience Australia), 5 m DEM from LiDAR (CC BY 4.0).
-- Watkins Glen, Laguna Seca, Daytona and Indianapolis: U.S. Geological Survey (public domain).
+- Watkins Glen, Laguna Seca, Daytona, Indianapolis, Michigan and Milwaukee: U.S. Geological Survey (public domain).
 - Interlagos: Prefeitura Municipal de São Paulo, 2017 laser survey, by way of the Registry of Open Data on AWS (listed there under GPL 3.0).
 - Kyalami, Chang and Mount Panorama: Copernicus DEM, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA.
 - Road heights at Monza and at Barcelona's turns 10 and 11, and on part of Suzuka's back straight: TracingInsights-Archive/2025 (Apache 2.0).

@@ -11,6 +11,8 @@
   "kyalami": {"lap":80.44,"corners":0.653,"rain":1.37,"pit":14.8},
   "laguna-seca": {"lap":68.23,"corners":0.703,"rain":1.27,"pit":12.1},
   "le-mans": {"lap":192.92,"corners":0.343,"rain":0.92,"pit":15.9},
+  "michigan-oval": {"lap":36.3,"corners":0.117,"rain":0.54,"pit":25},
+  "milwaukee-oval": {"lap":18.51,"corners":0.275,"rain":1.29,"pit":17.5},
   "montreal": {"lap":79.97,"corners":0.563,"rain":0.98,"pit":14.7},
   "monza": {"lap":87.64,"corners":0.438,"rain":0.9,"pit":20.7},
   "mosport": {"lap":56.77,"corners":0.417,"rain":1.49,"pit":13.2},

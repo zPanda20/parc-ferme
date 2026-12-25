@@ -15,12 +15,12 @@ interface TrackFile {
 const files = readdirSync('tracks').filter((f) => f.endsWith('.json') && f !== 'test-circuit.json');
 // Laps that may differ more from the official length: Norisring and Surfers Paradise are drawn by hand, and ovals are officially measured nearer the inside.
 const LENGTH_WITHIN: Record<string, number> = { norisring: 0.008, 'surfers-paradise': 0.013, daytona: 0.006, 'indianapolis-oval': 0.012 };
-const STEEP: Record<string, number> = { daytona: 36, 'daytona-oval': 36, indianapolis: 13, 'indianapolis-oval': 11 }; // degrees; the ovals' turns are banked at 31 and 9
+const STEEP: Record<string, number> = { daytona: 36, 'daytona-oval': 36, indianapolis: 13, 'indianapolis-oval': 11, 'michigan-oval': 19 }; // degrees; the ovals' turns are banked at 31, 9 and 18
 const PIT_ANGLE: Record<string, number> = { spa: 22 }; // degrees; Spa's lane leaves in the middle of the chicane
 const gap = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const lengthOf = (points: Point[]) => points.slice(1).reduce((sum, p, i) => sum + gap(points[i]!, p), 0);
 
-test('all twenty-nine layouts are there', () => expect(files).toHaveLength(29));
+test('all thirty-one layouts are there', () => expect(files).toHaveLength(31));
 
 test('the lobby lists every track file once', () => {
   const ids = files.map((f) => f.replace('.json', ''));
@@ -40,14 +40,14 @@ test.each(TRACKS.map((t) => t.id))('%s has its TV cameras, all on the lap', (id)
   }
 });
 
-test.each(['daytona', 'daytona-oval', 'indianapolis', 'indianapolis-oval'])('%s runs smoothly along its oval', (id) => {
+test.each(['daytona', 'daytona-oval', 'indianapolis', 'indianapolis-oval', 'michigan-oval', 'milwaukee-oval'])('%s runs smoothly along its oval', (id) => {
   const track = new Track(trackDef(id));
   const { main } = track.paths;
   const { runs } = track.def.data!.oval as { runs: [number, number][] };
   for (const [from, to] of runs)
     // Where the lap turns onto the oval and off it, it bends more.
     for (let s = from + 150; s < (to > from ? to : to + main.length) - 150; s += 5)
-      expect(Math.abs(main.sample(s).k), `${id} at ${main.wrap(s)}`).toBeLessThan(1 / 180);
+      expect(Math.abs(main.sample(s).k), `${id} at ${main.wrap(s)}`).toBeLessThan(1 / (id === 'milwaukee-oval' ? 120 : 180)); // a mile is short: its turns have a radius of about 130 m
 });
 
 test.each(['daytona', 'indianapolis'])('%s shows its whole oval, on the same tarmac as the lap', (id) => {
