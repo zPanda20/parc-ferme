@@ -1,5 +1,5 @@
 /** The race in 3D: the engine's stage, cars, effects, cameras and TV director. */
-import { sampleChannel, type CarSample, type TimelineBuffer } from 'race-manager-3d-engine';
+import { sampleCar, sampleChannel, type CarSample, type TimelineBuffer } from 'race-manager-3d-engine';
 import { LiveDirector, type Shot } from 'race-manager-3d-engine/director';
 import {
   AdaptiveResolution,
@@ -34,6 +34,9 @@ const CIRCUIT_CARS = 1 / 250;
 const CIRCUIT_ROAD = 1 / 90;
 /** Width of the timing tower and the map together, with their margins (CSS pixels). */
 const SIDE_PANELS = 520;
+/** Seconds in which the roof of a tunnel fades, and how much of it is left then. */
+const ROOF_FADE = 0.35;
+const ROOF_LEFT = 0.12;
 /** A sun this low hardly lights the ground, so it has to shine harder than the engine's. */
 const EVENING_SUN = 4.6;
 /** How much brighter the sky's own light is then, so that cars in the long shadows can still be seen. */
@@ -54,6 +57,8 @@ export class Broadcast {
   /** Needs a first picture to start from. */
   private director: LiveDirector | null = null;
   private shot: Shot | null = null;
+  /** The view or shot that the roof of a tunnel was last drawn for: at a cut it doesn't fade. */
+  private lastRoofView: Shot | View | null = null;
   private view: View = 'tv';
   /** The road in the view of the whole circuit, made when it is first needed. */
   private band: THREE.Mesh | null = null;
@@ -68,13 +73,14 @@ export class Broadcast {
     private readonly world: World,
     private readonly mine: readonly number[],
   ) {
-    const { track, scene, spots, palette, evening } = world;
+    const { track, scene, spots, palette, evening, haze } = world;
     this.stage = createStage(this.canvas, track, {
       sky: palette.sky,
       ground: palette.bounce,
       ...(evening && { sun: evening.sun, sunFrom: towardsSun(evening) }),
     });
     this.fog = this.stage.scene.fog;
+    if (haze) [(this.fog as THREE.Fog).near, (this.fog as THREE.Fog).far] = haze;
     this.reach = [this.stage.camera.near, this.stage.camera.far];
     this.stage.scene.traverse((o) => {
       // The engine's bias comes to a third of a metre, which makes cars as low as ours seem to float.
@@ -127,6 +133,7 @@ export class Broadcast {
       if (o.name === 'Crowd' || o.name === 'City') o.visible = view !== 'circuit';
     });
     this.world.horizon.visible = view !== 'circuit';
+    for (const over of this.world.land?.over ?? []) over.visible = view !== 'circuit';
     this.scaleCars();
     if (view === 'tv') this.shot = null; // Cut to whatever the director shows.
     else if (view !== 'circuit') this.rig.setMode(view);
@@ -176,8 +183,15 @@ export class Broadcast {
         this.shot = shot;
         car = picked ?? shot.car;
       }
+      const { land } = this.world;
+      if (land) {
+        const { y } = sampleCar(race, time, car);
+        const flying = (view === 'tv' ? shot.cam : view) === 'heli';
+        stage.groundAt = flying ? (x, z) => land.floorUnderHelicopter(x, z, y) : land.floorAt;
+      }
       rig.update(race, time, car, seconds);
     }
+    this.seeThroughRoof(race, time, car, seconds);
     this.weather.update(this.sky.rain, this.sky.water, passed, seconds, view === 'circuit');
     this.weather.fade(this.world.horizon);
     const { water } = this.weather.now;
@@ -185,6 +199,24 @@ export class Broadcast {
     field.wetness = water < DAMP ? 'dry' : 'wet';
     stage.renderer.render(stage.scene, stage.camera);
     return car;
+  }
+
+  /** From above, the roof of a tunnel would hide the car the picture is about. */
+  private seeThroughRoof(race: TimelineBuffer, time: number, car: number, seconds: number): void {
+    const { land } = this.world;
+    if (!land) return;
+    const { x, y, z } = sampleCar(race, time, car);
+    const hidden = this.stage.camera.position.y > y + 5 && land.inTunnel(x, z);
+    const cut = this.lastRoofView !== (this.lastRoofView = this.view === 'tv' ? this.shot : this.view);
+    const share = cut ? 1 : 1 - Math.exp(-seconds / ROOF_FADE);
+    for (const { material } of land.over) {
+      material.opacity += ((hidden ? ROOF_LEFT : 1) - material.opacity) * share;
+      const solid = material.opacity > 0.99;
+      if (material.transparent !== solid) continue;
+      material.transparent = !solid;
+      material.depthWrite = solid;
+      material.needsUpdate = true;
+    }
   }
 
   /** Is the camera high enough for a label on every car? */

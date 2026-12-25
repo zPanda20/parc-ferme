@@ -14,6 +14,7 @@ import lagunaSeca from '../tracks/laguna-seca.json';
 import leMans from '../tracks/le-mans.json';
 import michiganOval from '../tracks/michigan-oval.json';
 import milwaukeeOval from '../tracks/milwaukee-oval.json';
+import monaco from '../tracks/monaco.json';
 import montreal from '../tracks/montreal.json';
 import monza from '../tracks/monza.json';
 import mosport from '../tracks/mosport.json';
@@ -48,6 +49,7 @@ const REAL = [
   leMans,
   michiganOval,
   milwaukeeOval,
+  monaco,
   montreal,
   monza,
   mosport,
