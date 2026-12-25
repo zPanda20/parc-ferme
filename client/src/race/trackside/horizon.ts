@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { createRng } from '../../../../shared/rng';
 import { FlatBuilder, hash2, type V3 } from './build';
-import type { Look } from './looks';
+import type { Horizon, Look } from './looks';
 import { towardsSun } from './sunset';
 
 const SUN = new THREE.Vector3(-0.55, 0.75, 0.4).normalize();
@@ -24,7 +24,7 @@ export function buildHorizon({ palette, horizon = {}, evening }: Look): THREE.Me
   if (horizon.volcano !== undefined) volcano(faces, towards(horizon.volcano, 3300));
   if (horizon.peaks) peaks(faces, horizon.peaks);
   if (horizon.city) city(faces, horizon.city);
-  if (palette.relief > 0) hills(faces, palette.hills, palette.relief);
+  if (palette.relief > 0) hills(faces, palette.hills, palette.relief, horizon.hills);
 
   const geometry = faces.build();
   bake(geometry, new THREE.Color(palette.sky), evening ? new THREE.Vector3(...towardsSun(evening)) : SUN);
@@ -59,7 +59,7 @@ function bake(geometry: THREE.BufferGeometry, sky: THREE.Color, sun: THREE.Vecto
   }
 }
 
-function hills(faces: FlatBuilder, colours: readonly string[], relief: number): void {
+function hills(faces: FlatBuilder, colours: readonly string[], relief: number, only: Horizon['hills']): void {
   const rng = createRng(11);
   const COUNT = 30;
   for (let i = 0; i < COUNT; i++) {
@@ -68,6 +68,8 @@ function hills(faces: FlatBuilder, colours: readonly string[], relief: number): 
     const h = (160 + rng() * 300) * relief;
     const r = 420 + rng() * 380;
     const [x, z] = [Math.cos(a) * d, Math.sin(a) * d];
+    const bearing = ((a / TURN) * 360 + 90) % 360;
+    if (only && (bearing < only.from || bearing > only.to)) continue;
     const [px, pz] = [x + (rng() - 0.5) * 120, z + (rng() - 0.5) * 120];
     // A foot, a rounded shoulder and a top.
     const N = 9;

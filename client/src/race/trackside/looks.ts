@@ -161,6 +161,8 @@ export interface Extra {
 
 /** What stands on the horizon besides hills. Bearings are in degrees, clockwise from north. */
 export interface Horizon {
+  /** The hills are only between these bearings. */
+  hills?: { from: number; to: number };
   /** Snowy peaks up to this high (m). */
   peaks?: { height: number; from: number; to: number };
   volcano?: number;
@@ -335,8 +337,13 @@ const LOOKS: Record<string, Look> = {
       { what: 'palms', at: [2500, 4000], side: 'right', gap: 10, size: 50 },
     ],
   },
-  // Luke, 2026-12-25: no decoration yet.
-  'surfers-paradise': { ...DEFAULT, palette: { ...tropical, relief: 0 }, plain: true },
+  // Its town, beach and river are in city.ts, from the map. The hills are inland, behind the river.
+  'surfers-paradise': {
+    ...DEFAULT,
+    palette: { ...tropical, relief: 0.4, bounce: '#a59f8c' },
+    horizon: { hills: { from: 200, to: 325 } },
+    plain: true,
+  },
   'mount-panorama': {
     ...DEFAULT,
     palette: bathurst,

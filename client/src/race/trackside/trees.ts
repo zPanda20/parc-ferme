@@ -71,7 +71,7 @@ function joined(parts: readonly THREE.BufferGeometry[]): THREE.BufferGeometry {
 /** Where a map square of trees starts, so that those out of the picture aren't drawn (m). */
 const PLOT = 500;
 
-export function drawTrees(track: Track, trees: readonly Tree[], { trees: greens, tall, gums }: Palette): THREE.Mesh[] {
+export function drawTrees(track: Pick<Track, 'heightAt'>, trees: readonly Tree[], { trees: greens, tall, gums }: Palette): THREE.Mesh[] {
   const rng = createRng(6);
   const cone = new THREE.ConeGeometry(2.7, 8.6, 6, 1, true).translate(0, 5.1, 0).toNonIndexed();
   const crown = new THREE.IcosahedronGeometry(3.2, 0).scale(1.02, 0.86, 1.02).translate(0, 5.9, 0);

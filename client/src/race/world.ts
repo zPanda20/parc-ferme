@@ -48,7 +48,7 @@ function build(id: string): World {
   const plain = roads.getObjectByName('Ground') as THREE.Mesh;
   plain.removeFromParent();
   plain.geometry.dispose();
-  scene.add(buildGround(track, palette.grass), roads, scenery.group);
+  scene.add(buildGround(track, palette.grass, scenery.ground), roads, scenery.group);
   const horizon = buildHorizon(look);
   horizon.position.y = scenery.group.getObjectByName('Land')!.position.y;
   scene.add(horizon);

@@ -1,0 +1,419 @@
+/**
+ * The town around a street circuit, from tracks/city/: its buildings, streets, water, beach and parks.
+ * tracks/source/city.py makes those files from the map. To keep it calm and light it is all plain blocks
+ * in a few pale colours: only what stands beside the track gets windows, and those are painted on by the
+ * graphics card, not built.
+ */
+import type { Track } from 'race-manager-3d-engine';
+import * as THREE from 'three';
+import surfersParadise from '../../../../tracks/city/surfers-paradise.json';
+import type { GroundShape } from '../ground';
+import * as around from './around';
+import { FlatBuilder, hash2, type V3 } from './build';
+import type { Palette } from './looks';
+import type { Room } from './room';
+import { drawTrees } from './trees';
+
+interface CityMap {
+  /** Height of the water (m), as heights of the track are. */
+  sea: number;
+  grid: { x: number; z: number; step: number; columns: number; rows: number; reach: number };
+  /** Distance to the shore at each point of the grid, more than 0 on land: signed bytes, 127 is `reach`. */
+  shore: string;
+  /** What covers the ground, on a grid of its own from the same corner: value, count, value, count... See COVER. */
+  cover: { step: number; columns: number; rows: number; runs: number[] };
+  /** Along the western edge of the sea, from north to south. */
+  coast: number[][];
+  /** Bottom and top (m above the ground), detail (0 to 2), then x, z of each corner. */
+  buildings: number[][];
+  /** Width, then x, z of each point. */
+  streets: number[][];
+  palms: number[];
+  trees: number[];
+  umbrellas: number[];
+}
+
+const CITIES: Record<string, CityMap> = { 'surfers-paradise': surfersParadise };
+
+const COVER = { park: 1, sand: 2 };
+/** Buildings that stand this near each other share a mesh (m). */
+const BLOCK = 400;
+/** The ground slopes to the water over this distance (m). */
+const BANK = 12;
+/** Water is drawn in squares of this size (m), and reaches this far. */
+const WAVES = 48;
+const HORIZON = 9000;
+/** Streets lie this far above the ground (m), and no lower than this above the water: bridges. */
+const STREET = 0.12;
+const BRIDGE = 2.2;
+/** A tower at least this high has machinery on its roof (m). */
+const TOWER = 25;
+const SHOP = 4;
+
+const PAINTS = ['#f1ede4', '#e6e3dc', '#efe4d0', '#dde4e6', '#e8d5c2'];
+const ROOFS = ['#bdbab2', '#c8c4ba', '#b3a99c'];
+/** On houses. */
+const TILES = ['#b98f78', '#a8a39b', '#a3785f', '#9da3a6'];
+const SHOPS = ['#a3b0b4', '#aeb2ae', '#b8aa9c'];
+const PAVEMENT = ['#aeaa9f', '#b6b2a6'].map((c) => new THREE.Color(c));
+const SAND = ['#e3d2a4', '#dcc896'].map((c) => new THREE.Color(c));
+const WET_SAND = new THREE.Color('#c3ab7c');
+/** Far off, streets, roofs and gardens run together. */
+const SUBURBS = '#97a084';
+const ASPHALT = '#83868a';
+const SHALLOWS = new THREE.Color('#5fbcbd');
+const DEEP = new THREE.Color('#2a7fa6');
+const RIVER = new THREE.Color('#4a93a3');
+const FOAM = '#eef6f5';
+const UMBRELLAS = ['#e25b4a', '#f3c64b', '#f4f1e8', '#3f9fb5'];
+
+export interface City {
+  /** What to build the ground from. */
+  ground: GroundShape;
+  meshes: THREE.Mesh[];
+  /** Far away, where the ground isn't drawn: the land stops at the coast. */
+  land: THREE.BufferGeometry;
+  landHeight: number;
+  landColour: string;
+  /** What cameras can't see through. */
+  solids: { positions: ArrayLike<number>; index: null }[];
+}
+
+export function buildCity(track: Track, room: Room, palette: Palette): City | null {
+  const map = CITIES[track.def.id];
+  if (!map) return null;
+  const ground = shapeOf(track, room, map, palette);
+  const buildings = drawBuildings(map, ground.heightAt);
+  const { palms, umbrellas } = map;
+
+  const small = new FlatBuilder();
+  for (let i = 0; i < palms.length; i += 2) {
+    const [x, z] = [palms[i]!, palms[i + 1]!];
+    if (room.free(x, z, 2)) around.palm(small, ground.heightAt, x, z, i);
+  }
+  for (let i = 0; i < umbrellas.length; i += 2) umbrella(small, ground.heightAt, umbrellas[i]!, umbrellas[i + 1]!, i);
+  const details = new THREE.Mesh(small.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }));
+  details.name = 'City';
+  details.castShadow = true;
+
+  const parks = [];
+  for (let i = 0; i < map.trees.length; i += 2) {
+    const [x, z] = [map.trees[i]!, map.trees[i + 1]!];
+    if (room.free(x, z, 3)) parks.push({ x, z, size: 0.75 + hash2(i, 3) * 0.5, round: true });
+  }
+  const trees = drawTrees({ heightAt: ground.heightAt }, parks, palette);
+
+  return {
+    ground,
+    meshes: [...buildings, details, ...trees, drawStreets(map, room, ground.heightAt), drawWater(map), drawFoam(map)],
+    land: landWest(map),
+    // Under the water beside it, where the ground is drawn.
+    landHeight: map.sea - 3,
+    landColour: SUBURBS,
+    solids: [...buildings, ...trees].map(({ geometry }) => ({ positions: geometry.attributes.position!.array, index: null })),
+  };
+}
+
+/** The real land, but with a clean shore, and never in the way of the track. */
+function shapeOf(track: Track, room: Room, map: CityMap, palette: Palette): GroundShape {
+  const { grid, sea } = map;
+  const shore = Int8Array.from(atob(map.shore), (c) => c.charCodeAt(0));
+  const { step, columns, rows, runs } = map.cover;
+  const cover = new Uint8Array(columns * rows);
+  for (let i = 0, at = 0; i < runs.length; i += 2) cover.fill(runs[i]!, at, (at += runs[i + 1]!));
+
+  const place = (v: number, from: number, count: number) =>
+    THREE.MathUtils.clamp((v - from) / grid.step, 0, count - 1.001);
+  /** Metres to the shore: more than 0 on land. */
+  const toShore = (x: number, z: number): number => {
+    const [u, v] = [place(x, grid.x, grid.columns), place(z, grid.z, grid.rows)];
+    const [i, j] = [Math.floor(u), Math.floor(v)];
+    const row = (k: number) =>
+      THREE.MathUtils.lerp(shore[k * grid.columns + i]!, shore[k * grid.columns + i + 1]!, u - i);
+    return (THREE.MathUtils.lerp(row(j), row(j + 1), v - j) / 127) * grid.reach;
+  };
+  const nearest = (v: number, count: number) => THREE.MathUtils.clamp(Math.round(v / step), 0, count - 1);
+  const coverAt = (x: number, z: number) => cover[nearest(z - grid.z, rows) * columns + nearest(x - grid.x, columns)]!;
+
+  const heightAt = (x: number, z: number): number => {
+    const real = track.heightAt(x, z);
+    const from = toShore(x, z);
+    const slope = Math.min(1, Math.abs(from) / BANK);
+    const shaped =
+      from > 0
+        ? THREE.MathUtils.clamp(real, sea + 0.2 + slope, sea + 0.4 + from * 0.16 + (from > grid.reach - 1 ? 100 : 0))
+        : Math.min(real, sea - 0.3 - slope * 1.7);
+    if (shaped === real) return real;
+    // The land beside the track stays: where the lap crosses the river, on a bank.
+    const steps = [1.5, 2.5, 3.5, 4.5, 5.5];
+    return THREE.MathUtils.lerp(real, shaped, steps.filter((margin) => room.free(x, z, margin)).length / steps.length);
+  };
+
+  const [first, last] = [map.coast[0]!, map.coast.at(-1)!];
+  const grass = palette.grass.map((c) => new THREE.Color(c));
+  return {
+    bounds: [grid.x, grid.z, grid.x + (grid.columns - 1) * grid.step, grid.z + (grid.rows - 1) * grid.step],
+    heightAt,
+    // The edges of the beach by the track, so that they aren't jagged.
+    fineAt: (x, z) => {
+      const coast = THREE.MathUtils.mapLinear(z, first[1]!, last[1]!, first[0]!, last[0]!);
+      if (x < coast - 130 || x > coast + 40 || z < -900 || z > 1700) return false;
+      const here = coverAt(x, z);
+      return [-12, 0, 12].some((dx) => [-12, 0, 12].some((dz) => coverAt(x + dx, z + dz) !== here || Math.abs(toShore(x + dx, z + dz)) < 8));
+    },
+    colourAt: (x, z, grain, out) => {
+      // A footpath along the barriers.
+      const kind = room.free(x, z, 3) ? coverAt(x, z) : 0;
+      if (kind === COVER.sand) return toShore(x, z) < 7 ? out.copy(WET_SAND) : out.lerpColors(SAND[0]!, SAND[1]!, grain);
+      if (toShore(x, z) < 0) return out.copy(WET_SAND);
+      if (kind === COVER.park) return out.lerpColors(grass[2]!, grass[3]!, grain);
+      return out.lerpColors(PAVEMENT[0]!, PAVEMENT[1]!, grain);
+    },
+  };
+}
+
+/** Faces with a place on the wall they belong to: metres along it, metres up, and how much there is to see (0 to 1). */
+class Facades {
+  readonly positions: number[] = [];
+  readonly colours: number[] = [];
+  readonly places: number[] = [];
+  private readonly c = new THREE.Color();
+
+  tri(points: readonly V3[], places: readonly V3[] | null, colour: THREE.ColorRepresentation): void {
+    this.c.set(colour);
+    for (let i = 0; i < 3; i++) {
+      this.positions.push(...points[i]!);
+      this.colours.push(this.c.r, this.c.g, this.c.b);
+      this.places.push(...(places?.[i] ?? [0, 0, 0]));
+    }
+  }
+}
+
+function drawBuildings(map: CityMap, heightAt: (x: number, z: number) => number): THREE.Mesh[] {
+  const blocks = new Map<string, Facades>();
+  map.buildings.forEach(([bottom, top, detail, ...ring], k) => {
+    const corners = Array.from({ length: ring.length / 2 }, (_, i) => new THREE.Vector2(ring[2 * i], ring[2 * i + 1]));
+    const middle = corners.reduce((sum, p) => sum.add(p), new THREE.Vector2()).divideScalar(corners.length);
+    // Only low buildings beside the track cast shadows. A tower's would darken long stretches of the road, and the
+    // sun's shadows reach only 90 m from the picture's subject: it would come and go.
+    const shade = detail === 2 && top! < TOWER;
+    const key = `${Math.floor(middle.x / BLOCK)},${Math.floor(middle.y / BLOCK)},${shade}`;
+    let faces = blocks.get(key);
+    if (!faces) blocks.set(key, (faces = new Facades()));
+    const heights = corners.map((p) => heightAt(p.x, p.y));
+    const base = Math.max(...heights);
+    const foot = bottom! > 0 ? base + bottom! : Math.min(...heights) - 0.5;
+    const roof = base + top!;
+    const paint = PAINTS[Math.floor(hash2(k, 1) * PAINTS.length)]!;
+    const tint = (hex: string) => new THREE.Color(hex).offsetHSL(0, 0, (hash2(k, 2) - 0.5) * 0.04);
+
+    const walls = (ring: readonly THREE.Vector2[], from: number, to: number, colour: THREE.Color, seen: number) => {
+      let along = 0;
+      ring.forEach((p, i) => {
+        const q = ring[(i + 1) % ring.length]!;
+        const long = p.distanceTo(q);
+        const [a, b, c, d]: [V3, V3, V3, V3] = [[p.x, from, p.y], [q.x, from, q.y], [q.x, to, q.y], [p.x, to, p.y]];
+        const [ua, ub] = [along, along + long];
+        const [low, high] = [from - base, to - base];
+        faces.tri([a, c, b], [[ua, low, seen], [ub, high, seen], [ub, low, seen]], colour);
+        faces.tri([a, d, c], [[ua, low, seen], [ua, high, seen], [ub, high, seen]], colour);
+        along += long;
+      });
+    };
+    const lid = (ring: readonly THREE.Vector2[], y: number, colour: THREE.Color) => {
+      for (const [i, j, l] of THREE.ShapeUtils.triangulateShape([...ring], [])) {
+        const at = (n: number): V3 => [ring[n]!.x, y, ring[n]!.y];
+        faces.tri([at(i!), at(l!), at(j!)], null, colour);
+      }
+    };
+
+    // Shops, or an entrance, at the foot of what stands beside the track.
+    const shops = detail === 2 && foot < base && top! > 2 * SHOP;
+    if (shops) walls(corners, foot, base + SHOP, tint(SHOPS[k % SHOPS.length]!), 0);
+    walls(corners, shops ? base + SHOP : foot, roof, tint(paint), detail === 2 ? 1 : detail! * 0.5);
+    const covers = top! < 9 ? TILES : ROOFS;
+    lid(corners, roof, tint(covers[k % covers.length]!));
+    if (detail! > 0 && top! >= TOWER) {
+      const small = corners.map((p) => p.clone().lerp(middle, 0.6));
+      walls(small, roof, roof + 3.5, tint(ROOFS[(k + 1) % ROOFS.length]!), 0);
+      lid(small, roof + 3.5, tint(ROOFS[k % ROOFS.length]!));
+    }
+  });
+
+  const material = facadeMaterial();
+  return [...blocks].map(([key, { positions, colours, places }]) => {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
+    geometry.setAttribute('place', new THREE.Float32BufferAttribute(places, 3));
+    geometry.computeVertexNormals();
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.name = 'City';
+    mesh.castShadow = key.endsWith('true');
+    mesh.receiveShadow = true;
+    return mesh;
+  });
+}
+
+/** Rows of windows between pale floors. From far away they run into one even shade, so they never flicker. */
+function facadeMaterial(): THREE.MeshStandardMaterial {
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 place;\nvarying vec3 vPlace;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = place;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        /* glsl */ `#include <common>
+        varying vec3 vPlace;
+        /** Share of this pixel that is in the part of each step from 'from' to 1. */
+        float opening(float at, float from) {
+          float w = max(fwidth(at), 1e-4);
+          float f = fract(at);
+          float sharp = clamp((f - from) / w + 0.5, 0.0, 1.0) * clamp((1.0 - f) / w + 0.5, 0.0, 1.0);
+          return mix(sharp, 1.0 - from, smoothstep(0.25, 0.6, w));
+        }`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        /* glsl */ `#include <color_fragment>
+        if (vPlace.z > 0.0) {
+          float glass = opening(vPlace.y / 3.2, 0.42) * opening(vPlace.x / 7.0, 0.1);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.20, 0.29, 0.36), glass * 0.5 * vPlace.z);
+        }`,
+      );
+  };
+  return material;
+}
+
+function drawStreets(map: CityMap, room: Room, heightAt: (x: number, z: number) => number): THREE.Mesh {
+  const faces = new FlatBuilder();
+  const STEP = 12;
+  for (const [width, ...line] of map.streets) {
+    const points = Array.from({ length: line.length / 2 }, (_, i) => new THREE.Vector2(line[2 * i], line[2 * i + 1]));
+    /** The two sides of the street at a point, square to the way it runs there. */
+    const sides = (at: THREE.Vector2, way: THREE.Vector2): [V3, V3] => {
+      const y = Math.max(heightAt(at.x, at.y), map.sea + BRIDGE) + STREET;
+      const [nx, nz] = [(-way.y * width!) / 2, (way.x * width!) / 2];
+      return [[at.x - nx, y, at.y - nz], [at.x + nx, y, at.y + nz]];
+    };
+    let last: [V3, V3] | null = null;
+    points.forEach((p, i) => {
+      const next = points[i + 1];
+      const before = points[i - 1];
+      const way = (next ?? p).clone().sub(before ?? p).normalize();
+      const steps = next ? Math.ceil(p.distanceTo(next) / STEP) : 1;
+      for (let k = 0; k < steps; k++) {
+        const at = next ? p.clone().lerp(next, k / steps) : p;
+        const here = k === 0 ? way : next!.clone().sub(p).normalize();
+        const now = room.free(at.x, at.y, width! / 2) ? sides(at, here) : null;
+        if (last && now) faces.quad(last[0], last[1], now[1], now[0], ASPHALT);
+        last = now;
+      }
+    });
+  }
+  const material = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.95,
+    side: THREE.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  const mesh = new THREE.Mesh(faces.build(), material);
+  mesh.name = 'Streets';
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/** The river and the sea lie at one level. The ground covers them wherever it is higher. */
+function drawWater({ grid, shore, sea, coast }: CityMap): THREE.Mesh {
+  const bytes = Int8Array.from(atob(shore), (c) => c.charCodeAt(0));
+  const [x1, z1] = [grid.x + (grid.columns - 1) * grid.step, grid.z + (grid.rows - 1) * grid.step];
+  const faces = new FlatBuilder();
+  const coastAt = (z: number) => {
+    const i = coast.findIndex(([, at]) => at! >= z);
+    return coast[i < 0 ? coast.length - 1 : i]![0]!;
+  };
+  const c = new THREE.Color();
+  const n = WAVES / grid.step;
+  for (let row = 0; row * n < grid.rows - 1; row++)
+    for (let column = 0; column * n < grid.columns - 1; column++) {
+      const [i, j] = [Math.min(grid.columns - 1, column * n + n / 2), Math.min(grid.rows - 1, row * n + n / 2)];
+      if (bytes[j * grid.columns + i]! >= 126) continue;
+      const [x, z] = [grid.x + column * WAVES, grid.z + row * WAVES];
+      const [right, down] = [Math.min(x1, x + WAVES), Math.min(z1, z + WAVES)];
+      const out = x + WAVES / 2 - coastAt(z);
+      const shade = (k: number) => {
+        if (out > -60) c.lerpColors(SHALLOWS, DEEP, THREE.MathUtils.smoothstep(out, 20, 420));
+        else c.copy(RIVER);
+        return c.offsetHSL(0, 0, (hash2(column * 2 + k, row) - 0.5) * 0.025).clone();
+      };
+      const [a, b, d, e]: [V3, V3, V3, V3] = [[x, sea, z], [x, sea, down], [right, sea, down], [right, sea, z]];
+      faces.tri(a, b, d, shade(0));
+      faces.tri(a, d, e, shade(1));
+    }
+  // The open sea, out to the horizon.
+  const flat = (points: [number, number][]) =>
+    faces.quad(...(points.map(([x, z]) => [x, sea, z]) as [V3, V3, V3, V3]), DEEP);
+  const [north, south] = [coastAt(grid.z), coastAt(z1)];
+  flat([[x1, -HORIZON], [x1, HORIZON], [HORIZON, HORIZON], [HORIZON, -HORIZON]]);
+  flat([[north, -HORIZON], [north, grid.z], [x1, grid.z], [x1, -HORIZON]]);
+  flat([[south, z1], [south, HORIZON], [x1, HORIZON], [x1, z1]]);
+  const mesh = new THREE.Mesh(faces.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35 }));
+  mesh.name = 'Water';
+  // Before the ground, which covers it in the view of the whole circuit too: there the ground leaves no depth behind.
+  mesh.renderOrder = -1.5;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/** Land beyond the ground that is drawn, as far as the coast. */
+function landWest({ grid, coast }: CityMap): THREE.BufferGeometry {
+  const south = grid.z + (grid.rows - 1) * grid.step;
+  const x1 = grid.x + (grid.columns - 1) * grid.step;
+  const faces = new FlatBuilder();
+  const flat = (x: number, z: number, right: number, down: number) =>
+    faces.quad([x, 0, z], [x, 0, down], [right, 0, down], [right, 0, z], SUBURBS);
+  flat(-HORIZON, -HORIZON, coast[0]![0]!, grid.z);
+  flat(-HORIZON, grid.z, x1, south);
+  flat(-HORIZON, south, coast.at(-1)![0]!, HORIZON);
+  return faces.build();
+}
+
+/** Three lines of surf along the beach, broken up. */
+function drawFoam({ coast, sea }: CityMap): THREE.Mesh {
+  const faces = new FlatBuilder();
+  const STEP = 12;
+  const last = coast.at(-1)![1]!;
+  const at = (z: number) => {
+    const i = Math.max(1, coast.findIndex(([, v]) => v! >= z));
+    const [a, b] = [coast[i - 1]!, coast[i]!];
+    return THREE.MathUtils.mapLinear(z, a[1]!, b[1]!, a[0]!, b[0]!);
+  };
+  [6, 24, 46].forEach((out, line) => {
+    const edge = (z: number, k: number): { x: number; wide: number } => {
+      const swell = Math.sin(z / 37 + line * 2) * 3 + Math.sin(z / 90 + line) * 4;
+      const wide = line === 0 ? 2.4 + hash2(k, line) : Math.max(0, Math.sin(z / 58 + line * 1.7) * 2.6 + hash2(k, line) - 0.4);
+      return { x: at(z) + out + swell, wide };
+    };
+    for (let z = coast[0]![1]!, k = 0; z + STEP <= last; z += STEP, k++) {
+      const [a, b] = [edge(z, k), edge(z + STEP, k + 1)];
+      if (a.wide + b.wide === 0) continue;
+      const y = sea + 0.14;
+      faces.quad([a.x, y, z], [b.x, y, z + STEP], [b.x + b.wide, y, z + STEP], [a.x + a.wide, y, z], FOAM);
+    }
+  });
+  const mesh = new THREE.Mesh(faces.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+  mesh.name = 'Foam';
+  return mesh;
+}
+
+function umbrella(faces: FlatBuilder, heightAt: (x: number, z: number) => number, x: number, z: number, k: number): void {
+  const y = heightAt(x, z);
+  faces.wall([x - 0.04, y, z], [x + 0.04, y, z], 2.2, 0.08, '#e8e4da');
+  const colour = UMBRELLAS[Math.floor(hash2(k, 5) * UMBRELLAS.length)]!;
+  const rim = (i: number): V3 => [x + Math.cos((i / 6) * Math.PI * 2) * 1.5, y + 1.9, z + Math.sin((i / 6) * Math.PI * 2) * 1.5];
+  for (let i = 0; i < 6; i++) faces.tri(rim(i + 1), rim(i), [x, y + 2.6, z], i % 2 ? colour : '#f6f3ea');
+}

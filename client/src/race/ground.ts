@@ -22,15 +22,26 @@ const EDGE = 180;
 const UNDER_ROAD = 0.4;
 const UNDER_REST = 0.05;
 
+/** Ground that isn't simply the track's own: a shore, or a town. */
+export interface GroundShape {
+  bounds: [x0: number, z0: number, x1: number, z1: number];
+  heightAt: (x: number, z: number) => number;
+  /** Is the ground fine around here, even without a road? */
+  fineAt: (x: number, z: number) => boolean;
+  /** @param grain a random number from 0 to 1 for this place */
+  colourAt: (x: number, z: number, grain: number, out: THREE.Color) => THREE.Color;
+}
+
 /** A point on a road's centreline, with half the road's width. */
 type RoadPoint = [x: number, z: number, half: number];
 
 /** @param grass its shades, which run into each other from triangle to triangle */
-export function buildGround(track: Track, grass: readonly string[]): THREE.Mesh {
+export function buildGround(track: Track, grass: readonly string[], shape: GroundShape | null = null): THREE.Mesh {
   const [x0, z0, x1, z1] = track.bounds();
-  const [left, top] = [x0 - MARGIN, z0 - MARGIN];
-  const columns = Math.ceil((x1 + MARGIN - left) / COARSE);
-  const rows = Math.ceil((z1 + MARGIN - top) / COARSE);
+  const [left, top, right, bottom] = shape?.bounds ?? [x0 - MARGIN, z0 - MARGIN, x1 + MARGIN, z1 + MARGIN];
+  const columns = Math.ceil((right - left) / COARSE);
+  const rows = Math.ceil((bottom - top) / COARSE);
+  const heightAt = shape?.heightAt ?? ((x: number, z: number) => track.heightAt(x, z));
 
   /** The road points near each fine square of the coarse grid; the other squares aren't in it. */
   const roads = new Map<number, RoadPoint[]>();
@@ -51,6 +62,13 @@ export function buildGround(track: Track, grass: readonly string[]): THREE.Mesh 
     }
   }
 
+  if (shape)
+    for (let row = 0; row < rows; row++)
+      for (let column = 0; column < columns; column++) {
+        const key = row * columns + column;
+        if (!roads.has(key) && shape.fineAt(left + (column + 0.5) * COARSE, top + (row + 0.5) * COARSE)) roads.set(key, []);
+      }
+
   const positions: number[] = [];
   const index: number[] = [];
   const vertex = (x: number, y: number, z: number) => positions.push(x, y, z) / 3 - 1;
@@ -65,7 +83,7 @@ export function buildGround(track: Track, grass: readonly string[]): THREE.Mesh 
       const [x, z] = [left + column * COARSE, top + row * COARSE];
       // Each corner belongs to four squares. The road may be near any of them.
       const near = [key - row, key - row - 1, key - row - columns, key - row - columns - 1];
-      y = track.heightAt(x, z) - Math.max(...near.map((square) => dip(roads.get(square), x, z)));
+      y = heightAt(x, z) - Math.max(...near.map((square) => dip(roads.get(square), x, z)));
       cornerY.set(key, y);
     }
     return y;
@@ -109,7 +127,7 @@ export function buildGround(track: Track, grass: readonly string[]): THREE.Mesh 
           else if ((j === SPLIT && coarseBeside.below) || (j === SPLIT && i % SPLIT === 0)) y = sw + (se - sw) * u;
           else if (i === 0 && coarseBeside.left) y = nw + (sw - nw) * v;
           else if (i === SPLIT && coarseBeside.right) y = ne + (se - ne) * v;
-          else y = track.heightAt(x, z) - dip(points, x, z);
+          else y = heightAt(x, z) - dip(points, x, z);
           vertex(x, y, z);
         }
       for (let j = 0; j < SPLIT; j++)
@@ -122,11 +140,12 @@ export function buildGround(track: Track, grass: readonly string[]): THREE.Mesh 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setIndex(index);
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(patches(positions, grass, plainGrass(grass)), 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(shape ? painted(positions, shape) : patches(positions, grass, plainGrass(grass)), 3));
   geometry.computeVertexNormals();
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
-  // One colour for a whole triangle, without giving every triangle corners of its own.
-  material.onBeforeCompile = (shader) => {
+  // One colour for a whole triangle, without giving every triangle corners of its own. Where grass meets a
+  // footpath or a beach that would make a saw edge, so there the colours run into each other.
+  if (!shape) material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace('#include <color_pars_vertex>', 'flat varying vec4 vColor;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <color_pars_fragment>', 'flat varying vec4 vColor;');
   };
@@ -136,6 +155,16 @@ export function buildGround(track: Track, grass: readonly string[]): THREE.Mesh 
   mesh.renderOrder = -1;
   mesh.receiveShadow = true;
   return mesh;
+}
+
+function painted(positions: readonly number[], shape: GroundShape): Float32Array {
+  const colours = new Float32Array(positions.length);
+  const c = new THREE.Color();
+  for (let i = 0; i < positions.length; i += 3) {
+    const [x, z] = [positions[i]!, positions[i + 2]!];
+    shape.colourAt(x, z, hash2(Math.round(x * 4), Math.round(z * 4)), c).toArray(colours, i);
+  }
+  return colours;
 }
 
 /** The middle of the shades, for the land all around. */

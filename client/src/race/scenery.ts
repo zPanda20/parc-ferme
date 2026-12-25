@@ -7,8 +7,9 @@ import type { Solid } from 'race-manager-3d-engine/director';
 import * as THREE from 'three';
 import { apronBeside, inChicane, runoff } from '../../../rules/openwheel/runoff';
 import { buildBridge } from './bridge';
-import { plainGrass } from './ground';
+import { plainGrass, type GroundShape } from './ground';
 import { buildPitLane } from './pitLane';
+import { buildCity } from './trackside/city';
 import { lookOf } from './trackside/looks';
 import { Room } from './trackside/room';
 import { buildTrackside, tyreWalls } from './trackside/trackside';
@@ -38,6 +39,8 @@ export interface Scenery {
   group: THREE.Group;
   /** What cameras can't see through. */
   solids: Solid[];
+  /** What to build the ground from, if not from the track alone. */
+  ground: GroundShape | null;
 }
 
 export function buildScenery(track: Track): Scenery {
@@ -53,7 +56,7 @@ export function buildScenery(track: Track): Scenery {
   const group = new THREE.Group();
 
   // Grass to the horizon, under the ground the engine draws, in the middle of its shades: from high up, its edge would show.
-  const land = new THREE.Mesh(
+  const land = new THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>(
     new THREE.PlaneGeometry(40_000, 40_000).rotateX(-Math.PI / 2),
     new THREE.MeshStandardMaterial({ color: plainGrass(palette.grass), roughness: 1 }),
   );
@@ -65,6 +68,16 @@ export function buildScenery(track: Track): Scenery {
     for (const lateral of [-VERGE_REACH, -VERGE_REACH / 2, 0, VERGE_REACH / 2, VERGE_REACH])
       lowest = Math.min(lowest, track.heightAt(...main.pointAt(at, lateral)));
   land.position.y = lowest - 1;
+  // Where the race stops cars, so that they never hit anything people can't see.
+  const barriers = barriersOf(track, runoff.width);
+  const room = new Room(track, barriers);
+  const city = buildCity(track, room, palette);
+  if (city) {
+    land.geometry.dispose();
+    land.geometry = city.land;
+    land.position.y = city.landHeight;
+    land.material.color.set(city.landColour);
+  }
 
   /** The two colours of the kerbs in turn in a corner, null elsewhere. */
   const kerb = (s: number) => {
@@ -74,9 +87,6 @@ export function buildScenery(track: Track): Scenery {
     if (Math.abs(turn) / (KERB_REACH + 1) < 1 / KERB_RADIUS) return null;
     return Math.floor(s / KERB_LENGTH) % 2 ? kerbs[0] : kerbs[1];
   };
-  // Where the race stops cars, so that they never hit anything people can't see.
-  const barriers = barriersOf(track, runoff.width);
-  const room = new Room(track, barriers);
   const tyres = tyreWalls(track, room, KERB_LENGTH);
   const beside = (side: Side): THREE.Mesh[] => {
     const at = side > 0 ? barriers.right : barriers.left;
@@ -154,10 +164,15 @@ export function buildScenery(track: Track): Scenery {
     ...beside(1),
     chequers(track),
     ...around.meshes,
+    ...(city?.meshes ?? []),
     pits.group,
     ...bridge.meshes,
   );
-  return { group, solids: [...around.solids, ...pits.solids, ...bridge.solids] };
+  return {
+    group,
+    solids: [...around.solids, ...pits.solids, ...bridge.solids, ...(city?.solids ?? [])],
+    ground: city?.ground ?? null,
+  };
 }
 
 const onRoad = (road: Track['paths']['main'], x: number, z: number): boolean => {
