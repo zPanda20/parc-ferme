@@ -15,7 +15,7 @@ test.each(TRACKS.map((t) => [t.id, t] as const))('there is room beside the road 
   // An oval has a wall right along the outside.
   if (def.id.endsWith('-oval')) return;
   // The pit lane and other parts of the lap take some of it, but not much.
-  const least = def.id === 'norisring' ? 2 : 4;
+  const least = { norisring: 2, monaco: 1.4 }[def.id as string] ?? 4;
   expect(room.filter((r) => r >= least).length / room.length).toBeGreaterThan(0.6);
 });
 

@@ -162,6 +162,8 @@ export interface Look {
   bridge?: number;
   horizon?: Horizon;
   extras?: readonly Extra[];
+  /** Only the road, the pits and the barriers: nothing around them yet. */
+  bare?: boolean;
 }
 
 const RED = '#c93434';
@@ -251,6 +253,7 @@ const LOOKS: Record<string, Look> = {
   norisring: { ...german, palette: { ...flat, woods: 1.4 }, stands: [3, 1] },
   sachsenring: { ...german, palette: { ...ardennes, relief: 0.3, woods: 1.1 } },
   portimao: { ...DEFAULT, palette: { ...mediterranean, relief: 0.4 }, colours: [GREEN, RED, YELLOW] },
+  monaco: { ...DEFAULT, palette: { ...mediterranean, relief: 0 }, colours: [RED, WHITE], bare: true },
   montreal: {
     ...canadian,
     palette: { ...forest, relief: 0.1, woods: 1.8 },

@@ -1,6 +1,7 @@
 import { barriersOf, Track } from 'race-manager-3d-engine';
 import * as THREE from 'three';
 import { expect, test } from 'vitest';
+import { lookOf } from '../client/src/race/trackside/looks';
 import { Room } from '../client/src/race/trackside/room';
 import { buildTrackside, tyreWalls } from '../client/src/race/trackside/trackside';
 import { runoff } from '../rules/openwheel/runoff';
@@ -56,5 +57,6 @@ test.each(circuits)('no car can reach what stands around %s', (_, def) => {
       for (let i = 0; i < array.length; i += 3) check(mesh.name, array[i]!, array[i + 1]!, array[i + 2]!);
     }
   expect(inTheWay.slice(0, 5)).toEqual([]);
-  expect(meshes.map((mesh) => mesh.name)).toEqual(expect.arrayContaining(['Trackside', 'Crowd', 'Trees']));
+  if (lookOf(track.def.id).bare) expect(meshes).toEqual([]);
+  else expect(meshes.map((mesh) => mesh.name)).toEqual(expect.arrayContaining(['Trackside', 'Crowd', 'Trees']));
 });

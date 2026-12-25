@@ -3,11 +3,11 @@ import { h } from '../dom';
 
 const TRACK_CREDITS = [
   'Track shapes: © OpenStreetMap contributors, Open Database License (openstreetmap.org/copyright), by way of Protomaps.',
-  'Heights, by way of Mapterhorn: Spa, Service public de Wallonie (CC BY 4.0). Barcelona and Valencia, scne.es / CNIG (CC BY 4.0). Le Mans, IGN (Licence Ouverte 2.0). Land around Monza, Regione Lombardia (CC BY 4.0). Silverstone, © Environment Agency (Open Government Licence). Portimão, Direção-Geral do Território (CC BY 4.0). Nürburgring, © GeoBasis-DE / LVermGeoRP 2025 (dl-de/by-2-0). Hockenheim, LGL, www.lgl-bw.de (dl-de/by-2-0). Red Bull Ring, BEV (CC BY 4.0). Sachsenring, GeoSN (dl-de/by-2-0). Norisring, Bayerische Vermessungsverwaltung (CC BY 4.0). Montreal and Mosport, Natural Resources Canada (Open Government Licence - Canada). Fuji, Geospatial Information Authority of Japan (under GSI’s terms for its map data).',
+  'Heights, by way of Mapterhorn: Spa, Service public de Wallonie (CC BY 4.0). Barcelona and Valencia, scne.es / CNIG (CC BY 4.0). Le Mans, IGN (Licence Ouverte 2.0). Land around Monza, Regione Lombardia (CC BY 4.0). Silverstone, © Environment Agency (Open Government Licence). Portimão, Direção-Geral do Território (CC BY 4.0). Nürburgring, © GeoBasis-DE / LVermGeoRP 2025 (dl-de/by-2-0). Hockenheim, LGL, www.lgl-bw.de (dl-de/by-2-0). Red Bull Ring, BEV (CC BY 4.0). Sachsenring, GeoSN (dl-de/by-2-0). Norisring, Bayerische Vermessungsverwaltung (CC BY 4.0). Montreal and Mosport, Natural Resources Canada (Open Government Licence - Canada). Fuji, Geospatial Information Authority of Japan (under GSI’s terms for its map data). Monaco, © Mapterhorn.',
   'Watkins Glen, Laguna Seca, Daytona and Indianapolis: U.S. Geological Survey (public domain).',
   'Interlagos: Prefeitura Municipal de São Paulo, 2017 laser survey, by way of the Registry of Open Data on AWS (listed there under GPL 3.0).',
   'Kyalami and Chang: Copernicus DEM, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA.',
-  'Road heights at Monza and at Barcelona’s turns 10 and 11: TracingInsights-Archive/2025 (Apache 2.0).',
+  'Road heights at Monza and at Barcelona’s turns 10 and 11, and in Monaco’s tunnel: TracingInsights-Archive/2025 (Apache 2.0).',
   'Mugello: Regione Toscana, laser survey "Mugello - Sieve", 2006-07 (CC BY 4.0).',
 ];
 

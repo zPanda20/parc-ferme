@@ -21,6 +21,9 @@ const EDGE = 180;
 /** How far the ground stays under a road, and under everything else. */
 const UNDER_ROAD = 0.4;
 const UNDER_REST = 0.05;
+/** Right beside a road (m), the ground rises no steeper than this, or its triangles would cut into the road. */
+const FOOT = FINE * Math.SQRT2;
+const FOOT_SLOPE = 0.35;
 
 /** A point on a road's centreline, with half the road's width. */
 type RoadPoint = [x: number, z: number, half: number];
@@ -65,7 +68,7 @@ export function buildGround(track: Track, grass: readonly string[]): THREE.Mesh 
       const [x, z] = [left + column * COARSE, top + row * COARSE];
       // Each corner belongs to four squares. The road may be near any of them.
       const near = [key - row, key - row - 1, key - row - columns, key - row - columns - 1];
-      y = track.heightAt(x, z) - Math.max(...near.map((square) => dip(roads.get(square), x, z)));
+      y = Math.min(...near.map((square) => under(track, roads.get(square), x, z)));
       cornerY.set(key, y);
     }
     return y;
@@ -109,7 +112,7 @@ export function buildGround(track: Track, grass: readonly string[]): THREE.Mesh 
           else if ((j === SPLIT && coarseBeside.below) || (j === SPLIT && i % SPLIT === 0)) y = sw + (se - sw) * u;
           else if (i === 0 && coarseBeside.left) y = nw + (sw - nw) * v;
           else if (i === SPLIT && coarseBeside.right) y = ne + (se - ne) * v;
-          else y = track.heightAt(x, z) - dip(points, x, z);
+          else y = under(track, points, x, z);
           vertex(x, y, z);
         }
       for (let j = 0; j < SPLIT; j++)
@@ -167,6 +170,20 @@ function patches(positions: readonly number[], grass: readonly string[], plain: 
     c.toArray(colours, i);
   }
   return colours;
+}
+
+/** The height of the mesh at (x, z). */
+function under(track: Track, roads: RoadPoint[] | undefined, x: number, z: number): number {
+  let y = track.heightAt(x, z) - dip(roads, x, z);
+  // Below a cliff, such as between the two halves of a hairpin on a hillside.
+  for (const [rx, rz, half] of roads ?? []) {
+    const away = Math.hypot(x - rx, z - rz);
+    if (away <= half || away > half + FOOT) continue;
+    const edge = half / away;
+    const road = track.heightAt(rx + (x - rx) * edge, rz + (z - rz) * edge);
+    y = Math.min(y, road - UNDER_ROAD + (away - half) * FOOT_SLOPE);
+  }
+  return y;
 }
 
 /** How far under the real ground the mesh is at (x, z): most under a road, easing off beside it. */
