@@ -175,16 +175,18 @@ def _bilinear(grid, u, v):
     return np.where(inside, map_coordinates(grid, [v, u], order=1, mode='nearest'), np.nan)
 
 
-def survey(name, box):
-    """(lon, lat) -> metres, from the finest Mapterhorn level that covers the box."""
+def survey(name, box, z=None):
+    """(lon, lat) -> metres, from Mapterhorn: level `z`, or the finest that covers the box."""
     middle = ((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)
     reader = pmtiles('mapterhorn/mapterhorn/6-{}-{}.pmtiles'.format(*tile_of(*middle, 6)))
     folder = CACHE / name / 'heights'
     folder.mkdir(parents=True, exist_ok=True)
     level = folder / 'level'
-    if not level.exists():
+    if z and z < 13:  # the coarse levels are in a file of their own
+        reader = pmtiles('mapterhorn/mapterhorn/planet.pmtiles')
+    elif not z and not level.exists():
         level.write_text(str(next(z for z in range(reader.header()['max_zoom'], 11, -1) if reader.get(z, *tile_of(*middle, z)))))
-    z = int(level.read_text())
+    z = z or int(level.read_text())
     tiles = tiles_in(box, z)
 
     def load(t):

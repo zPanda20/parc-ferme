@@ -1,15 +1,16 @@
 import { roadLift, Track } from 'race-manager-3d-engine';
 import type * as THREE from 'three';
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { buildGround } from '../client/src/race/ground';
-import { TRACKS } from '../shared/track';
+import { buildLand } from '../client/src/race/land';
+import { trackDef, TRACKS } from '../shared/track';
 
 const CELL = 24;
 
 /** Gives the height of the mesh at a place, from the triangle there. */
 function heights(mesh: THREE.Mesh) {
   const p = mesh.geometry.attributes.position!.array;
-  const index = mesh.geometry.index!.array;
+  const index = mesh.geometry.index?.array ?? Array.from({ length: p.length / 3 }, (_, i) => i);
   const cells = new Map<string, number[]>();
   const cellOf = (x: number, z: number) => `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
   for (let t = 0; t < index.length; t += 3) {
@@ -26,6 +27,7 @@ function heights(mesh: THREE.Mesh) {
       const [a, b, c] = [0, 1, 2].map((k) => index[t + k]! * 3) as [number, number, number];
       const [bx, bz, cx, cz] = [p[b]! - p[a]!, p[b + 2]! - p[a + 2]!, p[c]! - p[a]!, p[c + 2]! - p[a + 2]!];
       const area = bx * cz - cx * bz;
+      if (Math.abs(area) < 1e-3) continue; // a wall
       const u = ((x - p[a]!) * cz - cx * (z - p[a + 2]!)) / area;
       const v = (bx * (z - p[a + 2]!) - (x - p[a]!) * bz) / area;
       if (u >= -1e-4 && v >= -1e-4 && u + v <= 1.0001)
@@ -35,9 +37,8 @@ function heights(mesh: THREE.Mesh) {
   };
 }
 
-test.each(TRACKS.map((t) => [t.id, t] as const))('the ground stays under the roads at %s', (_, def) => {
-  const track = new Track(def);
-  const groundAt = heights(buildGround(track, ['#000', '#000', '#000', '#000']));
+/** The most that this ground comes above any road (m). */
+function above(track: Track, groundAt: (x: number, z: number) => number): number {
   let highest = -Infinity;
   for (const [id, path] of [...track.routes.map((id) => [id, track.paths[id]!] as const), ...Object.entries(track.otherRoads)]) {
     for (let s = 0; s < path.length; s += 3)
@@ -46,5 +47,50 @@ test.each(TRACKS.map((t) => [t.id, t] as const))('the ground stays under the roa
         highest = Math.max(highest, groundAt(x, z) - track.heightOn(id, s, x, z) - roadLift(id));
       }
   }
-  expect(highest).toBeLessThan(0);
+  return highest;
+}
+
+test.each(TRACKS.map((t) => [t.id, t] as const))('the ground stays under the roads at %s', (_, def) => {
+  const track = new Track(def);
+  expect(above(track, heights(buildGround(track, ['#000', '#000', '#000', '#000'])))).toBeLessThan(0);
+});
+
+describe('the real land at Monaco', () => {
+  const plain = new Track(trackDef('monaco'));
+  const track = new Track(trackDef('monaco'));
+  const land = buildLand(track)!;
+  const { main } = track.paths;
+
+  test('stays under the roads, and leaves their heights alone', () => {
+    expect(above(plain, heights(land.ground))).toBeLessThan(0);
+    for (let s = 0; s < main.length; s += 7)
+      for (const lateral of [-6, 0, 6]) {
+        const [x, z] = main.pointAt(s, lateral);
+        expect(track.heightAt(x, z)).toBeCloseTo(plain.heightAt(x, z), 6);
+      }
+  });
+
+  test('has the road above the water, the sea off the harbour front and the Rock behind it', () => {
+    for (let s = 0; s < main.length; s += 7) expect(track.heightAt(...main.pointAt(s))).toBeGreaterThan(land.sea + 0.8);
+    expect(track.heightAt(250, -100)).toBe(land.sea);
+    expect(track.heightAt(200, 400) - land.sea).toBeGreaterThan(45);
+  });
+
+  test('leaves room for cars under the roof of the tunnel, and none elsewhere', () => {
+    const p = land.roof.geometry.attributes.position!;
+    let lowest = Infinity;
+    for (let i = 0; i < p.count; i++) lowest = Math.min(lowest, p.getY(i) - plain.heightAt(p.getX(i), p.getZ(i)));
+    expect(lowest).toBeGreaterThan(5);
+    expect(land.inTunnel(...main.pointAt(1650))).toBe(true);
+    expect(land.inTunnel(...main.pointAt(600))).toBe(false);
+  });
+
+  test('is light enough for a laptop', () => {
+    const triangles = (land.ground.geometry.attributes.position!.count + land.roof.geometry.attributes.position!.count) / 3;
+    expect(triangles).toBeLessThan(26_000);
+  });
+});
+
+test('circuits without a file of their own keep the plain ground', () => {
+  expect(buildLand(new Track(trackDef('monza')))).toBeNull();
 });

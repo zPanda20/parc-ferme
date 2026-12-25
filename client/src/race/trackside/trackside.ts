@@ -24,6 +24,8 @@ const BLOCK = 400;
 const GARAGES = { back: 17, middle: 9 };
 /** Corners tighter than this have tyres in front of the outside barrier (m). */
 const TYRE_RADIUS = 110;
+/** Tyres stand on ground no further above or below that in front of the barrier than this (m). */
+const TYRE_STEP = 1.5;
 /** How far past the corner the tyres go on: that is where cars slide to (m). */
 const TYRES_AFTER = 24;
 const TYRE_LENGTH = 6;
@@ -420,13 +422,16 @@ function drawTyres(track: Track, colourAt: TyreWalls): THREE.InstancedMesh[] {
         if (!colour) continue;
         const lateral = side * (limits[main.indexAt(s)]! + WIDE / 2 + row * 0.7);
         const [x, z] = main.pointAt(s, lateral);
+        const y = track.heightAt(x, z);
+        // Not up the wall to another part of the lap.
+        if (Math.abs(y - track.heightAt(...main.pointAt(s, side * (limits[main.indexAt(s)]! - 1)))) > TYRE_STEP) continue;
         // Side by side by real distance, whichever way the road bends.
         if (last && Math.hypot(x - last[0], z - last[1]) < WIDE) continue;
         last = [x, z];
         const key = `${Math.floor(x / BLOCK)},${Math.floor(z / BLOCK)},${row}`;
         const group = groups.get(key) ?? { row, stacks: [] };
         groups.set(key, group);
-        group.stacks.push({ at: [x, track.heightAt(x, z) - 0.06, z], colour });
+        group.stacks.push({ at: [x, y - 0.06, z], colour });
       }
     }
   }
