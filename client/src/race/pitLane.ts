@@ -11,6 +11,7 @@ const BOX = { length: 6.4, width: 3.2, line: 0.16 };
 const GARAGE = { depth: 11, height: 5.2, door: 3.4, apron: 3, canopy: 2.4 };
 /** The garages keep this far from the lap's road. */
 const CLEAR = 3;
+const SUITE = { floor: 3.4 };
 const STEP = 3;
 /** Paint lies this far above the road, so that it doesn't flicker from high up. */
 const PAINT_LIFT = 0.04;
@@ -21,6 +22,9 @@ const APRON = '#6d7075';
 const CONCRETE = '#c9c8c2';
 const ROOF = '#e6e5df';
 const DOOR = '#2b3038';
+const WHITE = '#efefeb';
+const GLASS = '#4a6070';
+const SHIRTS = ['#d33b32', '#2e5aa8', '#f2c230', '#f4f4f0', '#2d2f33', '#3c8d4a'];
 
 interface PitData {
   pitBoxes?: { from: number; spacing: number; side: number; count: number };
@@ -29,7 +33,8 @@ interface PitData {
 
 type Point = [x: number, y: number, z: number];
 
-export function buildPitLane(track: Track): { group: THREE.Group; solids: Solid[] } {
+/** @param colours of a pit building: suites over the garages, race control and the teams' stands on the pit wall. Null leaves them out. */
+export function buildPitLane(track: Track, colours: readonly string[] | null = null): { group: THREE.Group; solids: Solid[] } {
   const group = new THREE.Group();
   group.name = 'PitLane';
   const lane = track.paths.pit;
@@ -93,7 +98,47 @@ export function buildPitLane(track: Track): { group: THREE.Group; solids: Solid[
     }
     const eaves = [at(s0, front - GARAGE.canopy, 0), at(s1, front - GARAGE.canopy, 0), corners[1]!, corners[0]!];
     buildings.block(eaves, roof - 0.5, roof - 0.1, ROOF, ROOF);
+    if (colours) suite(s0, s1, roof, i);
   }
+
+  /** One floor over a team's garages: a balcony with people on it, a glass front and a thin roof. */
+  function suite(s0: number, s1: number, roof: number, i: number): void {
+    const box = (a: number, b: number, u0: number, u1: number, low: number, high: number, colour: string) =>
+      buildings.block([at(u0, a, 0), at(u1, a, 0), at(u1, b, 0), at(u0, b, 0)], roof + low, roof + high, colour, colour);
+    const glass = front + 1.6;
+    // Race control is two floors higher, at the end the cars leave by.
+    const floors = i === boxes!.count - 1 ? 3 : 1;
+    for (let f = 0; f < floors; f++) {
+      const y = f * SUITE.floor;
+      box(glass + 0.2, back, s0, s1, y, y + SUITE.floor, WHITE);
+      box(glass, glass + 0.2, s0 + 0.3, s1 - 0.3, y + 0.5, y + SUITE.floor - 0.5, GLASS);
+    }
+    const top = floors * SUITE.floor;
+    box(front - GARAGE.canopy, back + 0.4, s0, s1, top, top + 0.3, WHITE);
+    // A strip in the circuit's colours along the front.
+    box(front - GARAGE.canopy - 0.1, front - GARAGE.canopy, s0, s1, -0.6, 0.5, colours![i % colours!.length]!);
+    for (let u = s0 + 1; u < s1 - 0.5; u += 1.1) {
+      const luck = Math.abs(Math.sin(u * 12.9898)) * 43758.5453;
+      if (luck % 1 > 0.6) continue;
+      box(front - 1.5, front - 1.1, u, u + 0.5, 0, 1.65, SHIRTS[Math.floor(luck) % SHIRTS.length]!);
+    }
+  }
+
+  /** The team's stand at the pit wall: a desk with screens under a small roof, and three people on stools. */
+  function perch(s: number, i: number): void {
+    const wall = -half - 0.4;
+    const y = at(s, wall, 0)[1];
+    const box = (a: number, b: number, u0: number, u1: number, low: number, high: number, colour: string) =>
+      buildings.block([at(u0, wall + a, 0), at(u1, wall + a, 0), at(u1, wall + b, 0), at(u0, wall + b, 0)], y + low, y + high, colour, colour);
+    const colour = colours![i % colours!.length]!;
+    box(0, 1.4, s - 2.3, s + 2.3, -0.3, 0.35, '#3a3e43');
+    box(0, 0.35, s - 2.2, s + 2.2, 0.35, 1.3, colour);
+    box(0.1, 0.2, s - 2, s + 2, 1.35, 1.85, DOOR);
+    for (const u of [-2.2, 2.1]) box(0.1, 0.2, s + u, s + u + 0.1, 1.3, 2.7, '#8d9297');
+    box(-0.1, 1.5, s - 2.5, s + 2.5, 2.7, 2.85, colour);
+    for (const u of [-1.4, 0, 1.4]) box(0.7, 1.05, s + u - 0.22, s + u + 0.22, 0.35, 1.7, SHIRTS[(i * 3 + Math.round(u)) % SHIRTS.length] ?? WHITE);
+  }
+  if (colours) for (let i = 0; i < boxes.count; i++) perch(boxes.from + i * boxes.spacing, i);
 
   const solids: Solid[] = [];
   for (const faces of [paint, buildings]) {

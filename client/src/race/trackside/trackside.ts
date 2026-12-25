@@ -6,7 +6,7 @@
 import { barriersOf, type Side, type Track, type TrackPath } from 'race-manager-3d-engine';
 import type { Solid } from 'race-manager-3d-engine/director';
 import * as THREE from 'three';
-import { runoff } from '../../../../rules/openwheel/runoff';
+import { inChicane, runoff } from '../../../../rules/openwheel/runoff';
 import { createRng } from '../../../../shared/rng';
 import * as around from './around';
 import { camp, hillSign, kangaroo, PITCH, windmill } from './bathurst';
@@ -15,6 +15,7 @@ import { lookOf, type Extra } from './looks';
 import { LEAN, oldPits } from './oldPits';
 import type { Room } from './room';
 import * as stands from './stands';
+import { buildStreet, type Watched } from './street';
 import { drawTrees, plantTrees } from './trees';
 
 /** Pieces that stand this near each other share a mesh (m). */
@@ -61,7 +62,7 @@ export function tyreWalls(track: Track, room: Room, piece: number): TyreWalls {
     };
     return Array.from({ length: count }, (_, i) => {
       const s = i * long;
-      if (onOval(s) || !deep(s) || !deep(s + long / 2) || !deep(s + long)) return false;
+      if (onOval(s) || inChicane(track, s) || !deep(s) || !deep(s + long / 2) || !deep(s + long)) return false;
       for (let d = 0; d <= TYRES_AFTER; d += long)
         if (main.ks[main.indexAt(main.wrap(s - d))]! * -side > 1 / TYRE_RADIUS) return true;
       return false;
@@ -74,7 +75,13 @@ export function tyreWalls(track: Track, room: Room, piece: number): TyreWalls {
   };
 }
 
-export function buildTrackside(track: Track, room: Room, tyres: TyreWalls): Trackside {
+/** @param heightAt the ground, if that isn't the track's own */
+export function buildTrackside(
+  track: Track,
+  room: Room,
+  tyres: TyreWalls,
+  heightAt: (x: number, z: number) => number = (x, z) => track.heightAt(x, z),
+): Trackside {
   const look = lookOf(track.def.id);
   const { main } = track.paths;
   const lane = track.paths.pit as TrackPath | undefined;
@@ -83,7 +90,8 @@ export function buildTrackside(track: Track, room: Room, tyres: TyreWalls): Trac
   /** What shines by itself in the evening: fires and lamps. */
   const lit = new FlatBuilder();
   const rng = createRng(4100);
-  const heightAt = (x: number, z: number) => track.heightAt(x, z);
+  /** Where people sit or stand along the walls. */
+  const watched: Watched[] = [];
 
   const blocks = new Map<string, { faces: FlatBuilder; people: V3[] }>();
   const blockAt = (x: number, z: number) => {
@@ -112,10 +120,14 @@ export function buildTrackside(track: Track, room: Room, tyres: TyreWalls): Trac
   // What has one right place comes first, then what fits in around it.
   for (const extra of look.extras ?? []) if (typeof extra.at === 'number') landmark(extra, extra.at);
   startLights();
-  if (look.bridge !== undefined) bridge(look.bridge);
+  for (const s of [look.bridge ?? []].flat()) bridge(s);
   if (lane && boxes && !look.plain) paddock(lane, boxes);
+  const stretches = (look.extras ?? []).filter((extra) => typeof extra.at !== 'number');
+  /** Stands with a place of their own go before those at the corners. */
+  const seated = stretches.filter(({ what }) => what === 'grandstand' || what === 'bleachers');
+  for (const extra of seated) alongside(extra, extra.at as [number, number]);
   if (!look.plain) seats();
-  for (const extra of look.extras ?? []) if (typeof extra.at !== 'number') alongside(extra, extra.at);
+  for (const extra of stretches) if (!seated.includes(extra)) alongside(extra, extra.at as [number, number]);
 
   function landmark({ what, side: name, gap, size }: Extra, s: number): void {
     const side: Side = name === 'right' ? 1 : -1;
@@ -147,6 +159,10 @@ export function buildTrackside(track: Track, room: Room, tyres: TyreWalls): Trac
 
   function alongside({ what, side: name, gap, size }: Extra, [from, to]: [number, number]): void {
     const side: Side = name === 'right' ? 1 : -1;
+    if (what === 'grandstand' || what === 'bleachers' || what === 'tents' || what === 'flags') {
+      for (let s = from + size / 2, k = 0; s + size / 2 <= to + 1; s += size + 3, k++) row(what, s, side, size, gap, k);
+      return;
+    }
     const step = what === 'floodlights' ? 160 : what === 'cows' ? 22 : size;
     for (let s = from, k = 0; s < to; s += step, k++) {
       if (what === 'camps') {
@@ -167,6 +183,24 @@ export function buildTrackside(track: Track, room: Room, tyres: TyreWalls): Trac
       else if (what === 'kangaroos') kangaroo(site.faces, heightAt, x, z, k);
       else around.palm(site.faces, heightAt, x, z, k);
     }
+  }
+
+  /** One of several alike beside each other, its middle at `s`. */
+  function row(what: 'grandstand' | 'bleachers' | 'tents' | 'flags', s: number, side: Side, size: number, gap: number, k: number): void {
+    const rows = what === 'grandstand' ? 13 : 9;
+    const depth = { grandstand: stands.standDepth(rows), bleachers: stands.bleacherDepth(rows), tents: 13, flags: 1 }[what];
+    const frame = room.beside(s, side, size, depth, gap, 8);
+    if (!frame) return;
+    const { site, people } = siteOf(frame);
+    if (what === 'tents') return around.tents(site, size, depth);
+    if (what === 'flags') return around.flags(site, size, look.colours);
+    if (what === 'grandstand') stands.grandstand(site, size, rows, people, rng, look.colours);
+    else stands.bleachers(site, size, rows, people, rng, look.colours[k % look.colours.length]!);
+    watch(s, size, side);
+  }
+
+  function watch(s: number, length: number, side: Side): void {
+    watched.push({ from: main.wrap(s - length / 2 - 4), to: main.wrap(s - length / 2 - 4) + length + 8, side });
   }
 
   /** From barrier to barrier at `s`, the left one first. `out` is how far behind their front it stands on each side. */
@@ -240,6 +274,7 @@ export function buildTrackside(track: Track, room: Room, tyres: TyreWalls): Trac
       if (!frame) continue;
       const { site, people } = siteOf(frame);
       stands.grandstand(site, 60, rows, people, rng, look.colours);
+      watch(s, 60, -pitSide as Side);
     }
     // Then on the outside of the corners, the tightest first.
     const corners = turns
@@ -261,6 +296,7 @@ export function buildTrackside(track: Track, room: Room, tyres: TyreWalls): Trac
           const { site, people } = siteOf(frame);
           if (roofed) stands.grandstand(site, length, rows, people, rng, look.colours);
           else stands.bleachers(site, length, rows, people, rng, look.colours[built % look.colours.length]!);
+          watch(s + 28, length + 35, outside);
           const across = built % 2 === 0 ? room.beside(s, -outside as Side, 11, 2, 3, 20) : null;
           if (across) stands.screen(siteOf(across).site, 11, 2);
           built++;
@@ -268,6 +304,7 @@ export function buildTrackside(track: Track, room: Room, tyres: TyreWalls): Trac
       }
       // Where people can stand on the grass, and flags on the way out.
       crowd(s - 25, s + 40, outside);
+      watch(s + 8, 65, outside);
       const row = built % 2 ? room.beside(s - 45, outside, 28, 1, 1.5) : null;
       if (row) around.flags(siteOf(row).site, 28, look.colours);
     }
@@ -314,7 +351,8 @@ export function buildTrackside(track: Track, room: Room, tyres: TyreWalls): Trac
     index: null,
   }));
   const crowds = [...blocks.values()].filter(({ people }) => people.length > 0).map(({ people }) => drawPeople(people));
-  return { meshes: [...woods, ...buildings, ...lights, ...crowds, ...drawTyres(track, tyres)], solids };
+  const street = look.street ? buildStreet(track, barriers, tyres, watched) : [];
+  return { meshes: [...woods, ...buildings, ...lights, ...crowds, ...street, ...drawTyres(track, tyres)], solids };
 }
 
 const TRUCKS = ['#f1f1ee', '#e3e5e7', '#c8262c', '#1f5fae', '#2d2f33', '#f2c230', '#f1f1ee'];
@@ -364,17 +402,15 @@ function drawTyres(track: Track, colourAt: TyreWalls): THREE.InstancedMesh[] {
   const { main } = track.paths;
   const barriers = barriersOf(track, runoff.width);
   const WIDE = 0.8;
-  const profile = [
-    [0.33, 0],
-    [0.4, 0.27],
-    [0.33, 0.54],
-    [0.4, 0.81],
-    [0.33, 1.08],
-    [0.12, 1.0],
-  ].map(([r, y]) => new THREE.Vector2(r, y));
-  const stack = new THREE.LatheGeometry(profile, 7);
+  const stack = (profile: [r: number, y: number][]) =>
+    new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), 6);
+  const rows = [
+    stack([[0.4, 0], [0.33, 0.36], [0.41, 0.72], [0.35, 1.08], [0.12, 1.0]]),
+    // The row behind is plainer: mostly its top shows.
+    stack([[0.4, 0], [0.36, 1.08], [0.12, 1.0]]),
+  ];
   const material = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.92, side: THREE.DoubleSide });
-  const groups = new Map<string, { at: V3; colour: string }[]>();
+  const groups = new Map<string, { row: number; stacks: { at: V3; colour: string }[] }>();
   for (const side of [-1, 1] as const) {
     const limits = side > 0 ? barriers.right : barriers.left;
     for (const row of [0, 1]) {
@@ -387,16 +423,16 @@ function drawTyres(track: Track, colourAt: TyreWalls): THREE.InstancedMesh[] {
         // Side by side by real distance, whichever way the road bends.
         if (last && Math.hypot(x - last[0], z - last[1]) < WIDE) continue;
         last = [x, z];
-        const key = `${Math.floor(x / BLOCK)},${Math.floor(z / BLOCK)}`;
-        const group = groups.get(key) ?? [];
+        const key = `${Math.floor(x / BLOCK)},${Math.floor(z / BLOCK)},${row}`;
+        const group = groups.get(key) ?? { row, stacks: [] };
         groups.set(key, group);
-        group.push({ at: [x, track.heightAt(x, z) - 0.06, z], colour });
+        group.stacks.push({ at: [x, track.heightAt(x, z) - 0.06, z], colour });
       }
     }
   }
   const m = new THREE.Matrix4();
-  return [...groups.values()].map((stacks) => {
-    const mesh = new THREE.InstancedMesh(stack, material, stacks.length);
+  return [...groups.values()].map(({ row, stacks }) => {
+    const mesh = new THREE.InstancedMesh(rows[row]!, material, stacks.length);
     stacks.forEach(({ at, colour }, i) => {
       mesh.setMatrixAt(i, m.makeTranslation(...at));
       mesh.setColorAt(i, new THREE.Color(colour).offsetHSL(0, 0, (hash2(i, 41) - 0.5) * 0.05));

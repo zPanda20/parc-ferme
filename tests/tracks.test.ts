@@ -13,14 +13,14 @@ interface TrackFile {
 }
 
 const files = readdirSync('tracks').filter((f) => f.endsWith('.json') && f !== 'test-circuit.json');
-// Laps that may differ more from the official length: Norisring is drawn by hand, and ovals are officially measured nearer the inside.
-const LENGTH_WITHIN: Record<string, number> = { norisring: 0.008, daytona: 0.006, 'indianapolis-oval': 0.012 };
+// Laps that may differ more from the official length: Norisring and Surfers Paradise are drawn by hand, and ovals are officially measured nearer the inside.
+const LENGTH_WITHIN: Record<string, number> = { norisring: 0.008, 'surfers-paradise': 0.013, daytona: 0.006, 'indianapolis-oval': 0.012 };
 const STEEP: Record<string, number> = { daytona: 36, 'daytona-oval': 36, indianapolis: 13, 'indianapolis-oval': 11 }; // degrees; the ovals' turns are banked at 31 and 9
 const PIT_ANGLE: Record<string, number> = { spa: 22 }; // degrees; Spa's lane leaves in the middle of the chicane
 const gap = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const lengthOf = (points: Point[]) => points.slice(1).reduce((sum, p, i) => sum + gap(points[i]!, p), 0);
 
-test('all twenty-eight layouts are there', () => expect(files).toHaveLength(28));
+test('all twenty-nine layouts are there', () => expect(files).toHaveLength(29));
 
 test('the lobby lists every track file once', () => {
   const ids = files.map((f) => f.replace('.json', ''));

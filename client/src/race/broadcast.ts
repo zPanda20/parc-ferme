@@ -124,7 +124,7 @@ export class Broadcast {
     }
     // Too small to see from there, and every bit of it would be in the picture.
     this.world.scene.traverse((o) => {
-      if (o.name === 'Crowd') o.visible = view !== 'circuit';
+      if (o.name === 'Crowd' || o.name === 'City') o.visible = view !== 'circuit';
     });
     this.world.horizon.visible = view !== 'circuit';
     this.scaleCars();

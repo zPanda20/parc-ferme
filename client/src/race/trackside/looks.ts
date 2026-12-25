@@ -149,18 +149,21 @@ const PALETTES = {
 export interface Extra {
   what:
     | 'timbered-house' | 'old-pits' | 'farmhouse' | 'church' | 'ferris-wheel' | 'hill-sign' | 'windmill'
-    | 'cows' | 'floodlights' | 'palms' | 'camps' | 'kangaroos';
-  /** Metres from the start line, or for those on the second line a stretch of the lap. */
+    | 'cows' | 'floodlights' | 'palms' | 'camps' | 'kangaroos'
+    | 'grandstand' | 'bleachers' | 'tents' | 'flags';
+  /** Metres from the start line, or for those on the last two lines a stretch of the lap. */
   at: number | [from: number, to: number];
   side: 'left' | 'right';
   /** Metres between the barrier and the front of it, at least. */
   gap: number;
-  /** Metres. How long it is, how high floodlights and windmills are, or how far apart palms, camps and kangaroos are. */
+  /** Metres. How long it is (each one, if there are more), how high floodlights and windmills are, or how far apart palms, camps and kangaroos are. */
   size: number;
 }
 
 /** What stands on the horizon besides hills. Bearings are in degrees, clockwise from north. */
 export interface Horizon {
+  /** The hills are only between these bearings. */
+  hills?: { from: number; to: number };
   /** Snowy peaks up to this high (m). */
   peaks?: { height: number; from: number; to: number };
   volcano?: number;
@@ -189,9 +192,11 @@ export interface Look {
   /** How many corners have a stand, and how many of those a big one. */
   stands: readonly [all: number, big: number];
   /** Where the footbridge is, as metres from the start line. Without it there is none. */
-  bridge?: number;
+  bridge?: number | readonly number[];
   horizon?: Horizon;
   evening?: Evening;
+  /** Walls all round: debris fences where people sit, sponsor boards, and a pit building with suites and stands on the pit wall. */
+  street?: boolean;
   /** Only the track itself, the pits and the barriers: no stands, crowds, paddock, flags or trees. */
   plain?: boolean;
   extras?: readonly Extra[];
@@ -333,6 +338,27 @@ const LOOKS: Record<string, Look> = {
     extras: [
       { what: 'palms', at: [500, 1000], side: 'right', gap: 6, size: 24 },
       { what: 'palms', at: [2500, 4000], side: 'right', gap: 10, size: 50 },
+    ],
+  },
+  // Its town, beach and river are in city.ts, from the map. The hills are inland, behind the river.
+  'surfers-paradise': {
+    ...DEFAULT,
+    // The parks have their trees from the map.
+    palette: { ...tropical, relief: 0.4, bounce: '#a3a198', woods: 0 },
+    horizon: { hills: { from: 200, to: 325 } },
+    colours: ['#0f8f9c', '#f7b52c', WHITE, '#e2572b'],
+    stands: [9, 5],
+    street: true,
+    // Over the start straight, and over the beach front.
+    bridge: [4180, 2640],
+    extras: [
+      // Along the beach, looking down on the chicanes.
+      { what: 'grandstand', at: [2925, 3130], side: 'right', gap: 2.5, size: 50 },
+      { what: 'bleachers', at: [1640, 1900], side: 'right', gap: 2.5, size: 44 },
+      { what: 'bleachers', at: [2440, 2600], side: 'right', gap: 2.5, size: 44 },
+      { what: 'tents', at: [2690, 2900], side: 'right', gap: 4, size: 34 },
+      { what: 'flags', at: [1930, 2230], side: 'right', gap: 2, size: 42 },
+      { what: 'flags', at: [3150, 3330], side: 'right', gap: 2, size: 42 },
     ],
   },
   'mount-panorama': {
