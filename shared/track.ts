@@ -24,6 +24,7 @@ import sachsenring from '../tracks/sachsenring.json';
 import silverstone from '../tracks/silverstone.json';
 import spa from '../tracks/spa.json';
 import surfersParadise from '../tracks/surfers-paradise.json';
+import suzuka from '../tracks/suzuka.json';
 import valencia from '../tracks/valencia.json';
 import watkinsGlenLong from '../tracks/watkins-glen-long.json';
 import watkinsGlenShort from '../tracks/watkins-glen-short.json';
@@ -54,6 +55,7 @@ const REAL = [
   silverstone,
   spa,
   surfersParadise,
+  suzuka,
   valencia,
   watkinsGlenLong,
   watkinsGlenShort,
