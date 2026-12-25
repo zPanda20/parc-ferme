@@ -44,7 +44,7 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 
 ![Height and banking, set 5](screenshots/tracks-5.png)
 
-![Surfers Paradise: the beach chicanes, the city and a race](screenshots/surfers-paradise.jpg)
+![Surfers Paradise: its pits, stands, beach chicanes and a race](screenshots/surfers-paradise.jpg)
 
 ![Height and banking, Suzuka](screenshots/tracks-6.png)
 
@@ -167,6 +167,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 - *Surfers Paradise:* the longer layout on Luke's red map (used until 2009), on public streets, except that the chicanes on Main Beach Parade are today's, as in Luke's photo. The streets come from OpenStreetMap. The chicanes and the pit lane only exist on race weekends. Turns 1 and 2 and the pit lane were traced from Luke's map, which fits the streets to about 3 m. On Main Beach Parade the photo gives the four kerbed points, their sides and how far they reach over the road; their spacing (42 to 50 m) and the width of the street (17.5 m) are estimates from it. The light rail has since changed the junction where the highway meets Surfers Paradise Boulevard, so that piece is drawn by hand too. The built lap is 1.2% longer than the official one. The boxes and the speed limit are estimates.
 - *Surfers Paradise's run-off:* tarmac from wall to wall. At turns 3 to 6, 8, 9, 11 and 12 a real street carries straight on, so there the barriers open out to as much as 14 m from the road. The engine lets a barrier move out by a metre in four, so these are wide bays, not narrow escape roads. The depth is an estimate.
 - *Surfers Paradise's city:* `tracks/city/surfers-paradise.json`, made by `tracks/source/city.py` from OpenStreetMap, as the city is today. Outlines are real. About two in three buildings by the track, and most of the towers, have a height on the map; the rest get a guess by their size. Houses more than 600 m from the lap are left out. Buildings that would stand on the track, or in the way of the TV helicopter, are cut back. Colours, palms, trees and umbrellas are our own. Run the script again after changing the track, and then `npm run cameras`.
+- *Surfers Paradise's stands, pit building, fences and boards* are our own arrangement, not the real event's. They stand where there is room between the buildings.
 - *Montreal:* the map is from 2008. The 2025 F1 cars drove the same lap.
 - *Daytona:* the built lap is 0.4% long, probably because the oval is measured along the middle of the banked road.
 - *Suzuka:* the only lap that goes over itself, between Degner and the hairpin. The road on top is 6.2 m above the one below, in the survey and in the F1 cars' data alike. `elevation.bridge` holds it, and the road is made level across the bridge. Luke's map is from 2005; the 2025 F1 cars drove the same lap.

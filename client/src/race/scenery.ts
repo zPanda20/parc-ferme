@@ -44,7 +44,8 @@ export interface Scenery {
 }
 
 export function buildScenery(track: Track): Scenery {
-  const { palette, kerbs } = lookOf(track.def.id);
+  const look = lookOf(track.def.id);
+  const { palette, kerbs } = look;
   const { main } = track.paths;
   const half = (s: number) => main.halfAt(main.wrap(s));
   const others = track.routes.filter((id) => id !== 'main').map((id) => track.paths[id]!);
@@ -155,8 +156,10 @@ export function buildScenery(track: Track): Scenery {
       ),
     ];
   };
-  const around = buildTrackside(track, room, tyres);
-  const pits = buildPitLane(track);
+  const left = city ? new Room(track, barriers, city.closed) : room;
+  const around = buildTrackside(track, left, tyres, city?.ground.heightAt);
+  const plants = city?.plant(left) ?? { meshes: [], solids: [] };
+  const pits = buildPitLane(track, look.street ? look.colours : null);
   const bridge = buildBridge(track);
   group.add(
     land,
@@ -165,12 +168,13 @@ export function buildScenery(track: Track): Scenery {
     chequers(track),
     ...around.meshes,
     ...(city?.meshes ?? []),
+    ...plants.meshes,
     pits.group,
     ...bridge.meshes,
   );
   return {
     group,
-    solids: [...around.solids, ...pits.solids, ...bridge.solids, ...(city?.solids ?? [])],
+    solids: [...around.solids, ...pits.solids, ...bridge.solids, ...(city?.solids ?? []), ...plants.solids],
     ground: city?.ground ?? null,
   };
 }

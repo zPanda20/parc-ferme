@@ -59,5 +59,5 @@ test.each(circuits)('no car can reach what stands around %s', (_, def) => {
   expect(inTheWay.slice(0, 5)).toEqual([]);
   const names = meshes.map((mesh) => mesh.name);
   if (lookOf(def.id).plain) for (const name of ['Crowd', 'Trees']) expect(names).not.toContain(name);
-  else expect(names).toEqual(expect.arrayContaining(['Trackside', 'Crowd', 'Trees']));
+  else expect(names).toEqual(expect.arrayContaining(['Trackside', 'Crowd', ...(lookOf(def.id).palette.woods > 0 ? ['Trees'] : [])]));
 });
