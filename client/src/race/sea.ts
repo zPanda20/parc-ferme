@@ -6,7 +6,7 @@ const DEEP = '#1f5f7d';
 /** Waves can't be told apart from here on (m). */
 const CALM = 900;
 
-export function buildSea(level: number, sky: string): THREE.Mesh {
+export function buildSea(level: number, sky: string): THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> {
   const clock = { value: 0 };
   const material = new THREE.MeshStandardMaterial({ color: DEEP, roughness: 0.38 });
   material.onBeforeCompile = (shader) => {

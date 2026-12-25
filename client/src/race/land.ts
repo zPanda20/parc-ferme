@@ -42,6 +42,8 @@ const BESIDE = 2;
 /** Side of the squares that triangles are looked up in, and how far from the start line there are any (m). */
 const SQUARE = 32;
 const REACH = 1600;
+/** The helicopter stays this high above the road (m). The engine keeps it 18 m above whatever ground it is given. */
+const OVER_TOWN = 44 - 18;
 /** Closer to a road than this, a camera that follows a car goes by the height of the road, not of the wall beside it (m). */
 const BY_THE_ROAD = 14;
 
@@ -50,10 +52,14 @@ export interface Land {
   ground: THREE.Mesh;
   /** Over the tunnel. */
   roof: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+  /** The roof and whatever stands on it: from above, all of it has to let the cars show. */
+  over: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[];
   sea: number;
   solids: Solid[];
   /** The ground for a camera that moves along with the cars. */
   floorAt: (x: number, z: number) => number;
+  /** The same for the helicopter, about a car on a road at height `y`. Over a town it flies high, to look down between the houses. */
+  floorUnderHelicopter: (x: number, z: number, y: number) => number;
   inTunnel: (x: number, z: number) => boolean;
 }
 
@@ -95,9 +101,11 @@ export function buildLand(track: Track): Land | null {
   return {
     ground,
     roof,
+    over: [roof],
     sea: file.sea,
     solids: [{ positions: roof.geometry.attributes.position!.array, index: null }],
     floorAt: (x, z) => (track.roadDistance(x, z) < BY_THE_ROAD ? roadAt(x, z) : heightAt(x, z)),
+    floorUnderHelicopter: (x, z, y) => Math.max(heightAt(x, z), y + OVER_TOWN),
     inTunnel: (x, z) => {
       const { s, dist } = main.project(x, z);
       return s > from && s < to && dist < main.width;

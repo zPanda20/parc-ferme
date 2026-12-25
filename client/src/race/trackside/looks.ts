@@ -161,6 +161,8 @@ export interface Extra {
 
 /** What stands on the horizon besides hills. Bearings are in degrees, clockwise from north. */
 export interface Horizon {
+  /** The hills are only between these bearings. */
+  hills?: { from: number; to: number };
   /** Snowy peaks up to this high (m). */
   peaks?: { height: number; from: number; to: number };
   volcano?: number;
@@ -194,6 +196,8 @@ export interface Look {
   evening?: Evening;
   /** Only the track itself, the pits and the barriers: no stands, crowds, paddock, flags or trees. */
   plain?: boolean;
+  /** Floors on top of the garages. */
+  pitFloors?: number;
   /** Where the haze starts and ends (m), for a circuit with real mountains around it. */
   haze?: [near: number, far: number];
   extras?: readonly Extra[];
@@ -294,7 +298,7 @@ const LOOKS: Record<string, Look> = {
   norisring: { ...german, palette: { ...flat, woods: 1.4 }, stands: [3, 1] },
   sachsenring: { ...german, palette: { ...ardennes, relief: 0.3, woods: 1.1 } },
   portimao: { ...DEFAULT, palette: { ...mediterranean, relief: 0.4 }, colours: [GREEN, RED, YELLOW] },
-  monaco: { ...DEFAULT, palette: { ...mediterranean, relief: 0, bounce: '#8d877c', verge: '#8f8c86' }, colours: [RED, WHITE], plain: true, haze: [700, 5600] },
+  monaco: { ...DEFAULT, palette: { ...mediterranean, relief: 0, bounce: '#8d877c', verge: '#8f8c86' }, colours: [RED, WHITE], plain: true, pitFloors: 2, haze: [700, 5600] },
   montreal: {
     ...canadian,
     palette: { ...forest, relief: 0.1, woods: 1.8 },
@@ -337,6 +341,13 @@ const LOOKS: Record<string, Look> = {
       { what: 'palms', at: [500, 1000], side: 'right', gap: 6, size: 24 },
       { what: 'palms', at: [2500, 4000], side: 'right', gap: 10, size: 50 },
     ],
+  },
+  // Its town, beach and river are in city.ts, from the map. The hills are inland, behind the river.
+  'surfers-paradise': {
+    ...DEFAULT,
+    palette: { ...tropical, relief: 0.4, bounce: '#a59f8c' },
+    horizon: { hills: { from: 200, to: 325 } },
+    plain: true,
   },
   'mount-panorama': {
     ...DEFAULT,

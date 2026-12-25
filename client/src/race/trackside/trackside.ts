@@ -6,7 +6,7 @@
 import { barriersOf, type Side, type Track, type TrackPath } from 'race-manager-3d-engine';
 import type { Solid } from 'race-manager-3d-engine/director';
 import * as THREE from 'three';
-import { runoff } from '../../../../rules/openwheel/runoff';
+import { inChicane, runoff } from '../../../../rules/openwheel/runoff';
 import { createRng } from '../../../../shared/rng';
 import * as around from './around';
 import { camp, hillSign, kangaroo, PITCH, windmill } from './bathurst';
@@ -63,7 +63,7 @@ export function tyreWalls(track: Track, room: Room, piece: number): TyreWalls {
     };
     return Array.from({ length: count }, (_, i) => {
       const s = i * long;
-      if (onOval(s) || !deep(s) || !deep(s + long / 2) || !deep(s + long)) return false;
+      if (onOval(s) || inChicane(track, s) || !deep(s) || !deep(s + long / 2) || !deep(s + long)) return false;
       for (let d = 0; d <= TYRES_AFTER; d += long)
         if (main.ks[main.indexAt(main.wrap(s - d))]! * -side > 1 / TYRE_RADIUS) return true;
       return false;
@@ -366,17 +366,15 @@ function drawTyres(track: Track, colourAt: TyreWalls): THREE.InstancedMesh[] {
   const { main } = track.paths;
   const barriers = barriersOf(track, runoff.width);
   const WIDE = 0.8;
-  const profile = [
-    [0.33, 0],
-    [0.4, 0.27],
-    [0.33, 0.54],
-    [0.4, 0.81],
-    [0.33, 1.08],
-    [0.12, 1.0],
-  ].map(([r, y]) => new THREE.Vector2(r, y));
-  const stack = new THREE.LatheGeometry(profile, 7);
+  const stack = (profile: [r: number, y: number][]) =>
+    new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), 6);
+  const rows = [
+    stack([[0.4, 0], [0.33, 0.36], [0.41, 0.72], [0.35, 1.08], [0.12, 1.0]]),
+    // The row behind is plainer: mostly its top shows.
+    stack([[0.4, 0], [0.36, 1.08], [0.12, 1.0]]),
+  ];
   const material = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.92, side: THREE.DoubleSide });
-  const groups = new Map<string, { at: V3; colour: string }[]>();
+  const groups = new Map<string, { row: number; stacks: { at: V3; colour: string }[] }>();
   for (const side of [-1, 1] as const) {
     const limits = side > 0 ? barriers.right : barriers.left;
     for (const row of [0, 1]) {
@@ -392,16 +390,16 @@ function drawTyres(track: Track, colourAt: TyreWalls): THREE.InstancedMesh[] {
         // Side by side by real distance, whichever way the road bends.
         if (last && Math.hypot(x - last[0], z - last[1]) < WIDE) continue;
         last = [x, z];
-        const key = `${Math.floor(x / BLOCK)},${Math.floor(z / BLOCK)}`;
-        const group = groups.get(key) ?? [];
+        const key = `${Math.floor(x / BLOCK)},${Math.floor(z / BLOCK)},${row}`;
+        const group = groups.get(key) ?? { row, stacks: [] };
         groups.set(key, group);
-        group.push({ at: [x, y - 0.06, z], colour });
+        group.stacks.push({ at: [x, y - 0.06, z], colour });
       }
     }
   }
   const m = new THREE.Matrix4();
-  return [...groups.values()].map((stacks) => {
-    const mesh = new THREE.InstancedMesh(stack, material, stacks.length);
+  return [...groups.values()].map(({ row, stacks }) => {
+    const mesh = new THREE.InstancedMesh(rows[row]!, material, stacks.length);
     stacks.forEach(({ at, colour }, i) => {
       mesh.setMatrixAt(i, m.makeTranslation(...at));
       mesh.setColorAt(i, new THREE.Color(colour).offsetHSL(0, 0, (hash2(i, 41) - 0.5) * 0.05));

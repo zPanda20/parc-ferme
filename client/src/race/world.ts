@@ -45,7 +45,7 @@ function build(id: string): World {
   const look = lookOf(id);
   const { palette } = look;
   const land = buildLand(track);
-  const scenery = buildScenery(track, land?.sea);
+  const scenery = buildScenery(track, land);
   const scene = new THREE.Group();
   const roads = buildTrackModel(track);
   roads.traverse((o) => {
@@ -54,7 +54,7 @@ function build(id: string): World {
   const plain = roads.getObjectByName('Ground') as THREE.Mesh;
   plain.removeFromParent();
   plain.geometry.dispose();
-  scene.add(...(land ? [land.ground, land.roof] : [buildGround(track, palette.grass)]), roads, scenery.group);
+  scene.add(...(land ? [land.ground, land.roof] : [buildGround(track, palette.grass, scenery.ground)]), roads, scenery.group);
   const horizon = buildHorizon(look);
   horizon.position.y = scenery.group.getObjectByName('Land')!.position.y;
   scene.add(horizon);

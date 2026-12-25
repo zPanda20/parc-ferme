@@ -49,6 +49,7 @@ Stands with their crowds, start lights, footbridges, big screens, painted tyre w
 ![Trackside](screenshots/trackside.jpg)
 
 - **Change how a circuit looks** in `trackside/looks.ts`: its colours, kerbs, flags, number of stands, footbridge, horizon and landmarks. A circuit without an entry gets a plain look.
+- **The town around a street circuit** is `trackside/city.ts`, drawn from `tracks/city/<id>.json`. It is plain blocks in a few pale colours, about 27,000 triangles. The windows are painted by the graphics card on what stands near the track, and fade into an even shade far away. Towers cast no shadow: the sun's shadows reach only 90 m from the picture's subject, so theirs would come and go. For another town, add it to `CITIES` in `tracks/source/city.py` and in `city.ts`.
 - **Where things go** is worked out, not measured: stands go at the start and the slowest corners, and only landmarks are placed by hand. It is an impression of each circuit, not a survey.
 - **A race at sunset:** give a look an `evening`: the bearing and height of the sun, and the colours of the sky. `trackside/sunset.ts` draws the sky and `broadcast.ts` turns the light and the shadows. Rain clouds cover it. Mount Panorama has one.
 - **Mount Panorama's own pieces** are in `trackside/bathurst.ts`: the campsites, the name on the hill, the kangaroos and the windmills. `gums` in its palette turns its trees into gum trees.

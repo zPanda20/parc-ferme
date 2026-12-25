@@ -21,6 +21,9 @@ const APRON = '#6d7075';
 const CONCRETE = '#c9c8c2';
 const ROOF = '#e6e5df';
 const DOOR = '#2b3038';
+const GLASS = '#5b7484';
+/** Floors on top of the garages: how high each is, and the slab over it (m). */
+const FLOOR = { height: 3.3, slab: 0.35, back: 0.7 };
 
 interface PitData {
   pitBoxes?: { from: number; spacing: number; side: number; count: number };
@@ -29,7 +32,8 @@ interface PitData {
 
 type Point = [x: number, y: number, z: number];
 
-export function buildPitLane(track: Track): { group: THREE.Group; solids: Solid[] } {
+/** @param floors how many there are on top of the garages */
+export function buildPitLane(track: Track, floors = 0): { group: THREE.Group; solids: Solid[] } {
   const group = new THREE.Group();
   group.name = 'PitLane';
   const lane = track.paths.pit;
@@ -93,6 +97,15 @@ export function buildPitLane(track: Track): { group: THREE.Group; solids: Solid[
     }
     const eaves = [at(s0, front - GARAGE.canopy, 0), at(s1, front - GARAGE.canopy, 0), corners[1]!, corners[0]!];
     buildings.block(eaves, roof - 0.5, roof - 0.1, ROOF, ROOF);
+    // Glass all round, a little back from the edge of the slabs.
+    const rooms = [at(s0, front + FLOOR.back, 0), at(s1, front + FLOOR.back, 0), at(s1, back - FLOOR.back, 0), at(s0, back - FLOOR.back, 0)];
+    const slab = [eaves[0]!, eaves[1]!, corners[2]!, corners[3]!];
+    for (let floor = 0; floor < floors; floor++) {
+      const y = roof + floor * FLOOR.height;
+      buildings.block(rooms, y - 0.1, y + FLOOR.height - FLOOR.slab, GLASS, GLASS);
+      buildings.block(slab, y + FLOOR.height - FLOOR.slab, y + FLOOR.height, ROOF, ROOF);
+      for (const post of [corners[0]!, corners[3]!]) buildings.block(square(post, 0.45), y, y + FLOOR.height - FLOOR.slab, ROOF, ROOF);
+    }
   }
 
   const solids: Solid[] = [];
@@ -105,6 +118,10 @@ export function buildPitLane(track: Track): { group: THREE.Group; solids: Solid[
   if (buildings.positions.length > 0) solids.push({ positions: new Float32Array(buildings.positions), index: null });
   return { group, solids };
 }
+
+/** The corners of a post. */
+const square = ([x, y, z]: Point, half: number): Point[] =>
+  [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [x + a! * half, y, z + b! * half]);
 
 const raise = ([x, y, z]: Point, up: number): Point => [x, y + up, z];
 

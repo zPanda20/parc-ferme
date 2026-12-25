@@ -33,7 +33,7 @@ for (const { id } of TRACKS) {
   // From the file itself, so that cameras placed earlier don't stop new ones.
   const track = new Track(JSON.parse(readFileSync(`tracks/${id}.json`, 'utf8')) as TrackDef);
   const land = buildLand(track);
-  const solids = [...buildScenery(track, land?.sea).solids, ...(land?.solids ?? [])];
+  const solids = [...buildScenery(track, land).solids, ...(land?.solids ?? [])];
   const spots = buildCameraSpots(track, trackWorld(track, solids));
   const lines = spots.map((spot) => `  ${JSON.stringify(placeOf(track, spot))}`);
   writeFileSync(`tracks/cameras/${id}.json`, `[\n${lines.join(',\n')}\n]\n`);

@@ -73,7 +73,7 @@ export class Broadcast {
     private readonly world: World,
     private readonly mine: readonly number[],
   ) {
-    const { track, scene, spots, palette, evening, land, haze } = world;
+    const { track, scene, spots, palette, evening, haze } = world;
     this.stage = createStage(this.canvas, track, {
       sky: palette.sky,
       ground: palette.bounce,
@@ -81,7 +81,6 @@ export class Broadcast {
     });
     this.fog = this.stage.scene.fog;
     if (haze) [(this.fog as THREE.Fog).near, (this.fog as THREE.Fog).far] = haze;
-    if (land) this.stage.groundAt = land.floorAt;
     this.reach = [this.stage.camera.near, this.stage.camera.far];
     this.stage.scene.traverse((o) => {
       // The engine's bias comes to a third of a metre, which makes cars as low as ours seem to float.
@@ -131,10 +130,10 @@ export class Broadcast {
     }
     // Too small to see from there, and every bit of it would be in the picture.
     this.world.scene.traverse((o) => {
-      if (o.name === 'Crowd') o.visible = view !== 'circuit';
+      if (o.name === 'Crowd' || o.name === 'City') o.visible = view !== 'circuit';
     });
     this.world.horizon.visible = view !== 'circuit';
-    if (this.world.land) this.world.land.roof.visible = view !== 'circuit';
+    for (const over of this.world.land?.over ?? []) over.visible = view !== 'circuit';
     this.scaleCars();
     if (view === 'tv') this.shot = null; // Cut to whatever the director shows.
     else if (view !== 'circuit') this.rig.setMode(view);
@@ -184,6 +183,12 @@ export class Broadcast {
         this.shot = shot;
         car = picked ?? shot.car;
       }
+      const { land } = this.world;
+      if (land) {
+        const { y } = sampleCar(race, time, car);
+        const flying = (view === 'tv' ? shot.cam : view) === 'heli';
+        stage.groundAt = flying ? (x, z) => land.floorUnderHelicopter(x, z, y) : land.floorAt;
+      }
       rig.update(race, time, car, seconds);
     }
     this.seeThroughRoof(race, time, car, seconds);
@@ -202,12 +207,12 @@ export class Broadcast {
     if (!land) return;
     const { x, y, z } = sampleCar(race, time, car);
     const hidden = this.stage.camera.position.y > y + 5 && land.inTunnel(x, z);
-    const { material } = land.roof;
     const cut = this.lastRoofView !== (this.lastRoofView = this.view === 'tv' ? this.shot : this.view);
     const share = cut ? 1 : 1 - Math.exp(-seconds / ROOF_FADE);
-    material.opacity += ((hidden ? ROOF_LEFT : 1) - material.opacity) * share;
-    const solid = material.opacity > 0.99;
-    if (material.transparent === solid) {
+    for (const { material } of land.over) {
+      material.opacity += ((hidden ? ROOF_LEFT : 1) - material.opacity) * share;
+      const solid = material.opacity > 0.99;
+      if (material.transparent !== solid) continue;
       material.transparent = !solid;
       material.depthWrite = solid;
       material.needsUpdate = true;
