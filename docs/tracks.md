@@ -31,6 +31,7 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 | `fuji` | Grand Prix, 16 corners | 4,555 m | 4,563 m | 37.2 m | laser survey, 1 m grid | laser survey |
 | `monaco` | Grand Prix, 19 corners | 3,333 m | 3,337 m | 41.9 m | laser survey, about 0.5 m grid; the tunnel from F1 car data, 2025 | laser survey; the tunnel **estimated** |
 | `surfers-paradise` | the longer layout, 12 corners | 4,526 m | 4,470 m | 5.5 m | laser survey, 5 m grid | **estimated** |
+| `long-beach` | current 11 corners | 3,217 m | 3,167 m | 3.7 m | laser survey, 1 m grid, 2023 | laser survey |
 | `suzuka` | Grand Prix, 18 corners | 5,810 m | 5,807 m | 40.3 m | laser survey, 1 m grid; 280 m of the back straight from F1 car data, 2025 | laser survey; same 280 m **estimated** |
 | `mount-panorama` | current 23 corners, with The Chase | 6,192 m | 6,213 m | 175.5 m | two satellite surveys, 30 m grids: **approximate** | **estimated** |
 | `chang` | 12 corners | 4,554 m | 4,554 m | 13.2 m | satellite, 30 m grid: **approximate** | **estimated** |
@@ -46,6 +47,8 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 ![Height and banking, set 5](screenshots/tracks-5.png)
 
 ![Surfers Paradise: its pits, stands, beach chicanes and a race](screenshots/surfers-paradise.jpg)
+
+![Long Beach: the lap, its streets and its run-off](screenshots/long-beach.jpg)
 
 ![Height and banking, Suzuka](screenshots/tracks-6.png)
 
@@ -100,6 +103,7 @@ The largest gaps are mostly on steep climbs and drops, where a 10 m error in a c
 | Circuit de Monaco | Sainte Dévote -0.5, Beau Rivage 2.3, Massenet 1.3, Casino 3.7, Mirabeau Haute 1.9, Grand Hotel Hairpin 1.1, Mirabeau Bas 2.2, Portier 0.6, Tunnel: estimated, Nouvelle Chicane 0.5 and -0.7, Tabac 2.2, Louis Chiron 1.5 and -1.0, Piscine -0.8 and 0.7, La Rascasse 0.0, Anthony Noghes 2.1 and 0.4 |
 | Fuji Speedway | TGR Corner 1.1, 2: 1.3, Coca-Cola 1.4, 100R 1.3, 5: 2.3, Hairpin 3.9, 7: 4.1, 8: 1.1, 300R 1.5, Dunlop 1.7, 11: 1.4, 12: -0.1, 13: 1.8, 14: 3.6, 15: 1.4, Panasonic 3.3 |
 | Suzuka Circuit | 1: 2.0, 2: 3.8, S Curves 0.1, 1.8 and 1.7, Gyaku Bank 2.2, Dunlop 2.8 then 2.1, Degner 2.1 and 3.9, 10: 1.4, Hairpin 4.2, 200R 2.0, Spoon 1.6 and 2.7, 130R 2.7, Casio Triangle 1.2 and 0.2, 18: 2.2 |
+| Long Beach Street Circuit | the curved front straight 4.5, 1: 0.6, 2: 0.0, 3: -0.2, 4: 2.8, 5: -0.7 (-2.4 on the way out), 6: 0.2, 7: 0.5, 8: -0.2, 9: -0.9, 10: 0.4, 11: 0.9 |
 
 **Ovals.** Daytona and Indianapolis each have two tracks: the road course, which also shows the whole oval, and the oval itself, raced anticlockwise.
 
@@ -147,6 +151,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 | Fuji Speedway | 1329 m | 568 to 947 m | 668 to 887 m | estimate |
 | Circuit de Monaco | 615 m | 56 to 362 m | 112 to 277 m | F1 cars |
 | Surfers Paradise Street Circuit | 564 m | 100 to 408 m | 170 to 340 m | estimate |
+| Long Beach Street Circuit | 820 m | 106 to 434 m | 160 to 358 m | estimate |
 | Suzuka Circuit | 855 m | 228 to 657 m | 354 to 590 m | F1 cars |
 | Mount Panorama Circuit | 781 m | 224 to 571 m | 288 to 494 m | estimate |
 | Chang International Circuit | 1291 m | 460 to 791 m | 560 to 730 m | estimate |
@@ -181,6 +186,9 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 - *Surfers Paradise's run-off:* tarmac from wall to wall. At turns 3 to 6, 8, 9, 11 and 12 a real street carries straight on, so there the barriers open out to as much as 14 m from the road. The engine lets a barrier move out by a metre in four, so these are wide bays, not narrow escape roads. The depth is an estimate.
 - *Surfers Paradise's city:* `tracks/city/surfers-paradise.json`, made by `tracks/source/city.py` from OpenStreetMap, as the city is today. Outlines are real. About two in three buildings by the track, and most of the towers, have a height on the map; the rest get a guess by their size. Houses more than 600 m from the lap are left out. Buildings that would stand on the track, or in the way of the TV helicopter, are cut back. Colours, palms, trees and umbrellas are our own. Run the script again after changing the track, and then `npm run cameras`.
 - *Surfers Paradise's stands, pit building, fences and boards* are our own arrangement, not the real event's. They stand where there is room between the buildings.
+- *Long Beach:* the plain map Luke sent, with 11 corners, on public streets. That map fits the streets of OpenStreetMap to about 3 m. The corners, the hairpin and the pit lane were traced from it, because they only exist on race weekends. The lap is 50 m (1.6%) long, because it follows the middle of the road. The start line is where the map has it. The width (11 m), the pit boxes and the walls (1.5 m from the road) are estimates.
+- *Long Beach's run-off:* tarmac from wall to wall, built like Surfers Paradise's. At turns 1, 4, 5, 6, 8, 9 and 11 a street carries straight on, so there the barriers open out by up to about 14 m.
+- *Long Beach's surroundings:* `tracks/city/long-beach.json` has only the streets, the land and the water, from OpenStreetMap: `plain` in `city.py` leaves out buildings and trees, and `plain` in `looks.ts` the stands and the paddock. Streets on bridges lie on the ground. The heights come from the USGS survey of 2023. Mapterhorn's, from 2016, is 3 m too high under the convention centre on Seaside Way.
 - *Montreal:* the map is from 2008. The 2025 F1 cars drove the same lap.
 - *Daytona:* the built lap is 0.4% long, probably because the oval is measured along the middle of the banked road.
 - *Monaco:* OpenStreetMap marks only parts of the lap as a race track, so the rest follows the ordinary streets. The tunnel follows the F1 cars, and the way down to the hairpin the middle of the road in the survey. The garages stand between the pit lane and the start straight, and the pit exit is a strip of the start straight that cuts inside Sainte Dévote, as in 2025. The harbour and the hills are real too: see The land around a circuit. There are no grandstands or crowds yet (`plain` in `client/src/race/trackside/looks.ts`).
@@ -239,7 +247,7 @@ python3 build.py spa      # or no name, for all of them
 - Track shapes: **© OpenStreetMap contributors**, Open Database License, by way of Protomaps. The shapes in these files stay under that licence.
 - Heights, by way of Mapterhorn: Spa, Service public de Wallonie (CC BY 4.0). Barcelona and Valencia, scne.es / CNIG (CC BY 4.0). Le Mans, IGN (Licence Ouverte 2.0). Land around Monza, Regione Lombardia (CC BY 4.0). Silverstone, © Environment Agency (Open Government Licence). Portimão, Direção-Geral do Território (CC BY 4.0). Nürburgring, © GeoBasis-DE / LVermGeoRP 2025 (dl-de/by-2-0). Hockenheim, LGL, www.lgl-bw.de (dl-de/by-2-0). Red Bull Ring, BEV (CC BY 4.0). Sachsenring, GeoSN (dl-de/by-2-0). Norisring, Bayerische Vermessungsverwaltung (CC BY 4.0). Montreal and Mosport, Natural Resources Canada (Open Government Licence - Canada). Fuji and Suzuka, Geospatial Information Authority of Japan (under GSI's terms for its map data). Surfers Paradise, © Commonwealth of Australia (Geoscience Australia), 5 m DEM from LiDAR (CC BY 4.0).
 - Monaco: © Mapterhorn. Which national survey it passes on for Monaco is still to be confirmed.
-- Watkins Glen, Laguna Seca, Daytona and Indianapolis: U.S. Geological Survey (public domain).
+- Watkins Glen, Laguna Seca, Daytona, Indianapolis and Long Beach: U.S. Geological Survey (public domain).
 - Interlagos: Prefeitura Municipal de São Paulo, 2017 laser survey, by way of the Registry of Open Data on AWS (listed there under GPL 3.0).
 - Kyalami, Chang and Mount Panorama: Copernicus DEM, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA.
 - Road heights at Monza and at Barcelona's turns 10 and 11, and on part of Suzuka's back straight and in Monaco's tunnel: TracingInsights-Archive/2025 (Apache 2.0).

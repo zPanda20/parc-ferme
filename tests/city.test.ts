@@ -52,3 +52,20 @@ test('it stays light enough for a laptop', () => {
   // Each mesh is a draw call.
   expect(city.meshes.length).toBeLessThan(110);
 });
+
+test('Long Beach has its streets and its harbour, and nothing else yet', () => {
+  const beach = new Track(trackDef('long-beach'));
+  const space = new Room(beach, barriersOf(beach, runoff.width));
+  const plain = buildCity(beach, space, lookOf('long-beach').palette)!;
+  expect(plain.meshes.map(({ name }) => name).sort()).toEqual(['Streets', 'Water']);
+  expect(plain.plant(space).meshes).toEqual([]);
+  const water = (plain.meshes.find(({ name }) => name === 'Water')!.geometry.attributes.position as THREE.BufferAttribute).getY(0);
+  const lap = beach.paths.main;
+  for (let s = 0; s < lap.length; s += 15) {
+    const [x, z] = lap.pointAt(s);
+    expect(beach.heightAt(x, z)).toBeGreaterThan(water + 0.5);
+    expect(plain.ground.heightAt(x, z)).toBeCloseTo(beach.heightAt(x, z), 5);
+  }
+  // The sea is to the south.
+  expect(plain.ground.heightAt(0, beach.bounds()[3] + 700)).toBeLessThan(water);
+});

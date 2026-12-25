@@ -431,6 +431,7 @@ LAND = {
     'interlagos': geo.sao_paulo,
     'mugello': geo.tuscany,
     'mount-panorama': geo.both_satellites,
+    'long-beach': geo.long_beach,
 }
 
 

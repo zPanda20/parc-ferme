@@ -35,6 +35,16 @@ CITIES = {
         # The ground is drawn this far past the lap (m).
         'margin': 900,
     },
+    'long-beach': {
+        'area': (-118.212, 33.750, -118.170, 33.778),
+        'reach': 900,
+        'margin': 900,
+        # Only the land, the water and the streets: no buildings, palms, trees or umbrellas.
+        'plain': True,
+        'highways': True,
+        # The harbour is to the south, not a sea with a beach to the east.
+        'sea': 'south',
+    },
 }
 # Spacing of the grid of water (m), and how far from the shore the first one looks (m).
 GRID = 12
@@ -43,6 +53,7 @@ SHORE = 40
 COVER = 6
 # Streets that are drawn, with their width (m).
 STREETS = {'major_road': 13, 'minor_road': 7.5}
+HIGHWAY = 11
 PARKS = {'park', 'garden', 'grass', 'grassland', 'golf_course', 'scrub', 'wood', 'forest', 'recreation_ground', 'pitch', 'playground'}
 # The TV helicopter flies this low (m). Nothing in its way may be higher, so towers there keep only their lowest floors.
 LOW = 14
@@ -230,18 +241,22 @@ def build(track_id):
 
     streets = []
     paved = unary_union([lap.buffer(14), LineString(pit).buffer(10)]).union(clear)
-    for kind, width in STREETS.items():
+    for kind, width in {**STREETS, **({'highway': HIGHWAY} if c.get('highways') else {})}.items():
         lines = [g for t, g in map_['roads'] if t['kind'] == kind and t.get('kind_detail') != 'service' and 'Line' in g.geom_type]
-        merged = shapely.line_merge(unary_union(lines)).intersection(frame).difference(paved)
+        # Where nothing else stands around the track, the streets are seen to go on right behind the barriers.
+        # The game cuts them off there.
+        gone = lap.buffer(6) if c.get('plain') else paved
+        merged = shapely.line_merge(unary_union(lines)).intersection(frame).difference(gone)
         for g in getattr(merged, 'geoms', [merged]):
-            if 'Line' in g.geom_type and g.length > 25 and (kind == 'major_road' or g.distance(lap) < c['reach']):
+            if 'Line' in g.geom_type and g.length > 25 and (kind != 'minor_road' or g.distance(lap) < c['reach']):
                 streets.append([width, *[round(v, 1) for p in shapely.simplify(g, 1.5).coords for v in p]])
 
     # Palms along the top of the beach, and a few trees in the parks.
+    plain = c.get('plain', False)
     rng = np.random.default_rng(3)
     solid = unary_union([g for _, g in map_['buildings']]).buffer(3)
     palms = []
-    for z in np.arange(z0 + 20, z1 - 20, 13):
+    for z in [] if plain else np.arange(z0 + 20, z1 - 20, 13):
         cut = sand.intersection(LineString([(x0, z), (x1, z)]))
         # The ocean beach is the last sand to the east.
         edges = [g.bounds[0] for g in getattr(cut, 'geoms', [cut]) if not g.is_empty and g.length > 20]
@@ -250,17 +265,17 @@ def build(track_id):
             if rng.random() < 0.8 and not clear.buffer(2).contains(p) and not solid.contains(p):
                 palms.append(p)
     lawns = green.intersection(lap.buffer(260)).difference(unary_union([clear.buffer(5), solid, water.buffer(5), sand, *(LineString(np.reshape(s[1:], (-1, 2))).buffer(s[0] / 2 + 2) for s in streets)]))
-    trees = scattered(rng, lawns, 13, 420)
-    umbrellas = scattered(rng, sand.intersection(lap.buffer(230)).difference(ocean.buffer(16)).buffer(-14), 11, 110)
+    trees = [] if plain else scattered(rng, lawns, 13, 420)
+    umbrellas = [] if plain else scattered(rng, sand.intersection(lap.buffer(230)).difference(ocean.buffer(16)).buffer(-14), 11, 110)
 
-    buildings = buildings_of(map_['buildings'], clear, flight(points[::3]), lap, c)
+    buildings = [] if plain else buildings_of(map_['buildings'], clear, flight(points[::3]), lap, c)
     out = {
         'notes': 'Built by tracks/source/city.py from OpenStreetMap. (c) OpenStreetMap contributors, ODbL.',
         'sea': round(-level, 2),
         'grid': {'x': x0, 'z': z0, 'step': GRID, 'columns': shore.shape[1], 'rows': shore.shape[0], 'reach': SHORE},
         'shore': base64.b64encode(shore.tobytes()).decode(),
         'cover': {'step': COVER, 'columns': cover.shape[1], 'rows': cover.shape[0], 'runs': runs(cover)},
-        'coast': [[round(v) for v in p] for p in coast_of(ocean, z0, z1)],
+        'coast': [] if c.get('sea') == 'south' else [[round(v) for v in p] for p in coast_of(ocean, z0, z1)],
         'buildings': buildings,
         'streets': streets,
         'palms': [round(v, 1) for p in palms for v in p.coords[0]],
