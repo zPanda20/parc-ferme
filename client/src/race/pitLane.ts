@@ -38,8 +38,9 @@ type Point = [x: number, y: number, z: number];
 /**
  * @param colours of the teams' stands on the pit wall, and of the suites over the garages with race control. Null leaves them out.
  * @param floors plain ones to put over the garages instead of the suites
+ * @param garages false for a circuit with pit buildings of its own
  */
-export function buildPitLane(track: Track, colours: readonly string[] | null = null, floors = 0): { group: THREE.Group; solids: Solid[] } {
+export function buildPitLane(track: Track, colours: readonly string[] | null = null, floors = 0, garages = true): { group: THREE.Group; solids: Solid[] } {
   const group = new THREE.Group();
   group.name = 'PitLane';
   const lane = track.paths.pit;
@@ -86,7 +87,7 @@ export function buildPitLane(track: Track, colours: readonly string[] | null = n
 
   const buildings = new Faces();
   const [front, back] = [half + GARAGE.apron, half + GARAGE.apron + GARAGE.depth];
-  for (let i = 0; i < boxes.count; i++) {
+  for (let i = 0; garages && i < boxes.count; i++) {
     const s = boxes.from + i * boxes.spacing;
     const [s0, s1] = [s - boxes.spacing / 2, s + boxes.spacing / 2];
     band(s0, s1, half, front, APRON, -0.02);

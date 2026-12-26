@@ -15,6 +15,7 @@ import { driveCar, engineWear, newCar, type CarEntry, type CarState } from './ca
 import { onBarrier, onContact } from './contact';
 import { damagedSpeed, newDamage, wearDamage, type DamageState } from './damage';
 import { driveBySkill, newDriver, wearRate, type DriverState } from './drivers';
+import { dragSpins, driveInGravel } from './gravel';
 import { handle } from './handling';
 import { driveRoundLimping, findLimping, limpingAhead } from './limping';
 import { burnFuel, driveOval, minding, newFuel, type FuelState } from './ovals';
@@ -183,6 +184,7 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
   beforeTick(race, dt) {
     runWeather(race);
     wearDamage(race, dt);
+    dragSpins(race, dt);
     findLimping(race);
     for (const car of race.cars) {
       if (!race.racing(car)) continue;
@@ -209,6 +211,7 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
     target.v = leaveRoom(race, car, target.v, car.ext.overtaking.dive?.target);
     driveInPits(race, car, target);
     dragTyres(race, car, target);
+    driveInGravel(race, car, target);
   },
   mayPass: (race, car) => !race.onBranch(car) && car.ext.limp === 1 && !limpingAhead(race, car),
 
