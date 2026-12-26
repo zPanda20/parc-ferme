@@ -315,7 +315,7 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
   }
 
   /** Grass from the end of the tarmac to the pit lane, mown in stripes, with what is painted on it. */
-  function lawn({ from, to, shades, signs }: Lawn): void {
+  function lawn({ from, to, shades, painted = [], signs }: Lawn): void {
     const pit = track.paths.pit!;
     const EACH = 3;
     const ACROSS = 20;
@@ -337,8 +337,11 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
     const count = Math.round((to - from) / EACH);
     let last = line(from);
     for (let i = 1; i <= count; i++) {
-      const now = line(from + ((to - from) * i) / count);
-      for (let k = 0; k + 1 < now.length; k++) grass.quad(last[k]!, now[k]!, now[k + 1]!, last[k + 1]!, shades[(i >> 2) % 2]!);
+      const s = from + ((to - from) * i) / count;
+      const now = line(s);
+      const paint = painted.find((p) => s > p.from && s <= p.to);
+      const shade = paint ? paint.shades[Math.floor(s / paint.every) & 1]! : shades[(i >> 2) % 2]!;
+      for (let k = 0; k + 1 < now.length; k++) grass.quad(last[k]!, now[k]!, now[k + 1]!, last[k + 1]!, shade);
       last = now;
     }
     for (const { at, word, size, colours } of signs) {
@@ -409,8 +412,9 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
       for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(flat, []) as [number, number, number][])
         ground.tri([flat[a]!.x, y, flat[a]!.y], [flat[b]!.x, y, flat[b]!.y], [flat[c]!.x, y, flat[c]!.y], POND);
       for (const p of flat) room.take(p.x, p.y, 8);
-      const middle = flat.reduce((sum, p) => sum.add(p), new THREE.Vector2()).divideScalar(flat.length);
-      room.take(middle.x, middle.y, 40);
+      const shore = flat.map(({ x, y: z }): [number, number] => [x, z]);
+      const { min, max } = new THREE.Box2().setFromPoints(flat);
+      for (let x = min.x; x < max.x; x += 14) for (let z = min.y; z < max.y; z += 14) if (inside(shore, x, z)) room.take(x, z, 10);
     }
     return (x, z, margin) => {
       const [i, j] = [Math.floor(x / CELL), Math.floor(z / CELL)];

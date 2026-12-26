@@ -14,6 +14,7 @@ import type { FlatBuilder, V3 } from './build';
 import { BRISTOL } from './bristol';
 import { buildCharlotte, paintCharlotte } from './charlotte';
 import { DOVER } from './dover';
+import { HOMESTEAD } from './homestead';
 import type { Room } from './room';
 import { buildRoval, paintRoval } from './roval';
 
@@ -106,6 +107,8 @@ export interface Lawn {
   from: number;
   to: number;
   shades: readonly [string, string];
+  /** Stretches in other colours, in turn every so many metres. */
+  painted?: readonly { from: number; to: number; shades: readonly [string, string]; every: number }[];
   /** Painted on it: a word, or an oval with a ring round it. How long it is (m), and what it is painted in. */
   signs: readonly { at: number; word?: string; size: number; colours: readonly [string, string] }[];
 }
@@ -471,6 +474,7 @@ export const SPEEDWAYS: Record<string, Speedway> = {
   'bristol-oval': BRISTOL,
   'dover-oval': DOVER,
   'las-vegas-oval': LAS_VEGAS,
+  'homestead-oval': HOMESTEAD,
   'charlotte-oval': CHARLOTTE,
   'charlotte-roval': ROVAL,
 };

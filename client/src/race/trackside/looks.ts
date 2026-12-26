@@ -242,6 +242,7 @@ const YELLOW = '#f0bd1c';
 const BLUE = '#1f56a8';
 const GREEN = '#2f7d46';
 const NAVY = '#1b2b4a';
+const TEAL = '#3f9c9a';
 
 const { ardennes, lowland, mediterranean, golden, alpine, forest, highveld, tropical, bathurst } = PALETTES;
 
@@ -534,7 +535,19 @@ const LOOKS: Record<string, Look> = {
     towns: ['LAS VEGAS', 'NEVADA'],
     extras: [{ what: 'floodlights', at: [420, 2000], side: 'right', gap: 14, size: 32 }],
   },
-  'homestead-oval': { ...american, palette: { ...flat, relief: 0, woods: 0.3 }, plain: true }, // only the track so far, without stands and trees round it
+  // Its stand and landmarks are in homestead.ts.
+  'homestead-oval': {
+    ...american,
+    // Light from below is the colour of sand, or the tan buildings would look green in the shade.
+    palette: { ...tropical, bounce: '#b9a284', relief: 0, woods: 0.2, trees: ['#4d6b34', '#5b7a3b', '#6a8743', '#466331'] },
+    colours: [TEAL, '#e58a2e', '#d1649b', WHITE],
+    wall: [TEAL, TEAL],
+    bothWalls: true,
+    towns: ['HOMESTEAD', 'MIAMI'],
+    banners: [TEAL, '#2b7d80'],
+    garages: false,
+    extras: [{ what: 'floodlights', at: [380, 2110], side: 'right', gap: 12, size: 32 }],
+  },
   'michigan-oval': { ...american, palette: { ...forest, relief: 0.1, woods: 0.9 }, towns: ['MICHIGAN', 'IRISH HILLS'] },
   'talladega-oval': { ...american, palette: { ...forest, relief: 0.1, woods: 0.6 }, towns: ['TALLADEGA', 'ALABAMA'] },
   'milwaukee-oval': { ...american, palette: { ...flat, woods: 0.35 }, colours: [BLUE, WHITE, RED], wall: [BLUE, WHITE], towns: ['MILWAUKEE', 'WEST ALLIS'] },

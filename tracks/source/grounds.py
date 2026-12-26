@@ -1,7 +1,7 @@
 """Builds tracks/grounds/<id>.json: the real buildings, roads, camping lanes, woods and ponds around a speedway,
 from the same OpenStreetMap tiles as its roads. Run it again after build.py has changed the track.
 
-    python3 grounds.py michigan-oval milwaukee-oval auto-club-oval chicagoland-oval kansas-oval dover-oval las-vegas-oval bristol-oval charlotte-oval talladega-oval
+    python3 grounds.py michigan-oval milwaukee-oval auto-club-oval chicagoland-oval kansas-oval dover-oval las-vegas-oval bristol-oval charlotte-oval talladega-oval homestead-oval
 
 Where there is a <id>-seen.json beside this script, roads and trees that no racing camera shows are left out.
 `--all` keeps them: do that before scripts/seen.mjs measures it again.
@@ -108,6 +108,32 @@ GROUNDS = {
         'stand': (-448, 395, 108),
         'infield': (11, ('LVMS Road Course', 'Las Vegas half mile track')),
     },
+    # laser: a whole address for a survey the USGS doesn't have, and crs: the coordinates it is in.
+    # own: the garages, the media centre and the tall building at turn 1, which are in the game's code (homestead.ts).
+    'homestead-oval': {
+        'reach': 170,
+        'edge': 0.004,
+        'trees': 15,
+        'laser': geo.NOAA_POINTS + 'geoid18/10338',  # Miami-Dade County, 2021
+        'crs': 6346,
+        'roofs': (1,),
+        'deepest': 9,
+        'stand': (-290, 330, 78),
+        'infield': (7, ('Access Road',)),
+        'roads': [  # the road course, from the aerial photo of 2025
+            (13, 0, [
+                (-242, 170), (-262, 200), (-283, 240), (-294, 275), (-286, 305), (-262, 334), (-230, 358), (-200, 373), (-172, 380), (-150, 372), (-141, 355), (-145, 328), (-158, 295), (-161, 275),
+                (-153, 258), (-135, 250), (-95, 248), (-50, 241), (0, 221), (90, 176), (180, 131), (290, 74), (335, 57), (358, 60), (372, 78), (376, 110), (370, 168), (353, 206), (322, 230), (200, 281),
+                (0, 362), (-160, 421), (-180, 432), (-187, 451), (-176, 468), (-150, 474), (-40, 474),
+            ]),
+            (12, 0, [(320, -100), (318, -62), (330, -45), (372, -22), (430, 0), (448, 16), (455, 42), (450, 130), (444, 165), (428, 200)]),
+        ],
+        'own': [
+            [(-170, 130), (215, -62), (240, -65), (245, -38), (-145, 158)],
+            [(15, 82), (55, 58), (72, 60), (88, 105), (62, 118), (30, 128), (12, 118)],
+            [(-398, 145), (-370, 165), (-405, 255), (-450, 245)],
+        ],
+    },
     # gone: nothing is taken from the map. roads: width, 1 for a service road, places. trees: rows of them, one every so many metres.
     'auto-club-oval': {
         'reach': 230,
@@ -174,13 +200,15 @@ def surveyed(track_id, c, circuit, to_track):
     """Outlines of the buildings in the laser survey, each with its height, and a function that gives the height of any outline (m)."""
     west, south, east, north = circuit['box']
     e = c['edge']
+    survey, crs = c['laser'], c.get('crs', 3857)
+    root = f"{survey if survey.startswith('https:') else geo.USGS_POINTS + survey}/"
     points = geo.class_points(
-        geo.CACHE / circuit['data'] / 'roofs.npy', (west - e, south - e * 0.7, east + e, north + e * 0.7), f"{geo.USGS_POINTS}{c['laser']}/", 3857, c.get('roofs', (6,)), c.get('deepest', 99)
+        geo.CACHE / circuit['data'] / 'roofs.npy', (west - e, south - e * 0.7, east + e, north + e * 0.7), root, crs, c.get('roofs', (6,)), c.get('deepest', 99)
     )
     ground = geo.class_points(
-        geo.CACHE / circuit['data'] / 'floor.npy', (west - e, south - e * 0.7, east + e, north + e * 0.7), f"{geo.USGS_POINTS}{c['laser']}/", 3857, (2, 8), c.get('deepest', 99)
+        geo.CACHE / circuit['data'] / 'floor.npy', (west - e, south - e * 0.7, east + e, north + e * 0.7), root, crs, (2, 8), c.get('deepest', 99)
     )
-    placed = [np.column_stack([to_track(*Transformer.from_crs(3857, 4326, always_xy=True).transform(p[:, 0], p[:, 1])), p[:, 2]]) for p in (points, ground)]
+    placed = [np.column_stack([to_track(*Transformer.from_crs(crs, 4326, always_xy=True).transform(p[:, 0], p[:, 1])), p[:, 2]]) for p in (points, ground)]
     roofs, floor = placed
     near, floor_near = cKDTree(roofs[:, :2]), cKDTree(floor[:, :2])
 
