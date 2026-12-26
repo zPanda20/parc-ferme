@@ -240,6 +240,8 @@ const indianapolis: Look = {
 };
 const watkinsGlen: Look = { ...american, palette: { ...forest, relief: 0.5 }, stands: [5, 2] };
 
+const BERLIN: Look = { ...DEFAULT, palette: { ...flat, relief: 0, woods: 0 }, plain: true };
+
 const LOOKS: Record<string, Look> = {
   barcelona: { ...spanish, bridge: 4400 },
   valencia: { ...spanish, palette: { ...mediterranean, woods: 0.4 }, stands: [9, 8] },
@@ -436,6 +438,9 @@ const LOOKS: Record<string, Look> = {
       { what: 'palms', at: [2500, 4000], side: 'right', gap: 10, size: 50 },
     ],
   },
+  // An old airport, now a park. Nothing but walls on the apron: no decoration yet.
+  berlin: BERLIN,
+  'berlin-clockwise': BERLIN,
   // Its streets and harbour are in city.ts, from the map. No decoration yet.
   'long-beach': { ...american, palette: { ...mediterranean, relief: 0, bounce: '#a3a198', woods: 0 }, plain: true },
   // Its town, beach and river are in city.ts, from the map. The hills are inland, behind the river.

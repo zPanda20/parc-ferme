@@ -269,6 +269,19 @@ def wall_to_wall(lap, widths, tarmac, chicanes, to_track, reach=26):
     return out
 
 
+def round_corners(lap, k, room, to_track):
+    """Metres from the road's edges to walls that stand along it and open out on the outside of some corners, as (left, right) for each point."""
+    along, corners = room
+    out = np.full((2, len(lap)), float(along))
+    for place, most in corners:
+        at = cKDTree(lap).query(to_track(np.array(place, float)))[1]
+        far = np.abs((np.arange(len(lap)) - at + len(lap) // 2) % len(lap) - len(lap) // 2) * STEP
+        outside = 0 if k[at] > 0 else 1  # the bend is to the right: outside is left
+        # Barriers can only open out by a metre in four (see wall_to_wall).
+        out[outside] = np.maximum(out[outside], np.minimum(most, most - (far - 15) * 0.2))
+    return [gaussian_filter1d(side, 1.5, mode='wrap') for side in out]
+
+
 def inside(p, ring):
     """Which of the points p are inside a closed ring?"""
     a, b = ring, np.roll(ring, -1, 0)
@@ -558,7 +571,7 @@ def build(track_id):
     mapped = net.vertex[route]
     for x, y, r in c.get('loosen', ()):  # a corner the map draws with a kink: leave out its points there
         mapped = mapped & (np.hypot(*(net.points[route] - [x, y]).T) > r)
-    land = LAND.get(c['data'], geo.copernicus if c['heights'] == 'satellite' else geo.survey)(c['data'], c['box'])
+    land = None if c['heights'] == 'flat' else LAND.get(c['data'], geo.copernicus if c['heights'] == 'satellite' else geo.survey)(c['data'], c['box'])
     if 'oval' in c or 'oval_of' in c:
         around = {**CIRCUITS[c.get('oval_of', track_id)], 'id': c.get('oval_of', track_id)}
         ring = oval(around, net, lambda p: land(*net.lonlat(p)))
@@ -568,6 +581,8 @@ def build(track_id):
         lap = smooth(*onto(net.points[route], mapped, ring), True, c.get('stiff', 60))
     else:
         lap = smooth(net.points[route], mapped, True, c.get('stiff', 60))
+    if c.get('backwards'):
+        lap = lap[::-1]
     first = cKDTree(lap).query(c['start'])[1]
     lap = np.roll(lap, -first, 0)
     legs = [net.route(leg, lambda road: road in PIT_ROADS or c.get('pit_unnamed', False), closed=False) for leg in (c['pit'], c.get('pit_after_gap')) if leg]
@@ -577,6 +592,8 @@ def build(track_id):
         gap = np.linspace(pit[-1], to[0], round(np.hypot(*(to[0] - pit[-1])) / 3) + 1)[1:-1]
         pit, mapped = np.r_[pit, gap, to], np.r_[mapped, np.zeros(len(gap), bool), net.vertex[leg]]
     pit = smooth(pit, mapped, False)
+    if c.get('backwards'):
+        pit = pit[::-1]
 
     # Track coordinates: x east, z south, from the start line.
     origin = lap[0].copy()
@@ -602,6 +619,11 @@ def build(track_id):
     for a, b, width in c.get('narrow', ()):  # from, to, metres wide
         widths[a // STEP : b // STEP + 1] = width
         widths = gaussian_filter1d(widths, 5, mode='wrap')
+    for place, reach, width in c.get('wide', ()):  # easing in and out over 40 m
+        far = np.abs((np.arange(len(lap)) - ends.query(to_track(np.array(place, float)))[1] + len(lap) // 2) % len(lap) - len(lap) // 2) * STEP
+        widths += (width - widths) * np.clip((reach + 20 - far) / 40, 0, 1)
+    if 'wide' in c:
+        widths = gaussian_filter1d(widths, 3, mode='wrap')
     if 'oval' in c:
         widths = oval_widths(c, k)
         if edges := edges_of(track_id):
@@ -620,7 +642,9 @@ def build(track_id):
         d_ring, j_ring = d, j
         on_ring = gaussian_filter1d((d < 0.7).astype(float), 8, mode='wrap')
         widths = gaussian_filter1d(widths + (ring_widths[j] - widths) * on_ring, 10, mode='wrap')
-    if c['heights'] == 'survey':
+    if c['heights'] == 'flat':
+        road, slope, pit_road, tunnels = np.zeros(len(lap)), np.zeros(len(lap)), np.zeros(len(pit)), 0
+    elif c['heights'] == 'survey':
         road, slope, tunnels = measured(lap, height, True, c.get('mend', ()))
         if c['banking'] == 'estimate':  # a survey too coarse to see across the road
             slope = guessed(k, c.get('guess', STEEPEST_GUESS))
@@ -671,7 +695,7 @@ def build(track_id):
     lateral = ((pit - lap[j]) * np.column_stack([-t[:, 1], t[:, 0]])).sum(1)
     joined = np.clip((widths[j] / 2 + 5 - np.abs(lateral)) / 5, 0, 1)
     pit_road = joined * (road[j] + slope[j] * lateral) + (1 - joined) * pit_road
-    plane, bumps, off = hills(height, [lap, pit, *([ring] if 'oval_of' in c else [])], base)
+    plane, bumps, off = ({'h0': 0, 'dhdx': 0, 'dhdz': 0}, [], 0) if land is None else hills(height, [lap, pit, *([ring] if 'oval_of' in c else [])], base)
 
     def heights(line, h, closed, total):
         h = h - bank_height(banks, line)
@@ -723,7 +747,7 @@ def build(track_id):
         },
         'data': {
             'country': c['country'],
-            'altitude': round(base),
+            'altitude': c.get('altitude', round(base)),
             'officialLength': c['length'],
             'heights': c['heights'],
             'banking': c['banking'],
@@ -749,6 +773,10 @@ def build(track_id):
     if 'paved' in c:
         left, right = paved_beside(lap, c['paved'], to_track)
         track['data']['tarmac'] = {'left': width_pairs(left, length) or [], 'right': width_pairs(right, length) or []}
+    if 'room' in c:
+        left, right = round_corners(lap, k, c['room'], to_track)
+        track['data']['walls'] = {'left': width_pairs(left, length), 'right': width_pairs(right, length)}
+        track['data']['apron'] = [[round(float(v), 1) for v in p] for p in to_track(np.array(c['apron'], float))]
     if 'gravel' in c:
         # The traps on the map, and any newer than it.
         rings = [to_track(np.array(net.local.transform(*ring.T)).T) for ring in geo.gravel(c['data'], c['box'])]
@@ -780,7 +808,7 @@ def build(track_id):
 
 
 # Too little straight behind the start line for a normal grid.
-SHORT_GRID = {'le-mans', 'silverstone', 'chang'}
+SHORT_GRID = {'le-mans', 'silverstone', 'chang', 'berlin', 'berlin-clockwise'}
 
 if __name__ == '__main__':
     for track in sys.argv[1:] or CIRCUITS:

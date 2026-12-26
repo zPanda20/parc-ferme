@@ -20,7 +20,24 @@ const PIT_ANGLE: Record<string, number> = { spa: 22 }; // degrees; Spa's lane le
 const gap = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const lengthOf = (points: Point[]) => points.slice(1).reduce((sum, p, i) => sum + gap(points[i]!, p), 0);
 
-test('all thirty-seven layouts are there', () => expect(files).toHaveLength(37));
+test('all thirty-nine layouts are there', () => expect(files).toHaveLength(39));
+
+test('Berlin is the same road in both directions, with its corners and pit lane the other way round', () => {
+  const [one, other] = ['berlin', 'berlin-clockwise'].map((id) => new Track(trackDef(id))) as [Track, Track];
+  const { main } = one.paths;
+  const back = other.paths.main;
+  expect(Math.abs(main.length - back.length)).toBeLessThan(1);
+  for (let s = 0; s < main.length; s += 25) {
+    const at = back.project(...main.pointAt(s));
+    expect(at.dist).toBeLessThan(0.3);
+    expect(Math.abs(back.halfAt(at.s) - main.halfAt(s))).toBeLessThan(0.2);
+    const [a, b] = [main.sample(s), back.sample(at.s)];
+    expect(a.tx * b.tx + a.tz * b.tz).toBeLessThan(-0.99);
+  }
+  const corners = (track: Track) => (track.def.data!.turns as { number: number; s: number }[]).map(({ s }) => track.paths.main.pointAt(s));
+  const reversed = corners(other).reverse();
+  corners(one).forEach(([x, z], i) => expect(Math.hypot(x - reversed[i]![0], z - reversed[i]![1])).toBeLessThan(5));
+});
 
 test('the lobby lists every track file once', () => {
   const ids = files.map((f) => f.replace('.json', ''));

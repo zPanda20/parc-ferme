@@ -36,6 +36,7 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 | `monaco` | Grand Prix, 19 corners | 3,333 m | 3,337 m | 41.9 m | laser survey, about 0.5 m grid; the tunnel from F1 car data, 2025 | laser survey; the tunnel **estimated** |
 | `surfers-paradise` | the longer layout, 12 corners | 4,526 m | 4,470 m | 5.5 m | laser survey, 5 m grid | **estimated** |
 | `long-beach` | current 11 corners | 3,217 m | 3,167 m | 3.7 m | laser survey, 1 m grid, 2023 | laser survey |
+| `berlin`, `berlin-clockwise` | 2017 to 2023, 10 corners, both ways round | 2,354 m | 2,355 m | flat | flat, as Luke asked | flat, as Luke asked |
 | `suzuka` | Grand Prix, 18 corners | 5,810 m | 5,807 m | 40.3 m | laser survey, 1 m grid; 280 m of the back straight from F1 car data, 2025 | laser survey; same 280 m **estimated** |
 | `mount-panorama` | current 23 corners, with The Chase | 6,192 m | 6,213 m | 175.5 m | two satellite surveys, 30 m grids: **approximate** | **estimated** |
 | `imola` | Grand Prix since 2008, without the motorcycle chicane | 4,914 m | 4,909 m | 34.3 m | laser survey, 0.5 m grid, 2022 | laser survey |
@@ -55,6 +56,9 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 ![Surfers Paradise: its pits, stands, beach chicanes and a race](screenshots/surfers-paradise.jpg)
 
 ![Long Beach: the lap, its city and its harbour](screenshots/long-beach.jpg)
+
+
+![Berlin Tempelhof: the lap on the apron, turn 1 each way, the pits, turn 6](screenshots/berlin.jpg)
 
 ![Height and banking, Suzuka](screenshots/tracks-6.png)
 
@@ -195,6 +199,8 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 | Circuit de Monaco | 615 m | 56 to 362 m | 112 to 277 m | F1 cars |
 | Surfers Paradise Street Circuit | 564 m | 100 to 408 m | 170 to 340 m | estimate |
 | Long Beach Street Circuit | 820 m | 106 to 434 m | 160 to 358 m | estimate |
+| Berlin Tempelhof, counterclockwise | 735 m | 224 to 474 m | 250 to 430 m | estimate |
+| Berlin Tempelhof, clockwise | 715 m | 262 to 511 m | 304 to 486 m | estimate |
 | Suzuka Circuit | 855 m | 228 to 657 m | 354 to 590 m | F1 cars |
 | Autodromo Enzo e Dino Ferrari (Imola) | 1015 m | 166 to 763 m | 360 to 568 m | F1 cars |
 | Automotodrom Brno (Masaryk Circuit) | 924 m | 370 to 680 m | 478 to 668 m | aerial photo |
@@ -213,7 +219,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 - *Mount Panorama banking:* no figures are published. Banking as at Monza, except the way out of Griffins Bend and Forrest's Elbow, which are described as falling away to the outside: about 1 degree there (`camber`).
 - *Suzuka, back straight after Spoon:* from 3,830 to 4,110 m the survey is up to 2.4 m higher than the 2025 F1 cars, probably because it caught the banks beside the road. Heights there are from the cars and banking is estimated. Published height differences are 40.4 m (Formula 1) and 52 m (several Japanese sites); both the survey and the cars say 40.3 m.
 - *Short gaps in the survey:* where a ditch or stream runs under the road or a bridge stands beside it, height and tilt are carried straight across (60 m at Hockenheim, 50 m at Norisring, 66 m at Montreal, 148 m on the highway bridge at Surfers Paradise). At Monaco the same is done for 72 m beside the retaining wall before the Nouvelle Chicane.
-- *Road width* is one number for the whole lap (11 or 12 m; the pit lane 9 m), except on the ovals and at Monaco (10 m, and 8.5 m between the walls above the lower half of the hairpin).
+- *Road width* is one number for the whole lap (11 or 12 m; the pit lane 9 m), except on the ovals, at Berlin, and at Monaco (10 m, and 8.5 m between the walls above the lower half of the hairpin).
 - *The land* more than about 15 m from the road follows the real hills to within 1 to 3 m on average. Monaco has a much closer model of its own: see The land around a circuit.
 
 **The land around a circuit.** `tracks/land/<id>.json` holds the real land in as few triangles as it can do with; so far only Monaco has one. `python tracks/source/land.py monaco` makes it, and `client/src/race/land.ts` draws it.
@@ -237,6 +243,9 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 - *Long Beach's run-off:* tarmac from wall to wall, built like Surfers Paradise's. At turns 1, 4, 5, 6, 8, 9 and 11 a street carries straight on, so there the barriers open out by up to about 14 m.
 - *Long Beach's landmarks:* built by hand in `client/src/race/trackside/longBeach.ts`: the "Rainbow Riders" dolphin fountain, the Pike's roller-coaster footbridge and big wheel, the promenade's footbridge, the Aquarium of the Pacific, the Hyatt Regency, the convention centre with the Terrace Theater and the arena under Wyland's whales, the Lions Lighthouse, Shoreline Village, the Villa Riviera and the Queen Mary. They stand where OpenStreetMap has them. The heights of the dolphins (3 m), arena (32 m), lighthouses (20 and 19 m), Villa Riviera (84 m), Aquarium (18 m) and Queen Mary's length are real; the bridges, the wheel, the Hyatt, the convention centre and all details are estimates. In reality the lap also runs under the deck of the Terrace Plaza on Seaside Way, which isn't built.
 - *Long Beach's surroundings:* `tracks/city/long-beach.json` has the buildings, streets, land, water, parks and docks from OpenStreetMap, made by `city.py` as for Surfers Paradise. Beyond 600 m from the lap only towers of 40 m or more stand. Buildings without a height on the map get a guess. Palms, park trees and which boats lie where are our own. `plain` in `looks.ts` leaves out the stands and the paddock. Streets on bridges lie on the ground. The heights come from the USGS survey of 2023. Mapterhorn's, from 2016, is 3 m too high under the convention centre on Seaside Way.
+- *Berlin:* the Formula E layout on the apron of the old airport, from Luke's map of 2022. The map was laid over the terminal and the edge of the airfield on OpenStreetMap. They fit to about 5 to 10 m, more at a few points, and the traced lap came out at 2,343 m before it was scaled to the official 2,355 m. One entry in `circuits.py` makes both files: `berlin` runs counterclockwise (the usual way) and `berlin-clockwise` the other way round (`_backwards`), with the corners numbered from the start line again, as on the map.
+- *Berlin's width:* no published figure was found, so it was measured in Luke's two photos, by working out where each camera stood: about 20 m on the start straight, 16 m through the loop (turn 1 counterclockwise) and 12 m to the white line in the hairpin before the start straight. Expect errors of 2 m or so. In the photos the walls stand 19 to 22 m apart between turns 6 and 8, so the road there is 15 m with 2 m on each side. Turns 2 to 5, the back straight and turns 8 and 9 aren't clear in a photo: 15 m is an **estimate** (`wide`).
+- *Berlin's walls* (`room`): 2 m from the road, and up to 11 m on the outside of the corners, all concrete. The loop's 11 m is from a photo, the rest are **estimates**. `data.apron` is the outline of the concrete, which `client/src/race/trackside/apron.ts` paints on the ground. The terminal isn't built yet.
 - *Montreal:* the map is from 2008. The 2025 F1 cars drove the same lap.
 - *Daytona:* the built lap is 0.4% long, probably because the oval is measured along the middle of the banked road.
 - *Monaco:* OpenStreetMap marks only parts of the lap as a race track, so the rest follows the ordinary streets. The tunnel follows the F1 cars, and the way down to the hairpin the middle of the road in the survey. The garages stand between the pit lane and the start straight, and the pit exit is a strip of the start straight that cuts inside Sainte Dévote, as in 2025. The harbour and the hills are real too: see The land around a circuit. There are no grandstands or crowds yet (`plain` in `client/src/race/trackside/looks.ts`).
@@ -297,9 +306,10 @@ Beyond the engine's own fields, `data` has:
 | `pitLimit` | `{ from, to }`: where the pit speed limit starts and ends, by distance along `pit` |
 | `pitStops` | where `pitBoxes` and `pitLimit` come from: `f1` or `estimate` |
 | `chicanes` | `[from, to]` for each chicane marked out with kerbs on a wider street |
-| `walls` | on a street circuit: `{ left, right }`, `[distance, metres]` pairs, how far the walls are from the edges of the road. All of it is tarmac |
+| `walls` | on a street circuit, and at Berlin: `{ left, right }`, `[distance, metres]` pairs, how far the walls are from the edges of the road. All of it is tarmac |
 | `tarmac` | tarmac run-off outside corners: `{ left, right }`, `[distance, metres]` pairs, from the road's edge to the grass or gravel. A circuit gets it with `paved` in `circuits.py` |
 | `oval` | on the ovals and their road courses: `{ outside, apron, runs }`, the side of the wall, the apron's width on the other side, and where the lap is on the oval |
+| `apron` | at Berlin: `[x, z]` corners of the concrete around the lap |
 | `safetyCarLines` | distances along the lap where the pit lane leaves and joins |
 | `gravel` | `{ left, right }`: gravel traps, each a list of `[distance along the lap, from, to]`, the last two in metres from the road's edge |
 | `altitude` | metres above sea level at the start line. Heights in the file count from there |
