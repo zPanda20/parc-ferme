@@ -491,6 +491,12 @@ const LOOKS: Record<string, Look> = {
     towns: ['CHICAGOLAND', 'JOLIET'],
     extras: [{ what: 'floodlights', at: [300, 2180], side: 'right', gap: 14, size: 32 }],
   },
+  'kansas-oval': {
+    ...american,
+    palette: { ...flat, woods: 0.3 },
+    towns: ['KANSAS CITY', 'WYANDOTTE'],
+    extras: [{ what: 'floodlights', at: [390, 2130], side: 'right', gap: 14, size: 32 }],
+  },
   // Its stands and landmarks are in dover.ts.
   'dover-oval': { ...american, palette: { ...flat, woods: 0.35 }, road: '#a8a59c', towns: ['DOVER', 'MONSTER MILE'], garages: false },
   // The Mojave Desert, with bare mountains all around.
