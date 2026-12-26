@@ -278,8 +278,8 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
     return main.project(x, z).dist > Math.abs(lateral) - slack;
   }
 
-  function pave({ from, to, side, near: inner, far }: Lot, colour: string): void {
-    const [long, deep] = [(to - from) / Math.round((to - from) / 12), (far - inner) / Math.round((far - inner) / 12)];
+  function pave({ from, to, side, near: inner, far, piece = 12 }: Lot, colour: string): void {
+    const [long, deep] = [(to - from) / Math.round((to - from) / piece), (far - inner) / Math.round((far - inner) / piece)];
     for (let s = from; s < to - 1; s += long)
       for (let d = inner; d < far - 1; d += deep) {
         const middle = main.pointAt(main.wrap(s + long / 2), side * (d + deep / 2));
