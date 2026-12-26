@@ -1367,6 +1367,95 @@ CIRCUITS = {
             (4, '', (20, 472)),
         ],
     },
+    'dover-oval': {
+        'name': 'Dover Motor Speedway',
+        'country': 'United States',
+        'data': 'dover',
+        'box': (-75.537, 39.1845, -75.523, 39.1955),
+        'length': 1609,
+        'width': 12.6,  # edges.py has it all the way round
+        'oval': {'turns': 13, 'apron': 6},
+        'heights': 'survey',
+        'banking': 'survey',
+        'start': (124, -22),
+        'via': [(97, 148), (21, 259), (-82, 279), (-201, 196), (-190, -49), (-165, -200), (-117, -317), (10, -363), (114, -312), (155, -198)],
+        'mend': [(748, 806)],  # the earth ramp over the back straight that lets horses onto the harness track in winter
+        'roads': 'Dover Motor Speedway',
+        'pit': [(-11, -358), (84, -312), (139, -221), (110, -20), (81, 145), (38, 238), (-4, 271)],
+        # Cars slow down along the apron through turns 3 and 4, and get up to speed on it through turns 1 and 2.
+        'pit_inside': [(-168, -180), (-214, 90)],
+        'boxes': [(100, -298), (88, 145)],
+        'limit': [(68, -326), (72, 176)],
+        'stops': 'estimate',
+        'bank_width': (9, 9),
+        'pit_unnamed': True,
+        'turns': [
+            (1, '', (60, 228)),
+            (2, '', (-163, 243)),
+            (3, '', (-117, -317)),
+            (4, '', (127, -296)),
+        ],
+    },
+    'las-vegas-oval': {
+        'name': 'Las Vegas Motor Speedway',
+        'country': 'United States',
+        'data': 'las-vegas',
+        'box': (-115.024, 36.262, -114.997, 36.282),
+        'length': 2485,  # 1.544 miles, as IndyCar measured it
+        'width': 15,  # edges.py has it all the way round
+        'oval': {'turns': 13.2, 'apron': 4.8},
+        'heights': 'survey',
+        'banking': 'survey',
+        'start': (-191, 278),
+        'via': [(-313, 123), (-398, -112), (-318, -307), (-164, -365), (-10, -310), (231, -112), (383, 34), (440, 180), (346, 364), (204, 411), (16, 377)],
+        'pit': [(250, 407), (31, 339), (-240, 130), (-339, 5), (-394, -176)],
+        'pit_inside': [None, (-60, -340)],  # along the apron through turns 1 and 2, as at Michigan
+        # The concrete pads and the yellow lines across the lane on the aerial photo of 11 June 2022 (NAIP).
+        'boxes': [(38, 321), (-285, 55)],
+        'limit': [(93, 371), (-328, 23)],
+        'stops': 'photo',
+        # The tarmac inside the turns and the back straight goes on past the apron, up to a wall.
+        'paved': [
+            ('left', [((-370, -17), 18), ((-395, -162), 19), ((-108, -354), 19), ((-26, -318), 20), ((38, -270), 22.5), ((292, -59), 22.5), ((360, 0), 19.5), ((408, 64), 19), ((199, 410), 19), ((159, 405), 18)]),
+        ],
+        'bank_width': (10, 10),
+        'pit_unnamed': True,
+        'turns': [
+            (1, '', (-380, -205)),
+            (2, '', (-75, -349)),
+            (3, '', (425, 90)),
+            (4, '', (300, 390)),
+        ],
+    },
+    'homestead-oval': {
+        'name': 'Homestead-Miami Speedway',
+        'country': 'United States',
+        'data': 'homestead',
+        'box': (-80.4200, 25.4440, -80.3970, 25.4600),
+        'length': 2414,
+        'width': 14.6,  # edges.py has it all the way round
+        'oval': {'turns': 14.6, 'apron': 3.5},
+        'heights': 'survey',
+        'banking': 'survey',
+        'start': (-121.7, 187.7),
+        'via': [(-320, 91), (-480, -80), (-470, -210), (-270, -336), (-110, -285), (200, -127), (400, 30), (425, 130), (330, 296), (200, 320), (110, 305)],
+        'roads': 'Homestead-Miami Speedway',
+        # The real one is this long: a lane inside the apron, from the back straight round turns 3 and 4 and on round turns 1 and 2.
+        'pit': [(355, -2), (395, 141), (355, 231), (124, 281), (-61, 188), (-347, 44), (-466, -124), (-263, -317), (-110, -285)],
+        'pit_in': (13, 100),  # where the painted line leaves the back straight
+        # The laser survey shows the painted boxes and the lines across the lane.
+        'boxes': [(85, 260), (-312, 60)],
+        'limit': [(115, 274), (-330, 51)],
+        'stops': 'estimate',
+        'bank_width': (10, 10),
+        'pit_unnamed': True,
+        'turns': [
+            (1, '', (-466, -30)),
+            (2, '', (-376, -317)),
+            (3, '', (405, 47)),
+            (4, '', (207, 319)),
+        ],
+    },
     'long-beach': {
         'name': 'Long Beach Street Circuit',
         'country': 'United States',
