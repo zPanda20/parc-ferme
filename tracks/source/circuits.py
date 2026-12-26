@@ -1497,11 +1497,11 @@ CIRCUITS = {
         'boxes': [(-345, 342), (-458, 218)],
         'limit': [(-326, 360), (-471, 202)],
         'pit_in': (6, 60),
-        'pit_out': (6, 90),
+        'pit_out': (6, 55),
         'stops': 'estimate',
         # Tarmac from wall to wall. Metres from the road to the walls, then where they stand further back on the outside of a corner, off
         # the same photo: place, metres.
-        'room': (1, [((-552, -47), 13), ((-505, -46), 6), ((-493, -18), 5), ((-535, 36), 10), ((-396, 16), 9), ((31, 438), 22), ((-204, 428), 6), ((-398, 147), 20), ((-250, 396), 9)]),
+        'room': (0.5, [((-552, -47), 13), ((-505, -46), 6), ((-493, -18), 5), ((-535, 36), 10), ((-396, 16), 9), ((31, 438), 22), ((-204, 428), 6), ((-398, 147), 20), ((-250, 396), 9)]),
         # The apron: from the edge of the airfield to the terminal's roof, both arcs around one place.
         'apron': [
             (round(-30.6 + r * math.cos(math.radians(a)), 1), round(-59.7 + r * math.sin(math.radians(a)), 1))

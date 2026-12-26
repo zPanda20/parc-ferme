@@ -249,7 +249,7 @@ def between(left, right):
     return np.column_stack([gaussian_filter1d(line[:, c], 2, mode='wrap') for c in (0, 1)]), sides
 
 
-def road_of(name, inset=1):
+def road_of(name, inset=0.5):
     """The two edges of a road from a file, for between(): painted lines as they are, and `inset` metres of room before a wall."""
     rows = [line.split(',') for line in (HERE / name).read_text().split()]
     out = []
