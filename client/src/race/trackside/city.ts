@@ -7,13 +7,17 @@
 import type { Track } from 'race-manager-3d-engine';
 import type { Solid } from 'race-manager-3d-engine/director';
 import * as THREE from 'three';
+import cleveland from '../../../../tracks/city/cleveland.json';
 import longBeach from '../../../../tracks/city/long-beach.json';
 import surfersParadise from '../../../../tracks/city/surfers-paradise.json';
-import type { GroundShape } from '../ground';
+import { plainGrass, type GroundShape } from '../ground';
+import { buildSea } from '../sea';
 import * as around from './around';
 import { boats } from './boats';
 import { FlatBuilder, hash2, type V3 } from './build';
+import { besideBurke, burke } from './burke';
 import { besideLandmark, longBeach as drawLongBeach, type Outlines } from './longBeach';
+import { downtown, type Skyline } from './downtown';
 import type { Palette } from './looks';
 import type { Room } from './room';
 import { drawTrees } from './trees';
@@ -21,17 +25,21 @@ import { drawTrees } from './trees';
 interface CityMap {
   /** Height of the water (m), as heights of the track are. */
   sea: number;
+  /** Where the water is, if there is no beach: to the south, unless it says north. */
+  side?: string;
+  /** How steep the ground beside the water is at most: metres up for each metre. */
+  rise?: number;
   grid: { x: number; z: number; step: number; columns: number; rows: number; reach: number };
   /** Distance to the shore at each point of the grid, more than 0 on land: signed bytes, 127 is `reach`. */
   shore: string;
   /** What covers the ground, on a grid of its own from the same corner: value, count, value, count... See COVER. */
   cover: { step: number; columns: number; rows: number; runs: number[] };
-  /** Along the western edge of the sea, from north to south. Empty where the sea is to the south, behind a harbour: no beach then. */
+  /** Along the western edge of the sea, from north to south. Empty where there is no beach. */
   coast: number[][];
   /** Bottom and top (m above the ground), detail (0 to 2), then x, z of each corner. */
   buildings: number[][];
-  /** Outlines, as x, z of each corner, of what longBeach.ts builds by hand. */
-  landmarks?: Outlines;
+  /** Outlines, as x, z of each corner, of what longBeach.ts and downtown.ts build by hand. */
+  landmarks?: object;
   /** Width, then x, z of each point. */
   streets: number[][];
   palms: number[];
@@ -43,13 +51,14 @@ interface CityMap {
   boats?: number[][];
 }
 
-const CITIES: Record<string, CityMap> = { 'long-beach': longBeach, 'surfers-paradise': surfersParadise };
+const CITIES: Record<string, CityMap> = { cleveland, 'long-beach': longBeach, 'surfers-paradise': surfersParadise };
 
 const COVER = { park: 1, sand: 2 };
 /** Buildings that stand this near each other share a mesh (m). */
 const BLOCK = 400;
 /** The ground slopes to the water over this distance (m). */
 const BANK = 12;
+const RISE = 0.16;
 /** Water is drawn in squares of this size (m), and reaches this far. */
 const WAVES = 48;
 const HORIZON = 9000;
@@ -67,6 +76,7 @@ const TILES = ['#b98f78', '#a8a39b', '#a3785f', '#9da3a6'];
 const SHOPS = ['#a3b0b4', '#aeb2ae', '#b8aa9c'];
 const PAVEMENT = ['#aeaa9f', '#b6b2a6'].map((c) => new THREE.Color(c));
 const SAND = ['#e3d2a4', '#dcc896'].map((c) => new THREE.Color(c));
+const STONES = ['#a5a39c', '#8f8d86'].map((c) => new THREE.Color(c));
 const WET_SAND = new THREE.Color('#c3ab7c');
 /** Far off, streets, roofs and gardens run together. */
 const SUBURBS = '#97a084';
@@ -90,7 +100,7 @@ export interface City {
   /** Far away, where the ground isn't drawn: the land stops at the coast. */
   land: THREE.BufferGeometry;
   landHeight: number;
-  landColour: string;
+  landColour: THREE.ColorRepresentation;
   /** What cameras can't see through. */
   solids: Solid[];
 }
@@ -99,18 +109,21 @@ export function buildCity(track: Track, room: Room, palette: Palette): City | nu
   const map = CITIES[track.def.id];
   if (!map) return null;
   const ground = shapeOf(track, room, map, palette);
-  const landmarks = map.landmarks ? drawLongBeach(map.landmarks, room, ground.heightAt, map.sea) : [];
+  const north = map.side === 'north';
+  const landmarks = north
+    ? [...burke(track, room, map.sea), downtown(map.landmarks as Skyline, map.sea)]
+    : map.landmarks ? drawLongBeach(map.landmarks as Outlines, room, ground.heightAt, map.sea) : [];
   const buildings = drawBuildings(map, ground.heightAt);
   return {
     ground,
-    meshes: [...buildings, ...landmarks, drawStreets(map, room, ground.heightAt), drawWater(map), ...(map.coast.length > 0 ? [drawFoam(map)] : []), ...(map.docks ? [drawDocks(map.docks, map.sea)] : [])],
+    meshes: [...buildings, ...landmarks, drawStreets(map, room, ground.heightAt), north ? lake(map.sea, palette.sky) : drawWater(map), ...(map.coast.length > 0 ? [drawFoam(map)] : []), ...(map.docks ? [drawDocks(map.docks, map.sea)] : [])],
     boats: map.boats ? boats(map.boats, map.sea).filter(({ count }) => count > 0) : [],
     closed: closedBy(map, ground.toShore),
     plant: (left) => plant(map, left, ground.heightAt, palette),
-    land: map.coast.length > 0 ? landWest(map) : landNorth(map),
-    // Under the water beside it, where the ground is drawn.
-    landHeight: map.sea - 3,
-    landColour: SUBURBS,
+    land: map.coast.length > 0 ? landWest(map) : landBeside(map, north, north ? plainGrass(palette.grass) : SUBURBS),
+    // Under the water beside it, where the ground is drawn. A lake is one sheet that reaches under the land, which has to be above it.
+    landHeight: north ? -0.3 : map.sea - 3,
+    landColour: north ? plainGrass(palette.grass) : SUBURBS,
     solids: [...buildings, ...landmarks.filter(({ name }) => name === 'Landmarks')].map(solidOf),
   };
 }
@@ -140,12 +153,21 @@ function plant(map: CityMap, room: Room, heightAt: (x: number, z: number) => num
 }
 
 /** Finds the buildings near a place by map square. */
-function closedBy({ buildings, landmarks }: CityMap, toShore: (x: number, z: number) => number): City['closed'] {
+function closedBy({ buildings, landmarks, side, streets }: CityMap, toShore: (x: number, z: number) => number): City['closed'] {
   const CELL = 24;
   /** Nothing is asked for with more room than this (m). */
   const MOST = 6;
   const cells = new Map<string, number[][]>();
-  for (const ring of [...buildings.map((b) => b.slice(3)), ...Object.values(landmarks ?? {})]) {
+  // The airport's paddock has a street behind it.
+  const lanes = side !== 'north' ? [] : streets.flatMap(([width, ...line]) =>
+    Array.from({ length: line.length / 2 - 1 }, (_, i) => {
+      const [ax, az, bx, bz] = line.slice(2 * i, 2 * i + 4) as [number, number, number, number];
+      const share = width! / 2 / (Math.hypot(bx - ax, bz - az) || 1);
+      const [nx, nz] = [(az - bz) * share, (bx - ax) * share];
+      return [ax + nx, az + nz, bx + nx, bz + nz, bx - nx, bz - nz, ax - nx, az - nz];
+    }),
+  );
+  for (const ring of [...lanes, ...buildings.map((b) => b.slice(3)), ...(Object.values(landmarks ?? {}) as number[][])]) {
     const [xs, zs] = [0, 1].map((k) => ring.filter((_, i) => i % 2 === k)) as [number[], number[]];
     const from = [Math.min(...xs) - MOST, Math.min(...zs) - MOST].map((v) => Math.floor(v / CELL)) as [number, number];
     const to = [Math.max(...xs) + MOST, Math.max(...zs) + MOST].map((v) => Math.floor(v / CELL)) as [number, number];
@@ -168,7 +190,8 @@ function closedBy({ buildings, landmarks }: CityMap, toShore: (x: number, z: num
   };
   return (x, z, margin) =>
     toShore(x, z) < 4 + margin ||
-    (landmarks !== undefined && besideLandmark(x, z, margin)) ||
+    (landmarks !== undefined && side !== 'north' && besideLandmark(x, z, margin)) ||
+    (side === 'north' && besideBurke(x, z, margin)) ||
     (cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`)?.some((ring) => near(ring, x, z, Math.min(MOST, margin + 0.5))) ?? false);
 }
 
@@ -199,7 +222,7 @@ function shapeOf(track: Track, room: Room, map: CityMap, palette: Palette): Grou
     const slope = Math.min(1, Math.abs(from) / BANK);
     const shaped =
       from > 0
-        ? THREE.MathUtils.clamp(real, sea + 0.2 + slope, sea + 0.4 + from * 0.16 + (from > grid.reach - 1 ? 100 : 0))
+        ? THREE.MathUtils.clamp(real, sea + 0.2 + slope, sea + 0.4 + from * (map.rise ?? RISE) + (from > grid.reach - 1 ? 100 : 0))
         : Math.min(real, sea - 0.3 - slope * 1.7);
     if (shaped === real) return real;
     // The land beside the track stays: where the lap crosses the river, on a bank.
@@ -209,6 +232,7 @@ function shapeOf(track: Track, room: Room, map: CityMap, palette: Palette): Grou
 
   const [first, last] = [map.coast[0], map.coast.at(-1)];
   const [left, top, right, bottom] = track.bounds();
+  const north = map.side === 'north';
   const grass = palette.grass.map((c) => new THREE.Color(c));
   return {
     bounds: [grid.x, grid.z, grid.x + (grid.columns - 1) * grid.step, grid.z + (grid.rows - 1) * grid.step],
@@ -216,6 +240,7 @@ function shapeOf(track: Track, room: Room, map: CityMap, palette: Palette): Grou
     toShore,
     // The edges of the beach or the harbour by the track, so that they aren't jagged.
     fineAt: (x, z) => {
+      if (north) return room.fromRoad(x, z, 170) < 170 && Math.abs(toShore(x, z)) < 26;
       if (!first || !last) return x > left - 150 && x < right + 150 && z > top && z < bottom + 200 && Math.abs(toShore(x, z)) < 20;
       const coast = THREE.MathUtils.mapLinear(z, first[1]!, last[1]!, first[0]!, last[0]!);
       if (x < coast - 130 || x > coast + 40 || z < -900 || z > 1700) return false;
@@ -223,6 +248,13 @@ function shapeOf(track: Track, room: Room, map: CityMap, palette: Palette): Grou
       return [-12, 0, 12].some((dx) => [-12, 0, 12].some((dz) => coverAt(x + dx, z + dz) !== here || Math.abs(toShore(x + dx, z + dz)) < 8));
     },
     colourAt: (x, z, grain, out) => {
+      if (north) {
+        if (toShore(x, z) < 6) return out.lerpColors(STONES[0]!, STONES[1]!, grain);
+        if (coverAt(x, z) === 0) return out.lerpColors(PAVEMENT[0]!, PAVEMENT[1]!, grain);
+        // Mown in patches, as on the other circuits.
+        const patch = 0.5 + 0.5 * Math.sin(x / 53 + Math.cos(z / 41) * 2);
+        return out.lerpColors(grass[1]!, grass[2]!, patch * 0.8 + grain * 0.2);
+      }
       // A footpath along the barriers.
       const kind = room.free(x, z, 3) ? coverAt(x, z) : 0;
       if (kind === COVER.sand) return toShore(x, z) < 7 ? out.copy(WET_SAND) : out.lerpColors(SAND[0]!, SAND[1]!, grain);
@@ -464,25 +496,41 @@ function drawWater({ grid, shore, sea, coast }: CityMap): THREE.Mesh {
   return mesh;
 }
 
-/** With the sea to the south: where the land ends along the western and the eastern edge of the ground that is drawn. */
-function quays({ grid, shore }: Pick<CityMap, 'grid' | 'shore'>): { west: number; east: number } {
+/** A lake as far as the eye can see. The ground covers it wherever it is higher. */
+function lake(sea: number, sky: string): THREE.Mesh {
+  const mesh = buildSea(sea, sky);
+  mesh.name = 'Water';
+  // Before the land and the ground, which cover it in the view of the whole circuit too: there they leave no depth behind.
+  mesh.renderOrder = -2.5;
+  return mesh;
+}
+
+/** With the water to one side: where it meets the land along the western and the eastern edge of the ground that is drawn. */
+function quays({ grid, shore }: Pick<CityMap, 'grid' | 'shore'>, north = false): { west: number; east: number } {
   const bytes = Int8Array.from(atob(shore), (c) => c.charCodeAt(0));
   const end = (column: number) => {
     let row = 0;
-    while (row < grid.rows - 1 && bytes[row * grid.columns + column]! > 0) row++;
+    while (row < grid.rows - 1 && bytes[row * grid.columns + column]! > 0 !== north) row++;
     return grid.z + row * grid.step;
   };
   return { west: end(0), east: end(grid.columns - 1) };
 }
 
-/** Land beyond the ground that is drawn, where the sea is to the south. */
-function landNorth(map: CityMap): THREE.BufferGeometry {
+/** Land beyond the ground that is drawn, where the water is to the south or the north. */
+function landBeside(map: CityMap, north: boolean, colour: THREE.ColorRepresentation): THREE.BufferGeometry {
   const { grid } = map;
   const x1 = grid.x + (grid.columns - 1) * grid.step;
-  const { west, east } = quays(map);
+  const { west, east } = quays(map, north);
   const faces = new FlatBuilder();
   const flat = (x: number, z: number, right: number, down: number) =>
-    faces.quad([x, 0, z], [x, 0, down], [right, 0, down], [right, 0, z], SUBURBS);
+    faces.quad([x, 0, z], [x, 0, down], [right, 0, down], [right, 0, z], colour);
+  if (north) {
+    const z1 = grid.z + (grid.rows - 1) * grid.step;
+    flat(-HORIZON, z1, HORIZON, HORIZON);
+    flat(-HORIZON, west, grid.x, z1);
+    flat(x1, east, HORIZON, z1);
+    return faces.build();
+  }
   flat(-HORIZON, -HORIZON, HORIZON, grid.z);
   flat(-HORIZON, grid.z, grid.x, west);
   flat(x1, grid.z, HORIZON, east);

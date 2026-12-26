@@ -438,8 +438,11 @@ def both_satellites(name, box):
     return lambda lon, lat: (a(lon, lat) + b(lon, lat)) / 2
 
 
-def class_points(saved, box, root, crs, kinds):
-    """x, y and height of the points of these classes in a laser survey (an Entwine point cloud at `root`, in `crs`). Kept in the file `saved`."""
+def class_points(saved, box, root, crs, kinds, deepest=99):
+    """x, y and height of the points of these classes in a laser survey (an Entwine point cloud at `root`, in `crs`). Kept in the file `saved`.
+
+    Every level of the cloud has points four times as close together. `deepest` stops at one, for a wide area.
+    """
     if saved.exists():
         return np.load(saved)
     (x0, x1), (y0, y1) = Transformer.from_crs(4326, crs, always_xy=True).transform([box[0], box[2]], [box[1], box[3]])
@@ -457,7 +460,8 @@ def class_points(saved, box, root, crs, kinds):
         if counts[key] == -1:
             more(key)
         blocks.append(key)
-        todo += [f'{d + 1}-{2 * x + i}-{2 * y + j}-{2 * z + k}' for i in (0, 1) for j in (0, 1) for k in (0, 1)]
+        if d < deepest:
+            todo += [f'{d + 1}-{2 * x + i}-{2 * y + j}-{2 * z + k}' for i in (0, 1) for j in (0, 1) for k in (0, 1)]
 
     def load(key):
         points = laspy.read(io.BytesIO(fetch(f'{root}ept-data/{key}.laz')))

@@ -1,4 +1,12 @@
 """The circuits, traced from Luke's maps. Places are metres east and north of the middle of `box`."""
+import math
+
+
+def _burke(points):
+    """Places at Burke Lakefront Airport, given as metres along the main runway from its western end, metres north of its middle, and anything more."""
+    (x, y), turn = (-421.4, -95.6), math.radians(32.119)
+    return [(round(x + u * math.cos(turn) - v * math.sin(turn), 1), round(y + u * math.sin(turn) + v * math.cos(turn), 1), *more) for u, v, *more in points]
+
 
 CIRCUITS = {
     'barcelona': {
@@ -1403,6 +1411,69 @@ CIRCUITS = {
             (10, 'Courbe des Gorgeolles', (-211, -240)),
             (11, 'Virage de la Combe', (-211, -412)),
             (12, 'Courbe de Pouas', (-555, -407)),
+        ],
+    },
+    'cleveland': {
+        'name': 'Cleveland (Burke Lakefront Airport)',
+        'country': 'United States',
+        'data': 'cleveland',
+        'box': (-81.712, 41.498, -81.662, 41.532),
+        'length': 3389,
+        'width': 22,  # on the taxiways; the edges have it all the way round
+        'heights': 'flat',
+        'altitude': 177,
+        'banking': 'flat',
+        # The lap has all of the tarmac: its left and right edges as corners, each with the radius it is rounded off by. Straight edges
+        # and the inside of the corners are where the laser survey shows the tarmac end. The outside of a corner is an estimate: there
+        # the runways and taxiways go on, as run-off.
+        'edges': (
+            _burke([
+                (274, -167.5, 34), (572, 21.5, 260),  # start straight, turn 1, turn 2
+                (1034, 21.5, 75), (1034, -137.5, 24),  # turns 3 and 4
+                (1501.5, -137.5, 22), (1501.5, 21.5, 75),  # turns 5 and 6
+                (1828.5, 21.5, 75), (1828.5, -230, 50),  # turns 7 and 8
+                (1012, -230, 45), (1012, -167.5, 20),  # turns 9 and 10
+            ]),
+            _burke([
+                (365, -137.5, 8), (433, -94, 0), (450, -84.5, 0), (465, -76, 0), (480, -69, 0), (495, -62, 0), (510, -56, 0), (525, -50, 0), (540, -45, 0),
+                (555, -40.5, 0), (570, -36.5, 0), (585, -33, 0), (600, -30, 0), (615, -27.5, 0), (630, -25, 0), (645, -23, 0),
+                (1012, -23, 27), (1012, -167.5, 55),
+                (1524, -167.5, 55), (1524, -23, 27),
+                (1807, -23, 27), (1807, -208.5, 27),
+                (1034, -208.5, 18), (1034, -172, 25), (992, -137.5, 60),
+            ]),
+        ),
+        # All the tarmac of the airport that is drawn, and that cars can run off onto: width, the middle, and other widths by distance.
+        'tarmac_roads': {
+            'main-runway': (44.5, _burke([(0, -0.8), (2005, -0.8)])),
+            'south-runway': (30.5, _burke([(-60, -152.7), (1524, -152.7)])),
+            'taxiway-g': (21.5, _burke([(-60, -219.2), (2050, -219.2)])),
+            'taxiway-a': (24, _burke([(12, -20), (12, -140)])),
+            'taxiway-a-south': (24, _burke([(12, -165), (12, -210)])),
+            'taxiway-b': (20, _burke([(330, -148), (372, -119), (405, -97.5), (435, -79.5), (465, -61.5), (495, -44), (530, -32), (570, -22), (620, -12)])),
+            'taxiway-b-south': (22, _burke([(311, -165), (311, -211)]), [(0, 40), (12, 23), (32, 23), (46, 45)]),
+            'taxiway-c': (22, _burke([(669, -165), (669, -211)]), [(0, 45), (14, 24), (32, 24), (46, 45)]),
+            'taxiway-d': (22, _burke([(1023, -20), (1023, -140)]), [(0, 58), (10, 43), (20, 27), (30, 22), (95, 22), (110, 39), (120, 58)]),
+            'taxiway-d-south': (22, _burke([(1023, -165), (1023, -211)]), [(0, 50), (7, 35), (15, 24), (28, 22), (36, 26), (46, 54)]),
+            'taxiway-e': (22, _burke([(1513, -20), (1513, -140)]), [(0, 58), (10, 44), (20, 28), (30, 22.5), (120, 22.5)]),
+            'taxiway-e-south': (22, _burke([(1512, -165), (1512, -211)]), [(0, 32), (15, 20), (28, 22), (36, 32), (46, 58)]),
+            'taxiway-f': (22, _burke([(1817.7, -20), (1817.7, -211)]), [(0, 22), (160, 22), (170, 32), (180, 50), (191, 80)]),
+            'taxiway-h': (22, _burke([(1994, -20), (1994, -211)])),
+            'east-apron': (70, _burke([(1740, -265), (1830, -265)])),
+            'west-apron': (82, _burke([(-110, -271), (300, -271)])),
+        },
+        'trace': [
+            # Along taxiway G, past where turns 1 to 3 were until 1990, and out behind turn 1.
+            ('Pit Lane', _burke([(1140, -219), (1100, -219.5), (1060, -221), (1020, -222), (960, -222), (900, -222), (800, -222), (700, -222), (600, -222), (500, -222), (400, -222), (350, -221), (332, -215), (320, -204), (314, -190), (313, -176), (317, -162), (325, -150), (337, -139), (352, -128), (375, -113), (400, -97), (430, -79)])),
+        ],
+        'start': _burke([(770, -152.5)])[0],
+        'pit': _burke([(1140, -219), (700, -222), (430, -79)]),
+        'boxes': _burke([(945, -222), (700, -222)]),
+        'limit': _burke([(985, -222), (640, -222)]),
+        'stops': 'estimate',
+        'turns': [
+            (number, '', place)
+            for number, place in enumerate(_burke([(372, -145), (560, -20), (1000, -15), (1035, -148), (1500, -150), (1515, -15), (1810, -15), (1815, -215), (1030, -212), (1005, -160)]), 1)
         ],
     },
 }

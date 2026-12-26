@@ -216,6 +216,60 @@ def onto(line, vertex, target):
     return share * target[j] + (1 - share) * line, vertex | (share[:, 0] > 0.5)
 
 
+def rounded(corners, step=1):
+    """A closed line through the corners (x, y, radius), each rounded off by an arc of that radius."""
+    p, r = np.array([c[:2] for c in corners], float), [c[2] for c in corners]
+    out = []
+    for before, corner, after, radius in zip(np.roll(p, 1, 0), p, np.roll(p, -1, 0), r):
+        u, v = ((q - corner) / np.hypot(*(q - corner)) for q in (before, after))
+        half = np.arccos(np.clip(u @ v, -1, 1)) / 2
+        if radius == 0 or half > 1.56:
+            out.append(corner[None])
+            continue
+        middle = corner + (u + v) / np.hypot(*(u + v)) * radius / np.sin(half)
+        a, b = (corner + w * radius / np.tan(half) - middle for w in (u, v))
+        t = np.linspace(0, 1, max(4, round(radius * (np.pi - 2 * half) / step)))[:, None]
+        spread = np.pi - 2 * half
+        out.append(middle + (a * np.sin((1 - t) * spread) + b * np.sin(t * spread)) / np.sin(spread))
+    line = np.concatenate(out)
+    return resample(line, round(np.hypot(*(line - np.roll(line, 1, 0)).T).sum() / step), True)[0]
+
+
+def between(left, right):
+    """The middle of a road, from its two edges."""
+    left, right = rounded(left), rounded(right)
+    sides = cKDTree(left), cKDTree(right)
+    line = (right + left[sides[0].query(right)[1]]) / 2
+    for _ in range(200):
+        line, _ = resample(line, round(np.hypot(*(line - np.roll(line, 1, 0)).T).sum() / STEP), True)
+        line = np.column_stack([gaussian_filter1d(line[:, c], 2, mode='wrap') for c in (0, 1)])
+        t = tangents(line, True)
+        l, r = (tree.query(line)[0] for tree in sides)
+        line += np.column_stack([-t[:, 1], t[:, 0]]) * ((l - r) / 2)[:, None]  # to the left, on a map with y up
+    return np.column_stack([gaussian_filter1d(line[:, c], 2, mode='wrap') for c in (0, 1)]), sides
+
+
+def tarmac_beside(lap, widths, roads, reach=30.5):
+    """Metres of tarmac past the road's edges, as (left, right) for each point of the lap: `roads` are the other roads there, as (middle, width at each point)."""
+    t = tangents(lap, True)
+    right = np.column_stack([-t[:, 1], t[:, 0]])
+    trees = [(cKDTree(line), wide / 2) for line, wide in roads]
+    out = []
+    for side in (-1, 1):
+        room, going = np.zeros(len(lap)), np.ones(len(lap), bool)
+        for d in np.arange(0.5, reach, 0.5):
+            p = lap + side * right * (widths / 2 + d)[:, None]
+            on = np.zeros(len(lap), bool)
+            for tree, half in trees:
+                far, j = tree.query(p)
+                on |= far <= half[j]
+            going &= on
+            room[going] = d
+        room = np.where(room < 2, 0, room)  # the edges are only known to a metre or so
+        out.append(gaussian_filter1d(room, 2, mode='wrap'))
+    return out
+
+
 def width_pairs(widths, length, within=0.05):
     """[distance, width] pairs that follow `widths` to `within` metres, or None for a road of one width."""
     if np.ptp(widths) < within:
@@ -570,20 +624,23 @@ LAND = {
 def build(track_id):
     c = {**CIRCUITS[track_id], 'id': track_id}
     # 'trace': streets that aren't mapped as a race track, drawn by hand over the map and the survey. 'kinds' adds mapped roads to them.
+    # 'edges': the two edges of the road instead, where it has been marked out on something wider.
     kinds = c.get('kinds', () if 'trace' in c else ('raceway',))
     net = geo.Network(c['data'], c['box'], kinds, c.get('trace', ()))
-    route = net.route([c['start'], *c['via']], lambda road: road not in NOT_THE_LAP)
+    route = [] if 'edges' in c else net.route([c['start'], *c['via']], lambda road: road not in NOT_THE_LAP)
     mapped = net.vertex[route]
     for x, y, r in c.get('loosen', ()):  # a corner the map draws with a kink: leave out its points there
         mapped = mapped & (np.hypot(*(net.points[route] - [x, y]).T) > r)
     # The road and what lies beside it as photo.py measured them on an aerial photo.
     photo = HERE / f'{track_id}-measured.csv'
     seen = np.loadtxt(photo, delimiter=',') if photo.exists() else None
-    land = LAND.get(c['data'], geo.copernicus if c['heights'] == 'satellite' else geo.survey)(c['data'], c['box'])
+    land = None if c['heights'] == 'flat' else LAND.get(c['data'], geo.copernicus if c['heights'] == 'satellite' else geo.survey)(c['data'], c['box'])
     if 'oval' in c or 'oval_of' in c:
         around = {**CIRCUITS[c.get('oval_of', track_id)], 'id': c.get('oval_of', track_id)}
         ring = oval(around, net, lambda p: land(*net.lonlat(p)))
-    if 'oval' in c:
+    if 'edges' in c:
+        lap, sides = between(*c['edges'])
+    elif 'oval' in c:
         lap = ring
     elif 'oval_of' in c:
         lap = smooth(*onto(net.points[route], mapped, ring), True, c.get('stiff', 60))
@@ -625,6 +682,8 @@ def build(track_id):
     for a, b, width in c.get('narrow', ()):  # from, to, metres wide
         widths[a // STEP : b // STEP + 1] = width
         widths = gaussian_filter1d(widths, 5, mode='wrap')
+    if 'edges' in c:
+        widths = gaussian_filter1d(2 * np.minimum(*(tree.query(to_map(lap))[0] for tree in sides)), 2, mode='wrap')
     if 'oval' in c:
         widths = oval_widths(c, k)
         if edges := edges_of(track_id):
@@ -646,7 +705,9 @@ def build(track_id):
         d_ring, j_ring = d, j
         on_ring = gaussian_filter1d((d < 0.7).astype(float), 8, mode='wrap')
         widths = gaussian_filter1d(widths + (ring_widths[j] - widths) * on_ring, 10, mode='wrap')
-    if c['heights'] == 'survey':
+    if c['heights'] == 'flat':
+        road, slope, pit_road, tunnels = np.zeros(len(lap)), np.zeros(len(lap)), np.zeros(len(pit)), 0
+    elif c['heights'] == 'survey':
         road, slope, tunnels = measured(lap, height, True, c.get('mend', ()))
         if c['banking'] == 'estimate':  # a survey too coarse to see across the road
             slope = guessed(k, c.get('guess', STEEPEST_GUESS))
@@ -697,7 +758,7 @@ def build(track_id):
     lateral = ((pit - lap[j]) * np.column_stack([-t[:, 1], t[:, 0]])).sum(1)
     joined = np.clip((widths[j] / 2 + 5 - np.abs(lateral)) / 5, 0, 1)
     pit_road = joined * (road[j] + slope[j] * lateral) + (1 - joined) * pit_road
-    plane, bumps, off = hills(height, [lap, pit, *([ring] if 'oval_of' in c else [])], base)
+    plane, bumps, off = ({'h0': 0, 'dhdx': 0, 'dhdz': 0}, [], 0) if land is None else hills(height, [lap, pit, *([ring] if 'oval_of' in c else [])], base)
 
     def heights(line, h, closed, total):
         h = h - bank_height(banks, line)
@@ -749,7 +810,7 @@ def build(track_id):
         },
         'data': {
             'country': c['country'],
-            'altitude': round(base),
+            'altitude': c.get('altitude', round(base)),
             'officialLength': c['length'],
             'heights': c['heights'],
             'banking': c['banking'],
@@ -774,6 +835,22 @@ def build(track_id):
         track['data']['walls'] = {'left': width_pairs(left, length), 'right': width_pairs(right, length)}
     if seen is not None:
         track['data'].update(beside_as_measured(seen[row], widths, length))
+    if 'tarmac_roads' in c:
+        # An airport: its other tarmac is drawn, and cars can run off onto it.
+        track['roads'], roads = {}, []
+        for name, (wide, places, *changes) in c['tarmac_roads'].items():
+            places = to_track(np.array(places, float))
+            total = np.hypot(*np.diff(places, axis=0).T).sum()
+            line, _ = resample(places, round(total) + 1, False)
+            pairs = changes[0] if changes else [(0, wide), (total, wide)]
+            roads.append((line, np.interp(np.linspace(0, total, len(line)), *np.array(pairs, float).T)))
+            points = resample(places, round(total / 10) + 1, False)[0]
+            track['roads'][name] = {'closed': False, 'width': wide, 'points': [[round(float(v), 2) for v in p] for p in points]}
+            if changes:
+                track['roads'][name]['widths'] = [list(p) for p in pairs]
+            track['elevation']['profiles'][name] = [0, 0]
+        paved = tarmac_beside(lap, widths, roads)
+        track['data']['paved'] = {side: width_pairs(v, length) for side, v in zip(('left', 'right'), paved)}
     if 'paved' in c:
         left, right = paved_beside(lap, c['paved'], to_track)
         track['data']['tarmac'] = {'left': width_pairs(left, length) or [], 'right': width_pairs(right, length) or []}
@@ -808,7 +885,7 @@ def build(track_id):
 
 
 # Too little straight behind the start line for a normal grid.
-SHORT_GRID = {'le-mans', 'silverstone', 'chang'}
+SHORT_GRID = {'le-mans', 'silverstone', 'chang', 'cleveland'}
 
 if __name__ == '__main__':
     for track in sys.argv[1:] or CIRCUITS:

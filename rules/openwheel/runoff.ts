@@ -103,7 +103,7 @@ type Pairs = [s: number, metres: number][];
 type Sides = { left: Float32Array; right: Float32Array } | null;
 
 /** What a circuit's file says in `data[field]`, for every metre of the lap. Null where it says nothing. */
-function sidesOf(built: WeakMap<Track, Sides>, track: Track, field: 'walls' | 'tarmac' | 'barriers'): Sides {
+function sidesOf(built: WeakMap<Track, Sides>, track: Track, field: 'walls' | 'tarmac' | 'barriers' | 'paved'): Sides {
   let sides = built.get(track);
   if (sides === undefined) {
     const given = track.def.data?.[field] as { left: Pairs; right: Pairs } | undefined;
@@ -141,6 +141,10 @@ const measured = new WeakMap<Track, Sides>();
 /** Where the real barriers stand, if they were measured: `data.barriers`. Null at other circuits. */
 const barrierBeside = (track: Track, s: number, side: number) => metresAt(sidesOf(measured, track, 'barriers'), s, side);
 
+const airports = new WeakMap<Track, Sides>();
+/** An airport has tarmac here and there, with grass between, and cars can run off onto all of it: `data.paved`. */
+const airportBeside = (track: Track, s: number, side: number) => metresAt(sidesOf(airports, track, 'paved'), s, side) ?? 0;
+
 /** Is this a chicane marked out with kerbs on a wider street? */
 export const inChicane = (track: Track, s: number): boolean =>
   ((track.def.data?.chicanes ?? []) as [number, number][]).some(([from, to]) => within(s, from, to));
@@ -171,15 +175,16 @@ export const roomBeside: RunoffWidth = (track, s, side) => {
   const here = (wall: Wall) => (wall.side === 'both' || (wall.side === 'right') === side > 0) && within(s, wall.from, wall.to);
   for (const wall of circuit?.deep ?? []) if (here(wall)) room = Math.max(room, wall.room);
   for (const wall of circuit?.walls ?? []) if (here(wall)) room = Math.min(room, wall.room);
-  return room;
+  // A runway that goes on is run-off as far as it is known.
+  return Math.max(room, airportBeside(track, s, side));
 };
 
-/** Metres of tarmac beside the road: an oval's apron, a street up to its walls, or run-off outside a corner. */
+/** Metres of tarmac beside the road: an oval's apron, a street up to its walls, run-off outside a corner, or the rest of an airport. */
 export const apronBeside: RunoffWidth = (track, s, side) => {
   const street = streetBeside(track, s, side);
   if (street !== null) return street;
   const oval = ovalAt(track, s);
-  return oval && (oval.outside === 'right') !== side > 0 ? oval.apron : tarmacBeside(track, s, side);
+  return oval && (oval.outside === 'right') !== side > 0 ? oval.apron : Math.max(tarmacBeside(track, s, side), airportBeside(track, s, side));
 };
 
 /** Grass and dirt: little grip, and clouds of dust. */
