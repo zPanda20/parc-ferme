@@ -281,6 +281,7 @@ Beyond the engine's own fields, `data` has:
 | `pitStops` | where `pitBoxes` and `pitLimit` come from: `f1` or `estimate` |
 | `chicanes` | `[from, to]` for each chicane marked out with kerbs on a wider street |
 | `walls` | on a street circuit: `{ left, right }`, `[distance, metres]` pairs, how far the walls are from the edges of the road. All of it is tarmac |
+| `tarmac` | tarmac run-off outside corners: `{ left, right }`, `[distance, metres]` pairs, from the road's edge to the grass or gravel. A circuit gets it with `paved` in `circuits.py` |
 | `oval` | on the ovals and their road courses: `{ outside, apron, runs }`, the side of the wall, the apron's width on the other side, and where the lap is on the oval |
 | `safetyCarLines` | distances along the lap where the pit lane leaves and joins |
 | `gravel` | `{ left, right }`: gravel traps, each a list of `[distance along the lap, from, to]`, the last two in metres from the road's edge |
