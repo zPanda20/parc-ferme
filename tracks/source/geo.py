@@ -335,8 +335,12 @@ def emilia_romagna(name, box):
     return at
 
 
-def ign_lidar(name, box, size=500):
-    """(lon, lat) -> metres, from LiDAR HD, the French mapping agency's 0.5 m laser survey (a map service that hands out GeoTIFFs, EPSG:2154)."""
+def ign_lidar(name, box, size=500, above=False):
+    """
+    (lon, lat) -> metres, from LiDAR HD, the French mapping agency's 0.5 m laser survey (a map service that hands out GeoTIFFs, EPSG:2154).
+    With `above`, how high trees and buildings are above the ground, instead of the ground itself.
+    """
+    url, prefix = (IGN.replace('MNT', 'MNH'), 'lidar_hd_above_') if above else (IGN, 'lidar_hd_')
     to = Transformer.from_crs(4326, 2154, always_xy=True)
     xs, ys = to.transform([box[0], box[2], box[0], box[2]], [box[1], box[1], box[3], box[3]])
     x0, y0 = math.floor(min(xs)), math.floor(min(ys))
@@ -345,10 +349,10 @@ def ign_lidar(name, box, size=500):
 
     def load(cell):
         west, south = x0 + cell[0] * size, y0 + cell[1] * size
-        path = CACHE / name / f'lidar_hd_{west}_{south}.tif'
+        path = CACHE / name / f'{prefix}{west}_{south}.tif'
         if not path.exists():
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(fetch(f'{IGN}&BBOX={west},{south},{west + size},{south + size}&WIDTH={size * 2}&HEIGHT={size * 2}'))
+            path.write_bytes(fetch(f'{url}&BBOX={west},{south},{west + size},{south + size}&WIDTH={size * 2}&HEIGHT={size * 2}'))
         with rasterio.open(path) as src:
             return src.read(1)[::-1]
 

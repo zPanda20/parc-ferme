@@ -14,11 +14,12 @@ import type { Land } from './land';
 import { buildSea } from './sea';
 import { hash2 } from './trackside/build';
 import { buildCity } from './trackside/city';
-import { imolaPits } from './trackside/imolaPits';
 import { lookOf } from './trackside/looks';
+import { ownPitsOf } from './trackside/ownPits';
 import { Room } from './trackside/room';
 import { buildTown } from './trackside/town';
 import { buildTrackside, tyreWalls } from './trackside/trackside';
+import { woodlandGround } from './trackside/woodland';
 
 const APRON = '#5b5e62';
 /** The verge drops to the level of the ground over this distance. The engine has cars drop with it. */
@@ -196,9 +197,11 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
     ];
   };
   const left = city ? new Room(track, barriers, city.closed) : room;
-  const around = buildTrackside(track, left, tyres, city?.ground.heightAt);
+  const ground: GroundShape | null = city?.ground ?? (look.woodland ? woodlandGround(track, palette) : null);
+  if (ground?.plain !== undefined) land.position.y = ground.plain;
+  const around = buildTrackside(track, left, tyres, ground?.heightAt);
   const plants = city?.plant(left) ?? { meshes: [], solids: [] };
-  const own = look.ownPits ? imolaPits(track) : null;
+  const own = (look.ownPits && ownPitsOf(track.def.id)?.build(track)) || null;
   const pits = buildPitLane(track, look.street || look.pitFloors || own ? look.colours : null, look.pitFloors, !own);
   const bridge = buildBridge(track);
   group.add(
@@ -218,7 +221,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
   return {
     group,
     solids: [...around.solids, ...pits.solids, ...(own?.solids ?? []), ...bridge.solids, ...(city?.solids ?? []), ...plants.solids, ...(town?.solids ?? [])],
-    ground: city?.ground ?? null,
+    ground,
   };
 }
 

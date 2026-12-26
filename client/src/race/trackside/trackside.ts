@@ -12,15 +12,16 @@ import * as around from './around';
 import { camp, hillSign, kangaroo, PITCH, windmill } from './bathurst';
 import { buildHouses, buildRiver, keepClear, keepRiverClear, paving, treesOf } from './country';
 import { FlatBuilder, hash2, Site, type Frame, type V3 } from './build';
-import { PADDOCK } from './imolaPits';
 import { lookOf, type Extra } from './looks';
 import { LEAN, oldPits } from './oldPits';
+import { ownPitsOf } from './ownPits';
 import type { Room } from './room';
 import { buildSpeedway } from './speedway';
 import { SPEEDWAYS } from './speedways';
 import * as stands from './stands';
 import { buildStreet, type Watched } from './street';
 import { drawTrees, plantTrees } from './trees';
+import { buildGravel, buildRoads, buildRoof, woodlandTrees } from './woodland';
 
 /** Pieces that stand this near each other share a mesh (m). */
 const BLOCK = 400;
@@ -113,7 +114,10 @@ export function buildTrackside(
   /** Which side of the lap the pit lane is on. */
   const pitSide = lane && boxes ? (Math.sign(main.project(...lane.pointAt(boxes.from)).lateral) as Side) : 1;
 
-  if (look.ownPits) for (const { frame, long, deep } of PADDOCK.taken) room.takeRect(frame, long, deep);
+  const pits = look.ownPits ? ownPitsOf(track.def.id) : undefined;
+  // The woods and roads of the map keep clear of the track only: they are where they are.
+  const land = look.woodland ? [...buildGravel(track.def.id, room, heightAt), ...buildRoads(track.def.id, room, heightAt), ...buildRoof(track, room, heightAt, look.palette)] : [];
+  if (pits) for (const { frame, long, deep } of pits.taken) room.takeRect(frame, long, deep);
   else if (lane && boxes) {
     const side = Math.sign(boxes.side);
     for (let i = 0; i < boxes.count; i++) {
@@ -132,15 +136,18 @@ export function buildTrackside(
   // The fence stands all along the outside wall.
   if (speedway) watched.push({ from: 0, to: main.length, side: 1 });
   for (const s of [look.bridge ?? []].flat()) bridge(s);
-  if (look.ownPits) {
-    for (const { frame, long } of PADDOCK.trucks) if (fitted(frame, long, 14)) around.trucks(siteOf(frame).site, long, TRUCKS, rng);
-    for (const { frame, long } of PADDOCK.tents) if (fitted(frame, long, 13)) around.tents(siteOf(frame).site, long, 13);
+  if (pits) {
+    for (const { frame, long } of pits.trucks) if (fitted(frame, long, 14)) around.trucks(siteOf(frame).site, long, TRUCKS, rng);
+    for (const { frame, long } of pits.tents) if (fitted(frame, long, 13)) around.tents(siteOf(frame).site, long, 13);
+    for (const { frame, long } of pits.cars ?? []) if (fitted(frame, long, 5)) around.parked(siteOf(frame).site, long, rng);
+    for (const { line, rows } of pits.terraces ?? []) terrace(line, rows);
+    for (const line of pits.crowds ?? []) standing(line);
   } else if (lane && boxes && !look.plain) paddock(lane, boxes);
   const stretches = (look.extras ?? []).filter((extra) => typeof extra.at !== 'number');
   /** Stands with a place of their own go before those at the corners. */
-  const seated = stretches.filter(({ what }) => what === 'grandstand' || what === 'bleachers');
+  const seated = stretches.filter(({ what }) => what === 'grandstand' || what === 'covered-stand' || what === 'bleachers');
   for (const extra of seated) alongside(extra, extra.at as [number, number]);
-  if (!look.plain && !speedway) seats();
+  if (!look.plain && !look.woodland && !speedway) seats();
   for (const extra of stretches) if (!seated.includes(extra)) alongside(extra, extra.at as [number, number]);
 
   /** Takes the place, if it is free. */
@@ -180,7 +187,7 @@ export function buildTrackside(
 
   function alongside({ what, side: name, gap, size }: Extra, [from, to]: [number, number]): void {
     const side: Side = name === 'right' ? 1 : -1;
-    if (what === 'grandstand' || what === 'bleachers' || what === 'tents' || what === 'flags') {
+    if (what === 'grandstand' || what === 'covered-stand' || what === 'bleachers' || what === 'tents' || what === 'flags') {
       for (let s = from + size / 2, k = 0; s + size / 2 <= to + 1; s += size + 3, k++) row(what, s, side, size, gap, k);
       return;
     }
@@ -207,15 +214,16 @@ export function buildTrackside(
   }
 
   /** One of several alike beside each other, its middle at `s`. */
-  function row(what: 'grandstand' | 'bleachers' | 'tents' | 'flags', s: number, side: Side, size: number, gap: number, k: number): void {
-    const rows = what === 'grandstand' ? 13 : 9;
-    const depth = { grandstand: stands.standDepth(rows), bleachers: stands.bleacherDepth(rows), tents: 13, flags: 1 }[what];
+  function row(what: 'grandstand' | 'covered-stand' | 'bleachers' | 'tents' | 'flags', s: number, side: Side, size: number, gap: number, k: number): void {
+    const rows = { grandstand: 13, 'covered-stand': 10, bleachers: 9, tents: 0, flags: 0 }[what];
+    const depth = { grandstand: stands.standDepth(rows), 'covered-stand': stands.bleacherDepth(rows), bleachers: stands.bleacherDepth(rows), tents: 13, flags: 1 }[what];
     const frame = room.beside(s, side, size, depth, gap, 8);
     if (!frame) return;
     const { site, people } = siteOf(frame);
     if (what === 'tents') return around.tents(site, size, depth);
     if (what === 'flags') return around.flags(site, size, look.colours);
     if (what === 'grandstand') stands.grandstand(site, size, rows, people, rng, look.colours);
+    else if (what === 'covered-stand') stands.coveredStand(site, size, rows, people, rng, look.colours[0]!);
     else stands.bleachers(site, size, rows, people, rng, look.colours[k % look.colours.length]!);
     watch(s, size, side);
   }
@@ -344,18 +352,58 @@ export function buildTrackside(
       }
   }
 
-  if (look.ownPits) keepClear(room, PADDOCK.line, PADDOCK.wide);
+  /** Rows of concrete steps up a grass bank, left of the line, with people on them. */
+  function terrace(line: readonly [number, number][], rows: number): void {
+    const [PIECE, APART] = [4, 1.7];
+    line.slice(1).forEach(([x1, z1], i) => {
+      const [x0, z0] = line[i]!;
+      const long = Math.hypot(x1 - x0, z1 - z0);
+      const [dx, dz] = [(x1 - x0) / long, (z1 - z0) / long];
+      const pieces = Math.round(long / PIECE);
+      for (let k = 0; k < pieces; k++)
+        for (let r = 0; r < rows; r++) {
+          const [u, v] = [((k + 0.5) * long) / pieces, r * APART];
+          const [x, z] = [x0 + dx * u + dz * v, z0 + dz * u - dx * v];
+          if (!room.free(x, z, 1)) continue;
+          const { faces, people } = blockAt(x, z);
+          // The bank is drawn as if it rose evenly, whatever the ground does under it.
+          const y = Math.max(heightAt(x, z), heightAt(x + dx, z + dz), heightAt(x - dx, z - dz)) + 0.3 + r * 0.12;
+          faces.box([x, y - 1, z], Math.atan2(dx, dz), [0.75, 1, long / pieces], '#b9b6ac', '#c9c6bc');
+          for (let p = -PIECE / 2 + 0.4; p < PIECE / 2; p += 0.7) if (rng() < 0.5) people.push([x + dx * p, y, z + dz * p]);
+        }
+      for (let u = 0; u < long; u += 5) room.take(x0 + dx * u + dz * rows * APART * 0.5, z0 + dz * u - dx * rows * APART * 0.5, rows * APART * 0.5 + 1);
+    });
+  }
+
+  /** People on the grass along a line, in twos and threes. */
+  function standing(line: readonly [number, number][]): void {
+    line.slice(1).forEach(([x1, z1], i) => {
+      const [x0, z0] = line[i]!;
+      const long = Math.hypot(x1 - x0, z1 - z0);
+      for (let u = 0; u < long; u += 0.9) {
+        if (hash2(Math.floor(u / 7), i) < 0.35 || rng() < 0.35) continue;
+        const off = (rng() - 0.5) * 7;
+        const [x, z] = [x0 + ((x1 - x0) * u) / long - ((z1 - z0) / long) * off, z0 + ((z1 - z0) * u) / long + ((x1 - x0) / long) * off];
+        if (room.free(x, z, 1)) blockAt(x, z).people.push([x, heightAt(x, z), z]);
+      }
+    });
+  }
+
+  for (const { line, wide } of pits?.paved ?? []) keepClear(room, line, wide);
   if (look.country) {
     keepRiverClear(track.def.id, room);
     buildHouses(track.def.id, room, siteOf);
   }
   // People need the infield of a speedway to park and to see across.
-  const trees = look.plain ? [] : plantTrees(track, room, look.palette).filter(({ x, z }) => !speedway || main.project(x, z).lateral > 0);
+  const trees = look.plain || look.woodland ? [] : plantTrees(track, room, look.palette).filter(({ x, z }) => !speedway || main.project(x, z).lateral > 0);
   if (speedway) trees.push(...speedway.trees);
   if (look.country) trees.push(...treesOf(track.def.id, room, look.palette));
+  if (look.woodland) trees.push(...woodlandTrees(track.def.id, room, look.palette));
   const flat = look.country ? buildRiver(track.def.id, heightAt) : [];
-  if (look.ownPits) flat.push(paving(PADDOCK.line, PADDOCK.wide, heightAt));
-  const woods = drawTrees(track, trees, look.palette);
+  for (const { line, wide } of pits?.paved ?? []) flat.push(paving(line, wide, heightAt));
+  const woods = [...drawTrees(track, trees, look.palette), ...land.filter(({ name }) => name === 'Trees')];
+  flat.push(...land.filter(({ name }) => name !== 'Trees'));
+  for (const { from, to, side } of look.fences ?? []) watched.push({ from: main.wrap(from), to: main.wrap(from) + to - from, side: side === 'right' ? 1 : -1 });
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.92,
@@ -382,7 +430,7 @@ export function buildTrackside(
     index: null,
   }));
   const crowds = [...blocks.values()].filter(({ people }) => people.length > 0).map(({ people }) => drawPeople(people));
-  const street = look.street || speedway ? buildStreet(track, barriers, tyres, watched) : [];
+  const street = look.street || look.fences || speedway ? buildStreet(track, barriers, tyres, watched) : [];
   return { meshes: [...(speedway?.meshes ?? []), ...woods, ...buildings, ...flat, ...lights, ...crowds, ...street, ...drawTyres(track, tyres)], solids: [...solids, ...(speedway?.solids ?? [])] };
 }
 

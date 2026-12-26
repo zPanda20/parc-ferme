@@ -97,6 +97,32 @@ export function bleachers(s: Site, length: number, rows: number, people: V3[], r
       s.box(u, (t + 1) * ROW, lo, [0.3, ROW * 2, front + t * rise + 1 - lo], WHITE);
 }
 
+/** A long low stand under a sheet roof that slopes down to the back. */
+export function coveredStand(s: Site, length: number, rows: number, people: V3[], rng: Rng, seats: string): void {
+  const rise = 0.42;
+  const depth = rows * ROW;
+  const front = frontOf(s, length, rows, rise, 0.8);
+  const { lo } = s.ground(0, length, 0, depth);
+  for (let t = 0; t < rows; t++) {
+    const y = front + t * rise;
+    const v = t * ROW + ROW / 2;
+    s.box(length / 2, v, t ? y - rise : lo - 0.5, [length, ROW, t ? rise : y - lo + 0.5], '#cfccc4', '#bdbab2');
+    s.box(length / 2, v + 0.2, y, [length - 1, 0.4, 0.3], seats);
+    for (let u = 0.8; u < length - 0.6; u += 0.62) if (u % 11 > 1.2 && rng() < 0.62) people.push(s.p(u, v, y + 0.1));
+  }
+  s.box(length / 2, depth + 0.1, lo - 0.5, [length, 0.2, front - lo + rows * rise + 1.6], '#a9aeb2');
+  s.box(length / 2, -0.05, lo - 0.5, [length, 0.12, front - lo + 1.4], '#e8eaeb');
+  const [high, low] = [front + 5.8, front + 4.7];
+  const [v0, v1] = [-0.9, depth + 0.7];
+  s.faces.quad(s.p(length + 0.5, v0, high), s.p(-0.5, v0, high), s.p(-0.5, v1, low), s.p(length + 0.5, v1, low), '#9aa0a5');
+  s.box(length / 2, v0, high - 0.45, [length + 1, 0.12, 0.5], '#2a4f8f');
+  const bay = length / Math.round(length / 6.5);
+  for (let u = 0; u <= length + 0.01; u += bay) {
+    for (const [v, top] of [[0.1, high - 0.1], [depth, low + 0.1]] as const) s.box(u, v, lo - 0.5, [0.16, 0.16, top - lo + 0.5], STEEL);
+    s.beam([u, v0, high - 0.2], [u, v1, low - 0.2], 0.14, STEEL);
+  }
+}
+
 /** The start lights, on a beam from `u` = 0 to `length` that is `up` above the highest road under it. */
 export function startGantry(s: Site, length: number, road: number): void {
   const top = road + 6.6;

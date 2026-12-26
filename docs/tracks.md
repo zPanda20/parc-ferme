@@ -269,7 +269,15 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 - *Dijon since the photo:* the circuit reports a tarmac run-off zone at Villeroy built in 2023. The photo still shows gravel there, with tarmac only at its start, so either the photo is older or that is the zone.
 - *Dijon's garages, start gantry and speed limit:* the boxes stand along the real garages, and the limit starts and ends at the lines on the photo. Which boxes teams use is an estimate.
 
-![Dijon-Prenois, without decoration](screenshots/dijon.jpg)
+- *Dijon's woods* (`tracks/country/dijon.json`, made by `python tracks/source/woods.py dijon`, drawn by `trackside/woodland.ts`) come from the same laser survey, which also measured how high everything stands above the ground. About 2,600 trees along the edges and in the open stand in their real places at their real height. The closed woods are one surface over the crowns, so they stay cheap to draw. Beyond 190 m from the lap the ground is the real land, but no valley is deeper than 14 m below the lap. Fields and roads are OpenStreetMap's; what grows in the fields is made up.
+- *Dijon's buildings* (`trackside/dijonPits.ts`): outlines from the aerial photo, heights from the survey, both to about half a metre. The looks of the tower, the club house and the back of the pit building come from two visitors' photos. The front of the garages, their number and the inside of the grandstand are **estimates**. Left out: the bridge over the short circuit's link road, the tunnel under the straight and the pylons.
+- *Dijon's people:* the covered stand and the concrete steps on the banks are where the photo shows them. The people on the grass, the flags, the fences' exact ends, the parked cars, trucks and sponsor boards are our own arrangement.
+
+![Dijon-Prenois: its pits and covered stand](screenshots/dijon-pits.jpg)
+
+![Dijon-Prenois: the woods around Gorgeolles and La Combe](screenshots/dijon-woods.jpg)
+
+![Dijon-Prenois and its gravel traps, before its woods and buildings](screenshots/dijon.jpg)
 
 **Gravel traps.** Imola and Dijon-Prenois have them so far: `data.gravel` (below). A circuit gets them with `gravel` in `circuits.py`, or from an aerial photo with `photo.py`. At Imola:
 - *Where they are* comes from OpenStreetMap, which has 14 at Imola. Ours are cut off at the barrier, 15 m from the road, so some are much less deep than the real ones (up to 50 m).
@@ -314,6 +322,7 @@ The start line is where the grid starts. At Spa, Barcelona and Monza the real fi
 cd tracks/source
 pip install -r requirements.txt
 python3 build.py spa      # or no name, for all of them
+python3 woods.py dijon    # after it, for the trees, fields and roads around a circuit in a forest
 python3 photo.py dijon    # before that, for the road, run-off and barriers of a circuit measured on an aerial photo
 python3 edges.py          # before that, for the walls and widths of Michigan, Milwaukee, Auto Club and Chicagoland
 ```
