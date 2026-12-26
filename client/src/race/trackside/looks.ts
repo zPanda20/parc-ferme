@@ -167,10 +167,12 @@ export interface Horizon {
   /** The hills are only between these bearings. */
   hills?: { from: number; to: number };
   /** Snowy peaks up to this high (m). */
-  peaks?: { height: number; from: number; to: number };
+  peaks?: { height: number; from: number; to: number; /** Degrees from one to the next. */ apart?: number };
   volcano?: number;
   /** Berlin's television tower. */
   tvTower?: number;
+  /** Bearing of the minaret of the Koutoubia. */
+  minaret?: number;
   /** The towers of a city. */
   city?: { bearing: number; spread: number; towers: number; height: number };
 }
@@ -551,12 +553,35 @@ const LOOKS: Record<string, Look> = {
       { what: 'flags', at: [2290, 2560], side: 'left', gap: 2, size: 42 },
     ],
   },
-  // Streets between walls, on dry red earth. No decoration yet.
+  // Streets between walls, on dry red earth. Its houses, hotels and gardens are in city.ts and marrakesh.ts, the pits in marrakeshRace.ts.
   marrakesh: {
     ...DEFAULT,
-    palette: { ...mediterranean, grass: ['#a97a58', '#b88a68', '#a37455', '#b18262'], verge: '#b08263', bounce: '#a07a5e', relief: 0, woods: 0 },
+    palette: { ...mediterranean, grass: ['#a97a58', '#b88a68', '#a37455', '#b18262'], verge: '#b08263', bounce: '#a07a5e', trees: ['#6f7d4c', '#7b8757', '#65743f', '#86905f'], round: 1, relief: 0, woods: 0 },
     colours: [RED, GREEN, WHITE],
-    plain: true,
+    stands: [6, 2],
+    street: true,
+    towns: ['MARRAKECH', 'MOROCCO'],
+    // About where the map of the race shows them: before turn 2, and between turns 7 and 8.
+    bridge: [480, 1810],
+    // The High Atlas, 45 to 70 km to the south, and the Koutoubia over the old town.
+    horizon: { peaks: { height: 300, from: 108, to: 222, apart: 6 }, minaret: 348 },
+    haze: [700, 6000],
+    extras: [
+      { what: 'bleachers', at: [36, 170], side: 'right', gap: 3, size: 40 },
+      { what: 'covered-stand', at: [1360, 1480], side: 'left', gap: 4, size: 56 },
+      { what: 'bleachers', at: [2290, 2420], side: 'left', gap: 3, size: 40 },
+      // The fan village on the open ground between turns 7 and 12.
+      { what: 'tents', at: [2440, 2560], side: 'left', gap: 8, size: 33 },
+      { what: 'tents', at: [2300, 2420], side: 'left', gap: 20, size: 33 },
+      { what: 'crowd', at: [2440, 2560], side: 'left', gap: 2.4, size: 5 },
+      { what: 'crowd', at: [1500, 1600], side: 'left', gap: 2.4, size: 5 },
+      { what: 'flags', at: [1610, 1740], side: 'left', gap: 2, size: 42 },
+      { what: 'flags', at: [900, 1040], side: 'right', gap: 2.5, size: 42 },
+      { what: 'palms', at: [2130, 2600], side: 'right', gap: 4, size: 15 },
+      { what: 'palms', at: [2630, 2760], side: 'left', gap: 4, size: 14 },
+      { what: 'palms', at: [1900, 2080], side: 'right', gap: 4, size: 13 },
+      { what: 'palms', at: [330, 560], side: 'right', gap: 5, size: 18 },
+    ],
   },
   // Its streets and harbour are in city.ts, from the map. No decoration yet.
   'long-beach': { ...american, palette: { ...mediterranean, relief: 0, bounce: '#a3a198', woods: 0 }, plain: true },
