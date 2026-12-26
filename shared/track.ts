@@ -38,6 +38,7 @@ import norisring from '../tracks/norisring.json';
 import nurburgring from '../tracks/nurburgring.json';
 import portimao from '../tracks/portimao.json';
 import redBullRing from '../tracks/red-bull-ring.json';
+import rome from '../tracks/rome.json';
 import sachsenring from '../tracks/sachsenring.json';
 import silverstone from '../tracks/silverstone.json';
 import spa from '../tracks/spa.json';
@@ -87,6 +88,7 @@ const REAL = [
   nurburgring,
   portimao,
   redBullRing,
+  rome,
   sachsenring,
   silverstone,
   spa,

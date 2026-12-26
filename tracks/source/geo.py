@@ -4,7 +4,7 @@
 - Heights: Mapterhorn terrain tiles (national laser surveys), USGS 1 m for Watkins Glen and Long Beach, the city of
   São Paulo's laser points for Interlagos, the region of Tuscany's 1 m survey for Mugello,
   the region of Emilia-Romagna's 0.5 m survey for Imola, IGN's LiDAR HD (0.5 m) for Dijon, the Czech survey office's
-  2 m grid for Brno, Hong Kong's 0.5 m survey, Copernicus 30 m
+  2 m grid for Brno, Hong Kong's 0.5 m survey, the region of Lazio's 5 m grid for Rome, Copernicus 30 m
   where nothing better is open.
 """
 import gzip
@@ -13,6 +13,7 @@ import io
 import json
 import math
 import pickle
+import re
 import time
 import urllib.request
 import zipfile
@@ -50,6 +51,8 @@ IGN = (
 )
 CZECHIA = 'https://ags.cuzk.gov.cz/arcgis2/rest/services/{}/ImageServer/exportImage?f=image&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation'
 HONG_KONG = 'https://bulkdata.csdi.gov.hk/cedd/lidar/2020dtm/'
+LAZIO = 'https://geoportale.regione.lazio.it/cartografia/'
+LAZIO_SHEETS = ('374141', '374142', '374143', '374144')
 HONG_KONG_SHEETS = ('11SW8B(e833n816,e834n816)', '11SW8D(e833n815,e834n816)', '11SW9A(e834n816,e835n816)', '11SW9C(e834n815,e835n816)')
 TUSCANY_SHEETS = (
     '21l10_1x1_dtm_001_2006_3003_e595721e9a8b5eca4910078348943635.zip',
@@ -451,6 +454,31 @@ def srtm(name, box, z=13):
         u = (np.asarray(lon) + 180) / 360 * n - x0 * 256 - 0.5
         v = (1 - np.arcsinh(np.tan(np.radians(lat))) / np.pi) / 2 * n - y0 * 256 - 0.5
         return _bilinear(grid, u, v)
+
+    return at
+
+
+def lazio(name, box):
+    """(lon, lat) -> metres, from the 5 m grid of heights that belongs to the region of Lazio's 1:5,000 map of 2002-03 (points in zipped DXF files, EPSG:3004)."""
+    folder, sheets = CACHE / name, []
+    for sheet in LAZIO_SHEETS:
+        path = folder / f'{sheet}_dtm.npy'
+        if not path.exists():
+            folder.mkdir(parents=True, exist_ok=True)
+            guest = urllib.request.urlopen(urllib.request.Request(LAZIO + 'api/login', method='POST'), timeout=60).read().decode()
+            ask = urllib.request.Request(f'{LAZIO}api/raw/2002_2003_DTM_5MT_DXF/Roma/{sheet}_dtm.zip', headers={'X-Auth': guest})
+            with zipfile.ZipFile(io.BytesIO(urllib.request.urlopen(ask, timeout=300).read())) as files:
+                text = files.read(files.namelist()[0]).decode('latin1')
+            np.save(path, np.array(re.findall(r'AcDbPoint\s+10\s+([\d.]+)\s+20\s+([\d.]+)\s+30\s+(-?[\d.]+)', text), float))
+        sheets.append(np.load(path))
+    points, to = np.concatenate(sheets), Transformer.from_crs(4326, 3004, always_xy=True)
+    x0, y0 = points[:, :2].min(0)
+    grid = np.full((round((points[:, 1].max() - y0) / 5) + 1, round((points[:, 0].max() - x0) / 5) + 1), np.nan)
+    grid[np.round((points[:, 1] - y0) / 5).astype(int), np.round((points[:, 0] - x0) / 5).astype(int)] = points[:, 2]
+
+    def at(lon, lat):
+        x, y = to.transform(lon, lat)
+        return _bilinear(grid, (x - x0) / 5, (y - y0) / 5)
 
     return at
 

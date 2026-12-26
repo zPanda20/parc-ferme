@@ -38,6 +38,7 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 | `long-beach` | current 11 corners | 3,217 m | 3,167 m | 3.7 m | laser survey, 1 m grid, 2023 | laser survey |
 | `bern` | 2019 Swiss E-Prix, 13 corners | 2,716 m | 2,750 m | 56.6 m | laser survey, 0.5 m grid | laser survey |
 | `hong-kong` | 2016-2019 Hong Kong E-Prix, 10 corners | 1,876 m | 1,860 m | 2.1 m | laser survey, 0.5 m grid, 2020 | laser survey |
+| `rome` | 2018 and 2019 Rome E-Prix, 21 corners | 2,840 m | 2,849 m | 21.6 m | spot heights on the road in the region's 1:5,000 map, 2002-03 | **estimated** from the slopes |
 | `new-york` | 2021 and 2022 New York City E-Prix, 14 corners | 2,270 m | 2,320 m | 1.2 m | laser survey, 1 m grid or finer | laser survey |
 | `berlin`, `berlin-clockwise` | 2017 to 2023, 10 corners, both ways round | 2,340 m | 2,355 m | flat | flat, as Luke asked | flat, as Luke asked |
 | `marrakesh` | Formula E 2016 to 2022, 12 corners | 2,964 m | 2,971 m | 13.1 m | one even slope from two satellite surveys: **approximate** | as the ground lies, none added |
@@ -129,6 +130,7 @@ The largest gaps are mostly on steep climbs and drops, where a 10 m error in a c
 | Long Beach Street Circuit | the curved front straight 4.5, 1: 0.6, 2: 0.0, 3: -0.2, 4: 2.8, 5: -0.7 (-2.4 on the way out), 6: 0.2, 7: 0.5, 8: -0.2, 9: -0.9, 10: 0.4, 11: 0.9 |
 | Circuit Dijon-Prenois | Villeroy 1.1 and 2.5, Sablières 0.8 and 2.1, La Bretelle 1.7, 6: 1.3, Parabolique 2.2, the double left 1.5 and 1.4, Gorgeolles 1.6, La Combe 1.1, Pouas 1.0 |
 | Bern Street Circuit | 1: -0.4, Aargauerstalden 2.0, 3: 0.4, Bärengraben -1.2, 5: 0.7, the long right before turn 6 1.6, Grosser Muristalden 1.6, 7: -1.1, 8: 0.4, 9: -0.8, 10: 2.2, 11: -0.7, 12: 0.5, 13: 0.7 |
+| Rome Street Circuit (all **estimated**) | 2: 0.4, 3: -0.2, 5: 0.4, 6: 0.9, 7: 1.1, 8: -0.6, 9: -0.8, 10: -0.9, 11: 1.4, 14: -2.2, 15: -2.3, 18: 1.4, 19: 0.7, none at the others |
 | New York City Street Circuit | almost flat: 0.2 at the middle one of its corners, between -1.2 and 1.4 |
 | Autodromo Enzo e Dino Ferrari (Imola) | 1: 0.2, Variante Tamburello 0.6, 0.8 and 0.5, Variante Villeneuve 0.3 and 1.0, Tosa 2.3, 8: 0.7, Piratella 3.5, 10: 1.8, Acque Minerali 0.5, 1.2 and 0.6, Variante Alta -1.1 and 0.9, 16: 0.7, Rivazza 1.4 and 0.9, Variante Bassa -0.8 |
 | Autodromo di Pergusa (Enna) | Variante Vivaio -0.7 and 0.7, 3: 0.9, Variante Piscine 1.1 and -0.7, 6: 2.4, Chicane Proserpina 0.8, -0.5, -0.9 and 0.8, Chicane Pineta: estimated, Curvone 3.8, Chicane Zagaria 0.5, -0.7, -0.2 and 1.4, 18: 2.6 |
@@ -223,6 +225,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 | Circuit Dijon-Prenois | 1085 m | 390 to 711 m | 472 to 676 m | estimate |
 | Bern Street Circuit | 582 m | 90 to 256 m | 70 to 392 m | estimate |
 | Hong Kong Central Harbourfront Circuit | 359 m | 114 to 298 m | 128 to 293 m | estimate |
+| Rome Street Circuit | 832 m | 132 to 300 m | 50 to 604 m | estimate |
 | New York City Street Circuit | 564 m | 142 to 424 m | 168 to 333 m | estimate |
 | Marrakesh Street Circuit | 594 m | 148 to 352 m | 104 to 398 m | estimate |
 | Autodromo di Pergusa (Enna) | 724 m | 198 to 542 m | 302 to 476 m | estimate |
@@ -242,7 +245,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 - *Mount Panorama banking:* no figures are published. Banking as at Monza, except the way out of Griffins Bend and Forrest's Elbow, which are described as falling away to the outside: about 1 degree there (`camber`).
 - *Suzuka, back straight after Spoon:* from 3,830 to 4,110 m the survey is up to 2.4 m higher than the 2025 F1 cars, probably because it caught the banks beside the road. Heights there are from the cars and banking is estimated. Published height differences are 40.4 m (Formula 1) and 52 m (several Japanese sites); both the survey and the cars say 40.3 m.
 - *Short gaps in the survey:* where a ditch or stream runs under the road or a bridge stands beside it, height and tilt are carried straight across (60 m at Hockenheim, 50 m at Norisring, 66 m at Montreal, 148 m on the highway bridge at Surfers Paradise). At Monaco the same is done for 72 m beside the retaining wall before the Nouvelle Chicane.
-- *Road width* is one number for the whole lap (11 or 12 m; the pit lane 9 m), except on the ovals, at Dijon-Prenois, Bern and Hong Kong (measured), at Cleveland, at Berlin, at Marrakesh, and at Monaco (10 m, and 8.5 m between the walls above the lower half of the hairpin).
+- *Road width* is one number for the whole lap (11 or 12 m; the pit lane 9 m), except on the ovals, at Dijon-Prenois, Bern, Hong Kong and Rome (measured), at Cleveland, at Berlin, at Marrakesh, and at Monaco (10 m, and 8.5 m between the walls above the lower half of the hairpin).
 - *The land* more than about 15 m from the road follows the real hills to within 1 to 3 m on average. Monaco, Bern and Hong Kong have a model of their own: see The land around a circuit.
 
 **The land around a circuit.** `tracks/land/<id>.json` holds the real land in as few triangles as it can do with; so far Monaco, Bern and Hong Kong have one. `python tracks/source/land.py monaco` makes it, and `client/src/race/land.ts` draws it.
@@ -287,6 +290,15 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 - *Hong Kong's race day* (`trackside/hongKongRace.ts`, `looks.ts`) follows the 2016 event map for the stands, the pits, the paddock and the guests' hall. Their sizes and heights, the standing crowds, the parked cars and the footbridge are our own.
 
 ![Hong Kong: from the harbour, turn 1 back towards the town, the Star Ferry corners and the wheel, and from above](screenshots/hong-kong.jpg)
+
+- *Rome:* the E-Prix of 2018 and 2019 in EUR, as numbered on Luke's map (from 2021 the race used a longer lap). The map says which streets; the lap was then moved to between their edges in the region's 1:5,000 map. It is 0.3% shorter than the official 2,849 m.
+- *Rome's start:* the grid is on Via Cristoforo Colombo, 924 m before the finish line by the Palazzo dei Congressi, so the first lap is that much longer (`grid_gap`). Turn 1 is therefore about three quarters of the way round from the finish line.
+- *Rome's heights* are the region's own spot heights on the road (`heights: 'spots'`), joined by a smooth curve that never goes past them. Lowest at turns 14 and 15, highest at turn 18: about 6% down from turn 11 to turn 14, up to 8% up from turn 15 to turn 17, then a flat crest. Mapterhorn is up to 10 m out here and isn't used. The land beside the road is the region's 5 m height grid (`geo.lazio`, which works for any circuit in Lazio).
+- *Rome's banking* is an **estimate**, as Luke agreed (`tilts`): what the slopes of the streets meeting at each corner suggest, up to 2.3 degrees away from the corner at turns 14 and 15. The region's map gives both edges of a street the same height, and the state's laser survey covers only about a fifth of the lap.
+- *Rome's width* is what fits between the edges of the streets, at most 12 m. The walls (15 m apart, opening out where a street goes straight on), the radius of the corners and the pit boxes are **estimates**. The pit lane follows the map's thin line round the Palazzo dei Congressi.
+- *Rome's bridge:* between turns 14 and 15 the lap goes under Via Cristoforo Colombo (`client/src/race/trackside/overpass.ts`). Its place, its size (60 by 47 m) and its height (11 m from road to road) are from the region's map; columns, banks and lines are our own. From above, the cars show through it. Nothing else is built around the lap yet.
+
+![Rome: the lap, the grid, turn 1, turns 5 to 7 with the way into the pits, the bridge, the climb after turn 15, cars under the bridge from above, and turn 18](screenshots/rome.jpg)
 
 - *New York:* the 2022 layout on Luke's map, clockwise, set by an aerial photo of 19 July 2022, two days after the race, when the walls, tyre marks, pit tents and footbridges still stood. The photo has 0.6 m to a pixel. The middle of the road measures 2,270 m, 2.2% less than the official 2,320 m.
 - *New York's width* is measured on that photo, wall to wall less 0.6 m on each side, good to about half a metre: 12.8 to 15.2 m on the main straight, 11 to 13 m in turns 1 to 5, about 11 m on the back straight, 8 to 8.8 m each way on Clinton Wharf, where the two directions share the wall in the middle, and 16 m at the hairpin, turn 10. The run-off at turns 7, 8 and 10 (8 to 9 m) is measured too. The pit boxes and speed limit lines are **estimates**.
@@ -455,6 +467,7 @@ python3 edges.py          # before that, for the walls and widths of Michigan, M
 - Dijon-Prenois: IGN, LiDAR HD, BD ORTHO and BD TOPO (Licence Ouverte 2.0).
 - Bern: © swisstopo, swissALTI3D, by way of Mapterhorn.
 - Hong Kong: ground around the circuit from the 2020 LiDAR survey of the Civil Engineering and Development Department, Government of the Hong Kong SAR, by way of the Common Spatial Data Infrastructure portal (csdi.gov.hk); hills from the Copernicus DEM (© DLR/Airbus, provided under Copernicus by the EU and ESA), by way of Mapterhorn.
+- Rome: Regione Lazio, Carta Tecnica Regionale 1:5,000 with its 5 m heights, 2002-03, and Database Geotopografico (CC BY 4.0).
 - Mugello: Regione Toscana, laser survey "Mugello - Sieve", 2006-07 (CC BY 4.0).
 - Enna-Pergusa: Regione Siciliana, SITR, 2 m terrain model from the 2012-13 flight (CC BY 4.0), by way of Mapterhorn.
 - Berlin: Geoportal Berlin, aerial photo "TrueDOP 2023", "Gebäudehöhen 2022" and height model "bDOM" (Datenlizenz Deutschland Zero 2.0, no credit required).

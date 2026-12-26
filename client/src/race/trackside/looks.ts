@@ -576,6 +576,14 @@ const LOOKS: Record<string, Look> = {
       { what: 'flags', at: [2290, 2560], side: 'left', gap: 2, size: 42 },
     ],
   },
+  // Streets between walls, and the road over the lap (overpass.ts). No decoration yet.
+  rome: {
+    ...DEFAULT,
+    palette: { ...mediterranean, relief: 0, woods: 0 },
+    kerbs: [RED, WHITE],
+    colours: ['#8e1f2f', '#f0b323', WHITE],
+    plain: true,
+  },
   // The harbour, the hills and the city are from the map (land.ts, town.ts, hongKong.ts), the pits and paddock in hongKongRace.ts.
   'hong-kong': {
     ...DEFAULT,
