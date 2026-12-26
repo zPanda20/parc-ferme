@@ -1,9 +1,12 @@
 /** Where everything stands around the speedways. looks.ts gives each its look, speedway.ts builds it. */
-import type { Side } from 'race-manager-3d-engine';
+import type { Side, Track } from 'race-manager-3d-engine';
 import autoClub from '../../../../tracks/grounds/auto-club-oval.json';
 import chicagoland from '../../../../tracks/grounds/chicagoland-oval.json';
 import michigan from '../../../../tracks/grounds/michigan-oval.json';
 import milwaukee from '../../../../tracks/grounds/milwaukee-oval.json';
+import type { FlatBuilder } from './build';
+import { DOVER } from './dover';
+import type { Room } from './room';
 
 /** What tracks/source/grounds.py found on the map, or in the laser survey. */
 export interface Grounds {
@@ -23,6 +26,9 @@ export interface Stand {
   depth: number | readonly (readonly [s: number, depth: number])[];
   /** How much the seats rise per metre. */
   rake: number;
+  /** The front row is this much further back from the wall, and higher, than usual (m). */
+  back?: number;
+  up?: number;
   /** In blocks about this long with gaps between them (m). Without it, it is one long stand. */
   block?: number;
 }
@@ -54,6 +60,19 @@ export interface Tower {
   sign?: string;
 }
 
+/** What a speedway's own landmarks are built with. */
+export interface Kit {
+  track: Track;
+  steel: FlatBuilder;
+  /** What lies flat. */
+  ground: FlatBuilder;
+  /** The lap and the pits alone. */
+  lap: Room;
+  /** The same with all that stands there so far. */
+  room: Room;
+  heightAt: (x: number, z: number) => number;
+}
+
 export interface Speedway {
   grounds: Grounds;
   stands: readonly Stand[];
@@ -65,6 +84,8 @@ export interface Speedway {
   /** The colours of the service roads, and of what parks along those outside: share of the pitches that are taken. */
   lane: string;
   along: number;
+  /** Builds what only this speedway has. It takes its own room, before anything is parked. */
+  landmarks?: (kit: Kit) => void;
 }
 
 const DIRT = '#a59c85';
@@ -189,4 +210,5 @@ export const SPEEDWAYS: Record<string, Speedway> = {
   'milwaukee-oval': MILWAUKEE,
   'auto-club-oval': AUTO_CLUB,
   'chicagoland-oval': CHICAGOLAND,
+  'dover-oval': DOVER,
 };

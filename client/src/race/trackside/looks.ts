@@ -217,6 +217,10 @@ export interface Look {
   banners?: readonly [string, string];
   /** Only the track itself, the pits and the barriers: no stands, crowds, paddock, flags or trees. */
   plain?: boolean;
+  /** The colour of the lap's road, if it isn't asphalt. The pit lane and an oval's apron stay as they are. */
+  road?: string;
+  /** False where the pit lane has only its wall, with the teams' stands on it. */
+  garages?: boolean;
   /** Floors on top of the garages. */
   pitFloors?: number;
   /** Its real woods, houses and river (country.ts). Its stands have their real places too, in `extras`. */
@@ -487,6 +491,8 @@ const LOOKS: Record<string, Look> = {
     towns: ['CHICAGOLAND', 'JOLIET'],
     extras: [{ what: 'floodlights', at: [300, 2180], side: 'right', gap: 14, size: 32 }],
   },
+  // Its stands and landmarks are in dover.ts.
+  'dover-oval': { ...american, palette: { ...flat, woods: 0.35 }, road: '#a8a59c', towns: ['DOVER', 'MONSTER MILE'], garages: false },
   'michigan-oval': { ...american, palette: { ...forest, relief: 0.1, woods: 0.9 }, towns: ['MICHIGAN', 'IRISH HILLS'] },
   'milwaukee-oval': { ...american, palette: { ...flat, woods: 0.35 }, colours: [BLUE, WHITE, RED], wall: [BLUE, WHITE], towns: ['MILWAUKEE', 'WEST ALLIS'] },
   interlagos: {
