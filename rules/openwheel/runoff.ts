@@ -33,6 +33,16 @@ const WALLS: Record<string, { room?: number; walls?: Wall[]; deep?: Wall[] }> = 
       { from: 4010, to: 4180, side: 'right', room: 1.2 },
     ],
   },
+  // Tarmac from the white line to a wall inside the turns and the back straight, from the laser survey.
+  'las-vegas-oval': {
+    deep: [
+      { from: 370, to: 1030, side: 'left', room: 19 },
+      { from: 1030, to: 1430, side: 'left', room: 22 },
+      { from: 1430, to: 2080, side: 'left', room: 19 },
+      // The grass between the front straight and the pit lane has no wall.
+      { from: 2150, to: 320, side: 'left', room: 60 },
+    ],
+  },
   // Around a lake, with guard rails close to the road except at the corners before and after the pits and at the chicanes.
   // Rails, and the deep run-off, are read by eye off satellite pictures.
   'enna-pergusa': {
@@ -184,7 +194,8 @@ export const apronBeside: RunoffWidth = (track, s, side) => {
   const street = streetBeside(track, s, side);
   if (street !== null) return street;
   const oval = ovalAt(track, s);
-  return oval && (oval.outside === 'right') !== side > 0 ? oval.apron : Math.max(tarmacBeside(track, s, side), airportBeside(track, s, side));
+  const apron = oval && (oval.outside === 'right') !== side > 0 ? oval.apron : 0;
+  return Math.max(apron, tarmacBeside(track, s, side), airportBeside(track, s, side));
 };
 
 /** Grass and dirt: little grip, and clouds of dust. */
