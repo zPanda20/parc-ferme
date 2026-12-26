@@ -1,7 +1,10 @@
 """Builds tracks/grounds/<id>.json: the real buildings, roads, camping lanes, woods and ponds around a speedway,
 from the same OpenStreetMap tiles as its roads. Run it again after build.py has changed the track.
 
-    python3 grounds.py michigan-oval milwaukee-oval auto-club-oval chicagoland-oval kansas-oval dover-oval las-vegas-oval bristol-oval charlotte-oval
+    python3 grounds.py michigan-oval milwaukee-oval auto-club-oval chicagoland-oval kansas-oval dover-oval las-vegas-oval bristol-oval charlotte-oval talladega-oval
+
+Where there is a <id>-seen.json beside this script, roads and trees that no racing camera shows are left out.
+`--all` keeps them: do that before scripts/seen.mjs measures it again.
 
 Auto Club Speedway is gone from the map, and there are warehouses on its land. Its buildings are found in the
 laser survey of 2013 instead, and its roads are drawn by hand over that survey.
@@ -33,6 +36,41 @@ GROUNDS = {
     'milwaukee-oval': {'reach': 330, 'edge': 0.005, 'trees': 11},
     # laser: the survey that gives the buildings their heights. stand: from, to and how far from the lap the main stand reaches (m).
     'chicagoland-oval': {'reach': 330, 'edge': 0.005, 'trees': 13, 'laser': 'USGS_LPC_IL_5County_WillCo_2014_LAS_2016', 'stand': (-262, 252, 90)},
+    # above: a survey that doesn't tell roofs from trees. It gives heights to the buildings on the map, and single trees where nothing is built, no nearer
+    # to each other than `trees`. halls: buildings the map doesn't have, as corners: from the aerial photo of 2021 (NAIP).
+    # without: boxes (x, z, x, z) where the map's buildings and the survey's trees are left out. roads: the runways of the old airfield, and the road course.
+    'talladega-oval': {
+        'reach': 430,
+        'edge': 0.004,
+        'trees': 11,
+        'above': 'AL_17Co_2_2020',
+        'stand': (-960, 230, 62),
+        'halls': [
+            [(-77, -712), (-57, -712), (-57, -542), (-77, -542)],  # the long garage
+            [(-65, -533), (-49, -533), (-49, -503), (-65, -503)],
+            [(-22, -350), (45, -365), (62, -290), (-5, -274)],  # the Cup garage
+            [(66, -374), (76, -375), (86, -330), (75, -327)],
+            [(-65, -338), (-49, -342), (-45, -307), (-58, -305)],
+            [(-18, -250), (-5, -254), (2, -220), (-10, -217)],
+            [(-29, -204), (-12, -205), (12, -114), (-9, -110)],
+            [(16, -186), (76, -201), (80, -185), (19, -172)],
+            [(28, -150), (61, -157), (64, -144), (31, -137)],
+        ],
+        'without': [
+            (-70, -385, 110, -100),  # the paddock, which has changed since the map was drawn
+            (700, -450, 860, -70),  # suites where the back straight's stand was
+            (780, -1380, 960, -980),  # parked buses, which look like trees from above
+        ],
+        'roads': [
+            (32, 1, [(455, -770), (440, -400), (432, -60), (426, 330)]),
+            (32, 1, [(285, 175), (410, 62)]),
+            (32, 1, [(445, 32), (660, -160)]),
+            (11, 0, [  # the road course in the infield
+                (202, 98), (248, 92), (300, 77), (352, 42), (376, -48), (387, -295), (375, -355), (327, -422), (322, -610), (322, -700), (333, -772), (312, -817), (278, -840), (232, -841), (195, -817), (172, -738), (135, -700), (126, -625), (142, -460), (172, -408), (255, -385), (285, -332), (272, -235), (267, -55), (218, 12), (188, 35), (202, 98),
+            ]),
+            (32, 1, [(735, -225), (1070, -520), (800, -830), (560, -980)]),
+        ],
+    },
     'charlotte-oval': {'reach': 330, 'edge': 0.005, 'trees': 13, 'stand': (-420, 700, 75)},
     'kansas-oval': {'reach': 330, 'edge': 0.004, 'trees': 13, 'laser': 'KS_Statewide_B16_2018', 'roofs': (1,), 'stand': (-310, 370, 90)},
     # The bowl goes all the way round. own: cut out of the buildings here, because the game's code has them (the infield's).
@@ -122,6 +160,7 @@ GROUNDS = {
         ],
     },
 }
+SPARSE = 11  # the level of the point cloud to stop at: about two points per m2
 WIDTHS = {'major_road': 11, 'minor_road': 7.5}
 SERVICE = 4.5
 WOODS = {'wood', 'forest', 'scrub'}
@@ -172,6 +211,63 @@ def surveyed(track_id, c, circuit, to_track):
     return [(height(g), g) for g in shapes], height
 
 
+def above_ground(track_id, c, circuit, to_track, cell=2):
+    """How high things stand above the ground, in squares of `cell` metres: gives the height of any outline (m), and places of trees outside `built`."""
+    west, south, east, north = circuit['box']
+    e = c['edge']
+    to = Transformer.from_crs(3857, 4326, always_xy=True)
+    load = lambda file, kinds: geo.class_points(
+        geo.CACHE / circuit['data'] / file, (west - e, south - e * 0.7, east + e, north + e * 0.7), f"{geo.USGS_POINTS}{c['above']}/", 3857, kinds, SPARSE
+    )
+    things, floor = ([np.column_stack([to_track(*to.transform(p[:, 0], p[:, 1])), p[:, 2]]) for p in (load('above.npy', (1,)), load('floor.npy', (2,)))])
+    low = floor[:, :2].min(0)
+    size = np.ceil((floor[:, :2].max(0) - low) / cell).astype(int) + 1
+    square = lambda p: tuple(np.clip(np.floor((p - low) / cell).astype(int), 0, size - 1).T)
+    base = np.full(size, np.inf)
+    np.minimum.at(base, square(floor[:, :2]), floor[:, 2])
+    base[np.isinf(base)] = np.nan
+    i = ndimage.distance_transform_edt(np.isnan(base), return_distances=False, return_indices=True)
+    base = base[tuple(i)]
+    top = np.zeros(size)
+    np.maximum.at(top, square(things[:, :2]), things[:, 2] - base[square(things[:, :2])])
+    top[top > 45] = 0  # birds and masts
+
+    def height(p):
+        x0, z0, x1, z1 = p.bounds
+        x, z = np.meshgrid(np.arange(x0 + 1, x1, cell), np.arange(z0 + 1, z1, cell))
+        on = shapely.contains_xy(p, x, z)
+        high = top[square(np.column_stack([x[on], z[on]]))]
+        high = high[high > 2]
+        return float(np.percentile(high, 60)) if len(high) > 3 else None
+
+    def trees(built):
+        apart = c['trees']
+        x, z = (low + (np.argwhere(top > 4) + 0.5) * cell).T
+        free = ~shapely.contains_xy(built, x, z)
+        at = np.column_stack([x, z])[free]
+        # The middle of what stands in each square of `apart` metres, if that is a good part of it.
+        _, group, count = np.unique(np.floor(at / apart).astype(int), axis=0, return_inverse=True, return_counts=True)
+        group = group.ravel()
+        middle = np.column_stack([np.bincount(group, at[:, k]) / count for k in (0, 1)])
+        middle += np.random.default_rng(3).uniform(-0.3 * apart, 0.3 * apart, middle.shape)  # woods don't stand in rows
+        return middle[count > 0.3 * (apart / cell) ** 2]
+
+    return height, trees
+
+
+def in_view(seen, lap, roads, trees):
+    """Only what a racing camera shows outside the lap: the roads with 20 m to spare, and the trees."""
+    squares = lambda key, size: [shapely.box(x * size, z * size, (x + 1) * size, (z + 1) * size) for x, z in np.reshape(seen[key], (-1, 2))]
+    low = unary_union([Polygon(lap.exterior), *squares('low', 20)]).buffer(20)
+    kept = []
+    for width, service, *line in roads:
+        for piece in shapely.get_parts(LineString(np.reshape(line, (-1, 2))).intersection(low)):
+            if piece.length > 15:
+                kept.append([width, service, *(round(v, 1) for p in piece.coords for v in p)])
+    high = unary_union([Polygon(lap.exterior), *squares('high', 10)])
+    return kept, [p for p in trees if shapely.contains_xy(high, *p)]
+
+
 def build(track_id):
     c, circuit = GROUNDS[track_id], CIRCUITS[track_id]
     track = json.loads((HERE.parent / f'{track_id}.json').read_text())
@@ -193,6 +289,12 @@ def build(track_id):
     map_ = {} if gone else features((west - e, south - e * 0.7, east + e, north + e * 0.7), to_track)
     mapped = [((t.get('height'),), g) for t, g in map_.get('buildings', []) if t['kind'] == 'building']
     found, height_of = surveyed(track_id, c, circuit, to_track) if 'laser' in c else ([], lambda p: None)
+    trees_at = None
+    without = unary_union([shapely.box(*b) for b in c.get('without', [])])
+    if 'above' in c:
+        height_of, trees_at = above_ground(track_id, c, circuit, to_track)
+        mapped = [(t, g) for t, g in mapped if not g.centroid.intersects(without)]
+        mapped += [((None,), Polygon(ring)) for ring in c.get('halls', [])]
     near = lap.buffer(c['reach'])
     strip = lap.exterior.buffer(16)
 
@@ -225,7 +327,7 @@ def build(track_id):
     # On a speedway the roads run under or up to the track. They stop short of its walls.
     roads = []
     kinds = [('major_road', None), ('minor_road', False), ('minor_road', True)]
-    drawn = strip
+    drawn = unary_union([strip, *(LineString(line).buffer(width / 2 + 1) for width, _, line in c.get('roads', []))])
     if 'infield' in c:
         width, names = c['infield']
         found = [p for t, g in map_['roads'] if t.get('name') in names for p in lines_of(g)]
@@ -251,9 +353,15 @@ def build(track_id):
     water = [g for g in polygons([unary_union([g.buffer(0.2) for t, g in map_.get('water', []) if t['kind'] == 'water' and 'Polygon' in g.geom_type])]) if g.area > 1500 and g.intersects(near)]
     woods = woods.intersection(near).difference(unary_union([drawn, strip, *water]))
     trees = scattered(np.random.default_rng(3), woods, c['trees'], int(woods.area / c['trees'] ** 2)) if not woods.is_empty else []
+    if trees_at:
+        built = unary_union([drawn, strip, without, stand.buffer(25), *water, *(g.buffer(4) for _, g in mapped)])
+        trees = [p for p in trees_at(built) if shapely.contains_xy(near, *p)]
     for apart, row in c.get('rows', []):
         row = LineString(row)
         trees = [*trees, *(row.interpolate(d).coords[0] for d in np.arange(0, row.length, apart))]
+    seen = HERE / f'{track_id}-seen.json'
+    if seen.exists() and '--all' not in sys.argv:
+        roads, trees = in_view(json.loads(seen.read_text()), lap, roads, trees)
     out = {
         'notes': 'Built by tracks/source/grounds.py from ' + ('the laser survey of the USGS, in the public domain.' if gone else 'OpenStreetMap. (c) OpenStreetMap contributors, ODbL.'),
         'buildings': sorted(buildings, key=lambda b: (b[2], b[3])),
@@ -271,5 +379,5 @@ def build(track_id):
 
 
 if __name__ == '__main__':
-    for track in sys.argv[1:] or GROUNDS:
+    for track in [a for a in sys.argv[1:] if a != '--all'] or GROUNDS:
         build(track)
