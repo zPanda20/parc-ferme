@@ -1336,6 +1336,35 @@ CIRCUITS = {
             (4, '', (-296, 278)),
         ],
     },
+    'dover-oval': {
+        'name': 'Dover Motor Speedway',
+        'country': 'United States',
+        'data': 'dover',
+        'box': (-75.537, 39.1845, -75.523, 39.1955),
+        'length': 1609,
+        'width': 12.6,  # edges.py has it all the way round
+        'oval': {'turns': 13, 'apron': 6},
+        'heights': 'survey',
+        'banking': 'survey',
+        'start': (124, -22),
+        'via': [(97, 148), (21, 259), (-82, 279), (-201, 196), (-190, -49), (-165, -200), (-117, -317), (10, -363), (114, -312), (155, -198)],
+        'mend': [(748, 806)],  # the earth ramp over the back straight that lets horses onto the harness track in winter
+        'roads': 'Dover Motor Speedway',
+        'pit': [(-11, -358), (84, -312), (139, -221), (110, -20), (81, 145), (38, 238), (-4, 271)],
+        # Cars slow down along the apron through turns 3 and 4, and get up to speed on it through turns 1 and 2.
+        'pit_inside': [(-168, -180), (-214, 90)],
+        'boxes': [(100, -298), (88, 145)],
+        'limit': [(68, -326), (72, 176)],
+        'stops': 'estimate',
+        'bank_width': (9, 9),
+        'pit_unnamed': True,
+        'turns': [
+            (1, '', (60, 228)),
+            (2, '', (-163, 243)),
+            (3, '', (-117, -317)),
+            (4, '', (127, -296)),
+        ],
+    },
     'long-beach': {
         'name': 'Long Beach Street Circuit',
         'country': 'United States',

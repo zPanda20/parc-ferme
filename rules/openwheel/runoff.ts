@@ -78,6 +78,8 @@ const WALLS: Record<string, { room?: number; walls?: Wall[]; deep?: Wall[] }> = 
       { from: 5060, to: 5330, side: 'left', room: 31 },
     ],
   },
+  // A wall right along the inside of the back straight, 1.5 to 2 m past the end of the concrete (laser survey). Inside the turns, the tarmac ends at walls and grass.
+  'dover-oval': { walls: [{ from: 675, to: 905, side: 'left', room: 2 }] },
   // Public roads: concrete walls beside the road over the mountain, a little more room on the long straights.
   'mount-panorama': {
     walls: [

@@ -56,7 +56,10 @@ function build(id: string): World {
   const scene = new THREE.Group();
   const roads = buildTrackModel(track);
   roads.traverse((o) => {
-    if (o.name.startsWith('Road_')) canGetWet(o as Parameters<typeof canGetWet>[0]);
+    if (!o.name.startsWith('Road_')) return;
+    const road = o as Parameters<typeof canGetWet>[0];
+    if (look.road && o.name.startsWith('Road_main_')) road.material.color.set(look.road);
+    canGetWet(road);
   });
   const plain = roads.getObjectByName('Ground') as THREE.Mesh;
   plain.removeFromParent();

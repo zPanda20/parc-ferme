@@ -48,6 +48,12 @@ OVALS = {
         'again': 2,  # times to look again from the wall found: the map runs along the apron out of turn 3
         'inside': [(0, 14.6), (240, 14.7), (290, 15), (370, 15), (410, 14.6), (980, 14.7), (1040, 15.4), (1470, 15.4), (1550, 14.7), (2060, 14.7), (2180, 15.2), (2330, 15.3), (2420, 14.7)],
     },
+    # To the end of the concrete, where the banking stops too and the asphalt apron begins.
+    'dover-oval': {
+        'survey': 'DE_Statewide_1_B23',
+        'again': 2,  # the map runs less than 5.5 m from the wall in places
+        'inside': [(0, 13.8), (170, 13.8), (190, 13.2), (210, 13.6), (270, 14.1), (430, 14.1), (590, 13.8), (630, 13.1), (690, 13.1), (750, 13.4), (970, 13.6), (1010, 13.2), (1050, 13.8), (1110, 14), (1370, 14), (1430, 13.5), (1460, 12.8), (1490, 13.2), (1570, 13.4), (1630, 13.7)],
+    },
 }
 
 
