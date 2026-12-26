@@ -488,7 +488,7 @@ const SHIRTS = ['#d33b32', '#2e5aa8', '#f2c230', '#f4f4f0', '#2d2f33', '#3c8d4a'
   (c) => new THREE.Color(c),
 );
 
-function drawPeople(people: readonly V3[]): THREE.InstancedMesh {
+export function drawPeople(people: readonly V3[]): THREE.InstancedMesh {
   const person = new THREE.BoxGeometry(0.5, 0.95, 0.4).translate(0, 0.47, 0).toNonIndexed();
   // Nobody sees the soles of their feet.
   for (const name of ['position', 'normal', 'uv']) {
