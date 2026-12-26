@@ -12,6 +12,7 @@ import cleveland from '../tracks/cleveland.json';
 import daytona from '../tracks/daytona.json';
 import daytonaOval from '../tracks/daytona-oval.json';
 import dijon from '../tracks/dijon.json';
+import doverOval from '../tracks/dover-oval.json';
 import ennaPergusa from '../tracks/enna-pergusa.json';
 import fuji from '../tracks/fuji.json';
 import hockenheim from '../tracks/hockenheim.json';
@@ -22,6 +23,7 @@ import indianapolisOval from '../tracks/indianapolis-oval.json';
 import interlagos from '../tracks/interlagos.json';
 import kyalami from '../tracks/kyalami.json';
 import lagunaSeca from '../tracks/laguna-seca.json';
+import lasVegasOval from '../tracks/las-vegas-oval.json';
 import leMans from '../tracks/le-mans.json';
 import london from '../tracks/london.json';
 import longBeach from '../tracks/long-beach.json';
@@ -65,6 +67,7 @@ const REAL = [
   daytona,
   daytonaOval,
   dijon,
+  doverOval,
   ennaPergusa,
   fuji,
   hockenheim,
@@ -75,6 +78,7 @@ const REAL = [
   interlagos,
   kyalami,
   lagunaSeca,
+  lasVegasOval,
   leMans,
   london,
   longBeach,
