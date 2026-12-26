@@ -41,6 +41,7 @@ USGS = 'https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/'
 TERRAIN = 'https://elevation-tiles-prod.s3.amazonaws.com/terrarium/'
 COPERNICUS = 'https://copernicus-dem-30m.s3.amazonaws.com/'
 USGS_POINTS = 'https://usgs-lidar-public.s3.us-west-2.amazonaws.com/'
+NOAA_POINTS = 'https://noaa-nos-coastal-lidar-pds.s3.amazonaws.com/entwine/'
 SAO_PAULO = 'https://ept-m3dc-pmsp.s3.sa-east-1.amazonaws.com/'
 TUSCANY = 'https://www502.regione.toscana.it/geoscopio/download/altimetria/lidar/dtm/'
 EMILIA_ROMAGNA = (

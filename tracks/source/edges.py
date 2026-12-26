@@ -54,6 +54,12 @@ OVALS = {
         'again': 2,
         'inside': [(0, 16), (100, 14.6), (200, 13.7), (300, 13), (400, 12.3), (490, 11.1), (590, 10.8), (890, 10.8), (990, 10.4), (1050, 10.7), (1090, 11.2), (1140, 11.8), (1230, 12.4), (1280, 13), (1350, 13.8), (2140, 13.8), (2220, 13.2), (2270, 12.9), (2370, 11.9), (2470, 11.4), (2570, 11), (2870, 11), (3010, 11.1), (3110, 11.9), (3210, 12.8), (3290, 13.5), (3360, 14.1), (3460, 16.8), (3660, 17), (3750, 16.4), (3830, 16), (4000, 15.9), (4060, 15.5), (4150, 16.6), (4240, 16.9)],
     },
+    # As it is since 2012, when the turns were rebuilt steeper towards the wall.
+    'kansas-oval': {
+        'survey': 'KS_Statewide_B16_2018',
+        'again': 2,
+        'inside': [(0, 14.1), (360, 13.9), (400, 13.1), (440, 12.8), (500, 12.4), (550, 11.9), (640, 12.3), (690, 11.5), (740, 12.5), (870, 12.7), (950, 13.3), (1040, 14), (1090, 14.4), (1370, 14.4), (1430, 14), (1490, 13.6), (1600, 13.4), (1970, 13.4), (2030, 13.7), (2130, 14), (2300, 13.9)],
+    },
     # To the end of the concrete, where the banking stops too and the asphalt apron begins.
     'dover-oval': {
         'survey': 'DE_Statewide_1_B23',
@@ -64,15 +70,22 @@ OVALS = {
         'survey': 'USGS_LPC_NV_LasVegas_QL1_2016_LAS_2018',
         'inside': [(0, 15.3), (340, 15.3), (370, 14.6), (420, 14.2), (900, 14.2), (950, 13.4), (980, 12.9), (1010, 14), (1040, 15), (1080, 15.4), (1400, 15.3), (1440, 14.3), (1470, 13), (1490, 12.8), (1520, 13.3), (1560, 14.1), (2060, 14.3), (2085, 15), (2110, 15.3)],
     },
+    # To the white line, which is as far from the wall all the way round, with the apron beyond it.
+    'homestead-oval': {
+        'survey': geo.NOAA_POINTS + 'geoid18/10338',  # Miami-Dade County, 2021
+        'crs': 6346,
+        'again': 2,
+        'inside': [(0, 15.6)],
+    },
 }
 
 
-def laser_points(survey, net, lap):
-    """x, y, z, brightness and class of the points near `lap`, from an Entwine point cloud."""
-    root = f'{geo.USGS_POINTS}{survey}/'
+def laser_points(survey, net, lap, crs=3857):
+    """x, y, z, brightness and class of the points near `lap`, from an Entwine point cloud: a name of the USGS's, or an address and its `crs`."""
+    root = f'{survey if survey.startswith("https:") else geo.USGS_POINTS + survey}/'
     low = json.loads(geo.fetch(root + 'ept.json'))['bounds']
     size = low[3] - low[0]
-    near = cKDTree(np.column_stack(Transformer.from_crs(4326, 3857, always_xy=True).transform(*net.lonlat(lap))))
+    near = cKDTree(np.column_stack(Transformer.from_crs(4326, crs, always_xy=True).transform(*net.lonlat(lap))))
     counts, todo, blocks = {}, ['0-0-0-0'], []
     more = lambda key: counts.update(json.loads(geo.fetch(f'{root}ept-hierarchy/{key}.json')))
     more('0-0-0-0')
@@ -94,7 +107,7 @@ def laser_points(survey, net, lap):
 
     with ThreadPoolExecutor(12) as pool:
         points = np.concatenate(list(pool.map(load, blocks)))
-    lon, lat = Transformer.from_crs(3857, 4326, always_xy=True).transform(*points[:, :2].T)
+    lon, lat = Transformer.from_crs(crs, 4326, always_xy=True).transform(*points[:, :2].T)
     points[:, 0], points[:, 1] = net.local.transform(lon, lat)
     points[points[:, 4] == 8, 4] = 2  # ground points picked out as the key ones
     return points[points[:, 4] <= 2]  # without noise
@@ -134,7 +147,7 @@ def find(track_id):
     land = LAND.get(c['data'], geo.survey)(c['data'], c['box'])
     lap = oval(c, net, lambda p: land(*net.lonlat(p)))
     lap = np.roll(lap, -cKDTree(lap).query(c['start'])[1], 0)
-    points = laser_points(known['survey'], net, lap)
+    points = laser_points(known['survey'], net, lap, known.get('crs', 3857))
     wall, off, j = wall_beside(lap, points)
     for _ in range(known.get('again', 0)):
         t = tangents(lap, True)
