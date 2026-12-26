@@ -30,6 +30,8 @@ import { buildGravel, buildRoads, buildRoof, woodlandTrees } from './woodland';
 const BLOCK = 400;
 /** A barrier further from the middle of the road than this is out of reach for the start lights (m). */
 const LONGEST_BEAM = 45;
+/** On a `light` speedway trees have fewer faces from here on, and fewer still from here on (m from the road). */
+const FAR_TREES = [60, 150] as const;
 /** The garages of pitLane.ts, from the middle of the lane: how far their backs are, and their middle. */
 const GARAGES = { back: 17, middle: 9 };
 /** Corners tighter than this have tyres in front of the outside barrier (m). */
@@ -454,6 +456,11 @@ export function buildTrackside(
   // People need the infield of a speedway to park and to see across.
   const trees = look.plain || look.woodland ? [] : plantTrees(track, room, look.palette).filter(({ x, z }) => !speedway || (oval?.track ?? track).paths.main.project(x, z).lateral > 0);
   if (speedway) trees.push(...speedway.trees);
+  if (plan?.light)
+    for (const tree of trees) {
+      const away = room.fromRoad(tree.x, tree.z, FAR_TREES[1]);
+      if (away >= FAR_TREES[0]) tree.far = away < FAR_TREES[1] ? 1 : 2;
+    }
   if (look.country) trees.push(...treesOf(track.def.id, room, look.palette));
   if (look.woodland) trees.push(...woodlandTrees(track.def.id, room, look.palette));
   const flat = [...streets, ...(look.country ? buildFlat(track.def.id, heightAt) : []), ...land.filter(({ name }) => name !== 'Trees')];

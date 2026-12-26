@@ -106,6 +106,8 @@ export interface Speedway {
   /** The colours of the service roads, and of what parks along those outside: share of the pitches that are taken. */
   lane: string;
   along: number;
+  /** What stands far from the lap is drawn with fewer faces. */
+  light?: boolean;
   /** Builds what only this speedway has. It takes its own room, before anything is parked. */
   landmarks?: (kit: Kit) => void;
   /** What is painted on the ground beside the road. `real` is the track as it is raced, if that isn't the oval alone. */
@@ -387,6 +389,7 @@ const CHICANE = -84;
 /** The same, around the road course. All of it is measured along the oval, not along the lap. */
 const ROVAL: Speedway = {
   ...CHARLOTTE,
+  light: true,
   landmarks: (kit) => {
     buildRoval(kit);
     buildCharlotte(kit, CHICANE);
