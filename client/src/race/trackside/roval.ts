@@ -10,9 +10,8 @@ import { runoff } from '../../../../rules/openwheel/runoff';
 import { layer } from './airfield';
 import { FlatBuilder, type V3 } from './build';
 import { strokes } from './burke';
-import type { Room } from './room';
+import type { Kit } from './speedways';
 
-type HeightAt = (x: number, z: number) => number;
 type Point = readonly [x: number, z: number];
 
 /** From an oval's road to its outside wall (m): OVAL_WALL in rules/openwheel/runoff.ts. */
@@ -143,8 +142,9 @@ export function paintRoval(around: Track, track: Track): THREE.Mesh[] {
 }
 
 /** What stands up: the oval's outside wall where the lap has left it, and the tower with the order of the race inside turn 1. */
-export function buildRoval(around: Track, walls: Barriers['right'], faces: FlatBuilder, room: Room, heightAt: HeightAt): void {
+export function buildRoval({ track: around, steel: faces, barriers, room, heightAt }: Kit): void {
   const ring = around.paths.main;
+  const walls = barriers.right;
   const lap = around.otherRoads.lap as TrackPath;
   const { runs } = around.def.data!.oval as { runs: [number, number][] };
   const walled = (s: number): boolean => {

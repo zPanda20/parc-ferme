@@ -14,16 +14,20 @@ import cleveland from '../tracks/cleveland.json';
 import daytona from '../tracks/daytona.json';
 import daytonaOval from '../tracks/daytona-oval.json';
 import dijon from '../tracks/dijon.json';
+import doverOval from '../tracks/dover-oval.json';
 import ennaPergusa from '../tracks/enna-pergusa.json';
 import fuji from '../tracks/fuji.json';
 import hockenheim from '../tracks/hockenheim.json';
+import homesteadOval from '../tracks/homestead-oval.json';
 import hongKong from '../tracks/hong-kong.json';
 import imola from '../tracks/imola.json';
 import indianapolis from '../tracks/indianapolis.json';
 import indianapolisOval from '../tracks/indianapolis-oval.json';
 import interlagos from '../tracks/interlagos.json';
+import kansasOval from '../tracks/kansas-oval.json';
 import kyalami from '../tracks/kyalami.json';
 import lagunaSeca from '../tracks/laguna-seca.json';
+import lasVegasOval from '../tracks/las-vegas-oval.json';
 import leMans from '../tracks/le-mans.json';
 import longBeach from '../tracks/long-beach.json';
 import marrakesh from '../tracks/marrakesh.json';
@@ -31,6 +35,7 @@ import michiganOval from '../tracks/michigan-oval.json';
 import milwaukeeOval from '../tracks/milwaukee-oval.json';
 import monaco from '../tracks/monaco.json';
 import montreal from '../tracks/montreal.json';
+import montrealStreet from '../tracks/montreal-street.json';
 import monza from '../tracks/monza.json';
 import mosport from '../tracks/mosport.json';
 import mountPanorama from '../tracks/mount-panorama.json';
@@ -43,6 +48,7 @@ import puntaDelEste from '../tracks/punta-del-este.json';
 import redBullRing from '../tracks/red-bull-ring.json';
 import rome from '../tracks/rome.json';
 import sachsenring from '../tracks/sachsenring.json';
+import saoPaulo from '../tracks/sao-paulo.json';
 import seoul from '../tracks/seoul.json';
 import silverstone from '../tracks/silverstone.json';
 import spa from '../tracks/spa.json';
@@ -68,16 +74,20 @@ const REAL = [
   daytona,
   daytonaOval,
   dijon,
+  doverOval,
   ennaPergusa,
   fuji,
   hockenheim,
+  homesteadOval,
   hongKong,
   imola,
   indianapolis,
   indianapolisOval,
   interlagos,
+  kansasOval,
   kyalami,
   lagunaSeca,
+  lasVegasOval,
   leMans,
   longBeach,
   marrakesh,
@@ -85,6 +95,7 @@ const REAL = [
   milwaukeeOval,
   monaco,
   montreal,
+  montrealStreet,
   monza,
   mosport,
   mountPanorama,
@@ -97,6 +108,7 @@ const REAL = [
   redBullRing,
   rome,
   sachsenring,
+  saoPaulo,
   seoul,
   silverstone,
   spa,

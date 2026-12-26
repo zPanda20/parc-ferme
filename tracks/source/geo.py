@@ -5,7 +5,7 @@
   São Paulo's laser points for Interlagos, the region of Tuscany's 1 m survey for Mugello,
   the region of Emilia-Romagna's 0.5 m survey for Imola, IGN's LiDAR HD (0.5 m) for Dijon, the Czech survey office's
   2 m grid for Brno, Hong Kong's 0.5 m survey, the region of Lazio's 5 m grid for Rome,
-  the city's spot heights for Seoul, Copernicus 30 m
+  Canada's 1 m mosaic for Montreal's streets, the city's spot heights for Seoul, Copernicus 30 m
   where nothing better is open.
 """
 import gzip
@@ -20,6 +20,7 @@ import urllib.request
 import zipfile
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from http.client import HTTPException
 from pathlib import Path
 
 import laspy
@@ -40,6 +41,7 @@ USGS = 'https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/'
 TERRAIN = 'https://elevation-tiles-prod.s3.amazonaws.com/terrarium/'
 COPERNICUS = 'https://copernicus-dem-30m.s3.amazonaws.com/'
 USGS_POINTS = 'https://usgs-lidar-public.s3.us-west-2.amazonaws.com/'
+NOAA_POINTS = 'https://noaa-nos-coastal-lidar-pds.s3.amazonaws.com/entwine/'
 SAO_PAULO = 'https://ept-m3dc-pmsp.s3.sa-east-1.amazonaws.com/'
 TUSCANY = 'https://www502.regione.toscana.it/geoscopio/download/altimetria/lidar/dtm/'
 EMILIA_ROMAGNA = (
@@ -52,6 +54,7 @@ IGN = (
 )
 CZECHIA = 'https://ags.cuzk.gov.cz/arcgis2/rest/services/{}/ImageServer/exportImage?f=image&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation'
 HONG_KONG = 'https://bulkdata.csdi.gov.hk/cedd/lidar/2020dtm/'
+CANADA = 'https://canelevation-dem.s3.ca-central-1.amazonaws.com/hrdem-mosaic-1m/'
 LAZIO = 'https://geoportale.regione.lazio.it/cartografia/'
 LAZIO_SHEETS = ('374141', '374142', '374143', '374144')
 HONG_KONG_SHEETS = ('11SW8B(e833n816,e834n816)', '11SW8D(e833n815,e834n816)', '11SW9A(e834n816,e835n816)', '11SW9C(e834n815,e835n816)')
@@ -68,7 +71,7 @@ def fetch(url, first=None, size=None):
     for attempt in range(5):
         try:
             return urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=90).read()
-        except OSError:
+        except (OSError, HTTPException):  # HTTPException: cut off halfway
             if attempt == 4:
                 raise
             time.sleep(1 + attempt)
@@ -425,6 +428,24 @@ def hong_kong(name, _box):
         return _bilinear(grid, (x - tr.c) / tr.a - 0.5, (y - tr.f) / tr.e - 0.5)
 
     return at
+
+
+def canada(name, box, tile='9_2', roofs=False):
+    """(lon, lat) -> metres, from Canada's 1 m mosaic of laser surveys, "HRDEM" (EPSG:3979): the part of one of its big tiles that the box needs. 9_2 has Montreal.
+
+    With `roofs` it is the height of whatever stands there: buildings, trees and bridges too.
+    """
+    path = CACHE / name / f'hrdem_{tile}{"_roofs" if roofs else ""}.tif'
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN='EMPTY_DIR'), rasterio.open(f'/vsicurl/{CANADA}{tile}-mosaic-1m-{"dsm" if roofs else "dtm"}.tif') as src:
+            xs, ys = Transformer.from_crs(4326, src.crs, always_xy=True).transform([box[0], box[2], box[0], box[2]], [box[1], box[1], box[3], box[3]])
+            window = rasterio.windows.from_bounds(min(xs), min(ys), max(xs), max(ys), src.transform).round_offsets().round_lengths(op='ceil')
+            part = src.read(1, window=window)
+            shape = {'driver': 'GTiff', 'height': part.shape[0], 'width': part.shape[1], 'count': 1, 'dtype': part.dtype, 'crs': src.crs, 'transform': src.window_transform(window)}
+        with rasterio.open(path, 'w', **shape) as out:
+            out.write(part, 1)
+    return geotiff(name, [path.name], box)
 
 
 def copernicus(name, box):

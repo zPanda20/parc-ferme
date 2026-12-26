@@ -15,7 +15,7 @@ test.each(TRACKS.map((t) => [t.id, t] as const))('there is room beside the road 
   // An oval has a wall right along the outside.
   if (def.id.endsWith('-oval')) return;
   // The pit lane and other parts of the lap take some of it, but not much.
-  const narrow: Record<string, number> = { norisring: 2, monaco: 1.4, 'enna-pergusa': 3, berlin: 0.4, seoul: 0.4, 'berlin-clockwise': 0.4, 'new-york': 0.4, 'punta-del-este': 0.9, 'hong-kong': 0.9, 'charlotte-roval': 0.9 }; // the Roval has its oval's wall along more than half of the lap
+  const narrow: Record<string, number> = { norisring: 2, monaco: 1.4, 'enna-pergusa': 3, berlin: 0.4, seoul: 0.4, 'berlin-clockwise': 0.4, 'new-york': 0.4, 'punta-del-este': 0.9, 'hong-kong': 0.9, 'montreal-street': 0.6, 'charlotte-roval': 0.9 }; // the Roval has its oval's wall along more than half of the lap
   // Walls stand right beside the streets in a town.
   const least = narrow[def.id as string] ?? (def.data?.walls ? 1.2 : 4);
   expect(room.filter((r) => r >= least).length / room.length).toBeGreaterThan(0.6);
@@ -42,6 +42,11 @@ test('an oval has its wall on the outside and its apron on the inside, whichever
   expect(roomBeside(new Track(trackDef('indianapolis-oval')), 0, 1)).toBe(1);
   expect(roomBeside(new Track(trackDef('indianapolis')), 0, -1)).toBe(1);
   expect(apronBeside(new Track(trackDef('daytona')), 1500, -1)).toBe(0);
+  // Kansas's apron is wider in turns 1 and 2 than in turns 3 and 4.
+  const kansas = new Track(trackDef('kansas-oval'));
+  expect(apronBeside(kansas, 740, -1)).toBeCloseTo(13, 0);
+  expect(apronBeside(kansas, 1800, -1)).toBe(7.3);
+  expect(apronBeside(kansas, 740, 1)).toBe(0);
 });
 
 test('at an airport the runways that go on are run-off, with grass beside the rest', () => {
@@ -54,7 +59,7 @@ test('at an airport the runways that go on are run-off, with grass beside the re
   expect(roomBeside(track, 300, 1)).toBe(15);
 });
 
-test.each(['test-circuit', 'daytona', 'indianapolis-oval', 'michigan-oval', 'milwaukee-oval', 'auto-club-oval', 'chicagoland-oval', 'charlotte-oval', 'charlotte-roval', 'barcelona', 'monza', 'spa', 'norisring', 'suzuka', 'surfers-paradise', 'mount-panorama', 'imola', 'long-beach', 'bern', 'hong-kong', 'marrakesh', 'rome', 'seoul', 'brno', 'berlin', 'berlin-clockwise', 'enna-pergusa', 'dijon', 'cleveland', 'new-york'])('the barriers people see stand where cars are stopped at %s', (id) => {
+test.each(['test-circuit', 'daytona', 'indianapolis-oval', 'michigan-oval', 'milwaukee-oval', 'auto-club-oval', 'chicagoland-oval', 'kansas-oval', 'dover-oval', 'las-vegas-oval', 'homestead-oval', 'charlotte-oval', 'charlotte-roval', 'barcelona', 'monza', 'spa', 'norisring', 'suzuka', 'surfers-paradise', 'mount-panorama', 'imola', 'long-beach', 'bern', 'hong-kong', 'marrakesh', 'rome', 'sao-paulo', 'seoul', 'brno', 'berlin', 'berlin-clockwise', 'enna-pergusa', 'dijon', 'cleveland', 'new-york', 'montreal-street'])('the barriers people see stand where cars are stopped at %s', (id) => {
   const track = new Track(trackDef(id));
   const { group } = buildScenery(track);
   group.updateMatrixWorld(true);
@@ -70,8 +75,8 @@ test.each(['test-circuit', 'daytona', 'indianapolis-oval', 'michigan-oval', 'mil
       });
       if (joins) continue;
       // Straight down onto the top of the barrier, which is drawn in pieces, so it can be a little to the side.
-      // Tyre walls are round stacks, 0.8 m wide, with gaps between them: look half a stack along too.
-      const places = [0, 0.4, -0.4].flatMap((along) => [0.2, -0.2, 0.6].map((off) => [main.wrap(s + along), off] as const));
+      // Tyre walls are round stacks, 0.8 m wide, with gaps between them: look half a stack along too, which outside a tight bend is a shorter way along the lap.
+      const places = [0, 0.4, -0.4, 0.2, -0.2].flatMap((along) => [0.2, -0.2, 0.6].map((off) => [main.wrap(s + along), off] as const));
       const found = places.some(([s, off]) => {
         const [x, z] = main.pointAt(s, side * (stop + off));
         const ground = track.heightOn('main', s, x, z);
