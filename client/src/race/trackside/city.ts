@@ -13,6 +13,7 @@ import redHook from '../../../../tracks/city/new-york.json';
 import marrakech from '../../../../tracks/city/marrakesh.json';
 import puntaDelEste from '../../../../tracks/city/punta-del-este.json';
 import eurMap from '../../../../tracks/city/rome.json';
+import seoul from '../../../../tracks/city/seoul.json';
 import surfersParadise from '../../../../tracks/city/surfers-paradise.json';
 import { plainGrass, type GroundShape } from '../ground';
 import { buildSea } from '../sea';
@@ -21,6 +22,7 @@ import { boats } from './boats';
 import { FlatBuilder, hash2, type V3 } from './build';
 import { ringOf } from './landmarks';
 import { besideBurke, burke } from './burke';
+import { APARTMENTS, jamsil, PLAZA, riversOf, type JamsilOutlines } from './jamsil';
 import { besideLandmark, longBeach as drawLongBeach, type Outlines } from './longBeach';
 import { downtown, type Skyline } from './downtown';
 import { FAR_LAND, newYork, type Harbour, type PortOutlines, type PortScene } from './newYork';
@@ -56,7 +58,9 @@ interface CityMap {
   forts?: number[][];
   pools?: number[][];
   rampart?: number[][];
-  /** Outlines, as x, z of each corner, of what longBeach.ts, downtown.ts, newYork.ts and rome.ts build by hand. */
+  /** Wide rivers on dry land: each piece as rings of x, z. */
+  rivers?: number[][][];
+  /** Outlines, as x, z of each corner, of what longBeach.ts, downtown.ts, newYork.ts, rome.ts and jamsil.ts build by hand. */
   landmarks?: object;
   /** Width, then x, z of each point. */
   streets: number[][];
@@ -71,7 +75,7 @@ interface CityMap {
   boats?: number[][];
 }
 
-const CITIES: Record<string, CityMap> = { cleveland, 'long-beach': longBeach, marrakesh: marrakech, 'new-york': redHook, 'punta-del-este': puntaDelEste, rome: eurMap, 'surfers-paradise': surfersParadise };
+const CITIES: Record<string, CityMap> = { cleveland, 'long-beach': longBeach, marrakesh: marrakech, 'new-york': redHook, 'punta-del-este': puntaDelEste, rome: eurMap, seoul, 'surfers-paradise': surfersParadise };
 
 const COVER = { park: 1, sand: 2, yard: 3 };
 /** Buildings that stand this near each other share a mesh (m). */
@@ -199,13 +203,19 @@ function landAcross({ land }: Pick<Harbour, 'land'>, colour: THREE.ColorRepresen
 }
 
 /** What covers the ground of a town without water. */
-const soilOf = (map: CityMap) => (map.forts ? EARTH : PIAZZA);
+const soilOf = (map: CityMap) => (map.forts ? EARTH : map.rivers ? PLAZA : PIAZZA);
 
 /** Dry land as far as the eye can see, on the same slope as the track. */
 function inland(track: Track, room: Room, map: CityMap, ground: ReturnType<typeof shapeOf>, palette: Palette): City {
   const { plain } = soilOf(map);
-  const buildings = drawBuildings(map, ground.heightAt, map.forts ? TERRACOTTA : TRAVERTINE);
-  const [landmarks, ...rest] = map.forts ? marrakesh(map as unknown as Oasis, ground.heightAt) : eur(map.landmarks as EurOutlines, ground.heightAt);
+  const { heightAt } = ground;
+  // Seoul's towers go on for kilometres: in bigger pieces.
+  const buildings = drawBuildings(map, heightAt, map.forts ? TERRACOTTA : map.rivers ? APARTMENTS : TRAVERTINE, [], map.rivers ? 3 * BLOCK : BLOCK);
+  const [landmarks, ...rest] = map.forts
+    ? marrakesh(map as unknown as Oasis, heightAt)
+    : map.rivers
+    ? ([jamsil(map.landmarks as JamsilOutlines, heightAt), riversOf(map.rivers, heightAt)] as const)
+    : eur(map.landmarks as EurOutlines, heightAt);
   const faces = new FlatBuilder();
   const at = (x: number, z: number): V3 => [x, track.heightAt(x, z) - 1, z];
   // Only around the ground that is drawn, which may lie lower than this in places.
@@ -221,7 +231,7 @@ function inland(track: Track, room: Room, map: CityMap, ground: ReturnType<typeo
     ground,
     meshes: [...buildings, landmarks, ...rest, drawStreets(map, room, ground.heightAt)],
     boats: [],
-    closed: besideAny([...map.buildings.map((b) => b.slice(3)), ...(map.forts ?? []).map((f) => f.slice(1)), ...(map.pools ?? []), ...(map.forts ? [] : [OBELISK_LAWN]), ...(Object.values(map.landmarks ?? {}) as number[][])]),
+    closed: besideAny([...map.buildings.map((b) => b.slice(3)), ...(map.forts ?? []).map((f) => f.slice(1)), ...(map.pools ?? []), ...(map.forts || map.rivers ? [] : [OBELISK_LAWN]), ...(Object.values(map.landmarks ?? {}) as number[][])]),
     plant: (left) => plant(map, left, ground.heightAt, palette),
     land: faces.build(),
     landHeight: 0,
@@ -477,8 +487,11 @@ const BRICK: Paints = {
 /** How high a pitched roof is, and for each part of its top the outline and those of the yards inside it. 0 for a flat roof. */
 export type Roof = readonly [high: number, ...tops: number[][][]] | 0;
 
-/** @param roofs pitched ones, for each building in turn, if they have any */
-export function drawBuildings(map: Pick<CityMap, 'buildings'>, heightAt: (x: number, z: number) => number, paints = PALE, roofs: readonly Roof[] = []): THREE.Mesh[] {
+/**
+ * @param roofs pitched ones, for each building in turn, if they have any
+ * @param block buildings that stand this near each other share a mesh (m)
+ */
+export function drawBuildings(map: Pick<CityMap, 'buildings'>, heightAt: (x: number, z: number) => number, paints = PALE, roofs: readonly Roof[] = [], block = BLOCK): THREE.Mesh[] {
   const blocks = new Map<string, Facades>();
   const shopfronts = paints.shops ?? SHOPS;
   map.buildings.forEach(([bottom, top, detail, ...ring], k) => {
@@ -487,7 +500,7 @@ export function drawBuildings(map: Pick<CityMap, 'buildings'>, heightAt: (x: num
     // Only low buildings beside the track cast shadows. A tower's would darken long stretches of the road, and the
     // sun's shadows reach only 90 m from the picture's subject: it would come and go.
     const shade = detail === 2 && top! < TOWER;
-    const key = `${Math.floor(middle.x / BLOCK)},${Math.floor(middle.y / BLOCK)},${shade}`;
+    const key = `${Math.floor(middle.x / block)},${Math.floor(middle.y / block)},${shade}`;
     let faces = blocks.get(key);
     if (!faces) blocks.set(key, (faces = new Facades()));
     const heights = corners.map((p) => heightAt(p.x, p.y));

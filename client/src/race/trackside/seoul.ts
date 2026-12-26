@@ -8,10 +8,11 @@ import { barriersOf, type Track } from 'race-manager-3d-engine';
 import type { Solid } from 'race-manager-3d-engine/director';
 import * as THREE from 'three';
 import { runoff } from '../../../../rules/openwheel/runoff';
-import { FlatBuilder, type V3 } from './build';
+import { FlatBuilder, hash2, type V3 } from './build';
 import { middleOf, ringOf, turned, type HeightAt, type Ring } from './landmarks';
 import type { Roof } from './overpass';
 import type { Room } from './room';
+import { drawPeople } from './trackside';
 
 /** Outlines, as x, z of each corner. */
 const OLYMPIC = {
@@ -103,7 +104,7 @@ class Bowl {
   }
 
   /** Rows of seats in one bay, with an aisle at its start. */
-  tier(k: number, [t0, y0]: Place, [t1, y1]: Place, rows: number, seats: (row: number) => string): void {
+  tier(k: number, [t0, y0]: Place, [t1, y1]: Place, rows: number, seats: (row: number) => string, people?: V3[]): void {
     const AISLE = 0.13;
     for (let row = 0; row < rows; row++) {
       const [a, b] = [row / rows, (row + 1) / rows];
@@ -112,6 +113,11 @@ class Bowl {
       const seat = seats(row);
       this.strip(k, [near, low], [near, high], shaded(seat), AISLE);
       this.strip(k, [near, high], [far, high], seat, AISLE);
+      if (!people) continue;
+      const wide = Math.hypot(...([0, 2] as const).map((i) => this.at(k + 1, near, 0)[i] - this.at(k, near, 0)[i]));
+      // They sit together in some blocks and leave others almost empty.
+      const share = 0.04 + 0.2 * hash2(k, Math.floor(row / 4));
+      for (let u = AISLE + 0.4 / wide; u < 1 - 0.2 / wide; u += 0.75 / wide) if (hash2(k * 97 + Math.round(u * 500), row + 300) < share) people.push(this.at(k + u, (near + far) / 2, high));
     }
     // The aisle lies on the edges of the rows, so that nobody sees in under them.
     const step = (y1 - y0) / rows;
@@ -193,7 +199,7 @@ function openings(bowl: Bowl, room: Room): boolean[] {
   });
 }
 
-function olympicStadium(track: Track, room: Room, solid: FlatBuilder, over: FlatBuilder, ground: FlatBuilder): Roof['covers'] {
+function olympicStadium(track: Track, room: Room, solid: FlatBuilder, over: FlatBuilder, ground: FlatBuilder, people: V3[]): Roof['covers'] {
   const { bays, lower, walk, upper, roof, clear } = TIERS;
   const middle = middleOf(OLYMPIC.rim);
   const bowl = new Bowl(solid, bays, OLYMPIC.rim, OLYMPIC.roof, middle, track.heightAt(middle.x, middle.y));
@@ -230,7 +236,7 @@ function olympicStadium(track: Track, room: Room, solid: FlatBuilder, over: Flat
     } else {
       bowl.strip(k, [0, BOTTOM], [0, lower[0][1]], CONCRETE);
       bowl.strip(k, [0, lower[0][1]], [0, lower[0][1] + 0.9], WHITE);
-      bowl.tier(k, lower[0], lower[1], 12, (row) => below(row, k));
+      bowl.tier(k, lower[0], lower[1], 12, (row) => below(row, k), people);
       bowl.strip(k, lower[1], walk, SHADE);
       bowl.strip(k, [walk[0], walk[1]], upper[0], CONCRETE);
       // Cloths on the wall between the tiers, and a way in under every other one.
@@ -245,7 +251,7 @@ function olympicStadium(track: Track, room: Room, solid: FlatBuilder, over: Flat
         bowl.strip(k, [0.9, from], [0.96, from], SHADE);
       }
     }
-    tiers.tier(k, upper[0], upper[1], 12, (row) => above(row, k));
+    tiers.tier(k, upper[0], upper[1], 12, (row) => above(row, k), open[k] ? undefined : people);
     // Ways in through the upper tier.
     if (k % 3 === 0) {
       const [t, y] = [0.6, 16.6];
@@ -307,10 +313,6 @@ function olympicStadium(track: Track, room: Room, solid: FlatBuilder, over: Flat
   }
 
   stadiumFloor(track, bowl, open, room, ground);
-  for (let k = 0; k < bays; k++) for (const t of [0.15, 0.5, 0.85]) {
-    const [x, , z] = bowl.at(k, t, 0);
-    room.take(x, z, 11);
-  }
   // The helicopter follows behind a car: the roof is in its way a little before and after the car is under it.
   return (x, z) => {
     const around = Math.atan2(z - middle.y, x - middle.x) / (Math.PI * 2);
@@ -384,9 +386,8 @@ function stadiumFloor(track: Track, bowl: Bowl, open: readonly boolean[], room: 
 const PLATE = { mast: 46, lamps: 6 };
 
 /** The baseball stadium: two tiers around the infield, one behind the outfield, inside a ribbed concrete ring. */
-function baseballStadium(track: Track, room: Room, faces: FlatBuilder): void {
+function baseballStadium(track: Track, faces: FlatBuilder): void {
   const { outer, field, grass, home, out } = BASEBALL;
-  const middle = middleOf(outer);
   const heights = [...outer, ...field].map((p) => track.heightAt(p.x, p.y));
   const floor = Math.max(...heights) + 0.2;
   const BOTTOM = Math.min(...heights) - floor - 1;
@@ -486,8 +487,6 @@ function baseballStadium(track: Track, room: Room, faces: FlatBuilder): void {
         faces.box([foot[0] + Math.sin(towards) * 0.45, floor + PLATE.mast - 0.3 + row * 2.3, foot[2] + Math.cos(towards) * 0.45], towards, [9.2, 1.5, 0.2], '#f7f5e6');
     }
   }
-  for (let r = 0; r <= 90; r += 15)
-    for (let a = 0; a < 12; a++) room.take(middle.x + Math.cos(a) * r, middle.y + Math.sin(a) * r, 16);
 }
 
 export interface Stadiums extends Roof {
@@ -495,12 +494,29 @@ export interface Stadiums extends Roof {
   solids: Solid[];
 }
 
-/** @param room what is free now: the stadiums take their places in it */
-export function buildStadiums(track: Track, room: Room): Stadiums | null {
+/** Keeps everything else out of an outline. */
+function takeAll(room: Room, ring: Ring): void {
+  const middle = middleOf(ring);
+  const far = Math.max(...ring.map((p) => p.distanceTo(middle)));
+  const STEP = 12;
+  for (let r = 0; r < far; r += STEP)
+    for (let a = 0, count = Math.max(1, Math.ceil((r * Math.PI * 2) / STEP)); a < count; a++) {
+      const [dx, dz] = [Math.cos((a / count) * Math.PI * 2), Math.sin((a / count) * Math.PI * 2)];
+      room.take(middle.x + dx * r, middle.y + dz * r, STEP);
+    }
+}
+
+/**
+ * @param room what the track leaves free
+ * @param left what the scenery built so far leaves free: the stadiums take their places in it
+ */
+export function buildStadiums(track: Track, room: Room, left: Room): Stadiums | null {
   if (track.def.id !== 'seoul') return null;
   const [stands, over, ground] = [new FlatBuilder(), new FlatBuilder(), new FlatBuilder()];
-  const covers = olympicStadium(track, room, stands, over, ground);
-  baseballStadium(track, room, stands);
+  const people: V3[] = [];
+  const covers = olympicStadium(track, room, stands, over, ground, people);
+  baseballStadium(track, stands);
+  for (const ring of [OLYMPIC.roof, BASEBALL.outer]) takeAll(left, ring);
   const mesh = (faces: FlatBuilder, name: string) => {
     const made = new THREE.Mesh(faces.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }));
     made.name = name;
@@ -510,7 +526,7 @@ export function buildStadiums(track: Track, room: Room): Stadiums | null {
   };
   const [bowls, roof, floor] = [mesh(stands, 'Stadiums'), mesh(over, 'Stadium roof'), mesh(ground, 'Stadium floor')];
   return {
-    meshes: [bowls, floor],
+    meshes: [bowls, floor, drawPeople(people)],
     over: [roof],
     covers,
     solids: [bowls, roof].map(({ geometry }) => ({ positions: geometry.attributes.position!.array, index: null })),

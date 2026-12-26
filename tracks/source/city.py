@@ -219,6 +219,27 @@ CITIES = {
         'coastline': (-55.06, -35.04, -54.80, -34.86),
         'surf': (7, 26, 48, 74),
     },
+    # The Jamsil sports complex between the Han and the Tancheon, with the apartment blocks east of it.
+    'seoul': {
+        'area': (127.046, 37.497, 127.098, 37.530),
+        'reach': 520,
+        'towers': 40,
+        'margin': 900,
+        'through': True,
+        'sea': 'none',
+        # The TV helicopter flies high here (`over` in looks.ts).
+        'low': 38,
+        'garages': 21,
+        'streets': {'major_road': 11, 'minor_road': 7.5},
+        # Drawn by hand in client/src/race/trackside/jamsil.ts.
+        'landmarks': {'arena': [(127.07595, 37.51618)], 'pool': [(127.0761, 37.51446)], 'gym': [(127.07532, 37.5122)]},
+        # And in seoul.ts: the two stadiums.
+        'drawn': [(140, [(127.07279, 37.51586)]), (104, [(127.07185, 37.51219)])],
+        # Trees in a row along the walls on both sides of the lap.
+        'avenue': True,
+        # The rivers are drawn as far as this from the map.
+        'rivers': (127.020, 37.480, 127.130, 37.560),
+    },
 }
 # How far from the shore the grid of water looks (m). It has a point every 12 m, if a city has no `grid` of its own.
 SHORE = 40
@@ -688,6 +709,9 @@ def build(track_id):
     for reach, line in c.get('drawn', []):
         at = to_track(*np.array(line).T)
         by_hand.append((LineString(at) if len(at) > 1 else Point(at[0])).buffer(reach))
+    if 'rivers' in c:
+        # Today's map has roads and building sites where the stadiums were in the race of 2022.
+        streets = outside(streets, unary_union(by_hand).buffer(4))
     if 'forts' in c:
         grown, dates, olives, gardens, groves, walls = oasis(np.random.default_rng(3), c, map_, to_track, lap, clear, unary_union([g for _, g in map_['buildings']]).buffer(3), streets)
         by_hand.append(walls.buffer(2))
@@ -725,6 +749,9 @@ def build(track_id):
         trees = trees[~shapely.contains_xy(unary_union([clear.buffer(3), on_streets, water.buffer(4)]), *trees.T)]
     else:
         trees = scattered(rng, lawns, 13, 420)
+    if c.get('avenue'):
+        rows = harbour_palms(rng, points, (left, right), Polygon(), unary_union([clear.buffer(2), solid, by_hand.buffer(3), on_streets]), lap)
+        trees = [*trees, *(p.coords[0] for p in rows)]
     pines = []
     if 'pines' in c:
         pines = pines_of(c, green, to_track, unary_union([clear.buffer(3), solid, by_hand.buffer(4), *(LineString(np.reshape(s[1:], (-1, 2))).buffer(4) for s in streets)]), lap)
@@ -732,7 +759,7 @@ def build(track_id):
         trees = [p for p in trees if not near.contains(Point(p))]
     if 'forts' in c:
         palms, trees = [Point(p) for p in dates], [*olives, *trees]
-    umbrellas = [] if c.get('lawns') else scattered(rng, sand.intersection(lap.buffer(230)).difference(ocean.buffer(16)).buffer(-14), 11, 110)
+    umbrellas = [] if c.get('lawns') or 'rivers' in c else scattered(rng, sand.intersection(lap.buffer(230)).difference(ocean.buffer(16)).buffer(-14), 11, 110)
 
     height_of = None
     if 'laser' in c:
@@ -753,6 +780,7 @@ def build(track_id):
         'sea': round(-level, 2),
         **({'side': 'north', 'rise': c['rise']} if c.get('sea') == 'north' else {}),
         **({'side': 'none', **(grown if 'forts' in c else {})} if c.get('sea') == 'none' else {}),
+        **({'rivers': rivers(c['rivers'], to_track, lap)} if 'rivers' in c else {}),
         'grid': {'x': x0, 'z': z0, 'step': spacing, 'columns': shore.shape[1], 'rows': shore.shape[0], 'reach': SHORE},
         # Far from any water there is no shore.
         'shore': '' if c.get('sea') == 'none' else base64.b64encode(shore.tobytes()).decode(),
@@ -807,6 +835,22 @@ def coastline(area, to_track, near):
     earth = earth.intersection(MultiPoint(to_track(np.array([west, east, east, west]), np.array([south, south, north, north]))).envelope)
     land = [g for g in polygons([shapely.simplify(earth.difference(near), 9)]) if g.area > 4000]
     return [[[round(v) for p in ring.coords[:-1] for v in p] for ring in (g.exterior, *g.interiors)] for g in land]
+
+
+def outside(streets, taken):
+    """Streets without what runs through a shape."""
+    out = []
+    for width, *line in streets:
+        left = LineString(np.reshape(line, (-1, 2))).difference(taken)
+        out += [[width, *[round(v, 1) for p in g.coords for v in p]] for g in getattr(left, 'geoms', [left]) if g.length > 25]
+    return out
+
+
+def rivers(area, to_track, lap):
+    """Wide water as far as it can be seen: each piece as rings of x, z."""
+    water = unary_union([g.buffer(1) for t, g in features(area, to_track, 13, ('water',))['water'] if 'Polygon' in g.geom_type])
+    pieces = [g for g in polygons([shapely.simplify(water, 4)]) if g.area > 12_000 and g.distance(lap) > 40]
+    return [[[round(v) for p in ring.coords[:-1] for v in p] for ring in (g.exterior, *(r for r in g.interiors if Polygon(r).area > 4000))] for g in pieces]
 
 
 def quays_of(water, frame, lap):

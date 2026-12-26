@@ -210,7 +210,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
   if (ground?.plain !== undefined) land.position.y = ground.plain;
   const works = look.woodland && ground ? buildWorks(track, left, ground) : [];
   const overpass = buildOverpass(track, left, plainGrass(palette.grass));
-  const stadiums = buildStadiums(track, left);
+  const stadiums = buildStadiums(track, room, left);
   const roof = overpass ?? stadiums;
   const around = buildTrackside(track, left, tyres, ground?.heightAt);
   const plants = (city ?? town)?.plant?.(left) ?? { meshes: [], solids: [] };
