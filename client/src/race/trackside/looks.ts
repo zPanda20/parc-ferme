@@ -189,6 +189,14 @@ export interface Evening {
   high: string;
 }
 
+export interface Stretch {
+  /** Metres from the start line. */
+  from: number;
+  to: number;
+  colours: readonly [string, string];
+  names: readonly [number, number];
+}
+
 export interface Look {
   palette: Palette;
   /** Kerbs and tyre walls. */
@@ -199,6 +207,8 @@ export interface Look {
   wall?: readonly [string, string];
   /** The outside one has the same colours. */
   bothWalls?: boolean;
+  /** Parts of the lap where both walls have their own colours, and boards of only these sponsors (their numbers in boardNames.ts). With these the boards stand almost without gaps. */
+  stretches?: readonly Stretch[];
   /** Flags and the cloths on the stands. */
   colours: readonly string[];
   /** How many corners have a stand, and how many of those a big one. */
@@ -619,13 +629,39 @@ const LOOKS: Record<string, Look> = {
       { what: 'flags', at: [380, 530], side: 'right', gap: 2, size: 42 },
     ],
   },
-  // Half indoors, in the ExCeL's exhibition halls (excel.ts). No decoration yet.
+  // Half indoors, in the ExCeL's exhibition halls (excel.ts, with the stands under its roof). The docks around are in docklands.ts.
   london: {
     ...DEFAULT,
     palette: { ...lowland, relief: 0, bounce: '#a3a198', woods: 0 },
     kerbs: [RED, WHITE],
+    tyres: [BLUE, WHITE],
+    wall: [BLUE, WHITE],
+    bothWalls: true,
+    // As in Luke's photos: yellow on the way down to the dock, white, black and orange beside it.
+    stretches: [
+      { from: 300, to: 505, colours: [YELLOW, YELLOW], names: [1, 1] },
+      { from: 1560, to: 1690, colours: [WHITE, '#1d1f22'], names: [3, 5] },
+      { from: 1690, to: 1870, colours: ['#e2572b', WHITE], names: [5, 3] },
+    ],
     colours: [BLUE, WHITE, RED],
-    plain: true,
+    stands: [4, 1],
+    boards: true,
+    towns: ['LONDON', 'ROYAL DOCKS'],
+    over: true,
+    // In front of the stands indoors.
+    fences: [{ from: -196, to: 130, side: 'right' }],
+    extras: [
+      // Along the roads north and east of the halls. Their places are our own.
+      { what: 'bleachers', at: [640, 760], side: 'right', gap: 3, size: 36 },
+      { what: 'covered-stand', at: [1080, 1200], side: 'left', gap: 4, size: 48 },
+      { what: 'tents', at: [1390, 1540], side: 'right', gap: 6, size: 26 },
+      { what: 'crowd', at: [780, 920], side: 'right', gap: 2.4, size: 4 },
+      { what: 'crowd', at: [1400, 1550], side: 'left', gap: 2.4, size: 4 },
+      { what: 'flags', at: [660, 900], side: 'left', gap: 2, size: 36 },
+      { what: 'flags', at: [1240, 1360], side: 'left', gap: 2, size: 36 },
+    ],
+    // The O2 is 1.9 km away and Canary Wharf 3.4 km.
+    haze: [900, 6500],
   },
   // The harbour, the hills and the city are from the map (land.ts, town.ts, hongKong.ts), the pits and paddock in hongKongRace.ts.
   'hong-kong': {
@@ -780,5 +816,8 @@ const LOOKS: Record<string, Look> = {
   },
   kyalami: { ...DEFAULT, palette: highveld, colours: [GREEN, YELLOW, RED, BLUE] },
 };
+
+/** The stretch of coloured wall at this place on the lap. */
+export const stretchAt = ({ stretches }: Look, s: number) => stretches?.find(({ from, to }) => s >= from && s < to);
 
 export const lookOf = (trackId: string): Look => LOOKS[trackId] ?? DEFAULT;

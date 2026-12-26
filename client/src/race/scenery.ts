@@ -15,7 +15,7 @@ import type { Land } from './land';
 import { buildSea } from './sea';
 import { hash2 } from './trackside/build';
 import { buildCity } from './trackside/city';
-import { lookOf } from './trackside/looks';
+import { lookOf, stretchAt } from './trackside/looks';
 import { buildExcel, excelGround } from './trackside/excel';
 import { buildOverpass, type Roof } from './trackside/overpass';
 import { OWN_PITS } from './trackside/ownPits';
@@ -156,7 +156,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
     const wall = (s: number) =>
       crossed(s, side * barrier(s), WALL_CLEAR) || tyres(s, side)
         ? null
-        : ((look.tyres || inChicane(track, main.wrap(s)) ? null : kerb(s)) ?? concrete[Math.floor(s / KERB_LENGTH) % 2]!);
+        : ((look.tyres || inChicane(track, main.wrap(s)) ? null : kerb(s)) ?? (stretchAt(look, main.wrap(s))?.colours ?? concrete)[Math.floor(s / KERB_LENGTH) % 2]!);
     return [
       band(
         track,
@@ -207,7 +207,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
   };
   const closed = city?.closed ?? town?.closed;
   const left = closed ? new Room(track, barriers, closed) : room;
-  const ground: GroundShape | null = city?.ground ?? excelGround(track, plainGrass(palette.grass)) ?? (look.woodland ? woodlandGround(track, palette) : null);
+  const ground: GroundShape | null = excelGround(track, city?.ground) ?? city?.ground ?? (look.woodland ? woodlandGround(track, palette) : null);
   if (ground?.plain !== undefined) land.position.y = ground.plain;
   const works = look.woodland && ground ? buildWorks(track, left, ground) : [];
   const overpass = buildOverpass(track, left, plainGrass(palette.grass));

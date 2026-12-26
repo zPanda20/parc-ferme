@@ -12,7 +12,7 @@ import * as around from './around';
 import { camp, hillSign, kangaroo, PITCH, windmill } from './bathurst';
 import { buildHouses, buildFlat, buildStreets, keepClear, keepRiverClear, paving, treesOf } from './country';
 import { FlatBuilder, hash2, Site, type Frame, type V3 } from './build';
-import { lookOf, type Extra } from './looks';
+import { lookOf, type Extra, stretchAt } from './looks';
 import { bridgeTent, CORNER_STAND, PODIUM, podium, VIP_HALL, vipHall } from './bernRace';
 import { LEAN, oldPits } from './oldPits';
 import { OWN_PITS } from './ownPits';
@@ -35,6 +35,8 @@ const TYRE_STEP = 1.5;
 /** How far past the corner the tyres go on: that is where cars slide to (m). */
 const TYRES_AFTER = 24;
 const TYRE_LENGTH = 6;
+/** People keep this far from a TV camera (m). */
+const BEFORE_CAMERA = 7;
 
 export interface Trackside {
   meshes: THREE.Mesh[];
@@ -53,7 +55,8 @@ export type TyreWalls = (s: number, side: Side) => string | null;
 /** @param piece the plain barrier is drawn in pieces about this long (m) */
 export function tyreWalls(track: Track, room: Room, piece: number): TyreWalls {
   const { main } = track.paths;
-  const { kerbs, tyres: paints = kerbs } = lookOf(track.def.id);
+  const look = lookOf(track.def.id);
+  const { kerbs, tyres: paints = kerbs } = look;
   const barriers = barriersOf(track, runoff.width);
   const count = Math.round(main.length / piece);
   const long = main.length / count;
@@ -79,7 +82,7 @@ export function tyreWalls(track: Track, room: Room, piece: number): TyreWalls {
   return (s, side) => {
     const at = main.wrap(s);
     const tyres = walls[side > 0 ? 1 : 0]![Math.min(count - 1, Math.floor(at / long + 1e-6))];
-    return tyres ? paints[Math.floor(at / TYRE_LENGTH) % 2]! : null;
+    return tyres ? (stretchAt(look, at)?.colours ?? paints)[Math.floor(at / TYRE_LENGTH) % 2]! : null;
   };
 }
 
@@ -98,6 +101,8 @@ export function buildTrackside(
   /** What shines by itself in the evening: fires and lamps. */
   const lit = new FlatBuilder();
   const rng = createRng(4100);
+  /** Where the TV cameras beside the track stand. Nobody is right in front of one. */
+  const filmed = (track.def.cameras ?? []).map(({ path, s, lateral }) => track.paths[path]!.pointAt(s, lateral));
   /** Where people sit or stand along the walls. */
   const watched: Watched[] = [];
 
@@ -218,7 +223,8 @@ export function buildTrackside(
     }
     if (what === 'crowd') {
       watched.push({ from: main.wrap(from), to: main.wrap(from) + to - from, side });
-      return crowd(from, to, side, gap, size);
+      crowd(from, to, side, gap, size);
+      return;
     }
     const step = what === 'floodlights' ? 160 : what === 'cows' ? 22 : size;
     for (let s = from, k = 0; s < to; s += step, k++) {
@@ -362,15 +368,17 @@ export function buildTrackside(
         }
       }
       // Where people can stand on the grass, and flags on the way out.
-      crowd(s - 25, s + 40, outside);
-      watch(s + 8, 65, outside);
+      const people = crowd(s - 25, s + 40, outside);
+      // With fences of its own, a circuit has no others where nobody is.
+      if (people > 0 || !look.fences) watch(s + 8, 65, outside);
       const row = built % 2 ? room.beside(s - 45, outside, 28, 1, 1.5) : null;
       if (row) around.flags(siteOf(row).site, 28, look.colours);
     }
   }
 
-  /** People standing behind the barrier, packed at the front and thinning out behind. On a deep bank they sit in groups. */
-  function crowd(from: number, to: number, side: Side, gap = 2.4, deep = 7): void {
+  /** People standing behind the barrier, packed at the front and thinning out behind. On a deep bank they sit in groups. Returns how many there are. */
+  function crowd(from: number, to: number, side: Side, gap = 2.4, deep = 7): number {
+    let count = 0;
     const at = side > 0 ? barriers.right : barriers.left;
     const bank = deep > 10;
     for (let s = from; s < to; s += bank ? 1.6 : 1.1)
@@ -379,8 +387,11 @@ export function buildTrackside(
         if (bank && hash2(Math.floor(s / 6), Math.floor(d / 5)) < 0.45) continue;
         const along = main.wrap(s + (rng() - 0.5) * 0.6);
         const [x, z] = main.pointAt(along, side * (at[main.indexAt(along)]! + gap + d + (rng() - 0.5) * 0.5));
-        if (room.free(x, z, 1)) blockAt(x, z).people.push([x, heightAt(x, z), z]);
+        if (!room.free(x, z, 1) || filmed.some(([cx, cz]) => Math.hypot(x - cx, z - cz) < BEFORE_CAMERA)) continue;
+        blockAt(x, z).people.push([x, heightAt(x, z), z]);
+        count++;
       }
+    return count;
   }
 
   /** Rows of concrete steps up a grass bank, left of the line, with people on them. */
@@ -462,7 +473,7 @@ export function buildTrackside(
     index: null,
   }));
   const crowds = [...blocks.values()].filter(({ people }) => people.length > 0).map(({ people }) => drawPeople(people));
-  const street = look.street || look.boards || look.fences || speedway ? buildStreet(track, barriers, tyres, watched) : [];
+  const street = look.street || look.boards || look.fences || speedway ? buildStreet(track, barriers, tyres, watched, look) : [];
   return { meshes: [...(speedway?.meshes ?? []), ...woods, ...buildings, ...flat, ...lights, ...crowds, ...street, ...drawTyres(track, tyres)], solids: [...solids, ...(speedway?.solids ?? [])] };
 }
 
