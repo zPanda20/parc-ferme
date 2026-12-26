@@ -488,6 +488,8 @@ const LOOKS: Record<string, Look> = {
     extras: [{ what: 'floodlights', at: [300, 2180], side: 'right', gap: 14, size: 32 }],
   },
   'michigan-oval': { ...american, palette: { ...forest, relief: 0.1, woods: 0.9 }, towns: ['MICHIGAN', 'IRISH HILLS'] },
+  // No stands or buildings yet.
+  'talladega-oval': { ...american, palette: { ...forest, relief: 0.1, woods: 0.6 }, towns: ['TALLADEGA', 'ALABAMA'], plain: true },
   'milwaukee-oval': { ...american, palette: { ...flat, woods: 0.35 }, colours: [BLUE, WHITE, RED], wall: [BLUE, WHITE], towns: ['MILWAUKEE', 'WEST ALLIS'] },
   interlagos: {
     ...DEFAULT,

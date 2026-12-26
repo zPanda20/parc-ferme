@@ -1336,6 +1336,32 @@ CIRCUITS = {
             (4, '', (-296, 278)),
         ],
     },
+    'talladega-oval': {
+        'name': 'Talladega Superspeedway',
+        'country': 'United States',
+        'data': 'talladega',
+        'box': (-86.082, 33.554, -86.048, 33.578),
+        'length': 4281,  # 2.66 miles
+        'width': 14.6,  # edges.py has it all the way round
+        'oval': {'turns': 12, 'apron': 7},
+        'heights': 'survey',
+        'banking': 'survey',
+        'start': (-396.7, -302.3),  # the painted line, far past the middle of the tri-oval
+        'via': [(-190, -582), (-61, -682), (80, -711), (217, -682), (350, -580), (402, -400), (390, -275), (259, 301), (179, 652), (90, 850), (-60, 970), (-192, 993), (-400, 890), (-500, 690), (-550, 407), (-583, 160), (-560, 20)],
+        'pit': [(-551, 407), (-546, 301), (-470, 0), (-375, -329)],
+        'pit_inside': [None, (374, -167)],  # along the apron through turns 1 and 2, as at Michigan
+        'boxes': [(-539, 254), (-435, -184)],
+        'limit': [(-547, 288), (-428, -213)],
+        'stops': 'estimate',
+        'bank_width': ('road', 16),  # so steep that a wider bank would dig a ditch along the apron, where the pit lane comes out
+        'pit_unnamed': True,
+        'turns': [
+            (1, '', (-61, -682)),
+            (2, '', (350, -580)),
+            (3, '', (90, 850)),
+            (4, '', (-400, 890)),
+        ],
+    },
     'long-beach': {
         'name': 'Long Beach Street Circuit',
         'country': 'United States',
