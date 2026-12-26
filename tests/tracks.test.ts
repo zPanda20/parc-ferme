@@ -13,14 +13,26 @@ interface TrackFile {
 }
 
 const files = readdirSync('tracks').filter((f) => f.endsWith('.json') && f !== 'test-circuit.json');
-// Laps that may differ more from the official length: Dijon's real road is shorter than its published lap (docs/tracks.md), Pergusa's follows the middle of a wide road, Norisring, Surfers Paradise and Long Beach are drawn by hand, and ovals are officially measured nearer the inside.
-const LENGTH_WITHIN: Record<string, number> = { 'enna-pergusa': 0.008, dijon: 0.022, norisring: 0.008, 'surfers-paradise': 0.013, 'long-beach': 0.017, daytona: 0.006, 'indianapolis-oval': 0.012, 'chicagoland-oval': 0.012 };
+// Laps that may differ more from the official length: Dijon's real road is shorter than its published lap (docs/tracks.md), Pergusa's follows the middle of a wide road, Norisring, Surfers Paradise, Long Beach and Bern are drawn by hand, and ovals are officially measured nearer the inside.
+const LENGTH_WITHIN: Record<string, number> = { 'enna-pergusa': 0.008, dijon: 0.022, norisring: 0.008, 'surfers-paradise': 0.013, 'long-beach': 0.017, bern: 0.014, daytona: 0.006, 'indianapolis-oval': 0.012, 'chicagoland-oval': 0.012 };
 const STEEP: Record<string, number> = { daytona: 36, 'daytona-oval': 36, indianapolis: 13, 'indianapolis-oval': 11, 'michigan-oval': 19, 'auto-club-oval': 16, 'chicagoland-oval': 20 }; // degrees; the ovals' turns are banked at 31, 9, 18, 14 and 18
 const PIT_ANGLE: Record<string, number> = { spa: 22 }; // degrees; Spa's lane leaves in the middle of the chicane
 const gap = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const lengthOf = (points: Point[]) => points.slice(1).reduce((sum, p, i) => sum + gap(points[i]!, p), 0);
 
-test('all forty layouts are there', () => expect(files).toHaveLength(40));
+test('all forty-one layouts are there', () => expect(files).toHaveLength(41));
+
+test('Bern starts from a line of its own, on the way up Laubeggstrasse, and its boxes are beside the finish', () => {
+  const track = new Track(trackDef('bern'));
+  const { main, pit } = track.paths;
+  for (const { x, z } of track.gridSlots()) {
+    const { s } = main.project(x, z);
+    expect(s).toBeGreaterThan(main.length - 489 - 130);
+    expect(s).toBeLessThan(main.length - 480);
+  }
+  const { from } = track.def.data!.pitBoxes as { from: number };
+  expect(main.project(...pit!.pointAt(from)).s).toBeGreaterThan(main.length - 120);
+});
 
 test('the lobby lists every track file once', () => {
   const ids = files.map((f) => f.replace('.json', ''));

@@ -258,7 +258,8 @@ export function buildTrackside(
 
   function startLights(): void {
     // Its posts are part of the barriers: beside the pit lane there is no room behind them.
-    const { site, length, road } = across(main.length - 1.5, { left: 0.2, right: 0.2 });
+    // They stand just ahead of the front row, which isn't always at the finish line.
+    const { site, length, road } = across(main.length + 4.5 - track.def.grid.frontRowGap, { left: 0.2, right: 0.2 });
     stands.startGantry(site, length, road);
   }
 

@@ -682,6 +682,9 @@ def build(track_id):
     for a, b, width in c.get('narrow', ()):  # from, to, metres wide
         widths[a // STEP : b // STEP + 1] = width
         widths = gaussian_filter1d(widths, 5, mode='wrap')
+    if 'widths' in c:  # [distance along the lap, metres wide] all the way round
+        places, wide = np.array(c['widths'], float).T
+        widths = gaussian_filter1d(np.interp(np.arange(len(lap)) * STEP, places, wide, period=length), 3, mode='wrap')
     if 'edges' in c:
         widths = gaussian_filter1d(2 * np.minimum(*(tree.query(to_map(lap))[0] for tree in sides)), 2, mode='wrap')
     if 'oval' in c:
@@ -780,8 +783,9 @@ def build(track_id):
     out_s, in_s = (int(ends.query(p)[1]) * STEP for p in (pit[0], pit[-1]))
     middle = len(pit) // 2
     side = (1 if lateral[middle] > 0 else -1) * (-1 if c.get('garages') == 'lap' else 1)  # normally the far side of the lane from the lap
-    # Pole is on the inside of the first corner.
-    big = np.nonzero(np.abs(k[: len(k) // 3]) > (1 / 500 if 'oval' in c else 1 / 120))[0][0]
+    # Pole is on the inside of the first corner. The grid may stand well before the finish line.
+    ahead = np.roll(k, c.get('grid_gap', 0) // STEP)
+    big = np.nonzero(np.abs(ahead[: len(k) // 3]) > (1 / 500 if 'oval' in c else 1 / 120))[0][0]
     clear = track_id not in SHORT_GRID
     track = {
         'id': track_id,
@@ -800,12 +804,12 @@ def build(track_id):
         },
         'grid': {
             'path': 'main',
-            'frontRowGap': 6,
+            'frontRowGap': c.get('grid_gap', 6),
             'rowSpacing': 16 if clear else 10,
             'perRow': 2,
             'lateralSpacing': 5,
             'stagger': 8 if clear else 5,
-            'poleSide': 'right' if k[big] > 0 else 'left',
+            'poleSide': 'right' if ahead[big] > 0 else 'left',
             'slots': CARS,
         },
         'data': {
@@ -885,7 +889,7 @@ def build(track_id):
 
 
 # Too little straight behind the start line for a normal grid.
-SHORT_GRID = {'le-mans', 'silverstone', 'chang', 'cleveland'}
+SHORT_GRID = {'le-mans', 'silverstone', 'chang', 'cleveland', 'bern'}
 
 if __name__ == '__main__':
     for track in sys.argv[1:] or CIRCUITS:
