@@ -15,6 +15,7 @@ import dijon from '../tracks/dijon.json';
 import ennaPergusa from '../tracks/enna-pergusa.json';
 import fuji from '../tracks/fuji.json';
 import hockenheim from '../tracks/hockenheim.json';
+import hongKong from '../tracks/hong-kong.json';
 import imola from '../tracks/imola.json';
 import indianapolis from '../tracks/indianapolis.json';
 import indianapolisOval from '../tracks/indianapolis-oval.json';
@@ -61,6 +62,7 @@ const REAL = [
   ennaPergusa,
   fuji,
   hockenheim,
+  hongKong,
   imola,
   indianapolis,
   indianapolisOval,

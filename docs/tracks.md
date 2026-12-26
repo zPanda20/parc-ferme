@@ -37,6 +37,7 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 | `surfers-paradise` | the longer layout, 12 corners | 4,526 m | 4,470 m | 5.5 m | laser survey, 5 m grid | **estimated** |
 | `long-beach` | current 11 corners | 3,217 m | 3,167 m | 3.7 m | laser survey, 1 m grid, 2023 | laser survey |
 | `bern` | 2019 Swiss E-Prix, 13 corners | 2,716 m | 2,750 m | 56.6 m | laser survey, 0.5 m grid | laser survey |
+| `hong-kong` | 2016-2019 Hong Kong E-Prix, 10 corners | 1,824 m | 1,860 m | 0 m | flat, not measured | flat, not measured |
 | `berlin`, `berlin-clockwise` | 2017 to 2023, 10 corners, both ways round | 2,340 m | 2,355 m | flat | flat, as Luke asked | flat, as Luke asked |
 | `cleveland` | since 1990, 10 corners | 3,379 m | 3,389 m | flat | flat, as Luke asked | flat, as Luke asked |
 | `suzuka` | Grand Prix, 18 corners | 5,810 m | 5,807 m | 40.3 m | laser survey, 1 m grid; 280 m of the back straight from F1 car data, 2025 | laser survey; same 280 m **estimated** |
@@ -216,6 +217,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 | Autodromo Enzo e Dino Ferrari (Imola) | 1015 m | 166 to 763 m | 360 to 568 m | F1 cars |
 | Circuit Dijon-Prenois | 1085 m | 390 to 711 m | 472 to 676 m | estimate |
 | Bern Street Circuit | 582 m | 90 to 256 m | 70 to 392 m | estimate |
+| Hong Kong Central Harbourfront Circuit | 352 m | 114 to 298 m | 130 to 295 m | estimate |
 | Autodromo di Pergusa (Enna) | 724 m | 198 to 542 m | 302 to 476 m | estimate |
 | Automotodrom Brno (Masaryk Circuit) | 924 m | 370 to 680 m | 478 to 668 m | aerial photo |
 | Mount Panorama Circuit | 781 m | 224 to 571 m | 288 to 494 m | estimate |
@@ -234,9 +236,9 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 - *Suzuka, back straight after Spoon:* from 3,830 to 4,110 m the survey is up to 2.4 m higher than the 2025 F1 cars, probably because it caught the banks beside the road. Heights there are from the cars and banking is estimated. Published height differences are 40.4 m (Formula 1) and 52 m (several Japanese sites); both the survey and the cars say 40.3 m.
 - *Short gaps in the survey:* where a ditch or stream runs under the road or a bridge stands beside it, height and tilt are carried straight across (60 m at Hockenheim, 50 m at Norisring, 66 m at Montreal, 148 m on the highway bridge at Surfers Paradise). At Monaco the same is done for 72 m beside the retaining wall before the Nouvelle Chicane.
 - *Road width* is one number for the whole lap (11 or 12 m; the pit lane 9 m), except on the ovals, at Dijon-Prenois and Bern (measured), at Cleveland, at Berlin, and at Monaco (10 m, and 8.5 m between the walls above the lower half of the hairpin).
-- *The land* more than about 15 m from the road follows the real hills to within 1 to 3 m on average. Monaco and Bern have a much closer model of their own: see The land around a circuit.
+- *The land* more than about 15 m from the road follows the real hills to within 1 to 3 m on average. Monaco, Bern and Hong Kong have a model of their own: see The land around a circuit.
 
-**The land around a circuit.** `tracks/land/<id>.json` holds the real land in as few triangles as it can do with; so far Monaco and Bern have one. `python tracks/source/land.py monaco` makes it, and `client/src/race/land.ts` draws it.
+**The land around a circuit.** `tracks/land/<id>.json` holds the real land in as few triangles as it can do with; so far Monaco, Bern and Hong Kong have one. `python tracks/source/land.py monaco` makes it, and `client/src/race/land.ts` draws it.
 
 - *Heights* are from the laser survey: half a metre fine near the circuit, coarser up to 4.5 km away, where the mountains are. Triangles are small near the road and big far off. Monaco takes about 25,000 and Bern 23,000, fewer than the plain ground needed before.
 - *Coast, quays, piers and parks* are from OpenStreetMap. Piers are flat, at the height the survey gives for them.
@@ -269,6 +271,15 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 ![Bern on race day: the hall and its viewing deck over the old bear pits, the podium, the footbridge and fans at turn 3](screenshots/bern-race.jpg)
 
 ![Bern without its race day: the old town and the Minster in the bend of the Aare, the Bear Pit beside turn 4, down Aargauerstalden, and the Nydegg bridge](screenshots/bern-town.jpg)
+
+- *Hong Kong:* the E-Prix of 2016 to 2019, as numbered on Luke's map. That map and [the map of the 2016 event](https://commons.wikimedia.org/wiki/File:HK_Central_event_map_%E9%BE%8D%E5%92%8C%E9%81%93_Lung_Wo_Road_Oct_2016_FIA_Formula_E_HKT_Hong_Kong_ePrix_002.jpg) were laid over OpenStreetMap's streets, 1 to 5 m off in most places and up to 17 m at turn 9, so the lap follows the streets there. It is 1.9% shorter than the official 1,860 m.
+- *Hong Kong's heights* are **not measured**: no open survey was found, and the satellites see the towers. The circuit is on reclaimed land about 4 m above the sea and is built level, without banking. The hills behind are satellite heights with the towers filtered out.
+- *Hong Kong's width* (8.5 to 10.5 m, 13 m at the finish line), its walls (13 m apart) and the pit boxes are **estimates** from the lanes of the streets. The pit lane is the map's, but its straight part starts further north, so that 12 boxes fit.
+- *Hong Kong's city:* `tracks/town/hong-kong.json`, made by `python tracks/source/town.py hong-kong`: 918 buildings with the map's own heights where it has them. Beyond 1 km from the lap only towers of at least 75 m stand, as far as Kowloon. The sites between Lung Wo Road and Man Po Street that are being built on now are open ground, as they were then.
+- *Hong Kong's landmarks* (`client/src/race/trackside/hongKong.ts`): Two IFC, the ICC, the Bank of China, Jardine House, the Star Ferry's pier, City Hall, the barracks, the government's offices and the big wheel, at their real places and heights. Their shapes, the ferries and the junks are our own impression.
+- *Hong Kong's race day* (`trackside/hongKongRace.ts`, `looks.ts`) follows the 2016 event map for the stands, the pits, the paddock and the guests' hall. Their sizes and heights, the standing crowds, the parked cars and the footbridge are our own.
+
+![Hong Kong: from the harbour, turn 1 back towards the town, the Star Ferry corners and the wheel, and from above](screenshots/hong-kong.jpg)
 
 - *Berlin:* the Formula E layout on the apron of the old airport. It only exists on race weekends, so it was traced on the city's aerial photo of April 2023 (20 cm to a pixel), which was taken in race week and shows the walls, the painted lines and the pit lane. The middle of the traced road is 2,340 m long, 0.6% less than the official 2,355 m. One entry in `circuits.py` makes both files: `berlin` runs counterclockwise (the usual way) and `berlin-clockwise` the other way round (`_backwards`), with the corners numbered from the start line again, as on the map.
 - *Berlin's width* is measured all the way round, from `berlin-road.csv`: the left and right edge, each point either the painted line or a wall. Walls were found by eye and then set onto the blue and white strip they make in the photo, painted lines are by eye on a zoomed-in photo, good to about half a metre. The road stops half a metre short of a wall. That gives 27 m in the hairpin at turn 6, the widest place (up to the outer line of its painted blue strip), 15 to 17 m in turn 9, 12 to 19 m on the start straight, 14 to 17 m in the turn 1 loop, 11 to 13 m in turn 10, and 10 to 15 m on the straights between the walls.
@@ -423,6 +434,7 @@ python3 edges.py          # before that, for the walls and widths of Michigan, M
 - Brno: © ČÚZK (Czech Office for Surveying, Mapping and Cadastre), laser surveys "DMR 5G" and "DMP 1G" (CC BY 4.0).
 - Dijon-Prenois: IGN, LiDAR HD, BD ORTHO and BD TOPO (Licence Ouverte 2.0).
 - Bern: © swisstopo, swissALTI3D, by way of Mapterhorn.
+- Hong Kong: hills from the Copernicus DEM (© DLR/Airbus, provided under Copernicus by the EU and ESA), by way of Mapterhorn.
 - Mugello: Regione Toscana, laser survey "Mugello - Sieve", 2006-07 (CC BY 4.0).
 - Enna-Pergusa: Regione Siciliana, SITR, 2 m terrain model from the 2012-13 flight (CC BY 4.0), by way of Mapterhorn.
 - Berlin: Geoportal Berlin, aerial photo "TrueDOP 2023", "Gebäudehöhen 2022" and height model "bDOM" (Datenlizenz Deutschland Zero 2.0, no credit required).

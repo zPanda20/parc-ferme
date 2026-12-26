@@ -551,6 +551,34 @@ const LOOKS: Record<string, Look> = {
       { what: 'flags', at: [2290, 2560], side: 'left', gap: 2, size: 42 },
     ],
   },
+  // The harbour, the hills and the city are from the map (land.ts, town.ts, hongKong.ts), the pits and paddock in hongKongRace.ts.
+  'hong-kong': {
+    ...DEFAULT,
+    palette: { ...tropical, relief: 0.42, bounce: '#9a9c93', verge: '#a5a39a', woods: 0 },
+    colours: [RED, YELLOW, BLUE, GREEN],
+    stands: [0, 0],
+    street: true,
+    // From the piers to the town, over Man Yiu Street.
+    bridge: 815,
+    towns: ['HONG KONG', 'CENTRAL'],
+    // The hills behind Kowloon.
+    horizon: { hills: { from: -55, to: 75 } },
+    haze: [900, 6200],
+    // As on the event map of 2016: rows on scaffolding, in many colours.
+    extras: [
+      { what: 'bleachers', at: [1190, 1275], side: 'left', gap: 2.5, size: 26 },
+      { what: 'bleachers', at: [1335, 1382], side: 'left', gap: 2.5, size: 21 },
+      { what: 'bleachers', at: [1400, 1482], side: 'left', gap: 2.5, size: 24 },
+      { what: 'bleachers', at: [420, 735], side: 'left', gap: 2.5, size: 34 },
+      { what: 'bleachers', at: [70, 165], side: 'left', gap: 2.5, size: 28 },
+      { what: 'bleachers', at: [1795, 1850], side: 'left', gap: 2.5, size: 26 },
+      { what: 'crowd', at: [205, 415], side: 'left', gap: 2.4, size: 5 },
+      { what: 'crowd', at: [775, 860], side: 'left', gap: 2.4, size: 4 },
+      { what: 'crowd', at: [1030, 1150], side: 'left', gap: 2.4, size: 4 },
+      { what: 'flags', at: [205, 400], side: 'left', gap: 8, size: 42 },
+      { what: 'flags', at: [1035, 1130], side: 'left', gap: 2, size: 42 },
+    ],
+  },
   // Its streets and harbour are in city.ts, from the map. No decoration yet.
   'long-beach': { ...american, palette: { ...mediterranean, relief: 0, bounce: '#a3a198', woods: 0 }, plain: true },
   // Its town, beach and river are in city.ts, from the map. The hills are inland, behind the river.

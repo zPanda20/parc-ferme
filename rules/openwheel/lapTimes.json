@@ -1,9 +1,9 @@
 {
   "auto-club-oval": {"lap":36.16,"corners":0.694,"rain":0.34,"pit":32.6},
   "barcelona": {"lap":76.29,"corners":0.654,"rain":1.48,"pit":20.6},
-  "bern": {"lap":57.92,"corners":0.685,"rain":1.08,"pit":14.4},
   "berlin": {"lap":55.21,"corners":0.782,"rain":1.13,"pit":10.3},
   "berlin-clockwise": {"lap":55.65,"corners":0.774,"rain":1.09,"pit":11.2},
+  "bern": {"lap":57.92,"corners":0.685,"rain":1.08,"pit":14.4},
   "brno": {"lap":93.34,"corners":0.76,"rain":1.46,"pit":16.5},
   "chang": {"lap":77.18,"corners":0.563,"rain":1.21,"pit":13},
   "chicagoland-oval": {"lap":27.85,"corners":1.016,"rain":0.85,"pit":21.1},
@@ -14,6 +14,7 @@
   "enna-pergusa": {"lap":85.04,"corners":0.548,"rain":1.11,"pit":14.4},
   "fuji": {"lap":81.39,"corners":0.627,"rain":1.2,"pit":19.8},
   "hockenheim": {"lap":81.81,"corners":0.693,"rain":1.33,"pit":13.4},
+  "hong-kong": {"lap":45.43,"corners":0.89,"rain":1.18,"pit":11},
   "imola": {"lap":85.33,"corners":0.564,"rain":1.11,"pit":24.9},
   "indianapolis": {"lap":68.4,"corners":0.653,"rain":1.27,"pit":23.2},
   "indianapolis-oval": {"lap":45.47,"corners":0.766,"rain":1,"pit":27},

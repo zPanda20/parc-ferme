@@ -5,6 +5,7 @@ import type * as THREE from 'three';
 import { BRNO, brnoPits } from './brnoPits';
 import { DIJON, dijonPits } from './dijonPits';
 import { ENNA, ennaPits } from './ennaPits';
+import { HARBOURFRONT, harbourfront } from './hongKongRace';
 import { imolaPits, PADDOCK, type OwnPits } from './imolaPits';
 import { TEMPELHOF, tempelhof } from './tempelhofRace';
 
@@ -14,5 +15,6 @@ export const OWN_PITS: Record<string, OwnPits & { build: (track: Track) => { gro
   'berlin-clockwise': { ...TEMPELHOF, build: tempelhof },
   brno: { ...BRNO, build: brnoPits },
   dijon: { ...DIJON, build: dijonPits },
+  'hong-kong': { ...HARBOURFRONT, build: harbourfront },
   'enna-pergusa': { ...ENNA, build: ennaPits },
 };

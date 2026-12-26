@@ -7,6 +7,7 @@ import type { Track } from 'race-manager-3d-engine';
 import type { Solid } from 'race-manager-3d-engine/director';
 import * as THREE from 'three';
 import bernMap from '../../../../tracks/town/bern.json';
+import hongKongMap from '../../../../tracks/town/hong-kong.json';
 import monaco from '../../../../tracks/town/monaco.json';
 import type { Land } from '../land';
 import * as around from './around';
@@ -14,6 +15,7 @@ import { bern, gardens, type Bridge } from './bern';
 import { boats } from './boats';
 import { FlatBuilder, hash2, type V3 } from './build';
 import { besideAny, drawBuildings, type Paints, type Roof } from './city';
+import { hongKong } from './hongKong';
 import { auditorium, casino, hotel, pool } from './landmarks';
 import type { Palette } from './looks';
 import type { Room } from './room';
@@ -35,7 +37,7 @@ export interface TownMap {
   bridges?: Bridge[];
 }
 
-const TOWNS: Record<string, TownMap> = { bern: bernMap as unknown as TownMap, monaco };
+const TOWNS: Record<string, TownMap> = { bern: bernMap as unknown as TownMap, 'hong-kong': hongKongMap as unknown as TownMap, monaco };
 
 const RIVIERA: Paints = {
   walls: ['#f8efdf', '#f3e2c8', '#faf5ea', '#f0d8bd', '#f6e8cb', '#eceee9', '#f1dccd'],
@@ -61,6 +63,13 @@ const VILLAS: Paints = {
   shops: ['#cfc8b8', '#c2bcab'],
   windows: [3.4, 2],
 };
+/** Hong Kong's towers of glass and pale tiles. */
+const TOWERS: Paints = {
+  walls: ['#c5ced2', '#a9b9c3', '#d9d5cb', '#cdd5d8', '#9db0bb', '#e1ddd1', '#b8c4c7', '#d6c9ba', '#8fa6b3'],
+  roofs: ['#aeb1ae', '#9ea3a2', '#bcbbb4'],
+  tiles: ['#a7aaa6', '#b7b5ad'],
+  houses: 0,
+};
 const ASPHALT = '#7f7e7d';
 /** Streets lie this far above the land (m), which bends under them. */
 const STREET = 0.35;
@@ -83,6 +92,7 @@ export function buildTown(track: Track, land: Land, room: Room, palette: Palette
   const heightAt = (x: number, z: number) => track.heightAt(x, z);
   if (map.bridges) return onTheAare(map, map.bridges, heightAt, room, palette);
   const sea = land.sea!;
+  if (track.def.id === 'hong-kong') return onVictoriaHarbour(map, sea, heightAt, room, palette);
   const buildings = drawBuildings(map, heightAt, RIVIERA);
 
   const small = new FlatBuilder();
@@ -127,6 +137,22 @@ function onTheAare(map: TownMap, bridges: Bridge[], heightAt: (x: number, z: num
     closed: besideAny([...map.buildings.map((b) => b.slice(3)), ...gardens()]),
     plant: (left) => {
       const trees = plant(map, heightAt, left, palette, 0.93);
+      return { meshes: trees, solids: trees.map(solidOf) };
+    },
+  };
+}
+
+/** Hong Kong: towers between the harbour and the hills, and those of Kowloon across the water. */
+function onVictoriaHarbour(map: TownMap, sea: number, heightAt: (x: number, z: number) => number, room: Room, palette: Palette): Town {
+  const buildings = drawBuildings(map, heightAt, TOWERS);
+  const landmarks = hongKong(map.landmarks, heightAt, sea);
+  return {
+    meshes: [...buildings, ...landmarks, drawStreets(map, room, heightAt)],
+    solids: [...buildings, ...landmarks].map(solidOf),
+    over: [],
+    closed: besideAny([...map.buildings.map((b) => b.slice(3)), ...Object.values(map.landmarks).flat()]),
+    plant: (left) => {
+      const trees = plant(map, heightAt, left, palette, 1);
       return { meshes: trees, solids: trees.map(solidOf) };
     },
   };
