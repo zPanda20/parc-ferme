@@ -42,7 +42,7 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 | `new-york` | 2021 and 2022 New York City E-Prix, 14 corners | 2,270 m | 2,320 m | 1.2 m | laser survey, 1 m grid or finer | laser survey |
 | `berlin`, `berlin-clockwise` | 2017 to 2023, 10 corners, both ways round | 2,340 m | 2,355 m | flat | flat, as Luke asked | flat, as Luke asked |
 | `marrakesh` | Formula E 2016 to 2022, 12 corners | 2,964 m | 2,971 m | 13.1 m | one even slope from two satellite surveys: **approximate** | as the ground lies, none added |
-| `santiago` | 2020 Santiago E-Prix, 11 corners | 2,283 m | 2,287 m | 5.7 m | one even slope from three satellite surveys: **approximate** | as the ground lies, none added |
+| `santiago` | 2019 Santiago E-Prix, 14 corners | 2,422 m | 2,348 m | 5.7 m | one even slope from three satellite surveys: **approximate** | as the ground lies, none added |
 | `punta-del-este` | on Luke's map, 18 corners | 2,706 m | 2,785 m, the 20-corner lap of 2015 and 2018 | 2.5 m | satellite, 30 m grid: **approximate** | flat, none added |
 | `cleveland` | since 1990, 10 corners | 3,379 m | 3,389 m | flat | flat, as Luke asked | flat, as Luke asked |
 | `suzuka` | Grand Prix, 18 corners | 5,810 m | 5,807 m | 40.3 m | laser survey, 1 m grid; 280 m of the back straight from F1 car data, 2025 | laser survey; same 280 m **estimated** |
@@ -71,7 +71,7 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 
 ![Berlin Tempelhof: the paddock and turn 9, the plane and the radar tower at turn 6, the pits, turn 6 from above, the pits the other way round, and the whole airport](screenshots/berlin.jpg)
 
-![Santiago: the whole lap, the two hairpins and the pits, turns 1 to 7, the start straight](screenshots/santiago.jpg)
+![Santiago: the whole lap, the two hairpins and the pits, turns 1 to 7, the chicane on the long curve](screenshots/santiago.jpg)
 
 ![Marrakesh: the pits with the flag in flowers and the High Atlas behind, the Kasbah Le Mirage, turn 1, the Kenzi Menara Palace, turn 3 beside the Agdal, the start straight](screenshots/marrakesh.jpg)
 
@@ -234,7 +234,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 | Rome Street Circuit | 832 m | 132 to 300 m | 50 to 604 m | estimate |
 | New York City Street Circuit | 564 m | 142 to 424 m | 168 to 333 m | estimate |
 | Marrakesh Street Circuit | 594 m | 148 to 352 m | 104 to 398 m | estimate |
-| Parque O'Higgins Street Circuit (Santiago) | 592 m | 122 to 384 m | 82 to 456 m | estimate |
+| Parque O'Higgins Street Circuit (Santiago) | 406 m | 100 to 276 m | 82 to 298 m | estimate |
 | Punta del Este Street Circuit | 463 m | 130 to 310 m | 84 to 347 m | estimate |
 | Autodromo di Pergusa (Enna) | 724 m | 198 to 542 m | 302 to 476 m | estimate |
 | Automotodrom Brno (Masaryk Circuit) | 924 m | 370 to 680 m | 478 to 668 m | aerial photo |
@@ -333,7 +333,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 - *Marrakesh's heights:* no fine survey is open there. Two satellite surveys with 30 m cells (Copernicus and SRTM) agree on an even slope of 1.0 to 1.1%, down to the north, but houses and trees show in them as bumps, and both are older than the road of 2016. So the lap lies on one plane (`geo.marrakesh_slope`), made 1.275 times as steep (1.3%) to give the 13 m between the highest and lowest points that [BMW's team published](https://newsroom.bmwgroup.com/global/track-facts-and-key-factors-the-bmw-i-andretti-motorsport-preview-for-the-marrakesh-e-prix), as Luke agreed. No banking is published or measured. The road tilts only as the ground does, at most 0.8 degrees at a corner.
 - *Marrakesh's width* (12 m on the purpose-built road, 14 m round turn 1, 11 m on the streets), its walls, the boxes and the finish line are **estimates**. The barriers open out by up to 19 m at turns 1, 3, 7, 8, 10 and 11, where the tarmac or a street carries straight on.
 - *Marrakesh's surroundings:* houses, streets, pools, parks, the wall of the Agdal and the outlines of the hotels, the pit building and the hall inside turn 4 are OpenStreetMap's (`tracks/source/city.py`, drawn by `city.ts`, `marrakesh.ts` and `marrakeshRace.ts`). The pit building's curved roof, the flag in flowers, the flagpoles, tall boards, blue gantry, tents and white run-off at turn 1 follow Luke's photos. **Our own**: nearly all heights, windows and towers of the hotels, single palms and trees (rows where the map has gardens), the stands, crowds, fan village and parked cars, the blue and red run-off, and the exact places of the two footbridges. The real pit building is shorter than the game's 12 pit boxes, so the last few get white tents. The kart track in the infield is left out, under the paddock. The Adam Park hotel from one photo stood by the older, longer circuit, about 1 km north of this lap, so it isn't built. No real sponsors, only place names and the game's own teams.
-- *Santiago* (Parque O'Higgins): the 2020 layout. Turns 2 to 9 are OpenStreetMap's park roads. The start straight, turn 1 and the two hairpins cross the open parade ground, where the published map of 2020 is laid over it; that map fits the park's roads to about 2.4 m. The hairpins are 15 m and 25 m closer together than on it, because the lap otherwise comes out 3% longer than the published 2,287 m.
+- *Santiago* (Parque O'Higgins): the 2019 layout on Luke's map, laid over OpenStreetMap's park roads. It fits them to about 2 m, and is followed as drawn where the lap crosses the open parade ground (the start straight and the two hairpins). The built lap is 3.2% longer than the published 2,348 m. The published map of 2020, from another source, also comes out about 3% longer than its published length on these roads, so the official figures were probably measured along a shorter line.
 - *Santiago's heights:* no open laser survey was found. Copernicus, SRTM and ALOS (30 m cells) show trees and the arena in the park, but along the streets around it all three agree on one even slope, 0.75% up to the east and 0.62% up to the north, so the lap lies on that plane (`geo.santiago_slope`). No banking is published or measured. The road tilts only as the ground does, at most 0.6 degrees.
 - *Santiago's width* (12 m on the start straight, 10 to 11 m elsewhere), walls, corner radii, pit lane ends, boxes and start line are **estimates**.
 - *Punta del Este's surroundings:* streets, beach, the outlines of the houses and towers, and the towers' heights are OpenStreetMap's (`tracks/source/city.py`, drawn by `city.ts`). What has no height on the map gets a guess, as for a house, so a tower could stand too low. Colours are by eye. The paddock in `puntaRace.ts` is placed by Luke's photos of race weekends: a peaked white tent for each car, the guests' hall, marquees, cabins, a turquoise bar and a boardwalk down to the sand. Places, sizes and heights there are our own, and so is where the blue banners hang over the road. The boards on the blue walls name the game's made-up teams and the place. Stands, crowds, palms and footbridges aren't built yet.
