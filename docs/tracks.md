@@ -142,11 +142,13 @@ The largest gaps are mostly on steep climbs and drops, where a 10 m error in a c
 
 ![Auto Club on the left, Chicagoland on the right](screenshots/auto-club-chicagoland.jpg)
 
+![Tilt across the track in turns 1 and 2, from the laser points](screenshots/auto-club-chicagoland-tilt.png)
+
 - *Auto Club is gone:* the oval closed in February 2023, its demolition began that October, and the map no longer has it. The lap and the pit lane are drawn over the USGS laser survey of 2013 (`trace` in `circuits.py`). The heights Mapterhorn has for it still show the oval, and match that survey to within 10 cm.
 - *Chicagoland's heights* come straight from the points of the 2014 laser survey (`geo.usgs_points`), because Mapterhorn only has a coarse grid there.
 - *Edges:* measured as at Michigan. Both surveys show the wall and the white line all the way round.
-- *Auto Club's width, wall to white line:* 16 m on the front straight, 20.3 m in the turns, 16.4 m on the back straight, and about 4.4 m of apron beyond it. The published 75 ft (22.9 m) lies between the turns' width with and without the apron.
-- *Chicagoland's width, wall to white line:* 14.6 to 15.4 m all the way round, and about 8.9 m of nearly flat apron.
+- *Auto Club's width, wall to white line:* 16 m on the front straight, 20.3 m in the turns, 16.4 m on the back straight, and about 4.4 m of apron beyond it. A second survey, of 2018, has the line in the same place to about 0.1 m. Published are 75 ft (22.9 m) and a 15 ft (4.6 m) apron: about 2 m more road in the turns.
+- *Chicagoland's width, wall to white line:* 14.6 to 15.4 m all the way round, and about 8.9 m of nearly flat apron. The Speedway publishes 55 ft (16.8 m) and a 27 ft (8.2 m) apron. All widths here are level, not along the slope, which makes the turns 0.7 m wider at Chicagoland and 0.6 m at Auto Club.
 - *Neither is progressive:* the tilt is the same from the white line to the wall, to about 0.5 degrees. Auto Club has 14 degrees in the turns, 11 on the front straight and 3 on the back straight; Chicagoland 18, 11 and 5. All are the published figures.
 - *Chicagoland's length:* 1.52 miles, as IndyCar measured it. NASCAR uses 1.5. The middle of the road is 1% longer.
 - *Pit lanes* come out along the apron through turns 1 and 2, as at Michigan (`pit_inside`). Where the real ones end is an **estimate**, and so are boxes and speed limits.
