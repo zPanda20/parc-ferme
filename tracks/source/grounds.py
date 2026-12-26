@@ -1,7 +1,7 @@
 """Builds tracks/grounds/<id>.json: the real buildings, roads, camping lanes, woods and ponds around a speedway,
 from the same OpenStreetMap tiles as its roads. Run it again after build.py has changed the track.
 
-    python3 grounds.py michigan-oval milwaukee-oval auto-club-oval chicagoland-oval las-vegas-oval
+    python3 grounds.py michigan-oval milwaukee-oval auto-club-oval chicagoland-oval dover-oval las-vegas-oval
 
 Auto Club Speedway is gone from the map, and there are warehouses on its land. Its buildings are found in the
 laser survey of 2013 instead, and its roads are drawn by hand over that survey.
@@ -33,6 +33,12 @@ GROUNDS = {
     'milwaukee-oval': {'reach': 330, 'edge': 0.005, 'trees': 11},
     # laser: the survey that gives the buildings their heights. stand: from, to and how far from the lap the main stand reaches (m).
     'chicagoland-oval': {'reach': 330, 'edge': 0.005, 'trees': 13, 'laser': 'USGS_LPC_IL_5County_WillCo_2014_LAS_2016', 'stand': (-262, 252, 90)},
+    # The survey is from before most of the stands round the turns were taken down. It doesn't tell roofs from trees.
+    # own: cut out of the buildings here, because the game's code has it (the casino's hotel).
+    'dover-oval': {
+        'reach': 420, 'edge': 0.006, 'trees': 13, 'laser': 'USGS_LPC_DE_Snds_2013_LAS_2015', 'roofs': (1,), 'stand': (-601, 660, 85),
+        'own': [[(-354, 130), (-334, 127), (-324, 175), (-324, 185), (-337, 190), (-323, 272), (-328, 282), (-348, 283), (-358, 212), (-366, 175)]],
+    },
     # infield: width of the other tracks on the map that are drawn too, and which they are.
     'las-vegas-oval': {
         'reach': 480,
@@ -177,6 +183,7 @@ def build(track_id):
         along = points[np.arange(int(first // 2), int(last // 2)) % len(points)]
         stand = LineString(along).buffer(deep, cap_style='flat').difference(lap)
 
+    own = unary_union([Polygon(ring).buffer(0.5) for ring in c.get('own', [])])
     buildings = []
     for (height,), g in [((h,), g) for h, g in found] if gone else joined(mapped):
         if g.area < 40 or not g.intersects(near) or g.intersects(lap.exterior.buffer(9)) or g.intersection(stand).area > g.area / 4:
@@ -184,7 +191,10 @@ def build(track_id):
         height = height or height_of(g)
         if height is not None and height < (2.4 if gone else 1):  # torn down since it was mapped, or before the survey
             continue
+        g = g.difference(own)
         for p in polygons([shapely.simplify(g.buffer(-0.15, join_style='mitre'), 0.8)]):
+            if p.area < 40:
+                continue
             # A house gets a pitched roof, which needs four corners.
             house = p.area < 260 and not gone
             if house:

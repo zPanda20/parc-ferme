@@ -90,6 +90,7 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
   for (const circle of taken) room.take(...circle);
 
   const ground = new FlatBuilder();
+  plan.landmarks?.({ track, steel, ground, lap, room, heightAt });
   const grass = new FlatBuilder();
   const parked = new Map<string, { what: Vehicle; at: THREE.Matrix4[]; colours: THREE.Color[] }>();
   const trees: Tree[] = [];
