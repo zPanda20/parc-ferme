@@ -894,7 +894,8 @@ def build(track_id):
     if 'room' in c:
         left, right = round_corners(lap, k, c['room'], to_track)
         track['data']['walls'] = {'left': width_pairs(left, length), 'right': width_pairs(right, length)}
-        track['data']['apron'] = [[round(float(v), 1) for v in p] for p in to_track(np.array(c['apron'], float))]
+        if 'apron' in c:
+            track['data']['apron'] = [[round(float(v), 1) for v in p] for p in to_track(np.array(c['apron'], float))]
     if 'gravel' in c:
         # The traps on the map, and any newer than it.
         rings = [to_track(np.array(net.local.transform(*ring.T)).T) for ring in geo.gravel(c['data'], c['box'])]
@@ -926,7 +927,7 @@ def build(track_id):
 
 
 # Too little straight behind the start line for a normal grid.
-SHORT_GRID = {'le-mans', 'silverstone', 'chang', 'cleveland', 'bern', 'berlin', 'berlin-clockwise', 'marrakesh'}
+SHORT_GRID = {'le-mans', 'silverstone', 'chang', 'cleveland', 'bern', 'berlin', 'berlin-clockwise', 'marrakesh', 'new-york'}
 
 if __name__ == '__main__':
     for track in sys.argv[1:] or CIRCUITS:

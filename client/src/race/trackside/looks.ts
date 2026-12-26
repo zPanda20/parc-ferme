@@ -518,6 +518,29 @@ const LOOKS: Record<string, Look> = {
       { what: 'flags', at: [1240, 1420], side: 'left', gap: 2, size: 42 },
     ],
   },
+  // The port of Red Hook. Its quays, ships and cranes and the city across the water are in city.ts and newYork.ts.
+  'new-york': {
+    ...american,
+    palette: { ...flat, relief: 0, bounce: '#a3a198', woods: 0 },
+    kerbs: [RED, WHITE],
+    wall: ['#3b3f9e', '#e9e8ef'],
+    bothWalls: true,
+    colours: ['#3b3f9e', WHITE, RED],
+    stands: [5, 2],
+    street: true,
+    towns: ['NEW YORK', 'BROOKLYN'],
+    extras: [
+      // White marquees between the two sides of the hairpin, as on the photos, and the fan village. Their exact places are our own.
+      { what: 'tents', at: [1515, 1590], side: 'right', gap: 2.5, size: 26 },
+      { what: 'tents', at: [1290, 1380], side: 'left', gap: 5, size: 33 },
+      // Along the back straight, in front of the warehouses.
+      { what: 'bleachers', at: [510, 700], side: 'left', gap: 2.5, size: 34 },
+      { what: 'crowd', at: [1845, 1900], side: 'left', gap: 1.5, size: 2 },
+      { what: 'crowd', at: [1115, 1230], side: 'left', gap: 2.4, size: 3 },
+    ],
+    // Manhattan is 2.5 to 5 km away, and has to be seen.
+    haze: [1300, 8500],
+  },
   // Streets between walls. No decoration yet.
   bern: {
     ...DEFAULT,

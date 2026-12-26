@@ -151,6 +151,47 @@ test('downtown Cleveland stands to the south-west of its airport, with Key Tower
   expect(Math.max(...cornersOf(burke.meshes.filter(({ name }) => name === 'City')).map(([, high]) => high))).toBeLessThan(y);
 });
 
+const redHook = new Track(trackDef('new-york'));
+const quayside = new Room(redHook, barriersOf(redHook, runoff.width));
+const port = buildCity(redHook, quayside, lookOf('new-york').palette)!;
+
+test('Red Hook has water around it, and its lap on dry land', () => {
+  const names = new Set(port.meshes.map(({ name }) => name));
+  for (const name of ['City', 'Containers', 'Landmarks', 'Markings', 'Ships', 'Skyline', 'Streets', 'Trees', 'Water']) expect(names).toContain(name);
+  const water = port.meshes.find(({ name }) => name === 'Water')!.position.y;
+  const lap = redHook.paths.main;
+  for (let s = 0; s < lap.length; s += 15) {
+    const [x, z] = lap.pointAt(s);
+    expect(redHook.heightAt(x, z)).toBeGreaterThan(water + 0.5);
+    expect(port.ground.heightAt(x, z)).toBeCloseTo(redHook.heightAt(x, z), 5);
+  }
+  // The Atlantic Basin between the piers, and Buttermilk Channel.
+  for (const [x, z] of [[-150, -60], [-500, -150], [-300, -400]] as const) expect(port.ground.heightAt(x, z)).toBeLessThan(water);
+  expect(port.landHeight).toBeGreaterThan(water);
+});
+
+test('nothing of the port stands on the track, but gantries over it and paint on it', () => {
+  const inTheWay = port.meshes.filter(({ name }) => ['City', 'Landmarks', 'Ships', 'Skyline'].includes(name)).flatMap(({ name, geometry }) => {
+    const { array } = geometry.attributes.position as THREE.BufferAttribute;
+    return Array.from({ length: array.length / 3 }, (_, i) => [array[3 * i]!, array[3 * i + 1]!, array[3 * i + 2]!] as const)
+      .filter(([x, y, z]) => !quayside.free(x, z, -0.3) && y < redHook.heightAt(x, z) + 6)
+      .map((at) => [name, ...at]);
+  });
+  expect(inTheWay).toEqual([]);
+  const stacks = port.meshes.find(({ name }) => name === 'Containers') as THREE.InstancedMesh;
+  const places = Array.from({ length: stacks.count }, (_, i) => [stacks.instanceMatrix.array[16 * i + 12]!, stacks.instanceMatrix.array[16 * i + 14]!] as const);
+  expect(places.length).toBeGreaterThan(500);
+  expect(places.filter(([x, z]) => !quayside.free(x, z, 9) || !port.closed(x, z, 0))).toEqual([]);
+});
+
+test('New York stays light', () => {
+  const triangles = [...port.meshes, ...port.boats].reduce((sum, mesh) => {
+    const { index, attributes } = mesh.geometry;
+    return sum + ((index?.count ?? attributes.position!.count) / 3) * ((mesh as THREE.InstancedMesh).count ?? 1);
+  }, 0);
+  expect(triangles).toBeLessThan(120_000);
+});
+
 const medina = new Track(trackDef('marrakesh'));
 const between = new Room(medina, barriersOf(medina, runoff.width));
 const oasis = buildCity(medina, between, lookOf('marrakesh').palette)!;
