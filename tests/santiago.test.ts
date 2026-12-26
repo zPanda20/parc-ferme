@@ -84,10 +84,30 @@ test('the reviewing stand faces the start line, behind the barrier', () => {
   expect(Math.abs(frame.z + (frame.dirZ * long) / 2)).toBeLessThan(40);
 });
 
-test('every piece of Santiago together stays light enough for a laptop', () => {
-  let triangles = 0;
+test('Santiago stays light enough for a laptop, above all what stands far from the track', () => {
+  let [all, far] = [0, 0];
+  const lap = Array.from({ length: Math.floor(main.length / 8) }, (_, i) => main.pointAt(i * 8));
+  const known = new Map<string, boolean>();
+  const isFar = (x: number, z: number) => {
+    const key = `${Math.round(x / 6)},${Math.round(z / 6)}`;
+    if (!known.has(key)) known.set(key, lap.every(([a, b]) => Math.hypot(a - x, b - z) > 45));
+    return known.get(key)!;
+  };
   group.traverse((thing) => {
-    if (thing instanceof THREE.Mesh) triangles += ((thing.geometry.index?.count ?? thing.geometry.attributes.position!.count) / 3) * (thing instanceof THREE.InstancedMesh ? thing.count : 1);
+    if (!(thing instanceof THREE.Mesh)) return;
+    const { index, attributes } = thing.geometry as THREE.BufferGeometry;
+    const position = attributes.position!;
+    const triangles = (index?.count ?? position.count) / 3;
+    all += triangles * (thing instanceof THREE.InstancedMesh ? thing.count : 1);
+    // People, tyres and the like all stand beside the track.
+    if (thing instanceof THREE.InstancedMesh) return;
+    const p = new THREE.Vector3();
+    for (let k = 0; k < triangles; k++) {
+      p.fromBufferAttribute(position as THREE.BufferAttribute, index ? index.getX(3 * k) : 3 * k).applyMatrix4(thing.matrixWorld);
+      if (isFar(p.x, p.z)) far++;
+    }
   });
-  expect(triangles).toBeLessThan(400_000);
+  expect(all).toBeLessThan(220_000);
+  expect(far).toBeLessThan(31_500);
+  expect(far).toBeGreaterThan(5_000);
 });

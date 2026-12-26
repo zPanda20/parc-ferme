@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { createRng } from '../../../../shared/rng';
 import type { Palette } from './looks';
 import type { Room } from './room';
+import type { V3 } from './build';
 
 /** Trees keep this far from every road (m). */
 const CLEARING = 24;
@@ -25,6 +26,8 @@ export interface Tree {
   round: boolean;
   /** Deep in the woods: no trunk, which nobody sees, and a wider crown, so that fewer trees fill the wood. */
   bare?: boolean;
+  /** Far from the track, so drawn with fewer faces: 1 for some, 2 for the least. */
+  far?: 1 | 2;
   /** An umbrella pine: a flat crown on a long bare trunk. */
   umbrella?: boolean;
 }
@@ -82,6 +85,22 @@ function joined(parts: readonly THREE.BufferGeometry[]): THREE.BufferGeometry {
   return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(all, 3));
 }
 
+/** A round crown of few faces, for far away: two rings of `sides` corners, turned from each other, about as wide and high as the ball that stands for it nearby. */
+function roughCrown(ball: THREE.BufferGeometry, sides: number): THREE.BufferGeometry {
+  ball.computeBoundingBox();
+  const { min, max } = ball.boundingBox!;
+  const at = (k: number, up: 0 | 1): V3 => {
+    const a = ((k + up / 2) / sides) * 2 * Math.PI;
+    const r = max.x * (up ? 0.86 : 1.02);
+    return [Math.cos(a) * r, min.y + (max.y - min.y) * (up ? 0.95 : 0.2), Math.sin(a) * r];
+  };
+  const faces: V3[] = [];
+  for (let k = 0; k < sides; k++) faces.push(at(k, 0), at(k, 1), at(k + 1, 0), at(k, 1), at(k + 1, 1), at(k + 1, 0));
+  // Closed above and below.
+  for (let k = 1; k + 1 < sides; k++) faces.push(at(0, 1), at(k + 1, 1), at(k, 1), at(0, 0), at(k, 0), at(k + 1, 0));
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(faces.flat(), 3));
+}
+
 /** Where a map square of trees starts, so that those out of the picture aren't drawn (m). */
 const PLOT = 500;
 
@@ -92,11 +111,13 @@ export function drawTrees(track: Pick<Track, 'heightAt'>, trees: readonly Tree[]
     ? new THREE.IcosahedronGeometry(3.7, 0).scale(1.02, 1.08, 1.02).translate(0, 5.4, 0)
     : new THREE.IcosahedronGeometry(3.2, 0).scale(1.02, 0.86, 1.02).translate(0, 5.9, 0);
   const trunk = new THREE.CylinderGeometry(0.26, 0.36, 4.4, 4, 1, true).translate(0, 1.7, 0).toNonIndexed();
+  const spike = new THREE.ConeGeometry(0.42, 6.4, 3, 1, true).translate(0, 2.7, 0).toNonIndexed();
+  const rough = [roughCrown(crown, 5), roughCrown(crown, 3)] as const;
   const bark = new THREE.Color(gums ? '#d9cdb8' : '#6b5a45');
   const gum = gums ? gumTree() : null;
   const pine = trees.some(({ umbrella }) => umbrella) ? umbrellaPine() : null;
   const plots = new Map<string, { positions: number[]; colours: number[] }>();
-  for (const { x, z, size, round, bare, umbrella } of trees) {
+  for (const { x, z, size, round, bare, far, umbrella } of trees) {
     const key = `${Math.floor(x / PLOT)},${Math.floor(z / PLOT)}`;
     let plot = plots.get(key);
     if (!plot) plots.set(key, (plot = { positions: [], colours: [] }));
@@ -123,8 +144,8 @@ export function drawTrees(track: Pick<Track, 'heightAt'>, trees: readonly Tree[]
       add(gum.leaves, leaves);
       continue;
     }
-    if (!bare) add(trunk, bark);
-    add(round ? crown : cone, leaves);
+    if (!bare) add(far ? spike : trunk, bark);
+    add(!round ? cone : far ? rough[far - 1]! : crown, leaves);
   }
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1 });
   return [...plots.values()].map(({ positions, colours }) => {

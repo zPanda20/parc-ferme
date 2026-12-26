@@ -214,6 +214,8 @@ CITIES = {
         # Beds of water in the park this near to the lap (m).
         'lakes': 460,
         'cones': 0.14,
+        # What is more than 200 m from the lap keeps only corners that stand out this far (m), and the game draws what is far off with fewer faces.
+        'coarse': 5,
         # Fantasilandia (track coordinates), and where its rides are: `RIDES` in santiagoPark.ts.
         'fairground': (-288, -445, -95, -92),
         'rides': [(-186, -272, 24), (-196, -252, 20), (-242, -314, 26), (-220, -211, 15), (-250, -113, 23), (-276, -350, 17), (-152, -413, 10)],
@@ -397,7 +399,10 @@ def buildings_of(layer, clear, air, lap, c, height_of=None):
         near = away < 45
         for low_, high_, piece in pieces:
             for p in polygons([piece]):
-                p = polygons([shapely.simplify(p.buffer(-0.15, join_style='mitre'), 0.6 if near else 1.2 if away < 200 else 2.5)])
+                p = polygons([shapely.simplify(p.buffer(-0.15, join_style='mitre'), 0.6 if near else 1.2 if away < 200 else c.get('coarse', 2.5))])
+                if 'coarse' in c and away > 200:
+                    # So far off, only how long, wide and high a building is can be seen.
+                    p = [q.minimum_rotated_rectangle if q.area > 0.72 * q.minimum_rotated_rectangle.area else q for q in p]
                 for q in p:
                     if q.area < (30 if near else 60) or (high_ > 25 and q.area < 90):
                         continue
@@ -823,7 +828,7 @@ def build(track_id):
         'coast': [] if not beach else [[round(v) for v in p] for p in coast_of(ocean, z0, z1)],
         'buildings': buildings,
         **drawn,
-        **({'pools': [ring_of(shapely.simplify(g, 0.8)) for g in polygons([unary_union([g.buffer(0.2) for t, g in map_['water'] if t['kind'] == 'water' and 'Polygon' in g.geom_type])]) if g.area > 300 and g.distance(lap) < c['lakes']], 'cones': c['cones']} if 'lakes' in c else {}),
+        **({'pools': [ring_of(shapely.simplify(g, 0.8)) for g in polygons([unary_union([g.buffer(0.2) for t, g in map_['water'] if t['kind'] == 'water' and 'Polygon' in g.geom_type])]) if g.area > 300 and g.distance(lap) < c['lakes']], 'cones': c['cones'], 'light': True} if 'lakes' in c else {}),
         'streets': streets,
         'palms': [round(v, 1) for p in palms for v in p.coords[0]],
         'trees': [round(float(v), 1) for p in trees for v in p],

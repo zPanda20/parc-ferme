@@ -64,6 +64,8 @@ interface CityMap {
   streets: number[][];
   palms: number[];
   trees: number[];
+  /** What is far from the track is drawn with fewer faces. */
+  light?: boolean;
   /** Which share of those are cedars and cypresses, with a pointed crown. */
   cones?: number;
   /** Umbrella pines. */
@@ -86,6 +88,8 @@ const RISE = 0.16;
 /** Water is drawn in squares of this size (m), and reaches this far. */
 const WAVES = 48;
 const HORIZON = 9000;
+/** From here on trees have fewer faces, and from here on fewer still (m from the road). */
+const FAR_TREES = [38, 90] as const;
 /** Streets lie this far above the ground (m), and no lower than this above the water: bridges. */
 const STREET = 0.12;
 const BRIDGE = 2.2;
@@ -268,9 +272,13 @@ function plant(map: CityMap, room: Room, heightAt: (x: number, z: number) => num
   details.castShadow = true;
 
   const parks: Tree[] = [];
+  const distant = (x: number, z: number): Pick<Tree, 'far'> => {
+    const away = room.fromRoad(x, z, FAR_TREES[1]);
+    return away < FAR_TREES[0] ? {} : { far: away < FAR_TREES[1] ? 1 : 2 };
+  };
   for (let i = 0; i < map.trees.length; i += 2) {
     const [x, z] = [map.trees[i]!, map.trees[i + 1]!];
-    if (room.free(x, z, 3)) parks.push({ x, z, size: 0.75 + hash2(i, 3) * 0.5, round: hash2(i, 5) >= (map.cones ?? 0) });
+    if (room.free(x, z, 3)) parks.push({ x, z, size: 0.75 + hash2(i, 3) * 0.5, round: hash2(i, 5) >= (map.cones ?? 0), ...(map.light ? distant(x, z) : {}) });
   }
   for (let i = 0; i < pines.length; i += 2) {
     const [x, z] = [pines[i]!, pines[i + 1]!];
@@ -619,13 +627,22 @@ function drawStreets(map: CityMap, room: Room, heightAt: (x: number, z: number) 
       }
       return free;
     };
+    /** Is the ground between two points one slope, with nothing in the way? Then the street is a single piece there. */
+    const even = (from: THREE.Vector2, to: THREE.Vector2) => {
+      const pieces = Math.ceil(from.distanceTo(to) / STEP);
+      const [a, b] = [heightAt(from.x, from.y), heightAt(to.x, to.y)];
+      return Array.from({ length: pieces + 1 }, (_, k) => k / pieces).every((share) => {
+        const at = from.clone().lerp(to, share);
+        return open(at) && Math.abs(heightAt(at.x, at.y) - (a + (b - a) * share)) < 0.03;
+      });
+    };
     let last: [V3, V3] | null = null;
     let left: THREE.Vector2 | null = null;
     points.forEach((p, i) => {
       const next = points[i + 1];
       const before = points[i - 1];
       const way = (next ?? p).clone().sub(before ?? p).normalize();
-      const steps = next ? Math.ceil(p.distanceTo(next) / STEP) : 1;
+      const steps = next && !(map.light && even(p, next)) ? Math.ceil(p.distanceTo(next) / STEP) : 1;
       for (let k = 0; k < steps; k++) {
         const at = next ? p.clone().lerp(next, k / steps) : p;
         const here = k === 0 ? way : next!.clone().sub(p).normalize();

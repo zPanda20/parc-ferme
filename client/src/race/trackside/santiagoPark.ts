@@ -108,7 +108,7 @@ type Point = readonly [number, number, number];
 function coaster(faces: FlatBuilder, points: readonly Point[], heightAt: HeightAt, { closed = true, track, posts, every = 9, thick = 0.5 }: { closed?: boolean; track: string; posts: string; every?: number; thick?: number }): void {
   const curve = new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, heightAt(x, z) + y, z)), closed, 'centripetal');
   const long = curve.getLength();
-  const steps = Math.round(long / 2.6);
+  const steps = Math.round(long / 3.8);
   // The way the cars' seats point: carried along, and drawn back upright where the track is nearly level.
   const up = new THREE.Vector3(0, 1, 0);
   const rings: { p: THREE.Vector3; t: THREE.Vector3; side: THREE.Vector3; up: THREE.Vector3 }[] = [];
