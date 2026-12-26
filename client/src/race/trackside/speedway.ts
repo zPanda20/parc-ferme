@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { createRng } from '../../../../shared/rng';
 import { FlatBuilder, hash2, Site, type V3 } from './build';
 import { Room } from './room';
-import type { Lot, Speedway, Stand } from './speedways';
+import type { Lot, Speedway, Stand, Tower } from './speedways';
 import { GLASS } from './stands';
 import type { Tree } from './trees';
 
@@ -73,7 +73,7 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
   /** The undersides of the stands. Only seen from below: from far above they would show through the seats. */
   const below = new FlatBuilder();
   for (const stand of plan.stands) for (const [from, to] of blocksOf(stand)) build(stand, from, to);
-  tower();
+  for (const each of plan.towers) tower(each);
   const plain = new Map<string, FlatBuilder>();
   const near = (x: number, z: number) => {
     const key = `${Math.floor(x / BLOCK)},${Math.floor(z / BLOCK)}`;
@@ -171,8 +171,7 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
     steel.quad(a, b, [b[0], b[1] - 0.4, b[2]], [a[0], a[1] - 0.4, a[2]], STEEL);
   }
 
-  function tower(): void {
-    const { from, to, near: out, depth, height, colour } = plan.tower;
+  function tower({ from, to, near: out, depth, height, colour, sign }: Tower): void {
     const [a, b] = [main.pointAt(main.wrap(from), out), main.pointAt(main.wrap(to), out)];
     const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const site = new Site({ x: a[0], z: a[1], dirX: (b[0] - a[0]) / long, dirZ: (b[1] - a[1]) / long }, steel, heightAt);
@@ -190,7 +189,8 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
     }
     for (let y = g.hi + 3; y < top - 3; y += floor) site.box(long / 2, depth + 0.05, y, [long - 2, 0.15, 1.9], GLASS);
     site.box(long / 2, depth / 2, top, [long + 1, depth + 3, 0.5], '#f7f8f8');
-    site.box(long / 2, -1, top + 0.5, [long * 0.8, 0.4, 2.2], plan.tower.sign);
+    if (!sign) return;
+    site.box(long / 2, -1, top + 0.5, [long * 0.8, 0.4, 2.2], sign);
     site.box(long * 0.8, depth * 0.6, top + 0.5, [5, 4, 3], colour);
     site.box(long * 0.8, depth * 0.6, top + 3.5, [0.3, 0.3, 9], STEEL);
   }
@@ -270,9 +270,9 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
       for (let d = inner; d < far - 1; d += deep) {
         const middle = main.pointAt(main.wrap(s + long / 2), side * (d + deep / 2));
         if (!mine(d + deep / 2, middle) || !lap.free(...middle, 3)) continue;
-        const [a, b, c, e] = ([[s, d], [s + long, d], [s + long, d + deep], [s, d + deep]] as const).map(([at, out]) =>
-          lie(...main.pointAt(main.wrap(at), side * out), 0.08),
-        ) as [V3, V3, V3, V3];
+        const corners = ([[s, d], [s + long, d], [s + long, d + deep], [s, d + deep]] as const).map(([at, out]) => main.pointAt(main.wrap(at), side * out));
+        if (!corners.every(([x, z]) => lap.free(x, z, 0))) continue;
+        const [a, b, c, e] = corners.map(([x, z]) => lie(x, z, 0.08)) as [V3, V3, V3, V3];
         const shade = new THREE.Color(colour).offsetHSL(0, 0, (hash2(Math.round(s), Math.round(d)) - 0.5) * 0.025);
         ground.quad(a, b, c, e, shade);
       }

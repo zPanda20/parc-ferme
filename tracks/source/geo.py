@@ -369,42 +369,47 @@ def both_satellites(name, box):
     return lambda lon, lat: (a(lon, lat) + b(lon, lat)) / 2
 
 
+def class_points(saved, box, root, crs, kinds):
+    """x, y and height of the points of these classes in a laser survey (an Entwine point cloud at `root`, in `crs`). Kept in the file `saved`."""
+    if saved.exists():
+        return np.load(saved)
+    (x0, x1), (y0, y1) = Transformer.from_crs(4326, crs, always_xy=True).transform([box[0], box[2]], [box[1], box[3]])
+    low = json.loads(fetch(root + 'ept.json'))['bounds']
+    size = low[3] - low[0]
+    counts, todo, blocks = {}, ['0-0-0-0'], []
+    more = lambda key: counts.update(json.loads(fetch(f'{root}ept-hierarchy/{key}.json')))
+    more('0-0-0-0')
+    while todo:
+        key = todo.pop()
+        d, x, y, z = map(int, key.split('-'))
+        s = size / 2**d
+        if key not in counts or low[0] + x * s > x1 or low[0] + (x + 1) * s < x0 or low[1] + y * s > y1 or low[1] + (y + 1) * s < y0:
+            continue
+        if counts[key] == -1:
+            more(key)
+        blocks.append(key)
+        todo += [f'{d + 1}-{2 * x + i}-{2 * y + j}-{2 * z + k}' for i in (0, 1) for j in (0, 1) for k in (0, 1)]
+
+    def load(key):
+        points = laspy.read(io.BytesIO(fetch(f'{root}ept-data/{key}.laz')))
+        x, y = np.array(points.x), np.array(points.y)
+        on = np.isin(points.classification, kinds) & (x > x0) & (x < x1) & (y > y0) & (y < y1)
+        return np.column_stack([x, y, np.array(points.z)])[on]
+
+    with ThreadPoolExecutor(12) as pool:
+        points = np.concatenate(list(pool.map(load, blocks)))
+    saved.parent.mkdir(parents=True, exist_ok=True)
+    np.save(saved, points)
+    return points
+
+
 def laser_ground(name, box, root, crs, kinds=(2,)):
-    """(lon, lat) -> metres, between the ground points of a laser survey (an Entwine point cloud at `root`, in `crs`).
+    """(lon, lat) -> metres, between the ground points of a laser survey (see class_points).
 
     `kinds` are the classes of points that are ground.
     """
     to = Transformer.from_crs(4326, crs, always_xy=True)
-    saved = CACHE / name / 'ground.npy'
-    if not saved.exists():
-        (x0, x1), (y0, y1) = to.transform([box[0], box[2]], [box[1], box[3]])
-        low = json.loads(fetch(root + 'ept.json'))['bounds']
-        size = low[3] - low[0]
-        counts, todo, blocks = {}, ['0-0-0-0'], []
-        more = lambda key: counts.update(json.loads(fetch(f'{root}ept-hierarchy/{key}.json')))
-        more('0-0-0-0')
-        while todo:
-            key = todo.pop()
-            d, x, y, z = map(int, key.split('-'))
-            s = size / 2**d
-            if key not in counts or low[0] + x * s > x1 or low[0] + (x + 1) * s < x0 or low[1] + y * s > y1 or low[1] + (y + 1) * s < y0:
-                continue
-            if counts[key] == -1:
-                more(key)
-            blocks.append(key)
-            todo += [f'{d + 1}-{2 * x + i}-{2 * y + j}-{2 * z + k}' for i in (0, 1) for j in (0, 1) for k in (0, 1)]
-
-        def ground(key):
-            points = laspy.read(io.BytesIO(fetch(f'{root}ept-data/{key}.laz')))
-            x, y = np.array(points.x), np.array(points.y)
-            on = np.isin(points.classification, kinds) & (x > x0) & (x < x1) & (y > y0) & (y < y1)
-            return np.column_stack([x, y, np.array(points.z)])[on]
-
-        with ThreadPoolExecutor(12) as pool:
-            points = np.concatenate(list(pool.map(ground, blocks)))
-        saved.parent.mkdir(parents=True, exist_ok=True)
-        np.save(saved, points)
-    points = np.load(saved)
+    points = class_points(CACHE / name / 'ground.npy', box, root, crs, kinds)
     middle = points[:, :2].mean(0)
     between = LinearNDInterpolator(points[:, :2] - middle, points[:, 2])
     return lambda lon, lat: between(np.stack(to.transform(lon, lat), -1) - middle)
