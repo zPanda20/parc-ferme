@@ -198,6 +198,40 @@ CITIES = {
         # Umbrella pines on the lawns this near to Via Cristoforo Colombo (m) between these two places, about this far apart, and the way it runs.
         'pines': ([(12.4757, 41.8405), (12.469, 41.82953)], 62, 13, (0.3749, -0.927)),
     },
+    # The Anhembi, between Campo de Marte's airfield and the Tietê.
+    'sao-paulo': {
+        'area': (-46.664, -23.530, -46.622, -23.500),
+        'reach': 520,
+        'towers': 60,
+        # Streets farther from the lap than this (m) are not drawn: the race cameras hardly show them.
+        'streets within': 650,
+        'margin': 900,
+        'highways': True,
+        'through': True,
+        'sea': 'none',
+        # Roofs, and trees this near to the lap (m), at least this high and this far apart (m), are from the city's laser survey of 2017.
+        'cloud': (geo.SAO_PAULO, 31983),
+        'canopy': (220, 5, 10),
+        # The rivers are drawn flat, by client/src/race/trackside/saoPaulo.ts.
+        'rivers': True,
+        # The airfield is grass.
+        'airfield': True,
+        'low': 38,
+        # Drawn by hand in client/src/race/trackside/saoPaulo.ts: the exhibition hall,
+        'landmarks': {'pavilion': [(-46.635667, -23.516554)]},
+        # and the stands of the Sambadrome and the round auditorium.
+        'drawn': [
+            (7, [(-46.64869, -23.516175), (-46.648053, -23.516166)]),
+            (7, [(-46.64771, -23.516166), (-46.647201, -23.516157)]),
+            (7, [(-46.646956, -23.516148), (-46.64632, -23.516139)]),
+            (7, [(-46.644362, -23.516098), (-46.643725, -23.516085)]),
+            (7, [(-46.64868, -23.516527), (-46.648053, -23.516518)]),
+            (7, [(-46.64771, -23.516518), (-46.647201, -23.516509)]),
+            (7, [(-46.646947, -23.516509), (-46.64632, -23.5165)]),
+            (7, [(-46.644352, -23.516451), (-46.643725, -23.516437)]),
+            (29, [(-46.64536, -23.516645), (-46.645067, -23.516645)]),
+        ],
+    },
     # The end of the peninsula, with Playa Brava and the ocean on this side and the bay on the other.
     'punta-del-este': {
         'area': (-54.958, -34.976, -54.905, -34.928),
@@ -337,6 +371,40 @@ def measured(c, to_track):
         return float(np.percentile(on, 85)) if len(on) > 12 else None
 
     return roof
+
+
+def surveyed_town(name, c, to_track):
+    """From a city's laser survey: the height of a shape's roof over the ground (m), and the tops of the trees as x, z, height."""
+    root, crs = c['cloud']
+
+    def points(kind, classes, deepest):
+        at = geo.class_points(geo.CACHE / 'cities' / f'{name}-{kind}.npy', c['area'], root, crs, classes, deepest)
+        return np.column_stack([to_track(*Transformer.from_crs(crs, 4326, always_xy=True).transform(at[:, 0], at[:, 1])), at[:, 2]])
+
+    ground, roofs, leaves = points('ground', (2,), 7), points('roofs', (6,), 8), points('leaves', (3, 4, 5), 7)
+    below, above = cKDTree(ground[:, :2]), cKDTree(roofs[:, :2])
+    floor = lambda at: np.median(ground[below.query(at, 9)[1], 2], axis=-1)
+
+    def roof(g):
+        middle = g.centroid.coords[0]
+        near = above.query_ball_point(middle, math.sqrt(g.minimum_rotated_rectangle.area) + 5)
+        on = roofs[near][shapely.contains_xy(g, *roofs[near][:, :2].T), 2] if near else []
+        # Not the masts on it.
+        return float(np.percentile(on, 85) - floor(middle)) if len(on) > 6 else None
+
+    def trees(inside, least, apart):
+        shapely.prepare(inside)
+        at = leaves[shapely.contains_xy(inside, *leaves[:, :2].T)]
+        high = at[:, 2] - floor(at[:, :2])
+        order = np.argsort(-high)
+        tree, gone, kept = cKDTree(at[:, :2]), np.zeros(len(at), bool), []
+        for i in order[(high[order] >= least) & (high[order] < 30)]:
+            if not gone[i]:
+                kept.append(at[i, :2])
+                gone[tree.query_ball_point(at[i, :2], apart)] = True
+        return kept
+
+    return roof, trees
 
 
 def buildings_of(layer, clear, air, lap, c, height_of=None):
@@ -636,7 +704,7 @@ def build(track_id):
         sand = unary_union([sand, *(g.buffer(0.5) for t, g in map_['landuse'] if t['kind'] == 'scrub')])
         # Down to the water: the two don't quite meet on the map.
         sand = sand.union(sand.buffer(14).intersection(ocean.buffer(18)))
-    green = unary_union([g.buffer(0.2) for t, g in map_['landuse'] if t['kind'] in PARKS or ('open' in c and t['kind'] == 'aerodrome')])
+    green = unary_union([g.buffer(0.2) for t, g in map_['landuse'] if t['kind'] in PARKS or (('open' in c or 'airfield' in c) and t['kind'] == 'aerodrome')])
 
     # Metres to the shore, more than 0 on land, and what covers the ground: 0 city, 1 park, 2 sand.
     xs, zs = np.arange(x0, x1 + spacing, spacing / 3), np.arange(z0, z1 + spacing, spacing / 3)
@@ -660,9 +728,20 @@ def build(track_id):
         lines = [g for t, g in map_['roads'] if t['kind'] == kind and t.get('kind_detail') != 'service' and 'Line' in g.geom_type]
         gone = lap.buffer(6) if c.get('through') else paved
         merged = shapely.line_merge(unary_union(lines)).intersection(frame).difference(gone)
+        if 'streets within' in c:
+            merged = merged.intersection(lap.buffer(c['streets within']))
+        if 'cloud' in c:
+            # The other half of the avenue that the track runs on: its walls would leave only slivers of it.
+            along = merged.intersection(lap.buffer(24))
+            merged = shapely.line_merge(merged.difference(unary_union([g.buffer(0.5) for g in getattr(along, 'geoms', [along]) if g.length > 60])))
         for g in getattr(merged, 'geoms', [merged]):
             if 'Line' in g.geom_type and g.length > 25 and (kind != 'minor_road' or g.distance(lap) < c['reach']):
                 streets.append([width, *[round(v, 1) for p in shapely.simplify(g, 1.5).coords for v in p]])
+
+    if 'airfield' in c:
+        lines = [g for t, g in map_['roads'] if t['kind'] == 'aeroway' and 'Line' in g.geom_type]
+        merged = shapely.line_merge(unary_union(lines)).intersection(frame).difference(lap.buffer(6))
+        streets += [[14, *[round(v, 1) for p in shapely.simplify(g, 1.5).coords for v in p]] for g in getattr(merged, 'geoms', [merged]) if 'Line' in g.geom_type and g.length > 60]
 
     if 'service' in c:
         lines = [g for t, g in map_['roads'] if t.get('kind_detail') == 'service' and 'Line' in g.geom_type and g.distance(lap) < c['service']]
@@ -730,6 +809,10 @@ def build(track_id):
         pines = pines_of(c, green, to_track, unary_union([clear.buffer(3), solid, by_hand.buffer(4), *(LineString(np.reshape(s[1:], (-1, 2))).buffer(4) for s in streets)]), lap)
         near = MultiPoint(pines).buffer(9)
         trees = [p for p in trees if not near.contains(Point(p))]
+    if 'cloud' in c:
+        roof, tops = surveyed_town(track_id, c, to_track)
+        reach, least, apart = c['canopy']
+        trees = tops(lap.buffer(reach).difference(unary_union([clear.buffer(3), solid.buffer(-2), water, by_hand.buffer(2), *(LineString(np.reshape(s[1:], (-1, 2))).buffer(s[0] / 2) for s in streets)])), least, apart)
     if 'forts' in c:
         palms, trees = [Point(p) for p in dates], [*olives, *trees]
     umbrellas = [] if c.get('lawns') else scattered(rng, sand.intersection(lap.buffer(230)).difference(ocean.buffer(16)).buffer(-14), 11, 110)
@@ -747,15 +830,23 @@ def build(track_id):
             return max(3.5, floor + height if height else top - circuit['altitude'] if top else floor + guess(g.area, x, z))
 
         height_of = above
+    if 'cloud' in c:
+        def height_of(g, height):
+            return max(3, roof(g) or height or guess(g.area, *g.centroid.coords[0]))
+
+        # Those that touch are one only if they are about as high.
+        near = lap.buffer(c['reach'])
+        layer = [({**t, 'height': 2 * round(height_of(g, t.get('height')) / 2)} if t['kind'] == 'building' and g.intersects(near) else t, g) for t, g in layer if not g.is_empty]
     buildings = buildings_of(layer, clear, flight(points[::3]), lap, c, height_of)
     out = {
-        'notes': 'Built by tracks/source/city.py from OpenStreetMap. (c) OpenStreetMap contributors, ODbL.' + (' Buildings: Regione Lazio, Database Geotopografico, CC BY 4.0.' if c.get('surveyed') else ''),
+        'notes': 'Built by tracks/source/city.py from OpenStreetMap. (c) OpenStreetMap contributors, ODbL.' + (' Buildings: Regione Lazio, Database Geotopografico, CC BY 4.0.' if c.get('surveyed') else '') + (' Heights and trees: Prefeitura de São Paulo, laser survey of 2017.' if 'cloud' in c else ''),
         'sea': round(-level, 2),
         **({'side': 'north', 'rise': c['rise']} if c.get('sea') == 'north' else {}),
         **({'side': 'none', **(grown if 'forts' in c else {})} if c.get('sea') == 'none' else {}),
         'grid': {'x': x0, 'z': z0, 'step': spacing, 'columns': shore.shape[1], 'rows': shore.shape[0], 'reach': SHORE},
         # Far from any water there is no shore.
         'shore': '' if c.get('sea') == 'none' else base64.b64encode(shore.tobytes()).decode(),
+        **({'rivers': [ring_of(g) for g in polygons([shapely.simplify(water.buffer(2).intersection(frame), 1.5)]) if g.area > 1500]} if 'rivers' in c else {}),
         'cover': {'step': COVER, 'columns': cover.shape[1], 'rows': cover.shape[0], 'runs': runs(cover)},
         **({'side': 'around', 'rise': c['rise'], 'quays': quays_of(water, frame, lap), 'far': skyline(c, to_track, frame.buffer(-1), lap)} if c.get('sea') == 'around' else {}),
         **({'side': 'beach', 'surf': surf_of(ocean, lap, c['surf']), 'mainland': coastline(c['coastline'], to_track, frame.buffer(-1))} if c.get('sea') == 'beach' else {}),

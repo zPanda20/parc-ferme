@@ -315,7 +315,9 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 - *São Paulo's heights:* flat in the Sambadrome, then the lap goes down onto Avenida Olavo Fontoura, up a slope into turn 5 and out of it again, and through a dip of about 2 m after turn 8. The survey is six years older than the first race, so work on the venue since then doesn't show.
 - *São Paulo's pit lane* follows the map: out of turn 10, inside turn 11, back onto the lap before the grid. Its boxes stand on the side of the lap because all twelve fit there. Which side the real ones are on isn't known. The walls (15 m apart, opening out where a street goes straight on) and the corner radii are **estimates**.
 
-![São Paulo: the lap, turns 1 to 3, turns 4 to 6, turn 7, the pits, and a race at turn 5](screenshots/sao-paulo.jpg)
+- *São Paulo's surroundings* are built by `tracks/source/city.py`: outlines, streets and rivers from OpenStreetMap, and the heights of the roofs and the places of the trees from the same laser survey. The stands of the Sambadrome (`trackside/sambadrome.ts`) have their measured places, depth and height; their rows and boxes are by eye. The run-off paint follows Luke's photos, but its words are our own. The other stands, the crowds, flags and palms stand where we chose. Buildings over 520 m away are left out unless they are 60 m high, and streets over 650 m away, because the race cameras hardly show them.
+
+![São Paulo: the Sambadrome, turn 7, the Anhembi from the air, and a race at turns 3, 5 and 7](screenshots/sao-paulo.jpg)
 
 ![Rome's landmarks: La Nuvola and its hotel, a colonnaded palace with the Palazzo dei Congressi at the end of the street, the Marconi obelisk, the Square Colosseum, the Palazzo dei Congressi, the pines on the way down from turn 11](screenshots/rome-landmarks.jpg)
 

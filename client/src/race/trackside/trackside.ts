@@ -17,6 +17,7 @@ import { bridgeTent, CORNER_STAND, PODIUM, podium, VIP_HALL, vipHall } from './b
 import { LEAN, oldPits } from './oldPits';
 import { OWN_PITS } from './ownPits';
 import type { Room } from './room';
+import { SAMBADROME } from './sambadrome';
 import { buildSpeedway } from './speedway';
 import { SPEEDWAYS } from './speedways';
 import * as stands from './stands';
@@ -171,6 +172,21 @@ export function buildTrackside(
 
   function landmark({ what, side: name, gap, size }: Extra, s: number): void {
     const side: Side = name === 'right' ? 1 : -1;
+    if (what === 'sambadrome') {
+      for (const { frame, long, deep, build } of SAMBADROME) {
+        // The way out of the pits cuts off the end of one.
+        let cut = 0;
+        const from = (u: number): Frame => ({ ...frame, x: frame.x + frame.dirX * u, z: frame.z + frame.dirZ * u });
+        while (cut < long && !room.fits(from(cut), long - cut, deep, 0)) cut += 3;
+        if (long - cut < 20) continue;
+        const { site, people } = siteOf(from(cut));
+        room.takeRect(site.frame, long - cut, deep);
+        build(site, long - cut, people, rng);
+        const along = main.project(...site.at((long - cut) / 2, 0));
+        watch(along.s, long - cut, along.lateral > 0 ? 1 : -1);
+      }
+      return;
+    }
     if (what === 'vip-hall') {
       const { frame, long, deep } = VIP_HALL;
       room.takeRect(frame, long, deep, 1);
