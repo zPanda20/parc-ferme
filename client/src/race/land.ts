@@ -6,12 +6,13 @@
 import type { Track } from 'race-manager-3d-engine';
 import type { Solid } from 'race-manager-3d-engine/director';
 import * as THREE from 'three';
+import bern from '../../../tracks/land/bern.json';
 import monaco from '../../../tracks/land/monaco.json';
 import { hash2 } from './trackside/build';
 
 interface LandFile {
-  /** The height of the sea, like all heights from the start line (m). */
-  sea: number;
+  /** The height of the sea, like all heights from the start line (m). Null where there is none. */
+  sea: number | null;
   kinds: string[];
   /** x, height and z of each corner in turn, with the height above the road for those in `onRoad`. */
   corners: number[];
@@ -19,11 +20,11 @@ interface LandFile {
   /** For each kind, three corners per triangle. */
   land: number[][];
   roof: number[][];
-  /** Where on the lap the tunnel starts and ends (m). */
+  /** Where on the lap the tunnel starts and ends (m). Empty if there is no tunnel. */
   tunnel: number[];
 }
 
-const FILES: Record<string, LandFile> = { monaco };
+const FILES: Record<string, LandFile> = { bern, monaco };
 
 const COLOURS: Record<string, string> = {
   town: '#bfb7a8',
@@ -34,6 +35,7 @@ const COLOURS: Record<string, string> = {
   wall: '#a59e90',
   wood: '#65764f',
   road: '#8b877e',
+  water: '#5d9b94',
 };
 /** The ground stays this far under a road (m): what scenery.ts draws there comes on top. */
 const UNDER_ROAD = 0.25;
@@ -50,11 +52,13 @@ const BY_THE_ROAD = 14;
 export interface Land {
   /** Everything but the roof. */
   ground: THREE.Mesh;
-  /** Over the tunnel. */
-  roof: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+  /** Over the tunnel, if there is one. */
+  roof: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> | null;
   /** The roof and whatever stands on it: from above, all of it has to let the cars show. */
   over: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[];
-  sea: number;
+  sea: number | null;
+  /** The lowest of it (m). */
+  lowest: number;
   solids: Solid[];
   /** The ground for a camera that moves along with the cars. */
   floorAt: (x: number, z: number) => number;
@@ -91,24 +95,30 @@ export function buildLand(track: Track): Land | null {
   const ground = drawn(corners, file.land, file.kinds);
   ground.name = 'Ground';
   ground.renderOrder = -1;
-  const roof = drawn(corners, file.roof, file.kinds);
-  roof.name = 'Roof';
-  roof.castShadow = true;
+  const [from, to] = file.tunnel;
+  const roof = from === undefined ? null : drawn(corners, file.roof, file.kinds);
+  if (roof) {
+    roof.name = 'Roof';
+    roof.castShadow = true;
+  }
 
-  const heightAt = lookup(corners, file, (x, z) => roadAt(x, z));
+  let lowest = Infinity;
+  for (let i = 1; i < corners.length; i += 3) lowest = Math.min(lowest, corners[i]!);
+  const heightAt = lookup(corners, file, (x, z) => roadAt(x, z), file.sea ?? lowest);
   track.heightAt = heightAt;
-  const [from, to] = file.tunnel as [number, number];
   return {
     ground,
     roof,
-    over: [roof],
+    over: roof ? [roof] : [],
     sea: file.sea,
-    solids: [{ positions: roof.geometry.attributes.position!.array, index: null }],
+    lowest,
+    solids: roof ? [{ positions: roof.geometry.attributes.position!.array, index: null }] : [],
     floorAt: (x, z) => (track.roadDistance(x, z) < BY_THE_ROAD ? roadAt(x, z) : heightAt(x, z)),
     floorUnderHelicopter: (x, z, y) => Math.max(heightAt(x, z), y + OVER_TOWN),
     inTunnel: (x, z) => {
+      if (from === undefined) return false;
       const { s, dist } = main.project(x, z);
-      return s > from && s < to && dist < main.width;
+      return s > from && s < to! && dist < main.width;
     },
   };
 }
@@ -121,7 +131,7 @@ function drawn(corners: Float32Array, faces: number[][], kinds: string[]) {
   let at = 0;
   faces.forEach((face, kind) => {
     const colour = new THREE.Color(COLOURS[kinds[kind]!]);
-    const varied = kinds[kind] === 'road' || kinds[kind] === 'wall' ? 0.02 : 0.08;
+    const varied = kinds[kind] === 'road' || kinds[kind] === 'wall' || kinds[kind] === 'water' ? 0.02 : 0.08;
     face.forEach((i, k) => {
       if (k % 3 === 0) c.copy(colour).multiplyScalar(1 + (hash2(i, face[k + 1]!) - 0.5) * varied);
       positions.set(corners.subarray(i * 3, i * 3 + 3), at);
@@ -139,8 +149,8 @@ function drawn(corners: Float32Array, faces: number[][], kinds: string[]) {
   return mesh;
 }
 
-/** The height of the land at (x, z): the road's own where the land is cut out for it, the sea where there is none. */
-function lookup(corners: Float32Array, file: LandFile, roadAt: (x: number, z: number) => number) {
+/** The height of the land at (x, z): the road's own where the land is cut out for it, `outside` where there is none. */
+function lookup(corners: Float32Array, file: LandFile, roadAt: (x: number, z: number) => number, outside: number) {
   const side = Math.ceil((2 * REACH) / SQUARE);
   const squares: number[][] = [];
   const road = file.kinds.indexOf('road');
@@ -174,6 +184,6 @@ function lookup(corners: Float32Array, file: LandFile, roadAt: (x: number, z: nu
       const y = corners[a + 1]!;
       return y + u * (corners[b + 1]! - y) + v * (corners[c + 1]! - y);
     }
-    return file.sea;
+    return outside;
   };
 }

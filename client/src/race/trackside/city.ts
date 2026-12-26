@@ -15,6 +15,7 @@ import { buildSea } from '../sea';
 import * as around from './around';
 import { boats } from './boats';
 import { FlatBuilder, hash2, type V3 } from './build';
+import { ringOf } from './landmarks';
 import { besideBurke, burke } from './burke';
 import { besideLandmark, longBeach as drawLongBeach, type Outlines } from './longBeach';
 import { downtown, type Skyline } from './downtown';
@@ -288,12 +289,21 @@ export interface Paints {
   /** On houses, and how high those are at most (m). */
   tiles: readonly string[];
   houses: number;
+  /** At the foot of what stands beside the track. */
+  shops?: readonly string[];
+  /** From one window to the next, and how much of that is wall (m). */
+  windows?: readonly [every: number, wall: number];
 }
 
 const PALE: Paints = { walls: PAINTS, roofs: ROOFS, tiles: TILES, houses: 9 };
 
-export function drawBuildings(map: Pick<CityMap, 'buildings'>, heightAt: (x: number, z: number) => number, paints = PALE): THREE.Mesh[] {
+/** How high a pitched roof is, and for each part of its top the outline and those of the yards inside it. 0 for a flat roof. */
+export type Roof = readonly [high: number, ...tops: number[][][]] | 0;
+
+/** @param roofs pitched ones, for each building in turn, if they have any */
+export function drawBuildings(map: Pick<CityMap, 'buildings'>, heightAt: (x: number, z: number) => number, paints = PALE, roofs: readonly Roof[] = []): THREE.Mesh[] {
   const blocks = new Map<string, Facades>();
+  const shopfronts = paints.shops ?? SHOPS;
   map.buildings.forEach(([bottom, top, detail, ...ring], k) => {
     const corners = Array.from({ length: ring.length / 2 }, (_, i) => new THREE.Vector2(ring[2 * i], ring[2 * i + 1]));
     const middle = corners.reduce((sum, p) => sum.add(p), new THREE.Vector2()).divideScalar(corners.length);
@@ -323,19 +333,31 @@ export function drawBuildings(map: Pick<CityMap, 'buildings'>, heightAt: (x: num
         along += long;
       });
     };
-    const lid = (ring: readonly THREE.Vector2[], y: number, colour: THREE.Color) => {
-      for (const [i, j, l] of THREE.ShapeUtils.triangulateShape([...ring], [])) {
-        const at = (n: number): V3 => [ring[n]!.x, y, ring[n]!.y];
+    /** @param holes what it slopes to, at the height `inner` */
+    const lid = (ring: readonly THREE.Vector2[], y: number, colour: THREE.Color, holes: THREE.Vector2[][] = [], inner = y) => {
+      const all = [...ring, ...holes.flat()];
+      for (const [i, j, l] of THREE.ShapeUtils.triangulateShape([...ring], holes)) {
+        const at = (n: number): V3 => [all[n]!.x, n < ring.length ? y : inner, all[n]!.y];
         faces.tri([at(i!), at(l!), at(j!)], null, colour);
       }
     };
 
     // Shops, or an entrance, at the foot of what stands beside the track.
     const shops = detail === 2 && foot < base && top! > 2 * SHOP;
-    if (shops) walls(corners, foot, base + SHOP, tint(SHOPS[k % SHOPS.length]!), 0);
+    if (shops) walls(corners, foot, base + SHOP, tint(shopfronts[k % shopfronts.length]!), 0);
     walls(corners, shops ? base + SHOP : foot, roof, tint(paint), detail === 2 ? 1 : detail! * 0.5);
     const covers = top! < paints.houses ? paints.tiles : paints.roofs;
-    lid(corners, roof, tint(covers[k % covers.length]!));
+    const cover = tint(covers[k % covers.length]!);
+    const pitched = roofs[k];
+    if (pitched) {
+      const [high, ...tops] = pitched;
+      const parts = tops.map((rings) => rings.map(ringOf));
+      lid(corners, roof, cover, parts.map(([top]) => top!), roof + high);
+      for (const [top, ...yards] of parts) {
+        lid(top!, roof + high, cover, yards, roof);
+        for (const yard of yards) lid(yard, roof, tint(paints.roofs[k % paints.roofs.length]!));
+      }
+    } else lid(corners, roof, cover);
     if (detail! > 0 && top! >= TOWER) {
       const small = corners.map((p) => p.clone().lerp(middle, 0.6));
       walls(small, roof, roof + 3.5, tint(ROOFS[(k + 1) % ROOFS.length]!), 0);
@@ -343,7 +365,7 @@ export function drawBuildings(map: Pick<CityMap, 'buildings'>, heightAt: (x: num
     }
   });
 
-  const material = facadeMaterial();
+  const material = facadeMaterial(paints.windows);
   return [...blocks].map(([key, { positions, colours, places }]) => {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -358,9 +380,11 @@ export function drawBuildings(map: Pick<CityMap, 'buildings'>, heightAt: (x: num
   });
 }
 
-/** Rows of windows between pale floors. From far away they run into one even shade, so they never flicker. */
-export function facadeMaterial(): THREE.MeshStandardMaterial {
+/** Rows of windows between pale floors, by default in long bands. From far away they run into one even shade, so they never flicker. */
+export function facadeMaterial([every, wall]: readonly [every: number, wall: number] = [7, 0.7]): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+  // One program for each kind of window.
+  material.customProgramCacheKey = () => `facade ${every} ${wall}`;
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 place;\nvarying vec3 vPlace;')
@@ -382,7 +406,7 @@ export function facadeMaterial(): THREE.MeshStandardMaterial {
         '#include <color_fragment>',
         /* glsl */ `#include <color_fragment>
         if (vPlace.z > 0.0) {
-          float glass = opening(vPlace.y / 3.2, 0.42) * opening(vPlace.x / 7.0, 0.1);
+          float glass = opening(vPlace.y / 3.2, 0.42) * opening(vPlace.x / ${every.toFixed(3)}, ${(wall / every).toFixed(3)});
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.20, 0.29, 0.36), glass * 0.5 * vPlace.z);
         }`,
       );
