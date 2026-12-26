@@ -42,6 +42,8 @@ export interface GroundShape {
   farAt?: (x: number, z: number) => boolean;
   /** What covers the ground there, for `farAt`: a big square has one kind only. */
   kindAt?: (x: number, z: number) => number;
+  /** How far such a square may be off the real ground (m), if not FLAT. */
+  offAt?: number;
   /** @param grain a random number from 0 to 1 for this place */
   colourAt: (x: number, z: number, grain: number, out: THREE.Color) => THREE.Color;
 }
@@ -126,7 +128,7 @@ export function buildGround(track: Track, grass: readonly string[], shape: Groun
     for (let j = 0; j <= size; j++)
       for (let i = 0; i <= size; i++) {
         if (!shape!.farAt!(...place(i, j)) || shape!.kindAt!(...place(i, j)) !== kind) return;
-        if (Math.abs(heightAtCorner(column + i, row + j) - flat(i / size, j / size)) > FLAT) return;
+        if (Math.abs(heightAtCorner(column + i, row + j) - flat(i / size, j / size)) > (shape!.offAt ?? FLAT)) return;
       }
     for (let j = 0; j <= size; j++)
       for (let i = 0; i <= size; i++) {
