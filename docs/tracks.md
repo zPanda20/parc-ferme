@@ -37,6 +37,7 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 | `surfers-paradise` | the longer layout, 12 corners | 4,526 m | 4,470 m | 5.5 m | laser survey, 5 m grid | **estimated** |
 | `long-beach` | current 11 corners | 3,217 m | 3,167 m | 3.7 m | laser survey, 1 m grid, 2023 | laser survey |
 | `bern` | 2019 Swiss E-Prix, 13 corners | 2,716 m | 2,750 m | 56.6 m | laser survey, 0.5 m grid | laser survey |
+| `berlin`, `berlin-clockwise` | 2017 to 2023, 10 corners, both ways round | 2,340 m | 2,355 m | flat | flat, as Luke asked | flat, as Luke asked |
 | `cleveland` | since 1990, 10 corners | 3,379 m | 3,389 m | flat | flat, as Luke asked | flat, as Luke asked |
 | `suzuka` | Grand Prix, 18 corners | 5,810 m | 5,807 m | 40.3 m | laser survey, 1 m grid; 280 m of the back straight from F1 car data, 2025 | laser survey; same 280 m **estimated** |
 | `mount-panorama` | current 23 corners, with The Chase | 6,192 m | 6,213 m | 175.5 m | two satellite surveys, 30 m grids: **approximate** | **estimated** |
@@ -61,6 +62,8 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 ![Long Beach: the lap, its city and its harbour](screenshots/long-beach.jpg)
 
 ![Bern: the lap, the grid, turn 1 and the pits, Aargauerstalden, turns 3 to 5, turn 6 and the hairpin](screenshots/bern.jpg)
+
+![Berlin Tempelhof: the paddock and turn 9, the plane and the radar tower at turn 6, the pits, turn 6 from above, the pits the other way round, and the whole airport](screenshots/berlin.jpg)
 
 ![Cleveland: the lap on the airport, turn 1 at the start, turns 3 and 4 and 9 and 10, turn 8](screenshots/cleveland.jpg)
 
@@ -206,6 +209,8 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 | Circuit de Monaco | 615 m | 56 to 362 m | 112 to 277 m | F1 cars |
 | Surfers Paradise Street Circuit | 564 m | 100 to 408 m | 170 to 340 m | estimate |
 | Long Beach Street Circuit | 820 m | 106 to 434 m | 160 to 358 m | estimate |
+| Berlin Tempelhof, counterclockwise | 558 m | 112 to 328 m | 138 to 306 m | estimate |
+| Berlin Tempelhof, clockwise | 558 m | 230 to 446 m | 252 to 418 m | estimate |
 | Cleveland (Burke Lakefront Airport) | 934 m | 102 to 448 m | 142 to 386 m | estimate |
 | Suzuka Circuit | 855 m | 228 to 657 m | 354 to 590 m | F1 cars |
 | Autodromo Enzo e Dino Ferrari (Imola) | 1015 m | 166 to 763 m | 360 to 568 m | F1 cars |
@@ -228,12 +233,12 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 - *Mount Panorama banking:* no figures are published. Banking as at Monza, except the way out of Griffins Bend and Forrest's Elbow, which are described as falling away to the outside: about 1 degree there (`camber`).
 - *Suzuka, back straight after Spoon:* from 3,830 to 4,110 m the survey is up to 2.4 m higher than the 2025 F1 cars, probably because it caught the banks beside the road. Heights there are from the cars and banking is estimated. Published height differences are 40.4 m (Formula 1) and 52 m (several Japanese sites); both the survey and the cars say 40.3 m.
 - *Short gaps in the survey:* where a ditch or stream runs under the road or a bridge stands beside it, height and tilt are carried straight across (60 m at Hockenheim, 50 m at Norisring, 66 m at Montreal, 148 m on the highway bridge at Surfers Paradise). At Monaco the same is done for 72 m beside the retaining wall before the Nouvelle Chicane.
-- *Road width* is one number for the whole lap (11 or 12 m; the pit lane 9 m), except on the ovals, at Dijon-Prenois and Bern (measured), at Cleveland, and at Monaco (10 m, and 8.5 m between the walls above the lower half of the hairpin).
-- *The land* more than about 15 m from the road follows the real hills to within 1 to 3 m on average. Monaco has a much closer model of its own: see The land around a circuit.
+- *Road width* is one number for the whole lap (11 or 12 m; the pit lane 9 m), except on the ovals, at Dijon-Prenois and Bern (measured), at Cleveland, at Berlin, and at Monaco (10 m, and 8.5 m between the walls above the lower half of the hairpin).
+- *The land* more than about 15 m from the road follows the real hills to within 1 to 3 m on average. Monaco and Bern have a much closer model of their own: see The land around a circuit.
 
-**The land around a circuit.** `tracks/land/<id>.json` holds the real land in as few triangles as it can do with; so far only Monaco has one. `python tracks/source/land.py monaco` makes it, and `client/src/race/land.ts` draws it.
+**The land around a circuit.** `tracks/land/<id>.json` holds the real land in as few triangles as it can do with; so far Monaco and Bern have one. `python tracks/source/land.py monaco` makes it, and `client/src/race/land.ts` draws it.
 
-- *Heights* are from the laser survey: half a metre fine near the circuit, coarser up to 4.5 km away, where the mountains are. Triangles are small near the road and big far off. Monaco takes about 25,000, fewer than the plain ground needed before.
+- *Heights* are from the laser survey: half a metre fine near the circuit, coarser up to 4.5 km away, where the mountains are. Triangles are small near the road and big far off. Monaco takes about 25,000 and Bern 23,000, fewer than the plain ground needed before.
 - *Coast, quays, piers and parks* are from OpenStreetMap. Piers are flat, at the height the survey gives for them.
 - *Under the roads* it follows the track, so cars drive on what you see. Where the land is higher or lower beside the road, a wall stands between them.
 - *Monaco's tunnel* has a roof from 1,475 to 1,868 m, where the survey shows something on top of the road. The real tunnel starts a little earlier. The height inside (5.6 m) and the shape of the outer wall are **estimates**: a hotel stands on top, and the survey guesses the ground under buildings.
@@ -255,7 +260,19 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 - *Bern:* the 2019 Swiss E-Prix, as numbered on Luke's map. The map was laid over OpenStreetMap's streets (about 1 m off) and the lap moved to the middle between the kerbs, which the 0.5 m survey shows. The built lap is 1.2% shorter than the official 2,750 m. The chicanes are the map's; how the walls stood in them on race day isn't known to us. The survey shows the streets as they are every day.
 - *Bern's start:* the grid is on Laubeggstrasse, 489 m before the finish line, as on the map (`grid_gap` in `circuits.py`, `frontRowGap` in the file). The first lap is that much longer.
 - *Bern's width* is from kerb to kerb (`widths`): 9 to 12 m on Laubeggstrasse, 10 to 11 m on Aargauerstalden and 8 to 9 m on Grosser Muristalden and Muristrasse. Schosshaldenstrasse is 7 m and gets 8 with some of its pavement. The width in the hairpins, the walls (14 m apart, opening out at turns 3, 4 and 7) and the boxes are **estimates**.
-- *Bern's pit lane* follows the map's dashed line: the side road beside Laubeggstrasse, up one side of Papiermühlestrasse, round, and down the other, joining after turn 1. It leaves the lap at turn 12, so that the boxes fit on the straight part. The town around it isn't built yet.
+- *Bern's pit lane* follows the map's dashed line: the side road beside Laubeggstrasse, up one side of Papiermühlestrasse, round, and down the other, joining after turn 1. It leaves the lap at turn 12, so that the boxes fit on the straight part. 
+- *Bern's land:* the Aare is level from bank to bank, about 69 m below the start line, and drops at its weir as in the survey. The Bear Pit is dug where the survey shows it, 3.5 m deep (**estimated**). The survey leaves bridges out.
+- *Bern's town:* `tracks/town/bern.json`, made by `python tracks/source/town.py bern` from OpenStreetMap: 1,746 buildings, streets and five bridges. Outlines are real. Almost all heights are **guessed** by size (the map has few), and so are the pitched roofs. Beyond 450 m from the lap only the bigger ones outside the old town are kept, as plain boxes. Trees stand where the map has woods and parks, but one by one they are our own, as are the rows along Aargauerstalden and Grosser Muristalden and those in the gardens.
+- *Bern's landmarks* (`client/src/race/trackside/bern.ts`) have real places, and published heights where known: the Minster (100 m), the Zytglogge (54 m) and the parliament (64 m). The Nydegg church, the arches of the bridges, the rose garden's beds and all details are our own impression. There are no grandstands or crowds yet (`plain` in `looks.ts`).
+
+![Bern: the old town and the Minster in the bend of the Aare, the Bear Pit beside turn 4, down Aargauerstalden, and the Nydegg bridge](screenshots/bern-town.jpg)
+
+- *Berlin:* the Formula E layout on the apron of the old airport. It only exists on race weekends, so it was traced on the city's aerial photo of April 2023 (20 cm to a pixel), which was taken in race week and shows the walls, the painted lines and the pit lane. The middle of the traced road is 2,340 m long, 0.6% less than the official 2,355 m. One entry in `circuits.py` makes both files: `berlin` runs counterclockwise (the usual way) and `berlin-clockwise` the other way round (`_backwards`), with the corners numbered from the start line again, as on the map.
+- *Berlin's width* is measured all the way round, from `berlin-road.csv`: the left and right edge, each point either the painted line or a wall. Walls were found by eye and then set onto the blue and white strip they make in the photo, painted lines are by eye on a zoomed-in photo, good to about half a metre. The road stops half a metre short of a wall. That gives 27 m in the hairpin at turn 6, the widest place (up to the outer line of its painted blue strip), 15 to 17 m in turn 9, 12 to 19 m on the start straight, 14 to 17 m in the turn 1 loop, 11 to 13 m in turn 10, and 10 to 15 m on the straights between the walls.
+- *Berlin's walls* (`room`): half a metre from the road, and up to 22 m on the outside of the corners, as deep as in the photo; how they open and close is ours, because the engine lets them do so by 1 m in 4 at most. `data.apron` is the outline of the concrete, which `client/src/race/trackside/apron.ts` paints on the ground. The pit lane follows the photo; boxes, speed limits and the exact start line are **estimates**.
+- *Berlin's terminal and radar tower* (`client/src/race/trackside/tempelhof.ts`): outlines from OpenStreetMap, on an arc around one middle. Heights are from the city's height model of 2022: 15 m at the edge of the roof, rising to 25 m, 29 m along the offices, 31 m at the stairs and end blocks, 37 m for the head building and 75 m for the tower. Windows, doors and colours are after photos.
+- *What stands on Berlin's apron* (`tempelhofRace.ts`): garages, stands, marquees, tents, gantries, the plane and the painted run-off have their places from the same photo as the road, to about a metre. The stand at turn 6 is 10 m further back than the real one, because our run-off there is deeper. Heights, trucks, cars, crowds and the names on the boards are **our own**: "BERLIN" stands where the sponsors were.
+- *The city around Berlin's airport:* `tracks/airfield/berlin.json`, made by `python3 airfield.py`. Outlines and heights of 713 buildings are the city's (*Gebäudehöhen* 2022), with OpenStreetMap where it has none; buildings of about the same height that touch are one. Each roof has one of 14 colours, the nearest to its own in the photo. Streets, paths, parks and pitches are OpenStreetMap's, runways and taxiway are traced on the photo. Single trees are planted at random where the map has woods, parks and big streets. The television tower on the horizon is as high as it looks from 4.8 km away.
 - *Cleveland:* the solid black line on Luke's map, used from 1990; the grey corners are the older ones. It runs along the airport's two runways and its taxiways, all of it flat, as Luke asked. The USGS laser survey of 2019 agrees: the tarmac lies within about 0.6 m of one height.
 - *Cleveland's width* is that of the tarmac itself, measured in the brightness of the laser points: 30 m on the start straight, 44 m on the main runway (turns 2 to 3 and 6 to 7) and 21 to 23 m on the taxiways. The straight edges and the insides of the corners are measured. The outsides are **estimates** (`edges` in `circuits.py`): in the race they were marked out, and the tarmac went on behind them. Turn 1 is about 23 m wide, so 30 m of runway funnel into it.
 - *Cleveland's run-off:* the rest of the airport's tarmac (`tarmac_roads`, `roads` in the file) is drawn, and where it lies beside the lap cars can run off onto it (`data.paved`, at most 30 m). Everywhere else there is grass. The barriers stand 15 m from the road, or behind the tarmac.
@@ -358,11 +375,12 @@ Beyond the engine's own fields, `data` has:
 | `pitLimit` | `{ from, to }`: where the pit speed limit starts and ends, by distance along `pit` |
 | `pitStops` | where `pitBoxes` and `pitLimit` come from: `f1` or `estimate` |
 | `chicanes` | `[from, to]` for each chicane marked out with kerbs on a wider street |
-| `walls` | on a street circuit: `{ left, right }`, `[distance, metres]` pairs, how far the walls are from the edges of the road. All of it is tarmac |
+| `walls` | on a street circuit, and at Berlin: `{ left, right }`, `[distance, metres]` pairs, how far the walls are from the edges of the road. All of it is tarmac |
 | `tarmac` | tarmac run-off: `{ left, right }`, `[distance, metres]` pairs, from the road's edge to the grass or gravel. A circuit gets it with `paved` in `circuits.py`, or from `photo.py` |
 | `barriers` | where the real barriers stand, in the same form (from `photo.py`). Without it, `rules/openwheel/runoff.ts` decides |
 | `paved` | at an airport: `{ left, right }`, `[distance, metres]` pairs, how much tarmac there is past the edges of the road |
 | `oval` | on the ovals and their road courses: `{ outside, apron, runs }`, the side of the wall, the apron's width on the other side, and where the lap is on the oval |
+| `apron` | at Berlin: `[x, z]` corners of the concrete around the lap |
 | `safetyCarLines` | distances along the lap where the pit lane leaves and joins |
 | `gravel` | `{ left, right }`: gravel traps, each a list of `[distance along the lap, from, to]`, the last two in metres from the road's edge |
 | `altitude` | metres above sea level at the start line. Heights in the file count from there |
@@ -404,3 +422,4 @@ python3 edges.py          # before that, for the walls and widths of Michigan, M
 - Bern: © swisstopo, swissALTI3D, by way of Mapterhorn.
 - Mugello: Regione Toscana, laser survey "Mugello - Sieve", 2006-07 (CC BY 4.0).
 - Enna-Pergusa: Regione Siciliana, SITR, 2 m terrain model from the 2012-13 flight (CC BY 4.0), by way of Mapterhorn.
+- Berlin: Geoportal Berlin, aerial photo "TrueDOP 2023", "Gebäudehöhen 2022" and height model "bDOM" (Datenlizenz Deutschland Zero 2.0, no credit required).

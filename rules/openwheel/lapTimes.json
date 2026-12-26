@@ -2,6 +2,8 @@
   "auto-club-oval": {"lap":36.16,"corners":0.694,"rain":0.34,"pit":32.6},
   "barcelona": {"lap":76.29,"corners":0.654,"rain":1.48,"pit":20.6},
   "bern": {"lap":57.92,"corners":0.685,"rain":1.08,"pit":14.4},
+  "berlin": {"lap":55.21,"corners":0.782,"rain":1.13,"pit":10.3},
+  "berlin-clockwise": {"lap":55.65,"corners":0.774,"rain":1.09,"pit":11.2},
   "brno": {"lap":93.34,"corners":0.76,"rain":1.46,"pit":16.5},
   "chang": {"lap":77.18,"corners":0.563,"rain":1.21,"pit":13},
   "chicagoland-oval": {"lap":27.85,"corners":1.016,"rain":0.85,"pit":21.1},

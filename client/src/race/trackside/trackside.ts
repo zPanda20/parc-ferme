@@ -117,7 +117,7 @@ export function buildTrackside(
   const own = OWN_PITS[track.def.id];
   // The woods and roads of the map keep clear of the track only: they are where they are.
   const land = look.woodland ? [...buildGravel(track.def.id, room, heightAt), ...buildRoads(track.def.id, room, heightAt), ...buildRoof(track, room, heightAt, look.palette)] : [];
-  if (own) for (const { frame, long, deep } of [...own.taken, ...(own.stand ? [own.stand] : [])]) room.takeRect(frame, long, deep);
+  if (own) for (const { frame, long, deep } of [...own.taken, ...(own.stand ? [own.stand] : []), ...(own.stands ?? []).map(({ rows, ...stand }) => ({ ...stand, deep: stands.bleacherDepth(rows) }))]) room.takeRect(frame, long, deep);
   else if (lane && boxes) {
     const side = Math.sign(boxes.side);
     for (let i = 0; i < boxes.count; i++) {
@@ -140,6 +140,13 @@ export function buildTrackside(
     if (own.stand) {
       const { site, people } = siteOf(own.stand.frame);
       own.stand.build(site, people, rng);
+    }
+    for (const { frame, long, rows, seats } of own.stands ?? []) {
+      const { site, people } = siteOf(frame);
+      stands.bleachers(site, long, rows, people, rng, seats);
+      // The part of the lap it looks at: the nearest wall in front of its middle.
+      const { s, lateral } = main.project(...site.at(long / 2, 0));
+      watch(s, long, lateral > 0 ? 1 : -1);
     }
     for (const { frame, long } of own.trucks) if (fitted(frame, long, 14)) around.trucks(siteOf(frame).site, long, TRUCKS, rng);
     for (const { frame, long } of own.tents) if (fitted(frame, long, 13)) around.tents(siteOf(frame).site, long, 13);
@@ -306,7 +313,7 @@ export function buildTrackside(
 
   function seats(): void {
     // Opposite the pits, along the start straight.
-    for (const s of look.country ? [] : [-170, -105, -40, 25, 90]) {
+    for (const s of look.country || own?.stands ? [] : [-170, -105, -40, 25, 90]) {
       const rows = 15;
       const frame = room.beside(s, -pitSide as Side, 60, stands.standDepth(rows), 3, 6);
       if (!frame) continue;

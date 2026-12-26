@@ -3,6 +3,8 @@ import type { TrackDef } from 'race-manager-3d-engine';
 import autoClubOval from '../tracks/auto-club-oval.json';
 import barcelona from '../tracks/barcelona.json';
 import bern from '../tracks/bern.json';
+import berlin from '../tracks/berlin.json';
+import berlinClockwise from '../tracks/berlin-clockwise.json';
 import brno from '../tracks/brno.json';
 import chang from '../tracks/chang.json';
 import chicagolandOval from '../tracks/chicagoland-oval.json';
@@ -47,6 +49,8 @@ const REAL = [
   autoClubOval,
   barcelona,
   bern,
+  berlin,
+  berlinClockwise,
   brno,
   chang,
   chicagolandOval,

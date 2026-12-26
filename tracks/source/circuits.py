@@ -1525,7 +1525,62 @@ CIRCUITS = {
             for number, place in enumerate(_burke([(372, -145), (560, -20), (1000, -15), (1035, -148), (1500, -150), (1515, -15), (1810, -15), (1815, -215), (1030, -212), (1005, -160)]), 1)
         ],
     },
+    'berlin': {
+        'name': 'Berlin Tempelhof (counterclockwise)',
+        'country': 'Germany',
+        'data': 'berlin',
+        'box': (13.382, 52.471, 13.412, 52.485),
+        'length': 2355,
+        'width': 15,  # the edges have it all the way round
+        'heights': 'flat',
+        'altitude': 48,
+        'banking': 'flat',
+        # The road only exists on race weekends. Both of its edges are in berlin-road.csv, read by eye off the city's aerial photo of
+        # April 2023, which was taken in race week.
+        'edges': 'berlin-road.csv',
+        'trace': [
+            ('Pit Lane', [(-299, 308), (-289, 328), (-283, 343), (-280.5, 354), (-283.5, 362), (-291, 366), (-300, 367), (-312, 366.5), (-322, 363), (-333, 354), (-345, 342), (-362, 325), (-380, 306), (-400, 283.5), (-420, 260.5), (-440, 238.5), (-458, 218), (-471, 202), (-483, 187), (-496, 167.5), (-508, 146), (-519, 122), (-529, 99), (-537, 82), (-543, 62), (-550, 42)]),
+        ],
+        'start': (-474, 228),
+        'pit': [(-299, 308), (-322, 363), (-420, 260.5), (-550, 42)],
+        'boxes': [(-345, 342), (-458, 218)],
+        'limit': [(-326, 360), (-471, 202)],
+        'pit_in': (6, 60),
+        'pit_out': (6, 55),
+        'stops': 'estimate',
+        # Tarmac from wall to wall. Metres from the road to the walls, then where they stand further back on the outside of a corner, off
+        # the same photo: place, metres.
+        'room': (0.5, [((-552, -47), 13), ((-505, -46), 6), ((-493, -18), 5), ((-535, 36), 10), ((-396, 16), 9), ((31, 438), 22), ((-204, 428), 6), ((-398, 147), 20), ((-250, 396), 9)]),
+        # The apron: from the edge of the airfield to the terminal's roof, both arcs around one place.
+        'apron': [
+            (round(-30.6 + r * math.cos(math.radians(a)), 1), round(-59.7 + r * math.sin(math.radians(a)), 1))
+            for r, angles in ((592, range(74, 185, 3)), (302, range(182, 73, -3)))
+            for a in angles
+        ],
+        'turns': [
+            (1, '', (-526, -48)),
+            (2, '', (-519, 7)),
+            (3, '', (-528, 38)),
+            (4, '', (-400, 18)),
+            (5, '', (-402.5, 58)),
+            (6, '', (17.5, 437)),
+            (7, '', (-196, 434)),
+            (8, '', (-217, 319)),
+            (9, '', (-391, 149)),
+            (10, '', (-256, 394)),
+        ],
+    },
 }
+
+
+def _backwards(circuit, name):
+    """The same circuit driven the other way round. The corners are numbered from the start line again."""
+    turns = [(number, title, place) for number, (_, title, place) in enumerate(reversed(circuit['turns']), 1)]
+    return {**circuit, 'name': name, 'backwards': True, 'boxes': circuit['boxes'][::-1], 'limit': circuit['limit'][::-1], 'turns': turns,
+            'pit_in': circuit.get('pit_out'), 'pit_out': circuit.get('pit_in')}
+
+
+CIRCUITS['berlin-clockwise'] = _backwards(CIRCUITS['berlin'], 'Berlin Tempelhof (clockwise)')
 
 # Roads that make up the pit lanes, and roads beside the lap that aren't part of it (as named on OpenStreetMap).
 PIT_ROADS = {
