@@ -18,6 +18,9 @@ const VERGE = 16;
 const MARGIN = 280;
 /** The shades of grass fade over this far from the edge (m). */
 const EDGE = 180;
+/** Coarse squares along the side of the biggest one, where `farAt` allows it, and how far the ground may be off then (m). */
+const BIGGEST = 8;
+const FLAT = 0.15;
 /** How far the ground stays under a road, and under everything else. */
 const UNDER_ROAD = 0.4;
 const UNDER_REST = 0.05;
@@ -35,6 +38,10 @@ export interface GroundShape {
   fineAt: (x: number, z: number) => boolean;
   /** Where another mesh takes the place of the ground, such as the banks of a cutting. */
   gapAt?: (x: number, z: number) => boolean;
+  /** Is this so far away that flat ground of one kind can be drawn in big squares? */
+  farAt?: (x: number, z: number) => boolean;
+  /** What covers the ground there, for `farAt`: a big square has one kind only. */
+  kindAt?: (x: number, z: number) => number;
   /** @param grain a random number from 0 to 1 for this place */
   colourAt: (x: number, z: number, grain: number, out: THREE.Color) => THREE.Color;
 }
@@ -103,9 +110,42 @@ export function buildGround(track: Track, grass: readonly string[], shape: Groun
     return v;
   };
 
+  // Far away, flat ground in squares as big as they can be, the biggest first.
+  const covered = new Set<number>();
+  /** Corners along the side of a big square lie on it, so that there are no gaps. */
+  const onSide = new Set<number>();
+  const merge = (column: number, row: number, size: number): void => {
+    const cells: number[] = [];
+    for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) cells.push((row + j) * columns + column + i);
+    if (cells.some((key) => covered.has(key) || roads.has(key))) return;
+    const place = (i: number, j: number) => [left + (column + i) * COARSE, top + (row + j) * COARSE] as const;
+    const kind = shape!.kindAt!(...place(0, 0));
+    const [nw, ne, sw, se] = [heightAtCorner(column, row), heightAtCorner(column + size, row), heightAtCorner(column, row + size), heightAtCorner(column + size, row + size)];
+    /** On the two triangles that square() draws. */
+    const flat = (u: number, v: number) => (u + v <= 1 ? nw + (ne - nw) * u + (sw - nw) * v : se + (sw - se) * (1 - u) + (ne - se) * (1 - v));
+    for (let j = 0; j <= size; j++)
+      for (let i = 0; i <= size; i++) {
+        if (!shape!.farAt!(...place(i, j)) || shape!.kindAt!(...place(i, j)) !== kind) return;
+        if (Math.abs(heightAtCorner(column + i, row + j) - flat(i / size, j / size)) > FLAT) return;
+      }
+    for (let j = 0; j <= size; j++)
+      for (let i = 0; i <= size; i++) {
+        const key = (row + j) * (columns + 1) + column + i;
+        if ((i % size && j % size) || (i % size === 0 && j % size === 0) || onSide.has(key)) continue;
+        onSide.add(key);
+        cornerY.set(key, flat(i / size, j / size));
+      }
+    for (const key of cells) covered.add(key);
+    square(corner(column, row), corner(column + size, row), corner(column, row + size), corner(column + size, row + size));
+  };
+  if (shape?.farAt && shape.kindAt)
+    for (let size = BIGGEST; size > 1; size /= 2)
+      for (let row = 0; row + size <= rows; row += size) for (let column = 0; column + size <= columns; column += size) merge(column, row, size);
+
   for (let row = 0; row < rows; row++)
     for (let column = 0; column < columns; column++) {
       const key = row * columns + column;
+      if (covered.has(key)) continue;
       const points = roads.get(key);
       if (!points) {
         square(corner(column, row), corner(column + 1, row), corner(column, row + 1), corner(column + 1, row + 1));
