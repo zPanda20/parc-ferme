@@ -54,7 +54,7 @@ test('at an airport the runways that go on are run-off, with grass beside the re
   expect(roomBeside(track, 300, 1)).toBe(15);
 });
 
-test.each(['test-circuit', 'daytona', 'indianapolis-oval', 'michigan-oval', 'milwaukee-oval', 'auto-club-oval', 'chicagoland-oval', 'barcelona', 'monza', 'spa', 'norisring', 'suzuka', 'surfers-paradise', 'mount-panorama', 'imola', 'long-beach', 'bern', 'hong-kong', 'marrakesh', 'rome', 'brno', 'berlin', 'berlin-clockwise', 'enna-pergusa', 'dijon', 'cleveland', 'new-york'])('the barriers people see stand where cars are stopped at %s', (id) => {
+test.each(['test-circuit', 'daytona', 'indianapolis-oval', 'michigan-oval', 'milwaukee-oval', 'auto-club-oval', 'chicagoland-oval', 'talladega-oval', 'barcelona', 'monza', 'spa', 'norisring', 'suzuka', 'surfers-paradise', 'mount-panorama', 'imola', 'long-beach', 'bern', 'hong-kong', 'marrakesh', 'rome', 'brno', 'berlin', 'berlin-clockwise', 'enna-pergusa', 'dijon', 'cleveland', 'new-york'])('the barriers people see stand where cars are stopped at %s', (id) => {
   const track = new Track(trackDef(id));
   const { group } = buildScenery(track);
   group.updateMatrixWorld(true);

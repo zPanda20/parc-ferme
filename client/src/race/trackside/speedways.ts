@@ -4,6 +4,7 @@ import autoClub from '../../../../tracks/grounds/auto-club-oval.json';
 import chicagoland from '../../../../tracks/grounds/chicagoland-oval.json';
 import michigan from '../../../../tracks/grounds/michigan-oval.json';
 import milwaukee from '../../../../tracks/grounds/milwaukee-oval.json';
+import talladega from '../../../../tracks/grounds/talladega-oval.json';
 
 /** What tracks/source/grounds.py found on the map, or in the laser survey. */
 export interface Grounds {
@@ -15,14 +16,23 @@ export interface Grounds {
   trees: number[];
 }
 
+/** One number all the way, or that at some places along the lap: metres from the start line, and the number there. */
+export type Along = number | readonly (readonly [s: number, value: number])[];
+
 /** A stand along the outside wall. All places are metres from the start line, and may be less than 0. */
 export interface Stand {
   from: number;
   to: number;
   /** How deep it is, or that at some places along it (m). */
-  depth: number | readonly (readonly [s: number, depth: number])[];
+  depth: Along;
   /** How much the seats rise per metre. */
   rake: number;
+  /** Where the front row is, from the middle of the road, or that at some places along it (m). Without it, right behind the wall. */
+  near?: Along;
+  /** How far the front row is above the middle of the road (m). Without it, just above the foot of the wall. */
+  low?: number;
+  /** Seats in a chequered pattern, with fewer people on them so that it shows. Two colours. */
+  checks?: readonly [string, string];
   /** In blocks about this long with gaps between them (m). Without it, it is one long stand. */
   block?: number;
 }
@@ -61,6 +71,8 @@ export interface Speedway {
   seats: string;
   front: string;
   towers: readonly Tower[];
+  /** No lamps on the stands: they don't race at night there. */
+  dark?: boolean;
   lots: readonly Lot[];
   /** The colours of the service roads, and of what parks along those outside: share of the pitches that are taken. */
   lane: string;
@@ -184,9 +196,51 @@ const CHICAGOLAND: Speedway = {
   along: 0.4,
 };
 
+/**
+ * The front stands as in the 2020 laser survey: a low tier on the bank behind the wall and a high one behind that. The chequered seats,
+ * the ends of the high tier and the stand on the back straight are from Luke's older photos: they were gone by then.
+ */
+const TALLADEGA: Speedway = {
+  grounds: talladega,
+  stands: [
+    { from: -1000, to: 230, near: [[-1000, 14], [-340, 14], [-120, 13], [230, 14]], low: 3, depth: [[-1000, 14], [-800, 14], [-700, 12.5], [-560, 7], [-480, 5.5], [-300, 5.5], [-200, 8], [-120, 10], [0, 13], [230, 15]], rake: 0.33, checks: ['#f4f4f1', '#1f2126'] },
+    { from: -960, to: -494, near: [[-960, 32], [-835, 31], [-650, 29.5], [-560, 24], [-494, 21.5]], low: 13, depth: [[-960, 23], [-650, 23], [-560, 24], [-494, 25]], rake: 0.54 },
+    { from: -492, to: -140, near: [[-492, 21.5], [-340, 21], [-230, 23.5], [-140, 28]], low: 13, depth: [[-492, 36], [-260, 36], [-235, 41], [-140, 37]], rake: 0.52 },
+    { from: -138, to: 230, near: [[-138, 28], [0, 31], [230, 33]], low: 13, depth: 23, rake: 0.54 },
+    { from: 1330, to: 1675, near: 20, low: 5.5, depth: 36, rake: 0.5, checks: ['#f3ecd2', '#cda649'] },
+  ],
+  seats: '#6f78b0',
+  dark: true,
+  front: '#d9dbdc',
+  towers: [
+    { from: -238, to: -140, near: 67, depth: 16, height: 42, colour: '#e6e8e9', sign: '#1c3f94' },
+    { from: -8, to: 24, near: 56, depth: 16, height: 28, colour: '#e3e5e6', sign: '#c93434' },
+  ],
+  lots: [
+    // Behind the stands.
+    { from: -960, to: 240, side: 1, near: 60, far: 84, ground: TARMAC },
+    { from: -1050, to: -40, side: 1, near: 104, far: 176, what: 'cars', full: 0.6, ground: TARMAC },
+    { from: -40, to: 230, side: 1, near: 92, far: 200, what: 'cars', full: 0.6, ground: TARMAC },
+    { from: 1290, to: 1700, side: 1, near: 58, far: 98, what: 'cars', full: 0.6, ground: TARMAC },
+    // The tarmac inside the back straight is as wide as a runway.
+    { from: 1240, to: 2400, side: -1, near: 12, far: 40, ground: TARMAC },
+    // The paddock: haulers between the garages, then cars.
+    { from: -740, to: 60, side: -1, near: 90, far: 320, ground: TARMAC },
+    { from: -640, to: 0, side: -1, near: 150, far: 235, what: 'trucks', full: 0.7 },
+    { from: -740, to: 0, side: -1, near: 240, far: 320, what: 'cars', full: 0.6 },
+    // Campers in both ends of the infield, and between the old runway and the back straight.
+    { from: 330, to: 1290, side: -1, near: 52, far: 400, what: 'campers', full: 0.8 },
+    { from: 2330, to: 3420, side: -1, near: 52, far: 420, what: 'campers', full: 0.8 },
+    { from: 1700, to: 2150, side: -1, near: 60, far: 150, what: 'campers', full: 0.5 },
+  ],
+  lane: '#b39a76',
+  along: 0.5,
+};
+
 export const SPEEDWAYS: Record<string, Speedway> = {
   'michigan-oval': MICHIGAN,
   'milwaukee-oval': MILWAUKEE,
   'auto-club-oval': AUTO_CLUB,
   'chicagoland-oval': CHICAGOLAND,
+  'talladega-oval': TALLADEGA,
 };

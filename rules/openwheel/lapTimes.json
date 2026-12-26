@@ -44,6 +44,7 @@
   "spa": {"lap":108.8,"corners":0.499,"rain":1.22,"pit":15.7},
   "surfers-paradise": {"lap":93.07,"corners":0.653,"rain":1.04,"pit":17},
   "suzuka": {"lap":91.48,"corners":0.554,"rain":1.51,"pit":20.9},
+  "talladega-oval": {"lap":48.4,"corners":0.513,"rain":0.34,"pit":24.3},
   "test-circuit": {"lap":48.51,"corners":0.682,"rain":1.98},
   "valencia": {"lap":77.82,"corners":0.729,"rain":1.32,"pit":21.1},
   "watkins-glen-long": {"lap":82.53,"corners":0.56,"rain":1.39,"pit":13.1},
