@@ -18,8 +18,9 @@ interface Wall {
 /**
  * Circuits with walls close to the road. These are estimates, not measurements. Where two stretches
  * overlap, the nearer wall counts. The pit lane needs no entry: barriers always stop short of it.
+ * `deep` is the opposite: corners with more room than the rest of the lap.
  */
-const WALLS: Record<string, { room?: number; walls?: Wall[] }> = {
+const WALLS: Record<string, { room?: number; walls?: Wall[]; deep?: Wall[] }> = {
   // Public streets between barriers.
   norisring: { room: 2 },
   // City streets: the barriers stand right along the road.
@@ -30,6 +31,51 @@ const WALLS: Record<string, { room?: number; walls?: Wall[] }> = {
     walls: [
       // The Wall of Champions, outside the way out of the last chicane.
       { from: 4010, to: 4180, side: 'right', room: 1.2 },
+    ],
+  },
+  // Around a lake, with guard rails close to the road except at the corners before and after the pits and at the chicanes.
+  // Rails, and the deep run-off, are read by eye off satellite pictures.
+  'enna-pergusa': {
+    walls: [
+      { from: 4640, to: 245, side: 'left', room: 2 },
+      { from: 500, to: 620, side: 'left', room: 10 },
+      { from: 620, to: 850, side: 'left', room: 7 },
+      { from: 1000, to: 1985, side: 'left', room: 3 },
+      { from: 1020, to: 1960, side: 'right', room: 5 },
+      { from: 2135, to: 2205, side: 'right', room: 6 },
+      { from: 2260, to: 4395, side: 'left', room: 3.5 },
+      { from: 2325, to: 4365, side: 'right', room: 4.5 },
+    ],
+    deep: [
+      { from: 925, to: 995, side: 'left', room: 20 },
+      { from: 2045, to: 2235, side: 'left', room: 20 },
+      { from: 2010, to: 2120, side: 'right', room: 18 },
+      { from: 2235, to: 2305, side: 'right', room: 18 },
+      { from: 4420, to: 4580, side: 'left', room: 20 },
+    ],
+  },
+  // Wide run-off outside every corner: the barriers stand about where the far ends of the gravel traps are.
+  brno: {
+    // The start straight, from the aerial photo.
+    walls: [{ from: 5395, to: 400, side: 'left', room: 9.5 }],
+    deep: [
+      { from: 470, to: 580, side: 'left', room: 33 },
+      { from: 580, to: 820, side: 'left', room: 24 },
+      { from: 960, to: 1050, side: 'right', room: 34 },
+      { from: 1430, to: 1500, side: 'right', room: 38 },
+      { from: 1500, to: 1560, side: 'right', room: 24 },
+      { from: 1610, to: 1790, side: 'left', room: 22 },
+      { from: 2190, to: 2280, side: 'left', room: 29 },
+      { from: 2280, to: 2500, side: 'left', room: 24 },
+      { from: 2570, to: 2750, side: 'right', room: 20 },
+      { from: 2920, to: 3080, side: 'right', room: 26 },
+      { from: 3050, to: 3210, side: 'left', room: 18 },
+      { from: 3720, to: 3820, side: 'left', room: 34 },
+      { from: 3820, to: 3940, side: 'left', room: 24 },
+      { from: 4120, to: 4240, side: 'right', room: 24 },
+      { from: 4280, to: 4400, side: 'left', room: 23 },
+      { from: 4860, to: 4960, side: 'right', room: 32 },
+      { from: 5060, to: 5330, side: 'left', room: 31 },
     ],
   },
   // Public roads: concrete walls beside the road over the mountain, a little more room on the long straights.
@@ -122,9 +168,9 @@ export const roomBeside: RunoffWidth = (track, s, side) => {
   const circuit = WALLS[track.def.id];
   const oval = ovalAt(track, s);
   let room = oval && (oval.outside === 'right') === side > 0 ? OVAL_WALL : (circuit?.room ?? ROOM);
-  for (const wall of circuit?.walls ?? [])
-    if ((wall.side === 'both' || (wall.side === 'right') === side > 0) && within(s, wall.from, wall.to))
-      room = Math.min(room, wall.room);
+  const here = (wall: Wall) => (wall.side === 'both' || (wall.side === 'right') === side > 0) && within(s, wall.from, wall.to);
+  for (const wall of circuit?.deep ?? []) if (here(wall)) room = Math.max(room, wall.room);
+  for (const wall of circuit?.walls ?? []) if (here(wall)) room = Math.min(room, wall.room);
   return room;
 };
 

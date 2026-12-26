@@ -19,6 +19,7 @@ CARS = 24
 EASE = 20  # metres over which banking changes from one value to the next
 WALL_GAP = 1  # metres between an oval's road and its outside wall (OVAL_WALL in rules/openwheel/runoff.ts)
 ESCAPE = 14  # metres of run-off at most where a street carries straight on at a corner
+PAVED_EASE = 20  # metres over which tarmac run-off opens and closes
 STEEPEST_GUESS = 2.0  # degrees of banking given to corners where no survey shows it
 
 
@@ -327,6 +328,25 @@ def beside_as_measured(rows, widths, length):
     return {'tarmac': pairs(0), 'barriers': pairs(1), 'gravel': traps}
 
 
+def paved_beside(lap, stretches, to_track):
+    """Metres of tarmac beside the road where a corner has tarmac run-off, as (left, right) for each point of the lap.
+
+    A stretch is a side and the [place, metres] it runs through, in lap order. It opens and closes over PAVED_EASE metres.
+    """
+    n, tree = len(lap), cKDTree(lap)
+    out = {'left': np.zeros(n), 'right': np.zeros(n)}
+    for side, places in stretches:
+        at = tree.query(to_track(np.array([p for p, _ in places], float)))[1]
+        at = at[0] + (at - at[0]) % n
+        if (np.diff(at) <= 0).any():
+            raise ValueError(f'tarmac on the {side} is not in lap order: {at * STEP}')
+        ease = round(PAVED_EASE / STEP)
+        i = np.arange(at[0] - ease, at[-1] + ease + 1)
+        metres = np.interp(i, np.r_[at[0] - ease, at, at[-1] + ease], np.r_[0, [m for _, m in places], 0])
+        out[side][i % n] = np.maximum(out[side][i % n], metres)
+    return out['left'], out['right']
+
+
 def runs_of(on, length):
     """[from, to] in metres for each stretch of the lap that is `on`; `to` is before `from` where it runs over the start line."""
     if on.all():
@@ -540,6 +560,7 @@ LAND = {
     'interlagos': geo.sao_paulo,
     'mugello': geo.tuscany,
     'imola': geo.emilia_romagna,
+    'brno': geo.czechia,
     'dijon': geo.ign_lidar,
     'mount-panorama': geo.both_satellites,
     'long-beach': geo.long_beach,
@@ -753,11 +774,14 @@ def build(track_id):
         track['data']['walls'] = {'left': width_pairs(left, length), 'right': width_pairs(right, length)}
     if seen is not None:
         track['data'].update(beside_as_measured(seen[row], widths, length))
+    if 'paved' in c:
+        left, right = paved_beside(lap, c['paved'], to_track)
+        track['data']['tarmac'] = {'left': width_pairs(left, length) or [], 'right': width_pairs(right, length) or []}
     if 'gravel' in c:
         # The traps on the map, and any newer than it.
         rings = [to_track(np.array(net.local.transform(*ring.T)).T) for ring in geo.gravel(c['data'], c['box'])]
         rings += [to_track(np.array(ring, float)) for ring in c['gravel']]
-        track['data']['gravel'] = gravel_beside(lap, widths, rings)
+        track['data']['gravel'] = gravel_beside(lap, widths, rings, c.get('gravel_reach', 16))
     if 'oval' in c or 'oval_of' in c:
         # Where the lap is on the oval, which side its wall is on, and how wide the flat apron along its other side is.
         on = np.ones(len(lap), bool) if 'oval' in c else d_ring < 1.2

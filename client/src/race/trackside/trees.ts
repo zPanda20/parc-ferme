@@ -20,6 +20,8 @@ export interface Tree {
   z: number;
   size: number;
   round: boolean;
+  /** Deep in the woods: no trunk, which nobody sees, and a wider crown, so that fewer trees fill the wood. */
+  bare?: boolean;
 }
 
 export function plantTrees(track: Track, room: Room, { woods, round }: Palette): Tree[] {
@@ -81,13 +83,14 @@ export function drawTrees(track: Pick<Track, 'heightAt'>, trees: readonly Tree[]
   const bark = new THREE.Color(gums ? '#d9cdb8' : '#6b5a45');
   const gum = gums ? gumTree() : null;
   const plots = new Map<string, { positions: number[]; colours: number[] }>();
-  for (const { x, z, size, round } of trees) {
+  for (const { x, z, size, round, bare } of trees) {
     const key = `${Math.floor(x / PLOT)},${Math.floor(z / PLOT)}`;
     let plot = plots.get(key);
     if (!plot) plots.set(key, (plot = { positions: [], colours: [] }));
     const y = track.heightAt(x, z);
     const [turn, high] = [rng() * Math.PI, size * (0.9 + rng() * 0.3) * tall];
-    const [c, s] = [Math.cos(turn) * size, Math.sin(turn) * size];
+    const wide = bare ? size * 1.4 : size;
+    const [c, s] = [Math.cos(turn) * wide, Math.sin(turn) * wide];
     const leaves = new THREE.Color(greens[Math.floor(rng() * greens.length)]);
     const add = (part: THREE.BufferGeometry, colour: THREE.Color) => {
       const p = part.attributes.position!;
@@ -102,7 +105,7 @@ export function drawTrees(track: Pick<Track, 'heightAt'>, trees: readonly Tree[]
       add(gum.leaves, leaves);
       continue;
     }
-    add(trunk, bark);
+    if (!bare) add(trunk, bark);
     add(round ? crown : cone, leaves);
   }
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1 });

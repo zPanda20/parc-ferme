@@ -152,13 +152,13 @@ export interface Extra {
   what:
     | 'timbered-house' | 'old-pits' | 'farmhouse' | 'church' | 'ferris-wheel' | 'hill-sign' | 'windmill'
     | 'cows' | 'floodlights' | 'palms' | 'camps' | 'kangaroos'
-    | 'grandstand' | 'covered-stand' | 'bleachers' | 'tents' | 'flags';
+    | 'grandstand' | 'covered-stand' | 'bleachers' | 'tents' | 'flags' | 'crowd';
   /** Metres from the start line, or for those on the last two lines a stretch of the lap. */
   at: number | [from: number, to: number];
   side: 'left' | 'right';
   /** Metres between the barrier and the front of it, at least. */
   gap: number;
-  /** Metres. How long it is (each one, if there are more), how high floodlights and windmills are, or how far apart palms, camps and kangaroos are. */
+  /** Metres. How long it is (each one, if there are more), how high floodlights and windmills are, how far apart palms, camps and kangaroos are, or how deep a crowd on the grass is. */
   size: number;
 }
 
@@ -201,14 +201,14 @@ export interface Look {
   evening?: Evening;
   /** Walls all round: debris fences where people sit, sponsor boards, and a pit building with suites and stands on the pit wall. */
   street?: boolean;
+  /** Those sponsor boards and fences without the rest of a street circuit. */
+  boards?: boolean;
   /** What the sponsor boards call the place, on a circuit that has them. */
   towns?: readonly [string, string];
   /** Only the track itself, the pits and the barriers: no stands, crowds, paddock, flags or trees. */
   plain?: boolean;
   /** Floors on top of the garages. */
   pitFloors?: number;
-  /** The circuit's real pit buildings and paddock (ownPits.ts) instead of the garages of pitLane.ts. */
-  ownPits?: boolean;
   /** Its real woods, houses and river (country.ts). Its stands have their real places too, in `extras`. */
   country?: boolean;
   /** The real woods, fields and roads around it (woodland.ts). Its stands and crowds have their real places too. */
@@ -255,7 +255,6 @@ const LOOKS: Record<string, Look> = {
     palette: { ...lowland, trees: ['#3a5531', '#446038', '#4d6a3c', '#57733f', '#35502e', '#627a45'], round: 0.94, full: true, relief: 0.3 },
     colours: [BLUE, WHITE, RED],
     stands: [0, 0],
-    ownPits: true,
     woodland: true,
     towns: ['DIJON-PRENOIS', 'BOURGOGNE'],
     fences: [
@@ -294,7 +293,6 @@ const LOOKS: Record<string, Look> = {
     colours: [GREEN, WHITE, RED],
     stands: [0, 0],
     bridge: [481, 4137],
-    ownPits: true,
     country: true,
     extras: [
       // Along the start straight.
@@ -319,6 +317,56 @@ const LOOKS: Record<string, Look> = {
       { what: 'bleachers', at: [4640, 4775], side: 'left', gap: 5, size: 64 },
       { what: 'bleachers', at: [4640, 4775], side: 'left', gap: 17, size: 64 },
       { what: 'bleachers', at: [4640, 4775], side: 'left', gap: 29, size: 64 },
+    ],
+  },
+  // Its hills are the real ones (basin.ts), so there are none on the horizon.
+  'enna-pergusa': {
+    ...DEFAULT,
+    palette: { ...mediterranean, relief: 0, woods: 0, tall: 1.35, round: 0.82 },
+    colours: [GREEN, WHITE, RED],
+    stands: [0, 0],
+    country: true,
+    haze: [900, 9500],
+    // Stands at the chicanes are our own idea: the real ones are set up for big races only.
+    extras: [
+      { what: 'bleachers', at: [330, 400], side: 'left', gap: 14, size: 34 },
+      { what: 'bleachers', at: [900, 940], side: 'left', gap: 8, size: 36 },
+      { what: 'bleachers', at: [2060, 2135], side: 'left', gap: 8, size: 36 },
+      { what: 'bleachers', at: [4440, 4480], side: 'left', gap: 10, size: 36 },
+      { what: 'flags', at: [4760, 4900], side: 'left', gap: 2, size: 28 },
+    ],
+  },
+  brno: {
+    ...DEFAULT,
+    palette: { ...forest, relief: 0.5, round: 0.6, woods: 0 },
+    colours: [RED, WHITE, BLUE],
+    stands: [0, 0],
+    country: true,
+    boards: true,
+    towns: ['BRNO', 'MORAVIA'],
+    extras: [
+      // The stands by the start: one with a roof, one without.
+      { what: 'grandstand', at: [5355, 5393], side: 'left', gap: 4, size: 37 },
+      { what: 'bleachers', at: [-1, 27], side: 'left', gap: 5, size: 28 },
+      // On the banks inside turns 7 and 11.
+      { what: 'bleachers', at: [2572, 2650], side: 'right', gap: 40, size: 36 },
+      { what: 'bleachers', at: [4128, 4182], side: 'right', gap: 44, size: 25 },
+      { what: 'bleachers', at: [4128, 4182], side: 'right', gap: 62, size: 25 },
+      // The open grass where people sit, one bank after another round the lap.
+      { what: 'crowd', at: [1500, 1660], side: 'left', gap: 5, size: 34 },
+      { what: 'crowd', at: [2090, 2230], side: 'left', gap: 5, size: 20 },
+      { what: 'crowd', at: [2640, 2760], side: 'right', gap: 5, size: 34 },
+      { what: 'crowd', at: [3110, 3320], side: 'left', gap: 5, size: 30 },
+      { what: 'crowd', at: [3500, 3640], side: 'left', gap: 5, size: 30 },
+      { what: 'crowd', at: [3900, 4080], side: 'left', gap: 5, size: 30 },
+      { what: 'crowd', at: [4085, 4205], side: 'right', gap: 4, size: 32 },
+      { what: 'tents', at: [1540, 1580], side: 'left', gap: 46, size: 26 },
+      { what: 'tents', at: [3190, 3250], side: 'left', gap: 42, size: 26 },
+      { what: 'tents', at: [3960, 4020], side: 'left', gap: 42, size: 26 },
+      { what: 'flags', at: [1600, 1660], side: 'left', gap: 2, size: 28 },
+      { what: 'flags', at: [2100, 2160], side: 'left', gap: 2, size: 28 },
+      { what: 'flags', at: [3240, 3300], side: 'left', gap: 2, size: 28 },
+      { what: 'flags', at: [4110, 4170], side: 'right', gap: 2, size: 28 },
     ],
   },
   mugello: {

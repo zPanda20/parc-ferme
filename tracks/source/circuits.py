@@ -849,6 +849,119 @@ CIRCUITS = {
             (19, 'Variante Bassa', (319, 395)),
         ],
     },
+    'enna-pergusa': {
+        'name': 'Autodromo di Pergusa (Enna)',
+        'country': 'Italy',
+        'data': 'enna-pergusa',
+        'box': (14.290, 37.500, 14.322, 37.526),
+        'length': 4950,
+        # The circuit's own figures: 14 m on average, 11 m in the chicanes.
+        'width': 14,
+        'bank_width': (7.5, 4),
+        'narrow': [(275, 930, 11), (2010, 2285, 11), (3120, 3180, 11), (4395, 4590, 11)],
+        'heights': 'survey',
+        'banking': 'survey',
+        'mend': [(3116, 3204)],  # Pineta: the bank beside the road
+        'start': (-58, 790),
+        'via': [(100, 890), (200, 1010), (350, 1035), (490, 1040), (590, 840), (745, 480), (600, 50), (440, -280), (360, -350), (0, -575), (-470, -645), (-715, -400), (-585, 50), (-420, 425), (-370, 540), (-330, 620)],
+        'pit': [(-360, 505), (-325, 590), (-200, 685), (0, 803), (150, 915)],
+        'boxes': [(-190, 690), (-40, 780)],
+        'limit': [(-280, 640), (15, 815)],
+        'stops': 'estimate',
+        # Run-off is read by eye off satellite pictures, as it was after the resurfacing of 2019: to a few metres.
+        'paved': [
+            # Proserpina: the old, wider road outside it, and the way straight on at both ends.
+            ('left', [((482, -210), 14), ((462, -240), 16), ((361, -335), 16)]),
+            ('right', [((518, -173), 3), ((510, -196), 9), ((492, -211), 12)]),
+            ('right', [((362, -345), 10), ((359, -365), 14), ((331, -392), 14)]),
+            # Zagaria, the same.
+            ('left', [((-419, 427), 10), ((-407, 429), 14), ((-384, 457), 14)]),
+            ('right', [((-443, 408), 8), ((-431, 423), 12), ((-417, 427), 10)]),
+        ],
+        'gravel_reach': 20,
+        'gravel': [
+            # Straight on at Piscine.
+            [(608, 798), (635, 757), (646, 767), (624, 803)],
+            # Beside the road between the two halves of Proserpina.
+            [(474, -204), (458, -228), (447, -242), (431, -257), (431, -251), (440, -235), (446, -225), (457, -211)],
+            # Zagaria: outside, between the two halves, and up to the pit entry.
+            [(-387, 468), (-376, 492), (-391, 499), (-402, 475)],
+            [(-391, 428), (-372, 464), (-356, 500), (-356, 484), (-362, 467), (-375, 444)],
+            [(-369, 510), (-380, 526), (-367, 578), (-340, 622), (-350, 616), (-370, 594), (-383, 565), (-385, 526), (-382, 509), (-376, 509)],
+            [(-357, 521), (-370, 543), (-354, 571), (-334, 605), (-341, 587), (-356, 554), (-358, 542), (-353, 539)],
+        ],
+        # Luke's maps name the corners but don't number them: this count is ours.
+        'turns': [
+            (1, 'Variante Vivaio', (190, 943)),
+            (2, 'Variante Vivaio', (201, 996)),
+            (3, '', (492, 1038)),
+            (4, 'Variante Piscine', (602, 866)),
+            (5, 'Variante Piscine', (587, 822)),
+            (6, '', (749, 490)),
+            (7, 'Chicane Proserpina', (502, -210)),
+            (8, 'Chicane Proserpina', (478, -211)),
+            (9, 'Chicane Proserpina', (362, -329)),
+            (10, 'Chicane Proserpina', (357, -368)),
+            (11, 'Chicane Pineta', (-464, -639)),
+            (12, 'Chicane Pineta', (-477, -651)),
+            (13, 'Curvone', (-716, -420)),
+            (14, 'Chicane Zagaria', (-436, 419)),
+            (15, 'Chicane Zagaria', (-399, 432)),
+            (16, 'Chicane Zagaria', (-362, 512)),
+            (17, 'Chicane Zagaria', (-378, 538)),
+            (18, '', (-325, 625)),
+        ],
+    },
+    'brno': {
+        'name': 'Automotodrom Brno (Masaryk Circuit)',
+        'country': 'Czechia',
+        'data': 'brno',
+        'box': (16.430, 49.196, 16.468, 49.214),
+        'length': 5403,
+        'width': 15,
+        'bank_width': (8, 4),
+        'heights': 'survey',
+        'banking': 'survey',
+        'mend': [(1896, 1962)],  # a public road runs under the straight: the survey shows its cutting
+        'start': (-260, -241),
+        'via': [(-600, -92), (-715, 30), (-600, 131), (-440, 93), (-200, 101), (50, 111), (128, 180), (80, 310), (150, 375), (400, 433), (600, 478), (640, 400), (600, 281), (500, 281), (440, 210), (560, 125), (690, 80), (780, 197), (900, 100), (1050, -130), (1135, -290), (1060, -368), (900, -270), (790, -224), (720, -325), (600, -325), (400, -258), (200, -178), (100, -195), (60, -310), (-10, -332), (-120, -298)],
+        'pit': [(98, -195), (70, -250), (22, -300), (-44, -300), (-187, -237), (-351, -183), (-506, -115), (-664, -58), (-686, -46)],
+        'pit_unnamed': True,
+        'boxes': [(-288, -207), (-464, -132)],
+        'limit': [(-187, -237), (-474, -127)],
+        'stops': 'estimate',
+        # The traps are the map's, and match the aerial photo.
+        'gravel': [],
+        'gravel_reach': 40,
+        # Strips of painted tarmac behind the kerbs on the way out of corners, from the aerial photo.
+        'paved': [
+            ('left', [((-589, 127), 1.5), ((-522, 101), 1.5), ((-439, 88), 1.5)]),
+            ('left', [((132, 375), 2), ((190, 388), 2), ((260, 404), 2)]),
+            ('left', [((641, 428), 2), ((637, 380), 2), ((629, 326), 2)]),
+            ('right', [((465, 169), 2), ((508, 146), 2), ((550, 123), 2)]),
+            ('right', [((702, 95), 2), ((714, 129), 2), ((722, 158), 2)]),
+            ('left', [((822, 177), 2), ((857, 128), 2), ((894, 74), 2)]),
+            ('left', [((1047, -365), 2), ((1004, -342), 2), ((952, -312), 2)]),
+            ('left', [((667, -343), 2), ((633, -331), 2), ((588, -315), 2)]),
+            ('left', [((-51, -327), 2), ((-118, -300), 2), ((-206, -262), 2)]),
+        ],
+        'turns': [
+            (1, '', (-715, 30)),
+            (2, '', (-520, 105)),
+            (3, '', (120, 140)),
+            (4, '', (85, 340)),
+            (5, '', (620, 465)),
+            (6, '', (625, 300)),
+            (7, '', (440, 235)),
+            (8, '', (690, 85)),
+            (9, '', (780, 197)),
+            (10, '', (1110, -340)),
+            (11, '', (790, -224)),
+            (12, '', (715, -335)),
+            (13, '', (130, -165)),
+            (14, '', (10, -330)),
+        ],
+    },
     'mount-panorama': {
         'name': 'Mount Panorama Circuit',
         'country': 'Australia',
@@ -1296,7 +1409,7 @@ CIRCUITS = {
 
 # Roads that make up the pit lanes, and roads beside the lap that aren't part of it (as named on OpenStreetMap).
 PIT_ROADS = {
-    'Pit Lane', 'Pitlane', 'Grand Prix Pit Lane', 'Pit Entry', 'Safety Car Pit Entry', 'Pit Exit',
+    'Corsia Box', 'Pit Lane', 'Pitlane', 'Grand Prix Pit Lane', 'Pit Entry', 'Safety Car Pit Entry', 'Pit Exit',
     'Entrada al Pit Lane', 'Sortida del Pit Lane', 'International pit lane', 'Enter Pit Line', 'Road Course Pit Lane', 'Boxengasse',
     'Boxenstraße', 'Voie des stands', 'Sortie des stands', 'Pit lane', 'IMS Pit Lane', 'IMS Formula One Pit Lane', 'IMS Road Course - Pit Entry', 'IMS Road Course - Pit Exit',
     'Stand', 'Sortie des Stand',
