@@ -18,8 +18,9 @@ interface Wall {
 /**
  * Circuits with walls close to the road. These are estimates, not measurements. Where two stretches
  * overlap, the nearer wall counts. The pit lane needs no entry: barriers always stop short of it.
+ * `deep` is the opposite: corners with more room than the rest of the lap.
  */
-const WALLS: Record<string, { room?: number; walls?: Wall[] }> = {
+const WALLS: Record<string, { room?: number; walls?: Wall[]; deep?: Wall[] }> = {
   // Public streets between barriers.
   norisring: { room: 2 },
   // City streets: the barriers stand right along the road.
@@ -52,16 +53,17 @@ const WALLS: Record<string, { room?: number; walls?: Wall[] }> = {
   },
 };
 
-/** Street circuits have tarmac from wall to wall. Their files say how far the walls are: `data.walls`, [distance, metres] pairs for each side. */
-type Pairs = [s: number, room: number][];
-const streets = new WeakMap<Track, { left: Float32Array; right: Float32Array } | null>();
+/** [distance, metres] pairs along one side of the lap. */
+type Pairs = [s: number, metres: number][];
+type Sides = { left: Float32Array; right: Float32Array } | null;
 
-/** Metres from the road's edge to the wall for every metre of the lap, or null if this isn't a street circuit. */
-function streetOf(track: Track) {
-  let street = streets.get(track);
-  if (street === undefined) {
-    const walls = track.def.data?.walls as { left: Pairs; right: Pairs } | undefined;
+/** What a circuit's file says in `data[field]`, for every metre of the lap. Null where it says nothing. */
+function sidesOf(built: WeakMap<Track, Sides>, track: Track, field: 'walls' | 'tarmac'): Sides {
+  let sides = built.get(track);
+  if (sides === undefined) {
+    const given = track.def.data?.[field] as { left: Pairs; right: Pairs } | undefined;
     const everyMetre = (pairs: Pairs) => {
+      if (pairs.length < 2) return new Float32Array(Math.ceil(track.paths.main.length) + 1);
       let i = 0;
       return Float32Array.from({ length: Math.ceil(track.paths.main.length) + 1 }, (_, s) => {
         while (i < pairs.length - 2 && pairs[i + 1]![0] < s) i++;
@@ -69,20 +71,26 @@ function streetOf(track: Track) {
         return from + (to - from) * Math.min(1, Math.max(0, (s - a) / (b - a)));
       });
     };
-    street = walls ? { left: everyMetre(walls.left), right: everyMetre(walls.right) } : null;
-    streets.set(track, street);
+    sides = given ? { left: everyMetre(given.left), right: everyMetre(given.right) } : null;
+    built.set(track, sides);
   }
-  return street;
+  return sides;
 }
 
-/** Null where there are no streets. */
-function streetBeside(track: Track, s: number, side: number): number | null {
-  const street = streetOf(track);
-  if (!street) return null;
-  const at = side > 0 ? street.right : street.left;
+function metresAt(sides: Sides, s: number, side: number): number | null {
+  if (!sides) return null;
+  const at = side > 0 ? sides.right : sides.left;
   const i = Math.min(at.length - 2, Math.max(0, Math.floor(s)));
   return at[i]! + (at[i + 1]! - at[i]!) * Math.min(1, Math.max(0, s - i));
 }
+
+const streets = new WeakMap<Track, Sides>();
+/** Street circuits have tarmac from wall to wall. Their files say how far the walls are: `data.walls`. Null at other circuits. */
+const streetBeside = (track: Track, s: number, side: number) => metresAt(sidesOf(streets, track, 'walls'), s, side);
+
+const paved = new WeakMap<Track, Sides>();
+/** Tarmac run-off outside a corner: `data.tarmac`. Behind it is grass or gravel. */
+const tarmacBeside = (track: Track, s: number, side: number) => metresAt(sidesOf(paved, track, 'tarmac'), s, side) ?? 0;
 
 /** Is this a chicane marked out with kerbs on a wider street? */
 export const inChicane = (track: Track, s: number): boolean =>
@@ -111,18 +119,18 @@ export const roomBeside: RunoffWidth = (track, s, side) => {
   const circuit = WALLS[track.def.id];
   const oval = ovalAt(track, s);
   let room = oval && (oval.outside === 'right') === side > 0 ? OVAL_WALL : (circuit?.room ?? ROOM);
-  for (const wall of circuit?.walls ?? [])
-    if ((wall.side === 'both' || (wall.side === 'right') === side > 0) && within(s, wall.from, wall.to))
-      room = Math.min(room, wall.room);
+  const here = (wall: Wall) => (wall.side === 'both' || (wall.side === 'right') === side > 0) && within(s, wall.from, wall.to);
+  for (const wall of circuit?.deep ?? []) if (here(wall)) room = Math.max(room, wall.room);
+  for (const wall of circuit?.walls ?? []) if (here(wall)) room = Math.min(room, wall.room);
   return room;
 };
 
-/** Metres of tarmac beside the road: an oval's apron, or a street up to its walls. */
+/** Metres of tarmac beside the road: an oval's apron, a street up to its walls, or run-off outside a corner. */
 export const apronBeside: RunoffWidth = (track, s, side) => {
   const street = streetBeside(track, s, side);
   if (street !== null) return street;
   const oval = ovalAt(track, s);
-  return oval && (oval.outside === 'right') !== side > 0 ? oval.apron : 0;
+  return oval && (oval.outside === 'right') !== side > 0 ? oval.apron : tarmacBeside(track, s, side);
 };
 
 /** Grass and dirt: little grip, and clouds of dust. */
