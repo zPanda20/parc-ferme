@@ -106,9 +106,39 @@ CITIES = {
         # Boats out on the lake, this near to and this far from the lap (m).
         'afloat': (90, 460, 26),
     },
+    # The port of Red Hook, with the harbour of New York around it.
+    'new-york': {
+        'area': (-74.034, 40.666, -73.996, 40.697),
+        'reach': 640,
+        'towers': 30,
+        'margin': 660,
+        'through': True,
+        'grid': 6,
+        'sea': 'around',
+        # The ground ends in a quay wall, which newYork.ts draws. Behind it the ground comes up this steeply.
+        'rise': 1,
+        # The port around the lap is paved this far (m), wherever there is no park.
+        'yard': 130,
+        # The garages stand between the pit lane and the shed of Pier 11, whose front is cut back this far from the lane (m).
+        'garages': 16.5,
+        # Drawn by hand in client/src/race/trackside/newYork.ts.
+        'landmarks': {
+            'terminal': [(-74.01337, 40.68270)],
+            'shed': [(-74.01076, 40.68171)],
+        },
+        # Lower Manhattan, Downtown Brooklyn and Jersey City: west, south, east, north, and how high a building there has to be (m).
+        'skyline': [((-74.020, 40.700, -73.985, 40.7235), 48), ((-73.998, 40.684, -73.972, 40.700), 48), ((-74.045, 40.705, -74.027, 40.723), 70)],
+        # Midtown is farther away than the camera sees. It stands nearer, and is that much smaller: it looks the same from here.
+        'behind': ((-74.003, 40.739, -73.963, 40.768), 170, 5000),
+        # Governors Island, whose trees and houses are close enough to be seen.
+        'island': (-74.0265, 40.6835, -74.0105, 40.6945),
+        # The land around the harbour, as far as it can be seen.
+        'harbour': (-74.11, 40.63, -73.93, 40.745),
+        'one world trade center': (-74.0132, 40.7130),
+        'afloat': (60, 700, 12),
+    },
 }
-# Spacing of the grid of water (m), and how far from the shore the first one looks (m).
-GRID = 12
+# How far from the shore the grid of water looks (m). It has a point every 12 m, if a city has no `grid` of its own.
 SHORE = 40
 # Spacing of the grid of what covers the ground (m).
 COVER = 6
@@ -120,7 +150,7 @@ PARKS = {'park', 'garden', 'grass', 'grassland', 'golf_course', 'scrub', 'wood',
 LOW = 14
 
 
-def features(area, to_track, z=15):
+def features(area, to_track, z=15, layers=('buildings', 'water', 'landuse', 'roads')):
     """{layer: [(tags, shape)]} of everything in the area but the points."""
     reader, out = geo.pmtiles('protomaps/openstreetmap/v4.pmtiles'), {}
     for x, y in geo.tiles_in(area, z):
@@ -128,7 +158,7 @@ def features(area, to_track, z=15):
         if not data:
             continue
         for name, layer in mapbox_vector_tile.decode(gzip.decompress(data), default_options={'y_coord_down': True}).items():
-            if name not in ('buildings', 'water', 'landuse', 'roads'):
+            if name not in layers:
                 continue
 
             def placed(uv):
@@ -345,8 +375,51 @@ def scattered(rng, inside, apart, most):
     return kept
 
 
+def skyline(c, to_track, near, lap):
+    """What lies around the harbour, beyond the ground that is drawn: land, towers, and the trees and houses of an island."""
+    def blocks(area, least, near=near):
+        layer = features(area, to_track, layers=('buildings',)).get('buildings', [])
+        parts = joined([((t['height'], t.get('min_height', 0)), g) for t, g in layer if t['kind'] == 'building_part' and t.get('height')])
+        inside = STRtree([g for _, g in parts])
+        for (height, _), g in joined([((t.get('height') or 0, 0), g) for t, g in layer if t['kind'] == 'building']):
+            mine = [parts[i] for i in inside.query(g) if parts[i][1].representative_point().within(g)]
+            # Steps that hardly show from here are left out.
+            tops = [(high, p) for (high, low), p in mine if high - low > 14 and p.area > 250]
+            for high, p in tops or [(height, g)]:
+                p = max(polygons([shapely.simplify(p.buffer(-0.15, join_style='mitre'), 5)]), key=lambda q: q.area, default=None)
+                if high >= least and p is not None and p.area > 200 and not p.intersects(near):
+                    yield high, p
+
+    def flat(high, p, scale=1):
+        return [round(high * scale), *(round(v * scale) for v in ring_of(shapely.geometry.polygon.orient(p)))]
+
+    own = Point(to_track(*np.array([c['one world trade center']]).T)[0])
+    towers = [flat(high, p) for area, least in c['skyline'] for high, p in blocks(area, least) if p.distance(own) > 25]
+    area, least, away = c['behind']
+    towers += [flat(high, p, away / math.hypot(*p.centroid.coords[0])) for high, p in blocks(area, least)]
+    earth = features(c['harbour'], to_track, 13, ('earth',))['earth']
+    earth = unary_union([g.buffer(1) for _, g in earth if 'Polygon' in g.geom_type])
+    land = [g for g in polygons([shapely.simplify(earth.difference(near), 9)]) if g.area > 4000]
+    west, south, east, north = c['island']
+    frame = MultiPoint(to_track(np.array([west, east, east, west]), np.array([south, south, north, north]))).convex_hull
+    places = features(c['island'], to_track)
+    island = [flat(max(high, 7), p) for high, p in blocks(c['island'], 0, lap.buffer(c['reach']))]
+    # Its woods and lawns, but not the houses.
+    shore = max(polygons([earth.intersection(frame)]), key=lambda g: g.area)
+    built = unary_union([g for _, g in places['buildings']]).buffer(5)
+    rng = np.random.default_rng(5)
+    trees = scattered(rng, shore.buffer(-14).difference(built), 24, 400)
+    return {
+        'land': [[[round(v) for p in ring.coords[:-1] for v in p] for ring in (g.exterior, *g.interiors)] for g in land],
+        'towers': towers,
+        'island': island,
+        'trees': [round(float(v)) for p in trees for v in p],
+    }
+
+
 def build(track_id):
     c, circuit = CITIES[track_id], CIRCUITS[track_id]
+    spacing = c.get('grid', 12)
     track = json.loads((HERE.parent / f'{track_id}.json').read_text())
     # The start line on the map, as build.py finds it.
     net = geo.Network(circuit['data'], circuit['box'], (), circuit['trace'])
@@ -369,7 +442,7 @@ def build(track_id):
     points, (left, right) = lap_of(track)
     lap = LineString([*points, points[0]])
     x0, z0, x1, z1 = lap.bounds
-    x0, z0, x1, z1 = (math.floor((x0 - c['margin']) / GRID) * GRID, math.floor((z0 - c['margin']) / GRID) * GRID, x1 + c['margin'], z1 + c['margin'])
+    x0, z0, x1, z1 = (math.floor((x0 - c['margin']) / spacing) * spacing, math.floor((z0 - c['margin']) / spacing) * spacing, x1 + c['margin'], z1 + c['margin'])
     frame = rectangle(x0, z0, x1, z1)
 
     # Nothing stands on the track, its run-off or the pits.
@@ -377,22 +450,31 @@ def build(track_id):
     pit = np.array(track['paths']['pit']['points'], float)
     along = np.r_[0, np.cumsum(np.hypot(*np.diff(pit, axis=0).T))]
     garages = pit[(along > boxes['from'] - 20) & (along < boxes['from'] + boxes['spacing'] * boxes['count'] + 10)]
-    clear = unary_union([*(Point(p).buffer(max(a, b) + 3.5) for p, a, b in zip(points, left, right)), LineString(pit).buffer(9), LineString(garages).buffer(26)])
+    clear = unary_union([*(Point(p).buffer(max(a, b) + 3.5) for p, a, b in zip(points, left, right)), LineString(pit).buffer(9), LineString(garages).buffer(c.get('garages', 26))])
 
     water = unary_union([g.buffer(0.2) for t, g in map_['water'] if t['kind'] in ('ocean', 'water', 'river') and 'Polygon' in g.geom_type])
     water = unary_union([g for g in polygons([water]) if g.area > 1500])
+    piers = unary_union([g for t, g in map_['landuse'] if t['kind'] == 'pier' and 'Polygon' in g.geom_type])
+    if c.get('sea') == 'around':
+        water = water.difference(piers.buffer(0.3))
+        # No slits between a pier and the land.
+        water = unary_union([g for g in polygons([water.buffer(-3, join_style='mitre').buffer(3, join_style='mitre')]) if g.area > 1500])
     ocean = unary_union([g.buffer(0.2) for t, g in map_['water'] if t['kind'] == 'ocean' and 'Polygon' in g.geom_type])
     sand = unary_union([g.buffer(0.5) for t, g in map_['landuse'] if t['kind'] in ('beach', 'sand')])
     green = unary_union([g.buffer(0.2) for t, g in map_['landuse'] if t['kind'] in PARKS or ('open' in c and t['kind'] == 'aerodrome')])
 
     # Metres to the shore, more than 0 on land, and what covers the ground: 0 city, 1 park, 2 sand.
-    xs, zs = np.arange(x0, x1 + GRID, GRID / 3), np.arange(z0, z1 + GRID, GRID / 3)
+    xs, zs = np.arange(x0, x1 + spacing, spacing / 3), np.arange(z0, z1 + spacing, spacing / 3)
     fine = np.meshgrid(xs, zs)
     wet = shapely.contains_xy(water, *fine)
-    shore = (distance_transform_edt(~wet) - distance_transform_edt(wet)) * GRID / 3
+    shore = (distance_transform_edt(~wet) - distance_transform_edt(wet)) * spacing / 3
     shore = np.clip(np.round(shore[::3, ::3] / SHORE * 127), -127, 127).astype(np.int8)
     fine = np.meshgrid(np.arange(x0, x1, COVER), np.arange(z0, z1, COVER))
     cover = np.where(shapely.contains_xy(sand, *fine), 2, np.where(shapely.contains_xy(lap.buffer(c.get('open', 0)), *fine) | shapely.contains_xy(green, *fine), 1, 0))
+
+    if 'yard' in c:
+        yard = shapely.contains_xy(unary_union([lap.buffer(c['yard']), piers.buffer(1), *(g for t, g in map_['landuse'] if t['kind'] == 'industrial')]), *fine)
+        cover = np.where(yard & (cover == 0), 3, cover)
 
     streets = []
     paved = unary_union([lap.buffer(14), LineString(pit).buffer(10)]).union(clear)
@@ -412,6 +494,10 @@ def build(track_id):
         by_hand.append((LineString(at) if len(at) > 1 else Point(at[0])).buffer(reach))
     by_hand = unary_union(by_hand)
     layer = map_['buildings'] if by_hand.is_empty else [(t, g.difference(by_hand.buffer(1))) for t, g in map_['buildings'] if g.area == 0 or g.intersection(by_hand).area < 0.25 * g.area]
+
+    if c.get('sea') == 'around':
+        # Ships that are always there are buildings on the map.
+        layer = [(t, g) for t, g in layer if g.intersection(water).area < 0.6 * g.area]
 
     # Palms along the top of the beach, and a few trees in the parks.
     southern = c.get('sea') == 'south'
@@ -457,9 +543,10 @@ def build(track_id):
         'notes': 'Built by tracks/source/city.py from OpenStreetMap. (c) OpenStreetMap contributors, ODbL.',
         'sea': round(-level, 2),
         **({'side': 'north', 'rise': c['rise']} if c.get('sea') == 'north' else {}),
-        'grid': {'x': x0, 'z': z0, 'step': GRID, 'columns': shore.shape[1], 'rows': shore.shape[0], 'reach': SHORE},
+        'grid': {'x': x0, 'z': z0, 'step': spacing, 'columns': shore.shape[1], 'rows': shore.shape[0], 'reach': SHORE},
         'shore': base64.b64encode(shore.tobytes()).decode(),
         'cover': {'step': COVER, 'columns': cover.shape[1], 'rows': cover.shape[0], 'runs': runs(cover)},
+        **({'side': 'around', 'rise': c['rise'], 'quays': quays_of(water, frame, lap), 'far': skyline(c, to_track, frame.buffer(-1), lap)} if c.get('sea') == 'around' else {}),
         'coast': [] if not beach else [[round(v) for v in p] for p in coast_of(ocean, z0, z1)],
         'buildings': buildings,
         **drawn,
@@ -481,6 +568,27 @@ def build(track_id):
         f'{track_id}: {len(out.get("boats", []))} boats, {len(out.get("docks", []))} docks, sea at {-level:.2f} m, {len(buildings)} blocks ({sum(b[2] == 2 for b in buildings)} beside the track, {sum(b[1] >= 40 for b in buildings)} of 40 m or more),'
         f' about {sum(3 * n - 2 for n in corners)} triangles, {len(streets)} streets, {len(palms)} palms, {len(trees)} trees, {len(umbrellas)} umbrellas, {len(text) / 1000:.0f} kB'
     )
+
+
+def quays_of(water, frame, lap):
+    """The edge of the water as lines, x, z of each corner. The land is always on the same side: see newYork.ts."""
+    out = []
+    for g in polygons([shapely.simplify(water.intersection(frame.buffer(30)), 0.8)]):
+        g = shapely.geometry.polygon.orient(g)
+        for ring in (g.exterior, *g.interiors):
+            corners = np.array(ring.coords)
+            line = []
+            for a, b in zip(corners, corners[1:]):
+                edge = LineString([a, b])
+                if frame.buffer(-1).contains(edge) and edge.distance(lap) < 620:
+                    line = line or [a]
+                    line.append(b)
+                elif line:
+                    out.append(line)
+                    line = []
+            if line:
+                out.append(line)
+    return [[round(float(v), 1) for p in line for v in p] for line in out]
 
 
 def coast_of(ocean, z0, z1):

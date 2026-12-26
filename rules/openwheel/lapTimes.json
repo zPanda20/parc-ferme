@@ -1,9 +1,9 @@
 {
   "auto-club-oval": {"lap":36.16,"corners":0.694,"rain":0.34,"pit":32.6},
   "barcelona": {"lap":76.29,"corners":0.654,"rain":1.48,"pit":20.6},
-  "bern": {"lap":57.92,"corners":0.685,"rain":1.08,"pit":14.4},
   "berlin": {"lap":55.21,"corners":0.782,"rain":1.13,"pit":10.3},
   "berlin-clockwise": {"lap":55.65,"corners":0.774,"rain":1.09,"pit":11.2},
+  "bern": {"lap":57.92,"corners":0.685,"rain":1.08,"pit":14.4},
   "brno": {"lap":93.34,"corners":0.76,"rain":1.46,"pit":16.5},
   "chang": {"lap":77.18,"corners":0.563,"rain":1.21,"pit":13},
   "chicagoland-oval": {"lap":27.85,"corners":1.016,"rain":0.85,"pit":21.1},
@@ -30,6 +30,7 @@
   "mosport": {"lap":56.77,"corners":0.417,"rain":1.49,"pit":13.2},
   "mount-panorama": {"lap":97.52,"corners":0.51,"rain":1.17,"pit":10.8},
   "mugello": {"lap":82.11,"corners":0.642,"rain":1.56,"pit":20.3},
+  "new-york": {"lap":57.39,"corners":0.846,"rain":1.2,"pit":14.9},
   "norisring": {"lap":42.89,"corners":0.586,"rain":0.97,"pit":16.5},
   "nurburgring": {"lap":93.86,"corners":0.665,"rain":1.29,"pit":17.8},
   "portimao": {"lap":87.31,"corners":0.681,"rain":1.35,"pit":22.5},
