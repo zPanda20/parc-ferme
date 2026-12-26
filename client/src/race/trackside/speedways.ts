@@ -2,6 +2,7 @@
 import type { Side } from 'race-manager-3d-engine';
 import autoClub from '../../../../tracks/grounds/auto-club-oval.json';
 import chicagoland from '../../../../tracks/grounds/chicagoland-oval.json';
+import kansas from '../../../../tracks/grounds/kansas-oval.json';
 import michigan from '../../../../tracks/grounds/michigan-oval.json';
 import milwaukee from '../../../../tracks/grounds/milwaukee-oval.json';
 
@@ -23,6 +24,9 @@ export interface Stand {
   depth: number | readonly (readonly [s: number, depth: number])[];
   /** How much the seats rise per metre. */
   rake: number;
+  /** How far the front row is from the wall, and how far above the foot of the wall, if not right behind it (m). */
+  back?: number;
+  up?: number;
   /** In blocks about this long with gaps between them (m). Without it, it is one long stand. */
   block?: number;
 }
@@ -40,6 +44,8 @@ export interface Lot {
   /** How much of it is taken, 0 to 1. */
   full?: number;
   ground?: string;
+  /** Size of the pieces of paving (m): smaller where the ground is a bank, or it would show through. */
+  piece?: number;
 }
 
 /** Suites and race control, on top of the stand: how far it is from the middle of the road, and its size (m). */
@@ -69,6 +75,7 @@ export interface Speedway {
 
 const DIRT = '#a59c85';
 const TARMAC = '#8b8d8e';
+const PALE = '#aaa89f';
 
 /** Stands as measured in the 2017 laser survey, with the blocks round turns 3 and 4 that Luke's older photo shows and that were gone by then. */
 const MICHIGAN: Speedway = {
@@ -184,9 +191,50 @@ const CHICAGOLAND: Speedway = {
   along: 0.4,
 };
 
+/** Heights from the 2018 laser survey, places from the aerial photo taken on race day in May 2025. The stands are built into a bank, in two tiers with a walkway between. */
+const KANSAS: Speedway = {
+  grounds: kansas,
+  stands: [
+    { from: -295, to: 308, back: 8.5, up: 2.2, depth: 22.5, rake: 0.42 },
+    { from: 311, to: 365, back: 11.5, up: 3.6, depth: 19, rake: 0.42 },
+    { from: -258, to: 265, back: 35.5, up: 14.4, depth: 32, rake: 0.47 },
+  ],
+  seats: '#9fadc2',
+  front: '#e4e2da',
+  towers: [
+    { from: -140, to: -24, near: 59, depth: 18, height: 34, colour: '#dfe0dc' },
+    { from: -22, to: 34, near: 59, depth: 26, height: 41, colour: '#e9e9e4', sign: '#1f5fae' },
+    { from: -286, to: -266, near: 76, depth: 10, height: 28, colour: '#3f7cb8' },
+    { from: 246, to: 266, near: 76, depth: 10, height: 28, colour: '#3f7cb8' },
+  ],
+  lots: [
+    // Behind the stands.
+    { from: -330, to: 400, side: 1, near: 10, far: 46, ground: PALE, piece: 5 },
+    { from: -330, to: 400, side: 1, near: 46, far: 130, ground: PALE },
+    { from: -330, to: 330, side: 1, near: 150, far: 230, what: 'cars', full: 0.4 },
+    // Round the outside: campers behind turn 1, the casino's car park, and motorhomes along the back straight and turn 4.
+    { from: 470, to: 700, side: 1, near: 42, far: 104, what: 'campers', full: 0.75, ground: PALE },
+    { from: 745, to: 865, side: 1, near: 62, far: 150, what: 'cars', full: 0.6, ground: TARMAC },
+    { from: 1025, to: 1460, side: 1, near: 45, far: 73, what: 'campers', full: 0.85, ground: PALE },
+    { from: 1530, to: 1636, side: 1, near: 14, far: 38, what: 'cars', full: 0.4, ground: PALE },
+    { from: 1925, to: 2145, side: 1, near: 42, far: 66, what: 'campers', full: 0.85, ground: PALE },
+    // The apron goes on as wide concrete in turn 1 and all along the back straight.
+    { from: 505, to: 632, side: -1, near: 23.5, far: 54, ground: PALE },
+    { from: 915, to: 1610, side: -1, near: 23.5, far: 54, ground: PALE },
+    // The paddock: haulers between the four garages, cars around them, then campers.
+    { from: -300, to: 290, side: -1, near: 96, far: 290, ground: PALE },
+    { from: -190, to: 200, side: -1, near: 120, far: 280, what: 'trucks', full: 0.55 },
+    { from: -300, to: 290, side: -1, near: 120, far: 290, what: 'cars', full: 0.5 },
+    { from: 330, to: 2110, side: -1, near: 66, far: 240, what: 'campers', full: 0.8 },
+  ],
+  lane: PALE,
+  along: 0.3,
+};
+
 export const SPEEDWAYS: Record<string, Speedway> = {
   'michigan-oval': MICHIGAN,
   'milwaukee-oval': MILWAUKEE,
   'auto-club-oval': AUTO_CLUB,
   'chicagoland-oval': CHICAGOLAND,
+  'kansas-oval': KANSAS,
 };

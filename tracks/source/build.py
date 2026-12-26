@@ -588,7 +588,7 @@ def along_inside(pit, lap, c, first, last):
     """
     n, t = len(lap), tangents(lap, True)
     inside = np.column_stack([t[:, 1], -t[:, 0]])  # ovals turn left
-    clear = c['oval']['turns'] / 2 + PIT_WIDTH / 2 + 0.5  # the turns' width, or a little more
+    clear = c['oval']['turns'] / 2 + PIT_WIDTH / 2 + c.get('pit_gap', 0.5)  # the turns' width, or more, to leave some of the apron in between
     _, j = cKDTree(lap).query(pit)
     away = ((pit - lap[j]) * inside[j]).sum(1)
     as_mapped = first is None
@@ -661,6 +661,7 @@ def merged(pit, lap, into=None, out=None):
 LAND = {
     'glen': lambda name, box: geo.geotiff(name, [geo.USGS + 'NY_FingerLakes_2020_A20/TIFF/USGS_1M_18_x34y469_NY_FingerLakes_2020_A20.tif'], box),
     'chicagoland': lambda name, box: geo.usgs_points(name, box, 'USGS_LPC_IL_5County_WillCo_2014_LAS_2016'),
+    'kansas': lambda name, box: geo.usgs_points(name, box, 'KS_Statewide_B16_2018'),
     'interlagos': geo.sao_paulo,
     'mugello': geo.tuscany,
     'imola': geo.emilia_romagna,

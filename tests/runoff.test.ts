@@ -42,6 +42,11 @@ test('an oval has its wall on the outside and its apron on the inside, whichever
   expect(roomBeside(new Track(trackDef('indianapolis-oval')), 0, 1)).toBe(1);
   expect(roomBeside(new Track(trackDef('indianapolis')), 0, -1)).toBe(1);
   expect(apronBeside(new Track(trackDef('daytona')), 1500, -1)).toBe(0);
+  // Kansas's apron is wider in turns 1 and 2 than in turns 3 and 4.
+  const kansas = new Track(trackDef('kansas-oval'));
+  expect(apronBeside(kansas, 740, -1)).toBeCloseTo(13, 0);
+  expect(apronBeside(kansas, 1800, -1)).toBe(7.3);
+  expect(apronBeside(kansas, 740, 1)).toBe(0);
 });
 
 test('at an airport the runways that go on are run-off, with grass beside the rest', () => {
@@ -54,7 +59,7 @@ test('at an airport the runways that go on are run-off, with grass beside the re
   expect(roomBeside(track, 300, 1)).toBe(15);
 });
 
-test.each(['test-circuit', 'daytona', 'indianapolis-oval', 'michigan-oval', 'milwaukee-oval', 'auto-club-oval', 'chicagoland-oval', 'barcelona', 'monza', 'spa', 'norisring', 'suzuka', 'surfers-paradise', 'mount-panorama', 'imola', 'long-beach', 'bern', 'hong-kong', 'marrakesh', 'rome', 'brno', 'berlin', 'berlin-clockwise', 'enna-pergusa', 'dijon', 'cleveland', 'new-york'])('the barriers people see stand where cars are stopped at %s', (id) => {
+test.each(['test-circuit', 'daytona', 'indianapolis-oval', 'michigan-oval', 'milwaukee-oval', 'auto-club-oval', 'chicagoland-oval', 'kansas-oval', 'barcelona', 'monza', 'spa', 'norisring', 'suzuka', 'surfers-paradise', 'mount-panorama', 'imola', 'long-beach', 'bern', 'hong-kong', 'marrakesh', 'rome', 'brno', 'berlin', 'berlin-clockwise', 'enna-pergusa', 'dijon', 'cleveland', 'new-york'])('the barriers people see stand where cars are stopped at %s', (id) => {
   const track = new Track(trackDef(id));
   const { group } = buildScenery(track);
   group.updateMatrixWorld(true);

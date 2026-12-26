@@ -1,7 +1,7 @@
 """Builds tracks/grounds/<id>.json: the real buildings, roads, camping lanes, woods and ponds around a speedway,
 from the same OpenStreetMap tiles as its roads. Run it again after build.py has changed the track.
 
-    python3 grounds.py michigan-oval milwaukee-oval auto-club-oval chicagoland-oval
+    python3 grounds.py michigan-oval milwaukee-oval auto-club-oval chicagoland-oval kansas-oval
 
 Auto Club Speedway is gone from the map, and there are warehouses on its land. Its buildings are found in the
 laser survey of 2013 instead, and its roads are drawn by hand over that survey.
@@ -33,6 +33,8 @@ GROUNDS = {
     'milwaukee-oval': {'reach': 330, 'edge': 0.005, 'trees': 11},
     # laser: the survey that gives the buildings their heights. stand: from, to and how far from the lap the main stand reaches (m).
     'chicagoland-oval': {'reach': 330, 'edge': 0.005, 'trees': 13, 'laser': 'USGS_LPC_IL_5County_WillCo_2014_LAS_2016', 'stand': (-262, 252, 90)},
+    'kansas-oval': {'reach': 330, 'edge': 0.004, 'trees': 13, 'laser': 'KS_Statewide_B16_2018', 'roofs': 1, 'stand': (-310, 370, 90)},
+    # roofs: the class of the points on them, where the survey doesn't sort out buildings.
     # gone: nothing is taken from the map. roads: width, 1 for a service road, places. trees: rows of them, one every so many metres.
     'auto-club-oval': {
         'reach': 230,
@@ -99,7 +101,7 @@ def surveyed(track_id, c, circuit, to_track):
     west, south, east, north = circuit['box']
     e = c['edge']
     points = geo.class_points(
-        geo.CACHE / circuit['data'] / 'roofs.npy', (west - e, south - e * 0.7, east + e, north + e * 0.7), f"{geo.USGS_POINTS}{c['laser']}/", 3857, (6,)
+        geo.CACHE / circuit['data'] / 'roofs.npy', (west - e, south - e * 0.7, east + e, north + e * 0.7), f"{geo.USGS_POINTS}{c['laser']}/", 3857, (c.get('roofs', 6),)
     )
     ground = geo.class_points(
         geo.CACHE / circuit['data'] / 'floor.npy', (west - e, south - e * 0.7, east + e, north + e * 0.7), f"{geo.USGS_POINTS}{c['laser']}/", 3857, (2, 8)
@@ -114,6 +116,9 @@ def surveyed(track_id, c, circuit, to_track):
         on = roofs[near.query_ball_point((x, z), reach), 2]
         beside = floor[floor_near.query([[a, b] for a, b in p.buffer(3).exterior.coords])[1], 2]
         return float(np.percentile(on, 75) - np.median(beside)) if len(on) > 20 else None
+
+    if not c.get('gone'):
+        return [], height
 
     # Roofs as a picture of 1 m squares, without specks and masts.
     low = roofs[:, :2].min(0) - 5
