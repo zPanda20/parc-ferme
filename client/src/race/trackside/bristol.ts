@@ -18,6 +18,8 @@ const LAP = 842;
 /** From the middle of the road to the front row, and from there back per metre up. */
 const FIRST_ROW = 8.3;
 const RAKE = 0.565;
+/** The front row is this high above the foot of the wall (m). */
+const FRONT = 1.3;
 const WHITE = '#eceeee';
 const PANEL = '#d5d8d9';
 const DARK = '#2b2d31';
@@ -35,9 +37,9 @@ const STANDS: readonly Stand[] = [
   { ...seats, from: 752 - LAP, to: 83.5, depth: 53 },
   { ...seats, from: 83.7, to: 139.5, depth: 49 },
   { ...seats, from: 139.7, to: 270, depth: 57 },
-  { from: 143, to: 267, depth: 14, rake: 0.5, back: 60.5, up: 43.5, builtIn: true },
+  { from: 143, to: 267, depth: 14, rake: 0.5, back: [60.5, 44.8], builtIn: true },
   { ...seats, from: 270.2, to: 499.5, depth: LOWER },
-  { ...seats, from: 270.2, to: 499.5, depth: UPPER, back: LOWER, up: LOWER * RAKE, seats: '#b8483f' },
+  { ...seats, from: 270.2, to: 499.5, depth: UPPER, back: [LOWER, FRONT + LOWER * RAKE], seats: '#b8483f' },
   { ...seats, from: 499.7, to: 751.8, depth: [[502, 47], [530, 43], [565, 40], [690, 40.5], [730, 43], [748, 48]] },
 ];
 
@@ -183,8 +185,8 @@ function lastRow({ track, heightAt }: Kit, s: number): { out: number; y: number 
   const far = ({ from, to }: Stand) => Math.max(from - at, at - to, 0);
   // Between two stands, the one that is nearest. On the back straight the red rows are the last.
   const stand = near.reduce((best, each) => (far(each) < far(best) || (far(each) === far(best) && each.back) ? each : best));
-  const depth = (stand.back ?? 0) + depthOf(stand, at);
-  return { out: FIRST_ROW + depth, y: heightAt(...main.pointAt(main.wrap(s), 6.6)) + 1.3 + depth * RAKE };
+  const depth = (stand.back?.[0] ?? 0) + depthOf(stand, at);
+  return { out: FIRST_ROW + depth, y: heightAt(...main.pointAt(main.wrap(s), 6.6)) + FRONT + depth * RAKE };
 }
 
 function depthOf({ depth }: Stand, s: number): number {
