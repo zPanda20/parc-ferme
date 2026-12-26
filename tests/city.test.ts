@@ -308,3 +308,24 @@ test('nothing of Rome stands on the track, and it stays light', () => {
   expect(cornersOf([...eur.meshes, ...plants.meshes]).length / 3).toBeLessThan(80_000);
   expect(eur.meshes.length + plants.meshes.length).toBeLessThan(75);
 });
+
+const complex = new Track(trackDef('seoul'));
+const jamsilWalls = new Room(complex, barriersOf(complex, runoff.width));
+const jamsil = buildCity(complex, jamsilWalls, lookOf('seoul').palette)!;
+
+test('Seoul has its apartments, halls, rivers and streets, and the Lotte World Tower at its real height', () => {
+  expect(new Set(jamsil.meshes.map(({ name }) => name))).toEqual(new Set(['City', 'Landmarks', 'Streets', 'Water']));
+  const top = Math.max(...cornersOf(jamsil.meshes.filter(({ name }) => name === 'Landmarks')).map(([, y]) => y));
+  expect(top - complex.heightAt(2575, -38)).toBeGreaterThan(545);
+  expect(top - complex.heightAt(2575, -38)).toBeLessThan(560);
+  // The rivers lie on the ground, however far they go.
+  for (const [x, y, z] of cornersOf(jamsil.meshes.filter(({ name }) => name === 'Water'))) expect(y - complex.heightAt(x, z)).toBeCloseTo(0.5, 3);
+});
+
+test('nothing of Seoul stands on the track, and it stays light', () => {
+  const plants = jamsil.plant(new Room(complex, barriersOf(complex, runoff.width), jamsil.closed));
+  // Leaves may hang over a wall a little.
+  expect(cornersOf([...jamsil.meshes.filter(({ name }) => name !== 'Streets'), ...plants.meshes]).filter(([x, , z]) => !jamsilWalls.free(x, z, -0.8))).toEqual([]);
+  expect(cornersOf([...jamsil.meshes, ...plants.meshes]).length / 3).toBeLessThan(60_000);
+  expect(jamsil.meshes.length + plants.meshes.length).toBeLessThan(75);
+});

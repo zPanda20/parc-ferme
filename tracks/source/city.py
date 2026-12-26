@@ -219,6 +219,29 @@ CITIES = {
         'coastline': (-55.06, -35.04, -54.80, -34.86),
         'surf': (7, 26, 48, 74),
     },
+    # The Jamsil sports complex between the Han and the Tancheon, with the apartment blocks east of it.
+    'seoul': {
+        'area': (127.046, 37.497, 127.098, 37.530),
+        'reach': 520,
+        'towers': 40,
+        'margin': 900,
+        'through': True,
+        'sea': 'none',
+        # The TV helicopter flies high here (`over` in looks.ts).
+        'low': 38,
+        'garages': 21,
+        'streets': {'major_road': 11, 'minor_road': 7.5},
+        # Drawn by hand in client/src/race/trackside/jamsil.ts.
+        'landmarks': {'arena': [(127.07595, 37.51618)], 'pool': [(127.0761, 37.51446)], 'gym': [(127.07532, 37.5122)]},
+        # And in seoul.ts: the two stadiums.
+        'drawn': [(140, [(127.07279, 37.51586)]), (104, [(127.07185, 37.51219)])],
+        # Trees in a row along the walls on both sides of the lap.
+        'avenue': True,
+        # The rivers are drawn as far as this from the map.
+        # Buildings that no camera at the track can see are left out, if they are further from the lap than this (m).
+        'seen': 200,
+        'rivers': (127.020, 37.480, 127.130, 37.560),
+    },
 }
 # How far from the shore the grid of water looks (m). It has a point every 12 m, if a city has no `grid` of its own.
 SHORE = 40
@@ -688,6 +711,9 @@ def build(track_id):
     for reach, line in c.get('drawn', []):
         at = to_track(*np.array(line).T)
         by_hand.append((LineString(at) if len(at) > 1 else Point(at[0])).buffer(reach))
+    if 'rivers' in c:
+        # Today's map has roads and building sites where the stadiums were in the race of 2022.
+        streets = outside(streets, unary_union(by_hand).buffer(4))
     if 'forts' in c:
         grown, dates, olives, gardens, groves, walls = oasis(np.random.default_rng(3), c, map_, to_track, lap, clear, unary_union([g for _, g in map_['buildings']]).buffer(3), streets)
         by_hand.append(walls.buffer(2))
@@ -725,6 +751,9 @@ def build(track_id):
         trees = trees[~shapely.contains_xy(unary_union([clear.buffer(3), on_streets, water.buffer(4)]), *trees.T)]
     else:
         trees = scattered(rng, lawns, 13, 420)
+    if c.get('avenue'):
+        rows = harbour_palms(rng, points, (left, right), Polygon(), unary_union([clear.buffer(2), solid, by_hand.buffer(3), on_streets]), lap)
+        trees = [*trees, *(p.coords[0] for p in rows)]
     pines = []
     if 'pines' in c:
         pines = pines_of(c, green, to_track, unary_union([clear.buffer(3), solid, by_hand.buffer(4), *(LineString(np.reshape(s[1:], (-1, 2))).buffer(4) for s in streets)]), lap)
@@ -732,7 +761,7 @@ def build(track_id):
         trees = [p for p in trees if not near.contains(Point(p))]
     if 'forts' in c:
         palms, trees = [Point(p) for p in dates], [*olives, *trees]
-    umbrellas = [] if c.get('lawns') else scattered(rng, sand.intersection(lap.buffer(230)).difference(ocean.buffer(16)).buffer(-14), 11, 110)
+    umbrellas = [] if c.get('lawns') or 'rivers' in c else scattered(rng, sand.intersection(lap.buffer(230)).difference(ocean.buffer(16)).buffer(-14), 11, 110)
 
     height_of = None
     if 'laser' in c:
@@ -748,11 +777,14 @@ def build(track_id):
 
         height_of = above
     buildings = buildings_of(layer, clear, flight(points[::3]), lap, c, height_of)
+    if 'seen' in c:
+        buildings = seen(buildings, points[::10], c['seen'])
     out = {
         'notes': 'Built by tracks/source/city.py from OpenStreetMap. (c) OpenStreetMap contributors, ODbL.' + (' Buildings: Regione Lazio, Database Geotopografico, CC BY 4.0.' if c.get('surveyed') else ''),
         'sea': round(-level, 2),
         **({'side': 'north', 'rise': c['rise']} if c.get('sea') == 'north' else {}),
         **({'side': 'none', **(grown if 'forts' in c else {})} if c.get('sea') == 'none' else {}),
+        **({'rivers': rivers(c['rivers'], to_track, lap)} if 'rivers' in c else {}),
         'grid': {'x': x0, 'z': z0, 'step': spacing, 'columns': shore.shape[1], 'rows': shore.shape[0], 'reach': SHORE},
         # Far from any water there is no shore.
         'shore': '' if c.get('sea') == 'none' else base64.b64encode(shore.tobytes()).decode(),
@@ -776,6 +808,7 @@ def build(track_id):
     for key in list(out)[1:]:
         text = text.replace(f',"{key}":', f',\n"{key}":', 1)
     (folder / f'{track_id}.json').write_text(text.replace('],[', '],\n[') + '\n')
+    buildings = [b for b in buildings if b]
     corners = [len(b[3:]) // 2 for b in buildings]
     print(
         f'{track_id}: {len(out.get("boats", []))} boats, {len(out.get("docks", []))} docks, sea at {-level:.2f} m, {len(buildings)} blocks ({sum(b[2] == 2 for b in buildings)} beside the track, {sum(b[1] >= 40 for b in buildings)} of 40 m or more),'
@@ -807,6 +840,70 @@ def coastline(area, to_track, near):
     earth = earth.intersection(MultiPoint(to_track(np.array([west, east, east, west]), np.array([south, south, north, north]))).envelope)
     land = [g for g in polygons([shapely.simplify(earth.difference(near), 9)]) if g.area > 4000]
     return [[[round(v) for p in ring.coords[:-1] for v in p] for ring in (g.exterior, *g.interiors)] for g in land]
+
+
+# Further from the lap than this (m), a building that is seen has only its main corners.
+PLAIN = 500
+
+
+def seen(buildings, points, least):
+    """Those that show from the track over the ones in front of them, and all that are near to it.
+
+    The TV helicopter doesn't count: it looks down at the cars, and never sees further than the nearest buildings.
+    """
+    # Steps all round, how much has to show (degrees), and metres that the ground may be higher or lower there.
+    STEPS, SHOWS, GROUND = 3600, 0.05, 1.5
+    corners = [np.reshape(b[3:], (-1, 2)) for b in buildings]
+    keep = np.array([min(np.hypot(*(points - p).T).min() for p in ring) < least for ring in corners])
+    for x, z in points:
+        # Where each is from here: from which direction to which, and how near and far.
+        places = []
+        for ring in corners:
+            d = ring - (x, z)
+            way = np.degrees(np.arctan2(d[:, 1], d[:, 0]))
+            way = way[0] + (way - way[0] + 180) % 360 - 180
+            far = np.hypot(*d.T)
+            places.append((far.min(), far.max(), way.min(), way.max()))
+        order = np.argsort([p[0] for p in places])
+        # From a car, and from a camera on a stand.
+        for eye in (2, 9):
+            skyline = np.full(STEPS, -90.0)
+            for i in order:
+                near, far, a, b = places[i]
+                if near < 1:
+                    continue
+                at = np.arange(math.floor(a / 360 * STEPS), math.ceil(b / 360 * STEPS) + 1) % STEPS
+                top = buildings[i][1]
+                if not keep[i] and (np.degrees(math.atan2(top + GROUND - eye, near)) > skyline[at] + SHOWS).any():
+                    keep[i] = True
+                # Its ends may not fill their steps.
+                if buildings[i][0] == 0:
+                    skyline[at[1:-1]] = np.maximum(skyline[at[1:-1]], np.degrees(math.atan2(top - GROUND - eye, far)))
+    # The others leave an empty place, because a building's place in the list decides its colour.
+    out = []
+    for b, ring, k in zip(buildings, corners, keep):
+        # Small steps in a wall don't show from afar.
+        if k and min(np.hypot(*(points - p).T).min() for p in ring) > PLAIN:
+            simple = shapely.simplify(Polygon(ring), 5)
+            b = [*b[:3], *ring_of(shapely.geometry.polygon.orient(simple))]
+        out.append(b if k else [])
+    return out
+
+
+def outside(streets, taken):
+    """Streets without what runs through a shape."""
+    out = []
+    for width, *line in streets:
+        left = LineString(np.reshape(line, (-1, 2))).difference(taken)
+        out += [[width, *[round(v, 1) for p in g.coords for v in p]] for g in getattr(left, 'geoms', [left]) if g.length > 25]
+    return out
+
+
+def rivers(area, to_track, lap):
+    """Wide water as far as it can be seen: each piece as rings of x, z."""
+    water = unary_union([g.buffer(1) for t, g in features(area, to_track, 13, ('water',))['water'] if 'Polygon' in g.geom_type])
+    pieces = [g for g in polygons([shapely.simplify(water, 4)]) if g.area > 12_000 and g.distance(lap) > 40]
+    return [[[round(v) for p in ring.coords[:-1] for v in p] for ring in (g.exterior, *(r for r in g.interiors if Polygon(r).area > 4000))] for g in pieces]
 
 
 def quays_of(water, frame, lap):
