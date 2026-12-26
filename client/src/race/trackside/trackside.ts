@@ -18,6 +18,7 @@ import { LEAN, oldPits } from './oldPits';
 import { OWN_PITS } from './ownPits';
 import type { Room } from './room';
 import { SAMBADROME } from './sambadrome';
+import { ELIPSE, elipse } from './santiagoPark';
 import { buildSpeedway } from './speedway';
 import { SPEEDWAYS } from './speedways';
 import * as stands from './stands';
@@ -122,7 +123,7 @@ export function buildTrackside(
   // The woods and roads of the map keep clear of the track only: they are where they are.
   const land = look.woodland ? [...buildGravel(track.def.id, room, heightAt), ...buildRoads(track.def.id, room, heightAt), ...buildRoof(track, room, heightAt, look.palette)] : [];
   if (own) for (const { frame, long, deep } of [...own.taken, ...(own.stand ? [own.stand] : []), ...(own.stands ?? []).map(({ rows, ...stand }) => ({ ...stand, deep: stands.bleacherDepth(rows) }))]) room.takeRect(frame, long, deep);
-  else if (lane && boxes) {
+  else if (lane && boxes && look.garages !== false) {
     const side = Math.sign(boxes.side);
     for (let i = 0; i < boxes.count; i++) {
       const s = boxes.from + i * boxes.spacing;
@@ -201,6 +202,12 @@ export function buildTrackside(
       stands.bleachers(corner.site, CORNER_STAND.long, CORNER_STAND.rows, corner.people, rng, look.colours[0]!);
       bridgeTent((at) => siteOf(at).site);
       return watch(s, size, side);
+    }
+    if (what === 'elipse') {
+      const { site, people } = siteOf(ELIPSE.frame);
+      elipse(site, people, rng);
+      room.takeRect(ELIPSE.frame, ELIPSE.long, ELIPSE.deep);
+      return watch(s, ELIPSE.long, side);
     }
     const depth = { 'old-pits': 10 + LEAN, 'ferris-wheel': 22, church: 9, 'hill-sign': 8, windmill: 5 }[what as string] ?? size * 0.7;
     // The old pits step down a bend in short lengths; everything else is one building.

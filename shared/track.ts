@@ -8,6 +8,7 @@ import berlinClockwise from '../tracks/berlin-clockwise.json';
 import bristolOval from '../tracks/bristol-oval.json';
 import brno from '../tracks/brno.json';
 import chang from '../tracks/chang.json';
+import charlotteOval from '../tracks/charlotte-oval.json';
 import chicagolandOval from '../tracks/chicagoland-oval.json';
 import cleveland from '../tracks/cleveland.json';
 import daytona from '../tracks/daytona.json';
@@ -48,6 +49,7 @@ import puntaDelEste from '../tracks/punta-del-este.json';
 import redBullRing from '../tracks/red-bull-ring.json';
 import rome from '../tracks/rome.json';
 import sachsenring from '../tracks/sachsenring.json';
+import santiago from '../tracks/santiago.json';
 import saoPaulo from '../tracks/sao-paulo.json';
 import seoul from '../tracks/seoul.json';
 import silverstone from '../tracks/silverstone.json';
@@ -68,6 +70,7 @@ const REAL = [
   bristolOval,
   brno,
   chang,
+  charlotteOval,
   chicagolandOval,
   cleveland,
   daytona,
@@ -108,6 +111,7 @@ const REAL = [
   redBullRing,
   rome,
   sachsenring,
+  santiago,
   saoPaulo,
   seoul,
   silverstone,

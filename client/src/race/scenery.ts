@@ -17,6 +17,7 @@ import { hash2 } from './trackside/build';
 import { buildCity } from './trackside/city';
 import { lookOf } from './trackside/looks';
 import { buildOverpass, type Roof } from './trackside/overpass';
+import { movistarArena } from './trackside/santiago';
 import { OWN_PITS } from './trackside/ownPits';
 import { Room } from './trackside/room';
 import { buildStadiums } from './trackside/seoul';
@@ -214,7 +215,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
   const ground: GroundShape | null = city?.ground ?? (look.woodland ? woodlandGround(track, palette) : null) ?? SPEEDWAYS[track.def.id]?.ground?.(track, plainGrass(palette.grass)) ?? null;
   if (ground?.plain !== undefined) land.position.y = ground.plain;
   const works = look.woodland && ground ? buildWorks(track, left, ground) : [];
-  const overpass = buildOverpass(track, left, plainGrass(palette.grass));
+  const overpass = track.def.id === 'santiago' ? movistarArena(track, left) : buildOverpass(track, left, plainGrass(palette.grass));
   const stadiums = buildStadiums(track, room, left);
   const roof = overpass ?? stadiums;
   const around = buildTrackside(track, left, tyres, ground?.heightAt);
@@ -229,6 +230,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
     chequers(track),
     ...around.meshes,
     ...works,
+    ...(SPEEDWAYS[track.def.id]?.paint?.(track) ?? []),
     ...(basin?.meshes ?? []),
     ...(basin?.plant(room) ?? []),
     ...(city?.meshes ?? []),

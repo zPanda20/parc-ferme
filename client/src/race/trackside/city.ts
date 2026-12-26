@@ -15,6 +15,7 @@ import montrealStreets from '../../../../tracks/city/montreal-street.json';
 import puntaDelEste from '../../../../tracks/city/punta-del-este.json';
 import invalides from '../../../../tracks/city/paris.json';
 import eurMap from '../../../../tracks/city/rome.json';
+import parqueOHiggins from '../../../../tracks/city/santiago.json';
 import saoPauloMap from '../../../../tracks/city/sao-paulo.json';
 import seoul from '../../../../tracks/city/seoul.json';
 import surfersParadise from '../../../../tracks/city/surfers-paradise.json';
@@ -35,6 +36,7 @@ import { EARTH, marrakesh, TERRACOTTA, type Oasis } from './marrakesh';
 import { eur, OBELISK_LAWN, PIAZZA, TRAVERTINE, type EurOutlines } from './rome';
 import { digging, LIMESTONE, paris, PAVING, type ParisMap } from './paris';
 import type { Room } from './room';
+import { BLOCKS, PARQUE, parque, RIDES } from './santiagoPark';
 import { ANHEMBI, RIVER_LEVEL, saoPaulo, SAMPA, type AnhembiOutlines } from './saoPaulo';
 import { drawTrees, type Tree } from './trees';
 
@@ -82,6 +84,10 @@ export interface CityMap {
   streets: number[][];
   palms: number[];
   trees: number[];
+  /** What is far from the track is drawn with fewer faces. */
+  light?: boolean;
+  /** Which share of those are cedars and cypresses, with a pointed crown. */
+  cones?: number;
   /** How high each of the trees is (m), if that is known. 0 for one that no camera sees. */
   sizes?: number[];
   /** Umbrella pines. */
@@ -93,7 +99,7 @@ export interface CityMap {
   boats?: number[][];
 }
 
-const CITIES: Record<string, CityMap> = { cleveland, 'long-beach': longBeach, marrakesh: marrakech, 'montreal-street': montrealStreets, 'new-york': redHook, paris: invalides as unknown as CityMap, 'punta-del-este': puntaDelEste, rome: eurMap, 'sao-paulo': saoPauloMap, seoul, 'surfers-paradise': surfersParadise };
+const CITIES: Record<string, CityMap> = { cleveland, 'long-beach': longBeach, marrakesh: marrakech, 'montreal-street': montrealStreets, 'new-york': redHook, paris: invalides as unknown as CityMap, 'punta-del-este': puntaDelEste, rome: eurMap, santiago: parqueOHiggins, 'sao-paulo': saoPauloMap, seoul, 'surfers-paradise': surfersParadise };
 
 const COVER = { park: 1, sand: 2, yard: 3 };
 /** Buildings that stand this near each other share a mesh (m). */
@@ -104,6 +110,8 @@ const RISE = 0.16;
 /** Water is drawn in squares of this size (m), and reaches this far. */
 const WAVES = 48;
 const HORIZON = 9000;
+/** From here on trees have fewer faces, and from here on fewer still (m from the road). */
+const FAR_TREES = [38, 90] as const;
 /** Beside a river: no helicopter sees further than this from the lap (m), and the cameras beside the lap are at most so high above it. */
 const FROM_AIR = 200;
 const EYE = 8;
@@ -237,7 +245,8 @@ function landAcross({ land }: Pick<Harbour, 'land'>, colour: THREE.ColorRepresen
 }
 
 /** What covers the ground of a town without water. */
-const soilOf = (map: CityMap) => (map.forts ? EARTH : map.riverbeds ? ANHEMBI : map.rivers ? PLAZA : isParis(map) ? PAVING : PIAZZA);
+const soilOf = (map: CityMap) => (map.forts ? EARTH : isPark(map) ? PARQUE : map.riverbeds ? ANHEMBI : map.rivers ? PLAZA : isParis(map) ? PAVING : PIAZZA);
+const isPark = ({ landmarks }: CityMap) => landmarks !== undefined && 'elipse' in landmarks;
 const isParis = (map: CityMap): map is CityMap & ParisMap => 'palaces' in map;
 
 /** Is a triangle far from the track, with its back to every camera there? */
@@ -260,7 +269,7 @@ function inland(track: Track, room: Room, map: CityMap, ground: ReturnType<typeo
   // The streets, not the bottom of the moat.
   const heightAt = isParis(map) ? track.heightAt.bind(track) : ground.heightAt;
   // The towers of Seoul and São Paulo go on for kilometres: in bigger pieces.
-  const buildings = drawBuildings(map, heightAt, map.forts ? TERRACOTTA : map.riverbeds ? SAMPA : map.rivers ? APARTMENTS : isParis(map) ? LIMESTONE : TRAVERTINE, map.roofs, map.rivers || map.riverbeds ? 3 * BLOCK : BLOCK, null, isParis(map) ? facingAway(track, room) : undefined);
+  const buildings = drawBuildings(map, heightAt, map.forts ? TERRACOTTA : isPark(map) ? BLOCKS : map.riverbeds ? SAMPA : map.rivers ? APARTMENTS : isParis(map) ? LIMESTONE : TRAVERTINE, map.roofs, map.rivers || map.riverbeds ? 3 * BLOCK : BLOCK, null, isParis(map) ? facingAway(track, room) : undefined);
   const [landmarks, ...rest]: readonly [THREE.Mesh, ...THREE.Mesh[]] = map.forts
     ? marrakesh(map as unknown as Oasis, heightAt)
     : map.riverbeds
@@ -269,8 +278,10 @@ function inland(track: Track, room: Room, map: CityMap, ground: ReturnType<typeo
     ? [jamsil(map.landmarks as JamsilOutlines, heightAt), riversOf(map.rivers, heightAt)]
     : isParis(map)
     ? paris(map, heightAt)
+    : isPark(map)
+    ? parque(map.pools!, heightAt)
     : eur(map.landmarks as EurOutlines, heightAt);
-  const kept = isParis(map) ? [...map.moat, map.river, ...map.palaces.map(({ walls }) => walls[0]!)] : map.forts || map.rivers || map.riverbeds ? [] : [OBELISK_LAWN];
+  const kept = isParis(map) ? [...map.moat, map.river, ...map.palaces.map(({ walls }) => walls[0]!)] : isPark(map) ? RIDES.map(([x, z, r]) => [x - r, z - r, x + r, z - r, x + r, z + r, x - r, z + r]) : map.forts || map.rivers || map.riverbeds ? [] : [OBELISK_LAWN];
   const faces = new FlatBuilder();
   const at = (x: number, z: number): V3 => [x, track.heightAt(x, z) - 1, z];
   // Only around the ground that is drawn, which may lie lower than this in places.
@@ -378,10 +389,14 @@ function plant(map: CityMap, room: Room, heightAt: (x: number, z: number) => num
   details.castShadow = true;
 
   const parks: Tree[] = [];
+  const distant = (x: number, z: number): Pick<Tree, 'far'> => {
+    const away = room.fromRoad(x, z, FAR_TREES[1]);
+    return away < FAR_TREES[0] ? {} : { far: away < FAR_TREES[1] ? 1 : 2 };
+  };
   const hidden = new Set(map.hidden?.trees);
   for (let i = 0; i < map.trees.length; i += 2) {
     const [x, z] = [map.trees[i]!, map.trees[i + 1]!];
-    if (room.free(x, z, 3)) parks.push({ x, z, size: map.sizes ? map.sizes[i / 2]! / 9.5 : 0.75 + hash2(i, 3) * 0.5, round: true, unseen: hidden.has(i / 2) || map.sizes?.[i / 2] === 0 });
+    if (room.free(x, z, 3)) parks.push({ x, z, size: map.sizes ? map.sizes[i / 2]! / 9.5 : 0.75 + hash2(i, 3) * 0.5, round: hash2(i, 5) >= (map.cones ?? 0), ...(map.light ? distant(x, z) : {}), unseen: hidden.has(i / 2) || map.sizes?.[i / 2] === 0 });
   }
   for (let i = 0; i < pines.length; i += 2) {
     const [x, z] = [pines[i]!, pines[i + 1]!];
@@ -775,6 +790,15 @@ function drawStreets(map: CityMap, room: Room, heightAt: (x: number, z: number) 
       }
       return free;
     };
+    /** Is the ground between two points one slope, with nothing in the way? Then the street is a single piece there. */
+    const even = (from: THREE.Vector2, to: THREE.Vector2) => {
+      const pieces = Math.ceil(from.distanceTo(to) / STEP);
+      const [a, b] = [heightAt(from.x, from.y), heightAt(to.x, to.y)];
+      return Array.from({ length: pieces + 1 }, (_, k) => k / pieces).every((share) => {
+        const at = from.clone().lerp(to, share);
+        return open(at) && Math.abs(heightAt(at.x, at.y) - (a + (b - a) * share)) < 0.03;
+      });
+    };
     let last: [V3, V3] | null = null;
     let left: THREE.Vector2 | null = null;
     points.forEach((p, i) => {
@@ -787,7 +811,7 @@ function drawStreets(map: CityMap, room: Room, heightAt: (x: number, z: number) 
         return;
       }
       const far = (map.rivers !== undefined || isParis(map)) && next !== undefined && [p, p.clone().lerp(next, 0.5), next].every((at) => room.fromRoad(at.x, at.y, FAR) > FAR);
-      const steps = next ? Math.ceil(p.distanceTo(next) / (far ? LONG : away > FROM_AIR ? STEP * LONGER : STEP)) : 1;
+      const steps = next && !(map.light && even(p, next)) ? Math.ceil(p.distanceTo(next) / (far ? LONG : away > FROM_AIR ? STEP * LONGER : STEP)) : 1;
       for (let k = 0; k < steps; k++) {
         const at = next ? p.clone().lerp(next, k / steps) : p;
         const here = k === 0 ? way : next!.clone().sub(p).normalize();
