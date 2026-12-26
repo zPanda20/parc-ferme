@@ -20,7 +20,7 @@ const PIT_ANGLE: Record<string, number> = { spa: 22 }; // degrees; Spa's lane le
 const gap = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const lengthOf = (points: Point[]) => points.slice(1).reduce((sum, p, i) => sum + gap(points[i]!, p), 0);
 
-test('all thirty-eight layouts are there', () => expect(files).toHaveLength(38));
+test('all thirty-nine layouts are there', () => expect(files).toHaveLength(39));
 
 test('the lobby lists every track file once', () => {
   const ids = files.map((f) => f.replace('.json', ''));
