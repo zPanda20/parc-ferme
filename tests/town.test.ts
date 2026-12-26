@@ -17,7 +17,8 @@ function townOf(id: string) {
   const land = buildLand(track)!;
   const room = new Room(track, barriersOf(track, runoff.width));
   const town = buildTown(track, land, room, lookOf(id).palette)!;
-  return { track, land, room, town, main: track.paths.main, meshes: town.meshes as THREE.Mesh[] };
+  const trees = town.plant?.(room).meshes ?? [];
+  return { track, land, room, town, main: track.paths.main, meshes: [...town.meshes, ...trees] as THREE.Mesh[] };
 }
 
 test('only circuits with a map of their town get one', () => {

@@ -150,7 +150,7 @@ const PALETTES = {
 /** Something that stands at one place beside the lap. */
 export interface Extra {
   what:
-    | 'timbered-house' | 'old-pits' | 'farmhouse' | 'church' | 'ferris-wheel' | 'hill-sign' | 'windmill'
+    | 'timbered-house' | 'old-pits' | 'farmhouse' | 'church' | 'ferris-wheel' | 'hill-sign' | 'windmill' | 'vip-hall'
     | 'cows' | 'floodlights' | 'palms' | 'camps' | 'kangaroos'
     | 'grandstand' | 'covered-stand' | 'bleachers' | 'tents' | 'flags' | 'crowd';
   /** Metres from the start line, or for those on the last two lines a stretch of the lap. */
@@ -517,7 +517,34 @@ const LOOKS: Record<string, Look> = {
     ],
   },
   // Streets between walls. No decoration yet.
-  bern: { ...DEFAULT, palette: { ...lowland, relief: 0, woods: 0 }, colours: [RED, WHITE, '#26272a'], plain: true },
+  bern: {
+    ...DEFAULT,
+    palette: { ...lowland, relief: 0, woods: 0 },
+    colours: ['#1c5fc0', WHITE, NAVY, '#23a7c4'],
+    stands: [7, 3],
+    street: true,
+    // Over Aargauerstalden and by the Nydegg bridge. The third it had, by Egelgasse, finds no room between our houses.
+    bridge: [330, 655],
+    towns: ['BERN', 'BÄRENGRABEN'],
+    extras: [
+      { what: 'vip-hall', at: 752, side: 'right', gap: 3, size: 44 },
+      // The big stand across the road from the Bear Pit.
+      { what: 'grandstand', at: [782, 884], side: 'left', gap: 2.5, size: 48 },
+      // Ahead of the grid, where the houses leave room.
+      { what: 'bleachers', at: [2230, 2500], side: 'left', gap: 2.5, size: 28 },
+      { what: 'bleachers', at: [2230, 2500], side: 'right', gap: 2.5, size: 28 },
+      // Free places to stand all the way down Aargauerstalden, and for the neighbours above Grosser Muristalden.
+      { what: 'crowd', at: [215, 640], side: 'right', gap: 2.4, size: 8 },
+      { what: 'crowd', at: [900, 1080], side: 'left', gap: 3, size: 7 },
+      { what: 'crowd', at: [1100, 1440], side: 'right', gap: 2.4, size: 5 },
+      // Between the houses and the wall.
+      { what: 'crowd', at: [1620, 1930], side: 'left', gap: 2.4, size: 4 },
+      { what: 'crowd', at: [2060, 2540], side: 'right', gap: 2.4, size: 4 },
+      { what: 'crowd', at: [2060, 2540], side: 'left', gap: 2.4, size: 4 },
+      { what: 'flags', at: [450, 640], side: 'left', gap: 2, size: 42 },
+      { what: 'flags', at: [2290, 2560], side: 'left', gap: 2, size: 42 },
+    ],
+  },
   // Its streets and harbour are in city.ts, from the map. No decoration yet.
   'long-beach': { ...american, palette: { ...mediterranean, relief: 0, bounce: '#a3a198', woods: 0 }, plain: true },
   // Its town, beach and river are in city.ts, from the map. The hills are inland, behind the river.

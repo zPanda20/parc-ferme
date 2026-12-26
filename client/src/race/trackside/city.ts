@@ -153,12 +153,7 @@ function plant(map: CityMap, room: Room, heightAt: (x: number, z: number) => num
   return { meshes: [details, ...trees], solids: trees.map(solidOf) };
 }
 
-/** Finds the buildings near a place by map square. */
 function closedBy({ buildings, landmarks, side, streets }: CityMap, toShore: (x: number, z: number) => number): City['closed'] {
-  const CELL = 24;
-  /** Nothing is asked for with more room than this (m). */
-  const MOST = 6;
-  const cells = new Map<string, number[][]>();
   // The airport's paddock has a street behind it.
   const lanes = side !== 'north' ? [] : streets.flatMap(([width, ...line]) =>
     Array.from({ length: line.length / 2 - 1 }, (_, i) => {
@@ -168,7 +163,21 @@ function closedBy({ buildings, landmarks, side, streets }: CityMap, toShore: (x:
       return [ax + nx, az + nz, bx + nx, bz + nz, bx - nx, bz - nz, ax - nx, az - nz];
     }),
   );
-  for (const ring of [...lanes, ...buildings.map((b) => b.slice(3)), ...(Object.values(landmarks ?? {}) as number[][])]) {
+  const built = besideAny([...lanes, ...buildings.map((b) => b.slice(3)), ...(Object.values(landmarks ?? {}) as number[][])]);
+  return (x, z, margin) =>
+    toShore(x, z) < 4 + margin ||
+    (landmarks !== undefined && side !== 'north' && besideLandmark(x, z, margin)) ||
+    (side === 'north' && besideBurke(x, z, margin)) ||
+    built(x, z, margin);
+}
+
+/** Is a place in one of these outlines (x, z of each corner), or within `margin` metres of it? Finds them by map square. */
+export function besideAny(rings: readonly number[][]): City['closed'] {
+  const CELL = 24;
+  /** Nothing is asked for with more room than this (m). */
+  const MOST = 6;
+  const cells = new Map<string, number[][]>();
+  for (const ring of rings) {
     const [xs, zs] = [0, 1].map((k) => ring.filter((_, i) => i % 2 === k)) as [number[], number[]];
     const from = [Math.min(...xs) - MOST, Math.min(...zs) - MOST].map((v) => Math.floor(v / CELL)) as [number, number];
     const to = [Math.max(...xs) + MOST, Math.max(...zs) + MOST].map((v) => Math.floor(v / CELL)) as [number, number];
@@ -190,9 +199,6 @@ function closedBy({ buildings, landmarks, side, streets }: CityMap, toShore: (x:
     return inside;
   };
   return (x, z, margin) =>
-    toShore(x, z) < 4 + margin ||
-    (landmarks !== undefined && side !== 'north' && besideLandmark(x, z, margin)) ||
-    (side === 'north' && besideBurke(x, z, margin)) ||
     (cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`)?.some((ring) => near(ring, x, z, Math.min(MOST, margin + 0.5))) ?? false);
 }
 

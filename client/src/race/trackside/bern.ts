@@ -235,6 +235,19 @@ function bridge(faces: FlatBuilder, [kind, wide, arches, x0, y0, z0, x1, y1, z1]
 /** The pit's two round parts, as in tracks/source/land.py, which dug them. */
 const PIT = [[-74, 490, 16], [-79, 511, 8]] as const;
 
+/** The rose beds: the middle of the garden, half its length and width, and the way it runs. */
+const ROSES = { x: -48, z: 56, long: 42, wide: 22, dirX: 0.51, dirZ: 0.86 };
+
+/** Outlines of what isn't a building, but still no place for a stand. */
+export function gardens(): number[][] {
+  const { x, z, long, wide, dirX, dirZ } = ROSES;
+  const corner = (u: number, v: number) => [x + dirX * u - dirZ * v, z + dirZ * u + dirX * v];
+  return [
+    [corner(-long, -wide), corner(long, -wide), corner(long, wide), corner(-long, wide)].flat(),
+    ...PIT.map(([px, pz, r]) => Array.from({ length: 12 }, (_, i) => [px + Math.cos((i / 6) * Math.PI) * (r + 1), pz + Math.sin((i / 6) * Math.PI) * (r + 1)]).flat()),
+  ];
+}
+
 function bears(faces: FlatBuilder, heightAt: HeightAt): void {
   // A wall to lean on, all around.
   PIT.forEach(([x, z, r], k) => {
@@ -278,8 +291,8 @@ function bear(faces: FlatBuilder, x: number, y: number, z: number, yaw: number):
 
 /** Beds of roses in rows on the terrace above Aargauerstalden, around a pond. */
 function roses(faces: FlatBuilder, heightAt: HeightAt): void {
-  const [dirX, dirZ] = [0.51, 0.86];
-  const site = new Site({ x: -38 - dirX * 42 + dirZ * 22, z: 45 - dirZ * 42 - dirX * 22, dirX, dirZ }, faces, heightAt);
+  const { dirX, dirZ, long, wide } = ROSES;
+  const site = new Site({ x: ROSES.x - dirX * long + dirZ * wide, z: ROSES.z - dirZ * long - dirX * wide, dirX, dirZ }, faces, heightAt);
   const BLOOMS = ['#c8324a', '#e07a93', '#f0d9dc', '#e2a63f', '#a92740', '#f2ece2'];
   for (let i = 0; i < 7; i++)
     for (let j = 0; j < 5; j++) {

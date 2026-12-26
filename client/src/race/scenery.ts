@@ -200,12 +200,13 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
       ),
     ];
   };
-  const left = city ? new Room(track, barriers, city.closed) : room;
+  const closed = city?.closed ?? town?.closed;
+  const left = closed ? new Room(track, barriers, closed) : room;
   const ground: GroundShape | null = city?.ground ?? (look.woodland ? woodlandGround(track, palette) : null);
   if (ground?.plain !== undefined) land.position.y = ground.plain;
   const works = look.woodland && ground ? buildWorks(track, left, ground) : [];
   const around = buildTrackside(track, left, tyres, ground?.heightAt);
-  const plants = city?.plant(left) ?? { meshes: [], solids: [] };
+  const plants = (city ?? town)?.plant?.(left) ?? { meshes: [], solids: [] };
   const own = OWN_PITS[track.def.id]?.build(track) ?? null;
   const pits = buildPitLane(track, look.street || look.pitFloors || own ? look.colours : null, look.pitFloors, !own);
   const bridge = buildBridge(track);

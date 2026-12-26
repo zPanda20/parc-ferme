@@ -10,10 +10,10 @@ import bernMap from '../../../../tracks/town/bern.json';
 import monaco from '../../../../tracks/town/monaco.json';
 import type { Land } from '../land';
 import * as around from './around';
-import { bern, type Bridge } from './bern';
+import { bern, gardens, type Bridge } from './bern';
 import { boats } from './boats';
 import { FlatBuilder, hash2, type V3 } from './build';
-import { drawBuildings, type Paints, type Roof } from './city';
+import { besideAny, drawBuildings, type Paints, type Roof } from './city';
 import { auditorium, casino, hotel, pool } from './landmarks';
 import type { Palette } from './looks';
 import type { Room } from './room';
@@ -71,6 +71,10 @@ export interface Town {
   solids: Solid[];
   /** What stands over the tunnel. It has to be seen through along with the roof of the tunnel. */
   over: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[];
+  /** Is there a building within `margin` metres? Only where stands go up between the houses. */
+  closed?: (x: number, z: number, margin: number) => boolean;
+  /** Its trees, where there is still room for them. */
+  plant?: (room: Room) => { meshes: THREE.Mesh[]; solids: Solid[] };
 }
 
 export function buildTown(track: Track, land: Land, room: Room, palette: Palette): Town | null {
@@ -116,11 +120,15 @@ function onTheAare(map: TownMap, bridges: Bridge[], heightAt: (x: number, z: num
   const details = new FlatBuilder();
   bern(details, map.landmarks, bridges, heightAt);
   const landmarks = plain(details);
-  const trees = plant(map, heightAt, room, palette, 0.93);
   return {
-    meshes: [...buildings, landmarks, ...trees, drawStreets(map, room, heightAt)],
-    solids: [...buildings, landmarks, ...trees].map(solidOf),
+    meshes: [...buildings, landmarks, drawStreets(map, room, heightAt)],
+    solids: [...buildings, landmarks].map(solidOf),
     over: [],
+    closed: besideAny([...map.buildings.map((b) => b.slice(3)), ...gardens()]),
+    plant: (left) => {
+      const trees = plant(map, heightAt, left, palette, 0.93);
+      return { meshes: trees, solids: trees.map(solidOf) };
+    },
   };
 }
 

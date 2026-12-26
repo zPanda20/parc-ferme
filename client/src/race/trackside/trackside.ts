@@ -13,6 +13,7 @@ import { camp, hillSign, kangaroo, PITCH, windmill } from './bathurst';
 import { buildHouses, buildFlat, buildStreets, keepClear, keepRiverClear, paving, treesOf } from './country';
 import { FlatBuilder, hash2, Site, type Frame, type V3 } from './build';
 import { lookOf, type Extra } from './looks';
+import { VIP_HALL, vipHall } from './bernRace';
 import { LEAN, oldPits } from './oldPits';
 import { OWN_PITS } from './ownPits';
 import type { Room } from './room';
@@ -170,6 +171,13 @@ export function buildTrackside(
 
   function landmark({ what, side: name, gap, size }: Extra, s: number): void {
     const side: Side = name === 'right' ? 1 : -1;
+    if (what === 'vip-hall') {
+      const { frame, long, deep } = VIP_HALL;
+      room.takeRect(frame, long, deep, 1);
+      const { site, people } = siteOf(frame);
+      vipHall(site, people, rng);
+      return watch(s, size, side);
+    }
     const depth = { 'old-pits': 10 + LEAN, 'ferris-wheel': 22, church: 9, 'hill-sign': 8, windmill: 5 }[what as string] ?? size * 0.7;
     // The old pits step down a bend in short lengths; everything else is one building.
     const parts = what === 'old-pits' ? Math.round(size / 51) : 1;
