@@ -3,7 +3,8 @@
  * config/ovals.ts. On every other circuit nothing here does anything, and cars have no fuel to mind.
  */
 import { bankAt, type Car, type DriveTarget, type Race, type RacingLine, type Track } from 'race-manager-3d-engine';
-import { FUEL, OVAL_GRIP } from '../../config/ovals';
+import { BATTLES } from '../../config/battles';
+import { FUEL, OVAL_GRIP, TWO_LANES } from '../../config/ovals';
 import { PACE } from '../../config/drivers';
 import { SLIPSTREAM } from '../../config/overtaking';
 import type { Mode } from '../../shared/race';
@@ -42,6 +43,8 @@ interface Turns {
   /** Which way: +1 right, -1 left. */
   way: Int8Array;
   help: Float64Array;
+  /** The most of `k`. */
+  sharpest: number;
   /** On progressive banking: the same at every metre across the road, from `-reach` to `reach` m right of its middle. */
   lanes: { reach: number; help: Float64Array[] } | null;
   /** Sideways grip of a car on new mediums, set up for this oval (m/s²). */
@@ -74,7 +77,7 @@ function turns(line: RacingLine, maxSpeed: number): Turns {
     asked = Math.max(asked, maxSpeed * maxSpeed * k[i]! - help[i]!);
   }
   const spare = 1 + OVAL_GRIP.spare;
-  const result = { k, way, help, lanes: lanesOf(line, way, reach), grip: Math.min(OVAL_GRIP.most, asked * spare * spare) };
+  const result = { k, way, help, sharpest: k.reduce((a, b) => Math.max(a, b)), lanes: lanesOf(line, way, reach), grip: Math.min(OVAL_GRIP.most, asked * spare * spare) };
   turnsOf.set(line, result);
   return result;
 }
@@ -134,6 +137,51 @@ export function driveOval(race: R, car: C, target: DriveTarget): void {
     const most = Math.max(1, hold + help) / bend;
     target.v = Math.min(target.v, Math.sqrt(most + 2 * OVAL_GRIP.lift * ahead));
   }
+}
+
+/** Room to the edge of the road from the middle of a car (m), as in the engine. */
+const EDGE = 1.1;
+/** How far ahead drivers mind the next turn (s). */
+const COME_DOWN = 0.8;
+/** How far beside the other car, and beside its own line, the engine puts a car that passes or defends (m). */
+const PASS_WIDE = 2.7;
+const DEFEND_WIDE = 2.4;
+/** Two cars don't fit their lanes to the centimetre: a pass may go this much higher (m). */
+const PASS_ROOM = 1.6;
+
+/** In `drive`, after the battles: on some ovals everyone keeps to the two lowest lanes in the turns. */
+export function keepLow(race: R, car: C, target: DriveTarget): void {
+  const low = TWO_LANES[race.track.def.id];
+  if (low === undefined || car.path !== 'main' || car.state !== 'drive' || car.finished || car.off > 0) return;
+  const { k, way, sharpest } = turns(race.line(car), race.rules.vehicle.maxSpeed);
+  const half = race.pathOf(car).halfAt(car.s);
+  // They come down as the road starts to bend: moving over takes about a second. They may run wide again as it straightens.
+  const soon = race.pathOf(car).indexAt(car.s + car.v * COME_DOWN);
+  const bent = Math.min(1, (2 * Math.max(k[car.i]!, k[soon]!)) / sharpest);
+  const side = way[car.i]!; // the inside of the turn: +1 is on the right
+  const { left, right } = car.ext.battle;
+  const [inside, outside] = side > 0 ? [right, left] : [left, right];
+  const lane = Math.max(EDGE, low + (Math.max(1, inside) - 1 - outside) * BATTLES.room);
+  const most = bent * lane + (1 - bent) * (2 * half - EDGE);
+  /** How far up from the inside line a place across the road is. */
+  const upAt = (d: number) => half - side * d;
+  const room = most + PASS_ROOM;
+  if (car.passSide === -side) {
+    // Nobody goes round the top of a car that is high already. They go underneath, if there is room.
+    const theirs = upAt(race.cars[car.passTarget]!.d);
+    if (theirs + PASS_WIDE > room) {
+      if (theirs - PASS_WIDE >= EDGE) car.passSide = side;
+      else {
+        car.passSide = 0;
+        car.passTarget = -1;
+      }
+    }
+  }
+  if (car.defendSide === -side && upAt(race.line(car).d[car.i]!) + DEFEND_WIDE > room) car.defendTimer = 0;
+  if (upAt(target.d) <= most) return;
+  target.d = side * (half - most);
+  // The way across the road of its line would carry it up again.
+  target.follow = false;
 }
 
 /** What goes in the tank with this many laps to go. */

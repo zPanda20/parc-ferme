@@ -59,6 +59,8 @@ function build(id: string): World {
     if (!o.name.startsWith('Road_')) return;
     const road = o as Parameters<typeof canGetWet>[0];
     if (look.road && o.name.startsWith('Road_main_')) road.material.color.set(look.road);
+    // Where the pit lane leaves and joins, two colours lie in the same place: the lap's is on top.
+    else if (look.road) Object.assign(road.material, { polygonOffset: true, polygonOffsetFactor: 6, polygonOffsetUnits: 120 });
     canGetWet(road);
   });
   const plain = roads.getObjectByName('Ground') as THREE.Mesh;

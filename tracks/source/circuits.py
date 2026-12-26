@@ -1343,7 +1343,7 @@ CIRCUITS = {
         'box': (-82.2625, 36.5115, -82.2515, 36.5200),
         'length': 858,  # 0.533 miles
         'width': 12,  # edges.py has it all the way round
-        'oval': {'turns': 13, 'apron': 8},  # to the pit wall on the back straight; everywhere else the pit lane takes most of it
+        'oval': {'turns': 13, 'apron': 8, 'lanes': (21.5, 26, 27.2)},  # apron: to the pit wall on the back straight; everywhere else the pit lane takes most of it. The inside lane really has 24 degrees: the slope down to the pit lane adds the rest
         'heights': 'survey',
         'banking': 'survey',
         'start': (71, 28),
@@ -1358,7 +1358,7 @@ CIRCUITS = {
         'boxes': [(80, -25), (30, 70)],
         'limit': [(100, -95), (-2, 118)],
         'stops': 'estimate',
-        'bank_width': (5.7, 2.4, 0.9),  # out to the wall, but not in to the pit lane
+        'bank_width': (5.5, 2.8, 1.1),  # out to the wall, but not in to the pit lane
         'pit_unnamed': True,
         'turns': [
             (1, '', (-5, 132)),

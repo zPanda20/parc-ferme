@@ -18,7 +18,7 @@ import { driveBySkill, newDriver, wearRate, type DriverState } from './drivers';
 import { dragSpins, driveInGravel } from './gravel';
 import { handle } from './handling';
 import { driveRoundLimping, findLimping, limpingAhead } from './limping';
-import { burnFuel, driveOval, minding, newFuel, type FuelState } from './ovals';
+import { burnFuel, driveOval, keepLow, minding, newFuel, type FuelState } from './ovals';
 import { carrySpeed, diveChannel, drive as driveToPass, newOvertaking, orderDive, slipstream, type Overtaking } from './overtaking';
 import {
   callPit,
@@ -102,7 +102,7 @@ const knobs: RaceKnobs = {
 export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
   id: 'openwheel',
   // Change this whenever the same race would come out differently.
-  version: '22',
+  version: '23',
   vehicle: {
     // The size of assets/cars/open-wheel.glb.
     length: 5,
@@ -204,6 +204,7 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
     handle(race, car, target);
     driveToPass(race, car, target);
     battle(race, car, target);
+    keepLow(race, car, target);
     carrySpeed(race, car, target);
     driveOval(race, car, target);
     driveRoundLimping(race, car, target);

@@ -35,6 +35,13 @@ export const OVAL_GRIP = {
   lift: 7,
 };
 
+/**
+ * Ovals where everyone races low in the turns: how far up from the inside line the middle of a car in the
+ * upper of the two lanes is (m). A car alone can be anywhere below that, and one that goes round another a bit
+ * higher. On the straights they use the whole road, and a third car side by side still gets room further up.
+ */
+export const TWO_LANES: Record<string, number> = { 'bristol-oval': 4.9 };
+
 /** Fuel is counted in laps in balanced mode, alone on the road, whatever the length of the oval. */
 export const FUEL = {
   /** A full tank. A race of 11 laps, the longest without a required stop, can be done on one. */

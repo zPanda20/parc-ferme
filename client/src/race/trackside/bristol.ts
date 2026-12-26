@@ -134,7 +134,7 @@ export const BRISTOL: Speedway = {
   ground,
 };
 
-/** The middle of the infield, where the ring hangs, and the way the straights run. `u` is along them and `v` towards the start line. */
+/** The middle of the infield, where the ring hangs, and the way the straights run. `u` is along them and `v` away from the start line. */
 const MIDDLE = { x: -70.8, z: 47.1, dirX: 0.497, dirZ: 0.868 };
 /** The part of the infield where people park (m from the middle). */
 const PARKED = { u: 84, v: 45 };
@@ -158,14 +158,15 @@ function ground(track: Track, grass: THREE.Color): GroundShape {
     plain: -5,
     fineAt: (x, z) => inside(ring, x, z),
     colourAt: (x, z, grain, out) => {
-      const away = main.project(x, z).dist;
+      const { dist: away, lateral } = main.project(x, z);
       // Paved under the stands, too.
-      if (!inside(ring, x, z)) return out.copy(away < 80 ? concrete : grass).multiplyScalar(0.95 + grain * 0.1);
+      if (lateral > 0) return out.copy(away < 80 ? concrete : grass).multiplyScalar(0.95 + grain * 0.1);
       const [dx, dz] = [x - MIDDLE.x, z - MIDDLE.z];
       const u = dx * MIDDLE.dirX + dz * MIDDLE.dirZ;
       const v = dz * MIDDLE.dirX - dx * MIDDLE.dirZ;
       const parked = Math.abs(u) < PARKED.u && Math.abs(v) < PARKED.v;
-      return out.copy(parked || away < 14 ? asphalt : concrete).multiplyScalar(0.96 + grain * 0.08);
+      // On the back straight there is asphalt all the way in to the white line.
+      return out.copy(parked || away < (v > 0 ? 18 : 14) ? asphalt : concrete).multiplyScalar(0.96 + grain * 0.08);
     },
   };
 }
