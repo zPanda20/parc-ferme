@@ -547,152 +547,43 @@ const LOOKS: Record<string, Look> = {
     // Manhattan is 2.5 to 5 km away, and has to be seen.
     haze: [1300, 8500],
   },
-  // Streets between walls. No decoration yet.
-  bern: {
+  // Streets between walls around Les Invalides.
+  paris: {
     ...DEFAULT,
-    palette: { ...lowland, relief: 0, woods: 0 },
-    colours: ['#1c5fc0', WHITE, NAVY, '#23a7c4'],
-    stands: [7, 3],
-    street: true,
-    // At the top and bottom of Aargauerstalden and by Egelgasse, as on the plan for the residents (bsd-bern.ch).
-    bridge: [171, 716, 1841],
-    towns: ['BERN', 'BÄRENGRABEN'],
-    extras: [
-      { what: 'vip-hall', at: 752, side: 'right', gap: 3, size: 44 },
-      // The plan's stand on Laubeggstrasse. Its other one, outside turn 1, comes with the hall (bernRace.ts).
-      { what: 'bleachers', at: [2560, 2650], side: 'right', gap: 2.5, size: 26 },
-      // Our own, ahead of the grid, where the houses leave room.
-      { what: 'bleachers', at: [2230, 2500], side: 'left', gap: 2.5, size: 28 },
-      { what: 'bleachers', at: [2230, 2500], side: 'right', gap: 2.5, size: 28 },
-      // The plan's free zone on the river side of Aargauerstalden, and on the path below the rose garden.
-      { what: 'crowd', at: [160, 663], side: 'right', gap: 2.4, size: 8 },
-      { what: 'crowd', at: [219, 454], side: 'left', gap: 26, size: 5 },
-      // The neighbours' zones above the road, down to Tavelplätzli.
-      { what: 'crowd', at: [495, 678], side: 'left', gap: 12, size: 7 },
-      { what: 'crowd', at: [785, 860], side: 'left', gap: 5, size: 8 },
-      { what: 'crowd', at: [872, 927], side: 'left', gap: 8, size: 8 },
-      { what: 'crowd', at: [944, 1006], side: 'left', gap: 9, size: 9 },
-      // Our own again.
-      { what: 'crowd', at: [1100, 1440], side: 'right', gap: 2.4, size: 5 },
-      // Between the houses and the wall.
-      { what: 'crowd', at: [1620, 1930], side: 'left', gap: 2.4, size: 4 },
-      { what: 'crowd', at: [2060, 2540], side: 'right', gap: 2.4, size: 4 },
-      { what: 'crowd', at: [2060, 2540], side: 'left', gap: 2.4, size: 4 },
-      { what: 'flags', at: [450, 640], side: 'left', gap: 2, size: 42 },
-      { what: 'flags', at: [2290, 2560], side: 'left', gap: 2, size: 42 },
-    ],
-  },
-  // Streets between walls, and the road over the lap (overpass.ts).
-  rome: {
-    ...DEFAULT,
-    palette: { ...mediterranean, sky: '#bcd6ea', bounce: '#b7b7b4', relief: 0, woods: 0 },
+    palette: { ...lowland, relief: 0, woods: 0, bounce: '#a8a69d', trees: ['#3f5c34', '#4a673b', '#567443', '#35502e', '#637f49'], full: true },
     kerbs: [RED, WHITE],
-    colours: ['#1f5fc4', '#f0b323', '#a3283a', WHITE],
-    // Blue and white, as in Luke's photos of the race.
-    wall: ['#1f5fc4', '#eceeee'],
+    colours: ['#1f3f9c', '#f5c81e', WHITE],
+    // Blue and yellow, as in Luke's photos of the race.
+    wall: ['#1f3f9c', '#f5c81e'],
     bothWalls: true,
-    tyres: ['#1f5fc4', WHITE],
-    // Its palaces, streets and pines are in city.ts and rome.ts, from the map and the region's survey.
+    tyres: ['#1f3f9c', '#f5c81e'],
+    // Les Invalides, its lawns and trees, the houses, the Seine and the Eiffel Tower are in city.ts and paris.ts, from the national map and survey.
     over: true,
     haze: [900, 5200],
-    stands: [8, 2],
-    street: true,
-    towns: ['ROMA', 'EUR'],
-    // Over the start, as in the photo of the grid. Its exact place, and all below, are our own.
-    bridge: 1990,
-    extras: [
-      // On the lawns along the grid, and across from La Nuvola.
-      { what: 'grandstand', at: [2050, 2105], side: 'right', gap: 3, size: 48 },
-      { what: 'bleachers', at: [1880, 2045], side: 'right', gap: 3, size: 36 },
-      { what: 'bleachers', at: [2150, 2262], side: 'right', gap: 3, size: 34 },
-      { what: 'bleachers', at: [2300, 2420], side: 'left', gap: 3, size: 36 },
-      // By the Palazzo dei Congressi, before and after the finish line.
-      { what: 'bleachers', at: [2680, 2745], side: 'right', gap: 3, size: 30 },
-      { what: 'bleachers', at: [160, 360], side: 'left', gap: 3, size: 36 },
-      { what: 'crowd', at: [160, 360], side: 'left', gap: 2.4, size: 4 },
-      { what: 'crowd', at: [1400, 1600], side: 'left', gap: 2.4, size: 4 },
-      { what: 'crowd', at: [1130, 1370], side: 'right', gap: 2.4, size: 4 },
-      { what: 'crowd', at: [1760, 1880], side: 'right', gap: 2.4, size: 5 },
-      { what: 'crowd', at: [2460, 2590], side: 'right', gap: 2.4, size: 4 },
-      { what: 'flags', at: [1420, 1590], side: 'right', gap: 2, size: 42 },
-      { what: 'flags', at: [2470, 2590], side: 'left', gap: 2, size: 42 },
-      { what: 'flags', at: [380, 530], side: 'right', gap: 2, size: 42 },
-    ],
-  },
-  // The harbour, the hills and the city are from the map (land.ts, town.ts, hongKong.ts), the pits and paddock in hongKongRace.ts.
-  'hong-kong': {
-    ...DEFAULT,
-    palette: { ...tropical, relief: 0.42, bounce: '#9a9c93', verge: '#a5a39a', woods: 0 },
-    colours: [RED, YELLOW, BLUE, GREEN],
     stands: [0, 0],
     street: true,
-    // From the piers to the town, over Man Yiu Street.
-    bridge: 841,
-    towns: ['HONG KONG', 'CENTRAL'],
-    // The hills behind Kowloon.
-    horizon: { hills: { from: -55, to: 75 } },
-    haze: [900, 6200],
-    // As on the event map of 2016: rows on scaffolding, in many colours.
+    towns: ['PARIS', 'INVALIDES'],
+    // Where they are along the lap, and all below, is our own.
+    bridge: [430, 1390],
     extras: [
-      { what: 'bleachers', at: [1219, 1304], side: 'left', gap: 2.5, size: 26 },
-      { what: 'bleachers', at: [1364, 1411], side: 'left', gap: 2.5, size: 21 },
-      { what: 'bleachers', at: [1429, 1511], side: 'left', gap: 2.5, size: 24 },
-      { what: 'bleachers', at: [459, 774], side: 'left', gap: 2.5, size: 34 },
-      { what: 'bleachers', at: [70, 165], side: 'left', gap: 2.5, size: 28 },
-      { what: 'bleachers', at: [1844, 1874], side: 'left', gap: 2.5, size: 26 },
-      { what: 'crowd', at: [244, 454], side: 'left', gap: 2.4, size: 5 },
-      { what: 'crowd', at: [802, 886], side: 'left', gap: 2.4, size: 4 },
-      { what: 'crowd', at: [1059, 1179], side: 'left', gap: 2.4, size: 4 },
-      { what: 'flags', at: [244, 439], side: 'left', gap: 8, size: 42 },
-      { what: 'flags', at: [1064, 1159], side: 'left', gap: 2, size: 42 },
+      { what: 'grandstand', at: [205, 330], side: 'right', gap: 3, size: 40 },
+      { what: 'bleachers', at: [345, 600], side: 'right', gap: 3, size: 36 },
+      { what: 'bleachers', at: [200, 600], side: 'left', gap: 3, size: 30 },
+      { what: 'bleachers', at: [1000, 1060], side: 'right', gap: 3, size: 26 },
+      { what: 'bleachers', at: [1180, 1540], side: 'right', gap: 3, size: 34 },
+      { what: 'bleachers', at: [1590, 1690], side: 'right', gap: 3, size: 30 },
+      { what: 'bleachers', at: [30, 140], side: 'right', gap: 3, size: 30 },
+      { what: 'crowd', at: [180, 610], side: 'left', gap: 2.4, size: 4 },
+      { what: 'crowd', at: [640, 750], side: 'right', gap: 2.4, size: 5 },
+      { what: 'crowd', at: [830, 880], side: 'left', gap: 2.4, size: 5 },
+      { what: 'crowd', at: [970, 1070], side: 'left', gap: 2.4, size: 5 },
+      { what: 'crowd', at: [1170, 1550], side: 'left', gap: 2.4, size: 4 },
+      { what: 'crowd', at: [1575, 1700], side: 'left', gap: 2.4, size: 5 },
+      { what: 'flags', at: [640, 750], side: 'left', gap: 2, size: 36 },
+      { what: 'flags', at: [1600, 1690], side: 'left', gap: 2, size: 36 },
+      { what: 'flags', at: [40, 140], side: 'left', gap: 2, size: 36 },
     ],
   },
-  // Streets between walls, on dry red earth. Its houses, hotels and gardens are in city.ts and marrakesh.ts, the pits in marrakeshRace.ts.
-  marrakesh: {
-    ...DEFAULT,
-    palette: { ...mediterranean, grass: ['#a97a58', '#b88a68', '#a37455', '#b18262'], verge: '#b08263', bounce: '#a07a5e', trees: ['#6f7d4c', '#7b8757', '#65743f', '#86905f'], round: 1, relief: 0, woods: 0 },
-    colours: [RED, GREEN, WHITE],
-    stands: [6, 2],
-    street: true,
-    towns: ['MARRAKECH', 'MOROCCO'],
-    // About where the map of the race shows them: before turn 2, and between turns 7 and 8.
-    bridge: [480, 1810],
-    // The High Atlas, 45 to 70 km to the south, and the Koutoubia over the old town.
-    horizon: { peaks: { height: 300, from: 108, to: 222, apart: 6 }, minaret: 348 },
-    haze: [700, 6000],
-    extras: [
-      { what: 'bleachers', at: [36, 170], side: 'right', gap: 3, size: 40 },
-      { what: 'covered-stand', at: [1360, 1480], side: 'left', gap: 4, size: 56 },
-      { what: 'bleachers', at: [2290, 2420], side: 'left', gap: 3, size: 40 },
-      // The fan village on the open ground between turns 7 and 12.
-      { what: 'tents', at: [2440, 2560], side: 'left', gap: 8, size: 33 },
-      { what: 'tents', at: [2300, 2420], side: 'left', gap: 20, size: 33 },
-      { what: 'crowd', at: [2440, 2560], side: 'left', gap: 2.4, size: 5 },
-      { what: 'crowd', at: [1500, 1600], side: 'left', gap: 2.4, size: 5 },
-      { what: 'flags', at: [1610, 1740], side: 'left', gap: 2, size: 42 },
-      { what: 'flags', at: [900, 1040], side: 'right', gap: 2.5, size: 42 },
-      { what: 'palms', at: [2130, 2600], side: 'right', gap: 4, size: 15 },
-      { what: 'palms', at: [2630, 2760], side: 'left', gap: 4, size: 14 },
-      { what: 'palms', at: [1900, 2080], side: 'right', gap: 4, size: 13 },
-      { what: 'palms', at: [330, 560], side: 'right', gap: 5, size: 18 },
-    ],
-  },
-  // The Rambla between walls, with the beach and the ocean beside it: city.ts, from the map. No decoration yet.
-  'punta-del-este': {
-    ...DEFAULT,
-    palette: { ...lowland, sky: '#bfd6e6', grass: ['#8b9358', '#97a064', '#7f9052', '#8c9a5b'], verge: '#93a060', bounce: '#a39c84', relief: 0, woods: 0 },
-    colours: ['#2fa7d6', WHITE, BLUE],
-    wall: ['#38a9db', '#2f9fd2'],
-    bothWalls: true,
-    tyres: ['#2f9fd2', WHITE],
-    boards: true,
-    towns: ['PUNTA DEL ESTE', 'URUGUAY'],
-    banners: ['#1b4f9c', '#1577b8'],
-    // Its towers are in city.ts, from the map, and its paddock in puntaRace.ts. No stands, crowds or palms yet.
-    plain: true,
-  },
-  // Its streets and harbour are in city.ts, from the map. No decoration yet.
-  'long-beach': { ...american, palette: { ...mediterranean, relief: 0, bounce: '#a3a198', woods: 0 }, plain: true },
   // Its town, beach and river are in city.ts, from the map. The hills are inland, behind the river.
   'surfers-paradise': {
     ...DEFAULT,

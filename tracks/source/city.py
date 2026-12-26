@@ -23,6 +23,7 @@ from shapely.geometry import LineString, MultiPoint, Point, Polygon, box as rect
 from shapely.ops import unary_union
 
 import geo
+import paris
 from build import LAND, NOT_THE_LAP, between, smooth
 from circuits import CIRCUITS
 
@@ -197,6 +198,24 @@ CITIES = {
         'colonnades': (('arti', 'preistoria', 'exedra west', 'exedra east'), 4),
         # Umbrella pines on the lawns this near to Via Cristoforo Colombo (m) between these two places, about this far apart, and the way it runs.
         'pines': ([(12.4757, 41.8405), (12.469, 41.82953)], 62, 13, (0.3749, -0.927)),
+    },
+    # Les Invalides and what is around it: everything but the streets is from paris.py.
+    'paris': {
+        'area': (2.2985, 48.8475, 2.3265, 48.8685),
+        'reach': 950,
+        'towers': 999,
+        'margin': 900,
+        'through': True,
+        'sea': 'none',
+        'surroundings': paris.surroundings,
+        # The TV helicopter flies high here (`over` in looks.ts), so that the houses beside the track keep their height.
+        'low': 38,
+        'garages': 21,
+        # Zinc roofs: how far their steep sides reach in (m), and metres up for each metre. Houses this near to the lap have windows (m).
+        'mansards': (3, 1.5),
+        'seen': 230,
+        # Farther than this the blocks are simpler and there are no streets between them (m): from the track only their roofs show.
+        'plain': 450,
     },
     # The end of the peninsula, with Playa Brava and the ocean on this side and the bay on the other.
     'punta-del-este': {
@@ -373,12 +392,12 @@ def buildings_of(layer, clear, air, lap, c, height_of=None):
         near = away < 45
         for low_, high_, piece in pieces:
             for p in polygons([piece]):
-                p = polygons([shapely.simplify(p.buffer(-0.15, join_style='mitre'), 0.6 if near else 1.2 if away < 200 else 2.5)])
+                p = polygons([shapely.simplify(p.buffer(-0.15, join_style='mitre'), 0.6 if near else 1.2 if away < 200 else 2.5 if away < c.get('plain', 9999) else 6)])
                 for q in p:
                     if q.area < (30 if near else 60) or (high_ > 25 and q.area < 90):
                         continue
                     # How much there is to see on it: 2 beside the track, 1 for towers behind, 0 for the rest.
-                    detail = 2 if near else 1 if high_ >= 30 and away < 350 else 0
+                    detail = 2 if near else 1 if (high_ >= 30 and away < 350) or away < c.get('seen', 0) else 0
                     out.append([round(low_), round(high_, 1), detail, *ring_of(shapely.geometry.polygon.orient(q))])
     return sorted(out, key=lambda b: (b[3], b[4]))
 
@@ -529,6 +548,15 @@ def oasis(rng, c, map_, to_track, lap, clear, taken, streets):
     }, palms, olives, unary_union([gardens, *strips]), agdal, walls
 
 
+def roof_over(ring, deep, steep, open_=True):
+    """A mansard roof: how high it is, then the outline of its top and those of the courtyards in it. 0 if there is no room for one. Those far off are not `open_`: they have no courtyards."""
+    wall = Polygon(np.reshape(ring, (-1, 2)))
+    top = polygons([shapely.simplify(wall.buffer(-deep, join_style='mitre', mitre_limit=2), 0.4)])
+    yards = [p for p in polygons([shapely.simplify(wall.buffer(-13, join_style='mitre', mitre_limit=2), 1)]) if open_ and p.area > 60]
+    tops = [[ring_of(q), *(ring_of(p) for p in yards if q.buffer(-1).contains(p))] for q in top if q.area > 4]
+    return [round(deep * steep, 1), *tops] if tops else 0
+
+
 def scattered(rng, inside, apart, most):
     """Places at least `apart` metres from each other in a shape."""
     if inside.is_empty:
@@ -610,6 +638,7 @@ def build(track_id):
     map_ = features(c['area'], to_track)
     if c.get('surveyed'):
         map_['buildings'] = surveyed(track_id, origin)
+    scene, sizes = {}, []
     points, (left, right) = lap_of(track)
     lap = LineString([*points, points[0]])
     x0, z0, x1, z1 = lap.bounds
@@ -622,6 +651,9 @@ def build(track_id):
     along = np.r_[0, np.cumsum(np.hypot(*np.diff(pit, axis=0).T))]
     garages = pit[(along > boxes['from'] - 20) & (along < boxes['from'] + boxes['spacing'] * boxes['count'] + 10)]
     clear = unary_union([*(Point(p).buffer(max(a, b) + 3.5) for p, a, b in zip(points, left, right)), LineString(pit).buffer(9), LineString(garages).buffer(c.get('garages', 26))])
+
+    if 'surroundings' in c:
+        map_['buildings'], scene, real = c['surroundings'](to_track, lap, map_, clear)
 
     water = unary_union([g.buffer(0.2) for t, g in map_['water'] if t['kind'] in ('ocean', 'water', 'river') and 'Polygon' in g.geom_type])
     water = unary_union([g for g in polygons([water]) if g.area > 1500])
@@ -659,7 +691,7 @@ def build(track_id):
     for kind, width in {**c.get('streets', STREETS), **({'highway': HIGHWAY} if c.get('highways') else {})}.items():
         lines = [g for t, g in map_['roads'] if t['kind'] == kind and t.get('kind_detail') != 'service' and 'Line' in g.geom_type]
         gone = lap.buffer(6) if c.get('through') else paved
-        merged = shapely.line_merge(unary_union(lines)).intersection(frame).difference(gone)
+        merged = shapely.line_merge(unary_union(lines)).intersection(lap.buffer(c['plain']) if 'plain' in c else frame).difference(gone)
         for g in getattr(merged, 'geoms', [merged]):
             if 'Line' in g.geom_type and g.length > 25 and (kind != 'minor_road' or g.distance(lap) < c['reach']):
                 streets.append([width, *[round(v, 1) for p in shapely.simplify(g, 1.5).coords for v in p]])
@@ -723,6 +755,10 @@ def build(track_id):
         # Real ones, where they aren't on a road.
         trees = (np.loadtxt(HERE / f'{track_id}-trees.csv', delimiter=',') - origin) * [1, -1]
         trees = trees[~shapely.contains_xy(unary_union([clear.buffer(3), on_streets, water.buffer(4)]), *trees.T)]
+    elif scene:
+        inside = unary_union([clear.buffer(3), *(LineString(np.reshape(s[1:], (-1, 2))).buffer(s[0] / 2) for s in streets)])
+        real = [p for p in real if not inside.contains(Point(p[:2]))]
+        trees, sizes = [p[:2] for p in real], [round(float(p[2])) for p in real]
     else:
         trees = scattered(rng, lawns, 13, 420)
     pines = []
@@ -749,7 +785,7 @@ def build(track_id):
         height_of = above
     buildings = buildings_of(layer, clear, flight(points[::3]), lap, c, height_of)
     out = {
-        'notes': 'Built by tracks/source/city.py from OpenStreetMap. (c) OpenStreetMap contributors, ODbL.' + (' Buildings: Regione Lazio, Database Geotopografico, CC BY 4.0.' if c.get('surveyed') else ''),
+        'notes': 'Built by tracks/source/city.py from OpenStreetMap. (c) OpenStreetMap contributors, ODbL.' + (' Buildings: Regione Lazio, Database Geotopografico, CC BY 4.0.' if c.get('surveyed') else '') + (' Buildings, trees and the moat: IGN, BD TOPO and LiDAR HD, Licence Ouverte 2.0.' if scene else ''),
         'sea': round(-level, 2),
         **({'side': 'north', 'rise': c['rise']} if c.get('sea') == 'north' else {}),
         **({'side': 'none', **(grown if 'forts' in c else {})} if c.get('sea') == 'none' else {}),
@@ -761,10 +797,14 @@ def build(track_id):
         **({'side': 'beach', 'surf': surf_of(ocean, lap, c['surf']), 'mainland': coastline(c['coastline'], to_track, frame.buffer(-1))} if c.get('sea') == 'beach' else {}),
         'coast': [] if not beach else [[round(v) for v in p] for p in coast_of(ocean, z0, z1)],
         'buildings': buildings,
+        **({'roofs': [roof_over(b[3:], *c['mansards'], b[2] > 0) for b in buildings]} if 'mansards' in c else {}),
         **drawn,
+        **scene,
         'streets': streets,
         'palms': [round(v, 1) for p in palms for v in p.coords[0]],
         'trees': [round(float(v), 1) for p in trees for v in p],
+        # How high each of them is (m).
+        **({'sizes': sizes} if sizes else {}),
         **({'pines': [round(float(v), 1) for p in pines for v in p]} if 'pines' in c else {}),
         'umbrellas': [round(float(v), 1) for p in umbrellas for v in p],
         **(marina(rng, map_['roads'], water, lap, *c['marina']) if 'marina' in c else {}),

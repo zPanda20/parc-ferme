@@ -308,3 +308,44 @@ test('nothing of Rome stands on the track, and it stays light', () => {
   expect(cornersOf([...eur.meshes, ...plants.meshes]).length / 3).toBeLessThan(80_000);
   expect(eur.meshes.length + plants.meshes.length).toBeLessThan(75);
 });
+
+const invalides = new Track(trackDef('paris'));
+const barriers = new Room(invalides, barriersOf(invalides, runoff.width));
+const paris = buildCity(invalides, barriers, lookOf('paris').palette)!;
+
+test('Paris has Les Invalides with its dry moat, and the Seine between its quays', () => {
+  expect(new Set(paris.meshes.map(({ name }) => name))).toEqual(new Set(['City', 'Gold', 'Landmarks', 'Lawns', 'Streets', 'Water']));
+  const below = (x: number, z: number) => invalides.heightAt(x, z) - paris.ground.heightAt(x, z);
+  // In the Cour d'honneur, in the moat west of the forecourt, and in the river beside the Pont Alexandre III.
+  expect(below(-50, 234)).toBe(0);
+  expect(below(-146.5, 98.5)).toBeGreaterThan(2);
+  expect(below(60, -560)).toBeGreaterThan(8);
+  // The moat and the river stay off the road and what is beside it.
+  const { main } = invalides.paths;
+  for (let s = 0; s < main!.length; s += 5) {
+    const [x, z] = main!.pointAt(s);
+    for (const [dx, dz] of [[0, 0], [8, 0], [-8, 0], [0, 8], [0, -8]] as const) expect(below(x + dx, z + dz)).toBe(0);
+  }
+});
+
+test('the landmarks of Paris are as high as the real ones', () => {
+  const corners = cornersOf(paris.meshes.filter(({ name }) => name === 'Landmarks' || name === 'Gold'));
+  // The dome with its spire, the north front, the Eiffel Tower and the Tour Montparnasse.
+  for (const [x, z, reach, high] of [[-64, 398, 8, 107], [-137, 172, 12, 24], [-1390, 26, 20, 330], [628, 1832, 40, 210]] as const) {
+    const top = Math.max(...corners.filter((p) => Math.hypot(p[0] - x, p[2] - z) < reach).map((p) => p[1])) - invalides.heightAt(x, z);
+    expect(top).toBeGreaterThan(high - 3);
+    expect(top).toBeLessThan(high + 3);
+  }
+});
+
+test('nothing of Paris stands on the track, and what is far off is light', () => {
+  const plants = paris.plant(new Room(invalides, barriersOf(invalides, runoff.width), paris.closed));
+  const lap = Array.from({ length: 96 }, (_, i) => invalides.paths.main!.pointAt(i * 20));
+  const away = ([x, , z]: readonly number[]) => Math.min(...lap.map(([a, b]) => Math.hypot(a - x!, b - z!)));
+  const corners = cornersOf([...paris.meshes.filter(({ name }) => name !== 'Streets'), ...plants.meshes]);
+  // The walls are 7.25 m from the middle of the road, and farther where a street goes straight on.
+  expect(corners.filter((p) => away(p) < 40 && !barriers.free(p[0], p[2], -0.8))).toEqual([]);
+  expect(corners.length / 3).toBeLessThan(150_000);
+  expect(corners.filter((p) => away(p) > 450).length / 3).toBeLessThan(20_000);
+  expect(paris.meshes.length + plants.meshes.length).toBeLessThan(75);
+});

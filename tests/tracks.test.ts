@@ -20,7 +20,7 @@ const PIT_ANGLE: Record<string, number> = { spa: 22 }; // degrees; Spa's lane le
 const gap = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const lengthOf = (points: Point[]) => points.slice(1).reduce((sum, p, i) => sum + gap(points[i]!, p), 0);
 
-test('all forty-eight layouts are there', () => expect(files).toHaveLength(48));
+test('all forty-nine layouts are there', () => expect(files).toHaveLength(49));
 
 test('Bern starts from a line of its own, on the way up Laubeggstrasse, and its boxes are beside the finish', () => {
   const track = new Track(trackDef('bern'));
@@ -47,6 +47,20 @@ test('Rome starts on Via Cristoforo Colombo, long before its finish line, and di
   expect(lowest).toBeGreaterThan(640);
   expect(lowest).toBeLessThan(830);
   expect(Math.max(...heights) - Math.min(...heights)).toBeCloseTo(21.6, 0);
+});
+
+test('Paris starts on Boulevard des Invalides, after its last corner, and climbs to the dome', () => {
+  const track = new Track(trackDef('paris'));
+  const { main } = track.paths;
+  const turns = track.def.data!.turns as { number: number; s: number }[];
+  const at = (number: number) => turns.find((t) => t.number === number)!.s;
+  for (const { x, z } of track.gridSlots()) {
+    const { s } = main.project(x, z);
+    expect(s).toBeGreaterThan(at(14));
+    expect(s).toBeLessThan(at(1) - 250);
+  }
+  const height = (s: number) => track.heightOn('main', s, ...main.pointAt(s));
+  expect(height(at(3)) - height(at(12))).toBeCloseTo(5.2, 0);
 });
 
 test('Berlin is the same road in both directions, with its corners and pit lane the other way round', () => {

@@ -3,7 +3,7 @@
 - Roads: OpenStreetMap, as Protomaps vector tiles.
 - Heights: Mapterhorn terrain tiles (national laser surveys), USGS 1 m for Watkins Glen and Long Beach, the city of
   São Paulo's laser points for Interlagos, the region of Tuscany's 1 m survey for Mugello,
-  the region of Emilia-Romagna's 0.5 m survey for Imola, IGN's LiDAR HD (0.5 m) for Dijon, the Czech survey office's
+  the region of Emilia-Romagna's 0.5 m survey for Imola, IGN's LiDAR HD (0.5 m) for Dijon and Paris, the Czech survey office's
   2 m grid for Brno, Hong Kong's 0.5 m survey, the region of Lazio's 5 m grid for Rome, Copernicus 30 m
   where nothing better is open.
 """
