@@ -7,6 +7,7 @@ import { DIJON, dijonPits } from './dijonPits';
 import { ENNA, ennaPits } from './ennaPits';
 import { HARBOURFRONT, harbourfront } from './hongKongRace';
 import { imolaPits, PADDOCK, type OwnPits } from './imolaPits';
+import { MARRAKESH, marrakeshRace } from './marrakeshRace';
 import { TEMPELHOF, tempelhof } from './tempelhofRace';
 
 export const OWN_PITS: Record<string, OwnPits & { build: (track: Track) => { group: THREE.Group; solids: Solid[] } }> = {
@@ -16,5 +17,6 @@ export const OWN_PITS: Record<string, OwnPits & { build: (track: Track) => { gro
   brno: { ...BRNO, build: brnoPits },
   dijon: { ...DIJON, build: dijonPits },
   'hong-kong': { ...HARBOURFRONT, build: harbourfront },
+  marrakesh: { ...MARRAKESH, build: marrakeshRace },
   'enna-pergusa': { ...ENNA, build: ennaPits },
 };
