@@ -19,6 +19,7 @@ import { lookOf } from './trackside/looks';
 import { buildOverpass, type Roof } from './trackside/overpass';
 import { movistarArena } from './trackside/santiago';
 import { OWN_PITS } from './trackside/ownPits';
+import { ovalAround } from './trackside/roval';
 import { Room } from './trackside/room';
 import { buildStadiums } from './trackside/seoul';
 import { SPEEDWAYS } from './trackside/speedways';
@@ -229,7 +230,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
     chequers(track),
     ...around.meshes,
     ...works,
-    ...(SPEEDWAYS[track.def.id]?.paint?.(track) ?? []),
+    ...(SPEEDWAYS[track.def.id]?.paint?.(ovalAround(track)?.track ?? track, track) ?? []),
     ...(basin?.meshes ?? []),
     ...(basin?.plant(room) ?? []),
     ...(city?.meshes ?? []),

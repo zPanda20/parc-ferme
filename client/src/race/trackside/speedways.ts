@@ -1,5 +1,5 @@
 /** Where everything stands around the speedways. looks.ts gives each its look, speedway.ts builds it. */
-import type { Side, Track } from 'race-manager-3d-engine';
+import type { Barriers, Side, Track } from 'race-manager-3d-engine';
 import type * as THREE from 'three';
 import autoClub from '../../../../tracks/grounds/auto-club-oval.json';
 import charlotte from '../../../../tracks/grounds/charlotte-oval.json';
@@ -13,6 +13,7 @@ import type { FlatBuilder } from './build';
 import { buildCharlotte, paintCharlotte } from './charlotte';
 import { DOVER } from './dover';
 import type { Room } from './room';
+import { buildRoval, paintRoval } from './roval';
 
 /** What tracks/source/grounds.py found on the map, or in the laser survey. */
 export interface Grounds {
@@ -88,6 +89,7 @@ export interface Kit {
   ground: FlatBuilder;
   /** The lap and the pits alone. */
   lap: Room;
+  barriers: Barriers;
   /** The same with all that stands there so far. */
   room: Room;
   heightAt: (x: number, z: number) => number;
@@ -116,10 +118,12 @@ export interface Speedway {
   /** The colours of the service roads, and of what parks along those outside: share of the pitches that are taken. */
   lane: string;
   along: number;
+  /** What stands far from the lap is drawn with fewer faces. */
+  light?: boolean;
   /** Builds what only this speedway has. It takes its own room, before anything is parked. */
   landmarks?: (kit: Kit) => void;
-  /** What is painted on the ground beside the road. */
-  paint?: (track: Track) => THREE.Mesh[];
+  /** What is painted on the ground beside the road. `real` is the track as it is raced, if that isn't the oval alone. */
+  paint?: (track: Track, real: Track) => THREE.Mesh[];
 }
 
 const DIRT = '#a59c85';
@@ -325,8 +329,8 @@ const CHARLOTTE: Speedway = {
   ],
   lane: TARMAC,
   along: 0.3,
-  landmarks: buildCharlotte,
-  paint: paintCharlotte,
+  landmarks: (kit) => buildCharlotte(kit),
+  paint: (track) => paintCharlotte(track),
 };
 
 /** Heights from the 2018 laser survey, places from the aerial photo taken on race day in May 2025. The stands are built into a bank, in two tiers with a walkway between. */
@@ -433,6 +437,20 @@ const LAS_VEGAS: Speedway = {
   along: 0,
 };
 
+/** Where the Roval's last chicane comes back onto the front straight. The grass and the pit wall start there. */
+const CHICANE = -84;
+
+/** The same, around the road course. All of it is measured along the oval, not along the lap. */
+const ROVAL: Speedway = {
+  ...CHARLOTTE,
+  light: true,
+  landmarks: (kit) => {
+    buildRoval(kit);
+    buildCharlotte(kit, CHICANE);
+  },
+  paint: (track, real) => [...paintCharlotte(track, CHICANE), ...paintRoval(track, real)],
+};
+
 export const SPEEDWAYS: Record<string, Speedway> = {
   'michigan-oval': MICHIGAN,
   'milwaukee-oval': MILWAUKEE,
@@ -443,4 +461,5 @@ export const SPEEDWAYS: Record<string, Speedway> = {
   'dover-oval': DOVER,
   'las-vegas-oval': LAS_VEGAS,
   'charlotte-oval': CHARLOTTE,
+  'charlotte-roval': ROVAL,
 };

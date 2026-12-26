@@ -56,6 +56,8 @@ const PAINTS = {
   trucks: ['#f1f1ee', '#e3e5e7', '#c8262c', '#1f5fae', '#2d2f33', '#f2c230', '#f1f1ee'],
 };
 type Vehicle = keyof typeof PAINTS;
+/** From here on what is parked is drawn with fewer faces, where the plan is `light` (m from the road). */
+const FAR_PARKED = 80;
 
 export interface SpeedwayScenery {
   meshes: THREE.Mesh[];
@@ -91,9 +93,9 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
   for (const circle of taken) room.take(...circle);
 
   const ground = new FlatBuilder();
-  plan.landmarks?.({ track, steel, ground, lap, room, heightAt });
+  plan.landmarks?.({ track, steel, ground, lap, barriers, room, heightAt });
   const grass = new FlatBuilder();
-  const parked = new Map<string, { what: Vehicle; at: THREE.Matrix4[]; colours: THREE.Color[] }>();
+  const parked = new Map<string, { what: Vehicle; far: boolean; at: THREE.Matrix4[]; colours: THREE.Color[] }>();
   const trees: Tree[] = [];
   // The tarmac under the lots first: the roads lie on top of it.
   for (const lot of plan.lots) if (lot.ground) pave(lot, lot.ground);
@@ -413,9 +415,10 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
   }
 
   function park(what: Vehicle, x: number, z: number, yaw: number): void {
-    const key = `${what},${Math.floor(x / BLOCK)},${Math.floor(z / BLOCK)}`;
+    const far = !!plan.light && room.fromRoad(x, z, FAR_PARKED) >= FAR_PARKED;
+    const key = `${what},${far},${Math.floor(x / BLOCK)},${Math.floor(z / BLOCK)}`;
     let group = parked.get(key);
-    if (!group) parked.set(key, (group = { what, at: [], colours: [] }));
+    if (!group) parked.set(key, (group = { what, far, at: [], colours: [] }));
     const size = what === 'campers' ? 0.8 + rng() * 0.35 : 0.95 + rng() * 0.1;
     group.at.push(
       new THREE.Matrix4().compose(
@@ -503,9 +506,10 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
   });
   const crowds = [...seats].map(([colours, rows]) => rows.mesh(colours.split(',')));
   const shapes = { campers: camper(), cars: car(), trucks: truck() };
+  const rough = { campers: block([2.5, 2.7, 8.6], 0.5, '#ececea'), cars: block([1.8, 1, 4.4], 0.3, '#b4b4b4'), trucks: block([2.6, 3.4, 16.6], 0.7, BODY) };
   const paint = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const vehicles = [...parked.values()].map(({ what, at, colours }) => {
-    const mesh = new THREE.InstancedMesh(shapes[what], paint, at.length);
+  const vehicles = [...parked.values()].map(({ what, far, at, colours }) => {
+    const mesh = new THREE.InstancedMesh((far ? rough : shapes)[what], paint, at.length);
     at.forEach((m, i) => {
       mesh.setMatrixAt(i, m);
       mesh.setColorAt(i, colours[i]!);
@@ -620,6 +624,13 @@ function crowdPicture(colours: readonly string[]): THREE.DataTexture {
 /** White takes the colour of each one. */
 const BODY = '#ffffff';
 const DARK = '#3a4148';
+
+/** A vehicle from far away: its sides a little darker for the windows. */
+function block(size: V3, up: number, side: string): THREE.BufferGeometry {
+  const faces = new FlatBuilder();
+  faces.box([0, up, 0], 0, size, side, BODY);
+  return faces.build();
+}
 
 function camper(): THREE.BufferGeometry {
   const faces = new FlatBuilder();

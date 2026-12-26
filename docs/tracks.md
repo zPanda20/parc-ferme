@@ -37,6 +37,7 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 | `las-vegas-oval` | tri-oval, 4 turns | 2,467 m | 2,485 m | 3.7 m | laser survey, 1 m grid | laser survey |
 | `homestead-oval` | 4 turns | 2,404 m | 2,414 m | 6.9 m | laser survey | laser survey |
 | `charlotte-oval` | quad-oval, 4 turns | 2,359 m | 2,414 m | 8.4 m | laser survey, 1 m grid | laser survey |
+| `charlotte-roval` | 2024 road course, 17 corners | 3,673 m | 3,669 m | 9.9 m | laser survey, 1 m grid | laser survey |
 | `interlagos` | Grand Prix | 4,302 m | 4,309 m | 43.4 m | laser survey, about 1.5 points per m² | laser survey |
 | `fuji` | Grand Prix, 16 corners | 4,555 m | 4,563 m | 37.2 m | laser survey, 1 m grid | laser survey |
 | `monaco` | Grand Prix, 19 corners | 3,333 m | 3,337 m | 41.9 m | laser survey, about 0.5 m grid; the tunnel from F1 car data, 2025 | laser survey; the tunnel **estimated** |
@@ -291,6 +292,15 @@ The largest gaps are mostly on steep climbs and drops, where a 10 m error in a c
 - *Length:* the middle of the road is 2.3% shorter than the published 1.5 miles.
 - *Pit lane:* the real one, with a longer exit along the apron through turns 1 and 2, as at Michigan (`pit_inside`). The boxes are shared out along the stalls seen on the photo; the speed limits are **estimates**.
 
+**The Charlotte Roval.** The road course of 2024, with the tight hairpin at turn 7 and the slow last chicane, on Charlotte's oval and among its stands. It is not one of the speedways of the "Speedways only" championship: its id doesn't end in `-oval`.
+
+![The Roval's turn 1 in the game](screenshots/charlotte-roval.jpg)
+
+- *Edges, walls and paint* off the oval were read by eye off the aerial photo of 22 June 2025, good to about half a metre (`tracks/source/roval.py`, which writes `tracks/source/charlotte-roval-measured.csv`). The infield road is about 10 to 16 m wide, and 25 at the hairpin. On the oval the road, its width and its banking are the oval's own.
+- *Climbs* 9.9 m; published are 35 ft (10.7 m).
+- *Barriers:* where the photo shows no wall nearby, they stand 15 m from the road at most. The engine lets a barrier open by a metre in four, so in the chicanes they are closer than some of the real ones.
+- *Pit lane:* in as on the oval, out inside turn 1 and back on the lap after turn 2. The boxes and speed limits are **estimates**.
+
 **Pit lanes.** Every lane follows the real one: the route, the side of the lap and the places where it leaves and joins come from OpenStreetMap, and match the lanes drawn on Luke's maps (Norisring's is drawn by hand). The last metres at each end are smoothed, because the map joins the roads with a kink. Eleven lanes differ from the map: Monza has the longer exit used since 2024, Indianapolis runs through the Speedway's own pit lane, and Milwaukee's, Michigan's, Auto Club's, Chicagoland's, Kansas's, Dover's, Las Vegas's, Charlotte's and Talladega's are longer (see Ovals).
 
 Where F1 has raced recently, the row of boxes and the speed limit lines come from the cars' own pit stops (2025, 2020 and 2019). The cars' tracks through the lane match the built lanes to within 1 to 2 m. Hockenheim 2019 has no positions in the pits, so its places come from the cars' speed, good to about 15 m. For the others the boxes stand along the real garages, where the map has them (not at Le Mans, Norisring, Daytona and Indianapolis), and the limit is assumed to start 100 m before the first box and end 60 m after the last. The real rows are shared out over 12 teams, at least 15 m apart.
@@ -332,6 +342,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 | Las Vegas Motor Speedway | 1507 m | 260 to 812 m | 332 to 760 m | aerial photo |
 | Homestead-Miami Speedway | 1839 m | 610 to 1108 m | 642 to 1088 m | laser survey; limit **estimated** |
 | Charlotte Motor Speedway | 1403 m | 214 to 586 m | 142 to 624 m | estimate |
+| Charlotte Motor Speedway (Roval) | 934 m | 150 to 632 m | 224 to 594 m | estimate |
 | Autódromo José Carlos Pace (Interlagos) | 1454 m | 320 to 794 m | 478 to 698 m | F1 cars |
 | Fuji Speedway | 1329 m | 568 to 947 m | 668 to 887 m | estimate |
 | Circuit de Monaco | 615 m | 56 to 362 m | 112 to 277 m | F1 cars |
@@ -396,6 +407,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 - *Around Dover* (`trackside/dover.ts` and `tracks/grounds/dover-oval.json`): the stands are those of its biggest years, measured in the laser survey of 2013; most of the ones round the turns are gone today. The hotel, the Monster Bridge and the bridge out of turn 2 are at their real places and heights. The harness track and the brick plaza are traced from the USDA's aerial photo of 2023 (NAIP, public domain). Miles the Monster is as tall as the real one, 14 m, but modelled by eye after Luke's picture. The suites' look, the sponsors' boards and everything parked are our own.
 - *Around Las Vegas:* `tracks/grounds/las-vegas-oval.json`, made the same way. Outlines of buildings and the roads, the infield road course and the half-mile track are from the map; heights are from the laser survey of 2022. The stands' length, depth and height are from that survey too, and the car parks, camper terraces and painted banks from an aerial photo of 2022. The words and badges on the grass, all colours, what is parked where and the shape of the mountains are our own. The road course has a gap of about 20 m, as on the map.
 - *Around Charlotte:* `tracks/grounds/charlotte-oval.json` has the buildings and roads from the map. Where the stands stand, and how deep they are, was read off the aerial photo of 2025. The purple stand all the way from turn 4 to turn 3 and the black one with a white roof out of turn 2 are on Luke's older photo and have been taken down since. How steep the stands are, and the heights of the towers and most buildings, are **estimates**: the county's laser points weren't within reach. `client/src/race/trackside/charlotte.ts` has what only Charlotte has: the name and globes painted by the start line, the striped grass with the quarter-mile oval across it, the Speedway Club, the giant screen (61 by 24 m, as published), the row of suites on the back straight, the scoring tower and the water tower. Their places are from the photos; their shapes, colours and pictures are our own, and so is where people park.
+- *Around the Roval:* the same speedway. The coloured run-off, the older roads of the infield and the black tower inside turn 1 (`client/src/race/trackside/roval.ts`) have their places from the photo of 2025. The tower's height and details are **estimates**.
 - *Surfers Paradise's city:* `tracks/city/surfers-paradise.json`, made by `tracks/source/city.py` from OpenStreetMap, as the city is today. Outlines are real. About two in three buildings by the track, and most of the towers, have a height on the map; the rest get a guess by their size. Houses more than 600 m from the lap are left out. Buildings that would stand on the track, or in the way of the TV helicopter, are cut back. Colours, palms, trees and umbrellas are our own. Run the script again after changing the track, and then `npm run cameras`.
 - *Surfers Paradise's stands, pit building, fences and boards* are our own arrangement, not the real event's. They stand where there is room between the buildings.
 - *Long Beach:* the plain map Luke sent, with 11 corners, on public streets. That map fits the streets of OpenStreetMap to about 3 m. The corners, the hairpin and the pit lane were traced from it, because they only exist on race weekends. The lap is 50 m (1.6%) long, because it follows the middle of the road. The start line is where the map has it. The width (11 m), the pit boxes and the walls (1.5 m from the road) are estimates.
@@ -625,6 +637,7 @@ python3 build.py spa      # or no name, for all of them
 python3 woods.py dijon    # after it, for the trees, fields and roads around a circuit in a forest
 python3 photo.py dijon    # before that, for the road, run-off and barriers of a circuit measured on an aerial photo
 python3 edges.py          # before that, for the walls and widths of Michigan, Milwaukee, Auto Club, Chicagoland, Kansas, Dover, Las Vegas, Homestead, Charlotte and Talladega
+python3 roval.py charlotte-roval   # before that, and after edges.py, for the Roval's road, walls and paint
 ```
 
 `circuits.py` holds each circuit's start line, a few places the lap passes through, its pit lane and its corners, and `bridge`, a place near the crossing, if the lap goes over itself. `build.py` downloads the road and the terrain (into `cache/`), traces, measures and writes `tracks/<id>.json`. Don't edit the JSON files by hand.
