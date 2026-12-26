@@ -266,9 +266,13 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 - *Enna-Pergusa's heights and banking* are measured: the lap rises and falls by 1 m in all. The Curvone tilts 3.8 degrees, much the same all the way across; it isn't progressive. At Pineta (3,116 to 3,204 m) the survey shows the bank beside the road, so height and tilt are carried across from either side. The survey is older than the resurfacing of 2019.
 - *Enna-Pergusa's width* is 14 m, and 11 m in the chicanes: the circuit's own figures (average and least).
 - *Enna-Pergusa's run-off, gravel and guard rails* are read by eye off current satellite pictures (Google Maps), to a few metres: tarmac at Proserpina and Zagaria, gravel at Piscine, Proserpina and Zagaria, and rails 2 to 5 m from the road round most of the lap. The start line is where the pictures show it. The turn numbers are our own count.
-- *The lake* is plain ground for now, and there is no decoration (`plain` in `looks.ts`).
+- *The lake at Pergusa* (`client/src/race/basin.ts`, data in `tracks/country/enna-pergusa.json`, made by `python tracks/source/country.py enna-pergusa`) has its outline from OpenStreetMap and its level from the survey, 4 m below the start line. That is the lake when full: it shrinks in dry years, and satellite pictures show it smaller, behind a wide bare shore. Its colours and the reeds are after photos on Wikimedia Commons. The hills are the real ones, from the same survey, for 9 km around. Within 22 m of the road the ground is the track's own, so cars and racing are unchanged.
+- *The country around it:* the big woods, 483 houses and the roads are from OpenStreetMap. Other trees, fields and which land is reeds are drawn by eye after satellite pictures and photos.
+- *Pergusa's pits* (`client/src/race/trackside/ennaPits.ts`): outlines of the garages, the control tower and the covered stand are from OpenStreetMap, their looks from photos, and their heights are estimates. The two bridges are where satellite pictures show them. No sponsors or logos. The small stands and the people at the chicanes, the trucks and the tents are ours.
 
-![Enna-Pergusa: a race, Proserpina, Zagaria and the pit entry, Vivaio](screenshots/enna-pergusa.jpg)
+![Enna-Pergusa: a race, Proserpina, Zagaria and the pit entry, Vivaio, before the decoration](screenshots/enna-pergusa.jpg)
+
+![Enna-Pergusa with its lake, pits, woods and village](screenshots/enna-pergusa-decorated.jpg)
 
 **Gravel traps.** Imola and Enna-Pergusa have them so far: `data.gravel` (below), and a circuit gets them with `gravel` in `circuits.py`.
 - *Where they are* at Imola comes from OpenStreetMap, which has 14 at Imola. Ours are cut off at the barrier, 15 m from the road, so some are much less deep than the real ones (up to 50 m).
