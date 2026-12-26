@@ -3,7 +3,8 @@
 - Roads: OpenStreetMap, as Protomaps vector tiles.
 - Heights: Mapterhorn terrain tiles (national laser surveys), USGS 1 m for Watkins Glen and Long Beach, the city of
   São Paulo's laser points for Interlagos, the region of Tuscany's 1 m survey for Mugello,
-  the region of Emilia-Romagna's 0.5 m survey for Imola, the Czech survey office's 2 m grid for Brno, Copernicus 30 m
+  the region of Emilia-Romagna's 0.5 m survey for Imola, IGN's LiDAR HD (0.5 m) for Dijon, the Czech survey office's
+  2 m grid for Brno, Copernicus 30 m
   where nothing better is open.
 """
 import gzip
@@ -41,6 +42,10 @@ TUSCANY = 'https://www502.regione.toscana.it/geoscopio/download/altimetria/lidar
 EMILIA_ROMAGNA = (
     'https://servizigis.regione.emilia-romagna.it/wcs/dtmrer2022?service=WCS&version=1.0.0&request=GetCoverage'
     '&coverage=1&CRS=EPSG:7791&format=GeoTIFF&interpolation=nearest%20neighbor'
+)
+IGN = (
+    'https://data.geopf.fr/wms-r/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93'
+    '&STYLES=normal&CRS=EPSG:2154&FORMAT=image/geotiff'
 )
 CZECHIA = 'https://ags.cuzk.gov.cz/arcgis2/rest/services/{}/ImageServer/exportImage?f=image&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation'
 TUSCANY_SHEETS = (
@@ -330,6 +335,50 @@ def emilia_romagna(name, box):
         return _bilinear(grid, (x - x0) * 2 - 0.5, (y - y0) * 2 - 0.5)
 
     return at
+
+
+def ign_lidar(name, box, size=500, above=False):
+    """
+    (lon, lat) -> metres, from LiDAR HD, the French mapping agency's 0.5 m laser survey (a map service that hands out GeoTIFFs, EPSG:2154).
+    With `above`, how high trees and buildings are above the ground, instead of the ground itself.
+    """
+    url, prefix = (IGN.replace('MNT', 'MNH'), 'lidar_hd_above_') if above else (IGN, 'lidar_hd_')
+    to = Transformer.from_crs(4326, 2154, always_xy=True)
+    xs, ys = to.transform([box[0], box[2], box[0], box[2]], [box[1], box[1], box[3], box[3]])
+    x0, y0 = math.floor(min(xs)), math.floor(min(ys))
+    columns, rows = math.ceil((max(xs) - x0) / size), math.ceil((max(ys) - y0) / size)
+    grid = np.full((rows * size * 2, columns * size * 2), np.nan, np.float32)  # row 0 is the southernmost
+
+    def load(cell):
+        west, south = x0 + cell[0] * size, y0 + cell[1] * size
+        path = CACHE / name / f'{prefix}{west}_{south}.tif'
+        if not path.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(fetch(f'{url}&BBOX={west},{south},{west + size},{south + size}&WIDTH={size * 2}&HEIGHT={size * 2}'))
+        with rasterio.open(path) as src:
+            return src.read(1)[::-1]
+
+    cells = [(i, j) for i in range(columns) for j in range(rows)]
+    with ThreadPoolExecutor(4) as pool:
+        for (i, j), part in zip(cells, pool.map(load, cells)):
+            grid[j * size * 2 : (j + 1) * size * 2, i * size * 2 : (i + 1) * size * 2] = np.where(part < -90, np.nan, part)
+
+    def at(lon, lat):
+        x, y = to.transform(lon, lat)
+        return _bilinear(grid, (x - x0) * 2 - 0.5, (y - y0) * 2 - 0.5)
+
+    return at
+
+
+def ign_power_lines(area):
+    """The high-voltage lines of the French national map (BD TOPO): for each the longitudes, latitudes and heights (m) of its pylons."""
+    pad = 0.015  # so that the pylons just outside have their height too
+    around = ','.join(map(str, (area[0] - pad, area[1] - pad, area[2] + pad, area[3] + pad)))
+    ask = lambda kind: json.loads(fetch(
+        'https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&OUTPUTFORMAT=application/json&SRSNAME=EPSG:4326'
+        f'&TYPENAMES=BDTOPO_V3:{kind}&BBOX={around},EPSG:4326'))['features']
+    high = {tuple(np.round(p['geometry']['coordinates'][:2], 5)): p['properties']['hauteur'] for p in ask('pylone')}
+    return [tuple(np.array([[*q[:2], high.get(tuple(np.round(q[:2], 5))) or 33] for q in line['geometry']['coordinates']]).T) for line in ask('ligne_electrique')]
 
 
 def czechia(name, box, layer='dmr5g'):

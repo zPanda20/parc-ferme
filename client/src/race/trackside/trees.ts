@@ -73,10 +73,12 @@ function joined(parts: readonly THREE.BufferGeometry[]): THREE.BufferGeometry {
 /** Where a map square of trees starts, so that those out of the picture aren't drawn (m). */
 const PLOT = 500;
 
-export function drawTrees(track: Pick<Track, 'heightAt'>, trees: readonly Tree[], { trees: greens, tall, gums }: Palette): THREE.Mesh[] {
+export function drawTrees(track: Pick<Track, 'heightAt'>, trees: readonly Tree[], { trees: greens, tall, gums, full }: Palette): THREE.Mesh[] {
   const rng = createRng(6);
   const cone = new THREE.ConeGeometry(2.7, 8.6, 6, 1, true).translate(0, 5.1, 0).toNonIndexed();
-  const crown = new THREE.IcosahedronGeometry(3.2, 0).scale(1.02, 0.86, 1.02).translate(0, 5.9, 0);
+  const crown = full
+    ? new THREE.IcosahedronGeometry(3.7, 0).scale(1.02, 1.08, 1.02).translate(0, 5.4, 0)
+    : new THREE.IcosahedronGeometry(3.2, 0).scale(1.02, 0.86, 1.02).translate(0, 5.9, 0);
   const trunk = new THREE.CylinderGeometry(0.26, 0.36, 4.4, 4, 1, true).translate(0, 1.7, 0).toNonIndexed();
   const bark = new THREE.Color(gums ? '#d9cdb8' : '#6b5a45');
   const gum = gums ? gumTree() : null;

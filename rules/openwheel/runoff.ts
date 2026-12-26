@@ -103,7 +103,7 @@ type Pairs = [s: number, metres: number][];
 type Sides = { left: Float32Array; right: Float32Array } | null;
 
 /** What a circuit's file says in `data[field]`, for every metre of the lap. Null where it says nothing. */
-function sidesOf(built: WeakMap<Track, Sides>, track: Track, field: 'walls' | 'tarmac' | 'paved'): Sides {
+function sidesOf(built: WeakMap<Track, Sides>, track: Track, field: 'walls' | 'tarmac' | 'barriers' | 'paved'): Sides {
   let sides = built.get(track);
   if (sides === undefined) {
     const given = track.def.data?.[field] as { left: Pairs; right: Pairs } | undefined;
@@ -137,6 +137,10 @@ const paved = new WeakMap<Track, Sides>();
 /** Tarmac run-off outside a corner: `data.tarmac`. Behind it is grass or gravel. */
 const tarmacBeside = (track: Track, s: number, side: number) => metresAt(sidesOf(paved, track, 'tarmac'), s, side) ?? 0;
 
+const measured = new WeakMap<Track, Sides>();
+/** Where the real barriers stand, if they were measured: `data.barriers`. Null at other circuits. */
+const barrierBeside = (track: Track, s: number, side: number) => metresAt(sidesOf(measured, track, 'barriers'), s, side);
+
 const airports = new WeakMap<Track, Sides>();
 /** An airport has tarmac here and there, with grass between, and cars can run off onto all of it: `data.paved`. */
 const airportBeside = (track: Track, s: number, side: number) => metresAt(sidesOf(airports, track, 'paved'), s, side) ?? 0;
@@ -163,8 +167,8 @@ function ovalAt(track: Track, s: number): Oval | null {
 const within = (s: number, from: number, to: number): boolean => (from <= to ? s >= from && s <= to : s >= from || s <= to);
 
 export const roomBeside: RunoffWidth = (track, s, side) => {
-  const street = streetBeside(track, s, side);
-  if (street !== null) return street;
+  const given = streetBeside(track, s, side) ?? barrierBeside(track, s, side);
+  if (given !== null) return given;
   const circuit = WALLS[track.def.id];
   const oval = ovalAt(track, s);
   let room = oval && (oval.outside === 'right') === side > 0 ? OVAL_WALL : (circuit?.room ?? ROOM);

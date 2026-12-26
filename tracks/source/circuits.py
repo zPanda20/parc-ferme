@@ -1383,6 +1383,36 @@ CIRCUITS = {
             (11, '', (682, 94)),
         ],
     },
+    'dijon': {
+        'name': 'Circuit Dijon-Prenois',
+        'country': 'France',
+        'data': 'dijon',
+        'box': (4.885, 47.352, 4.915, 47.372),
+        'length': 3801,
+        'width': 9,  # all but the straight; photo.py measured it all the way round
+        'heights': 'survey',
+        'banking': 'survey',
+        'start': (-15.2, 314.6),
+        'via': [(150, 480), (320, 615), (415, 510), (310, 290), (200, 145), (60, 120), (30, 60), (120, -90), (205, -190), (150, -250), (0, -160), (-130, -85), (-200, -180), (-190, -350), (-300, -445), (-560, -280), (-400, -60)],
+        'pit': [(-458, -139), (-424, -107), (-221, 76), (-52, 254), (-11, 297), (66, 382), (198, 521)],
+        'boxes': [(-178, 124), (-34, 268)],
+        'limit': [(-237, 78), (-11, 297)],
+        'stops': 'estimate',
+        'turns': [
+            (1, 'Double-Droite de Villeroy', (301, 614)),
+            (2, 'Double-Droite de Villeroy', (414, 529)),
+            (3, 'S des Sablières', (315, 324)),
+            (4, 'S des Sablières', (275, 195)),
+            (5, 'Gauche de la Bretelle', (25, 83)),
+            (6, '', (113, -54)),
+            (7, 'Parabolique', (200, -231)),
+            (8, 'Double-Gauche de la Bretelle', (-120, -83)),
+            (9, 'Double-Gauche de la Bretelle', (-174, -106)),
+            (10, 'Courbe des Gorgeolles', (-211, -240)),
+            (11, 'Virage de la Combe', (-211, -412)),
+            (12, 'Courbe de Pouas', (-555, -407)),
+        ],
+    },
     'cleveland': {
         'name': 'Cleveland (Burke Lakefront Airport)',
         'country': 'United States',
@@ -1453,6 +1483,7 @@ PIT_ROADS = {
     'Corsia Box', 'Pit Lane', 'Pitlane', 'Grand Prix Pit Lane', 'Pit Entry', 'Safety Car Pit Entry', 'Pit Exit',
     'Entrada al Pit Lane', 'Sortida del Pit Lane', 'International pit lane', 'Enter Pit Line', 'Road Course Pit Lane', 'Boxengasse',
     'Boxenstraße', 'Voie des stands', 'Sortie des stands', 'Pit lane', 'IMS Pit Lane', 'IMS Formula One Pit Lane', 'IMS Road Course - Pit Entry', 'IMS Road Course - Pit Exit',
+    'Stand', 'Sortie des Stand',
 }
 NOT_THE_LAP = PIT_ROADS | {
     '鈴鹿サーキット国際南コース', 'West Circuit Pit Lane', 'アドバンスカート',
@@ -1464,4 +1495,5 @@ NOT_THE_LAP = PIT_ROADS | {
     'Circuit Maison Blanche', 'Pit lane', 'MotoGP Long lap penalty', 'Virage de la Chapelle', 'Virage du Garage Vert',
     'Circuit Bugatti', 'Porsche Center', 'Porsche center', 'Moto GP chicane', 'Variante 24h-Rennen', 'Bypass', '2021 NASCAR chicane',
     'Schikanenvariante', 'Quartermile', 'Rallycross circuit turn 8a', 'Rallycross Circuit', 'IMS Road Course - Alternate Corner 1',
+    'Circuit de Karting de Dijon-Prenois',
 }

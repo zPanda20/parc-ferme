@@ -26,6 +26,21 @@ export function trucks(s: Site, length: number, paints: readonly string[], rng: 
   }
 }
 
+const CARS = ['#e9e9e6', '#e9e9e6', '#c4c8cb', '#8a8f94', '#2c2f33', '#2c2f33', '#b3312d', '#2f5796', '#6d7a4c'];
+
+/** Parked cars side by side, with a van here and there. */
+export function parked(s: Site, length: number, rng: Rng): void {
+  for (let u = 1.3; u < length; u += 2.7) {
+    if (rng() < 0.22) continue;
+    const y = s.g(u, 2.5);
+    const van = rng() < 0.14;
+    const paint = van ? CARS[0]! : CARS[Math.floor(rng() * CARS.length)]!;
+    const v = 2.5 + (rng() - 0.5) * 0.5;
+    s.box(u, v, y + 0.25, [1.8, van ? 5 : 4.3, van ? 1 : 0.65], paint);
+    s.box(u, v + (van ? 0.3 : 0.2), y + (van ? 1.25 : 0.9), [1.6, van ? 4.2 : 2.3, van ? 0.9 : 0.55], van ? paint : '#3a444d', paint);
+  }
+}
+
 /** Tall feather flags in a row, leaning a little in the wind. */
 export function flags(s: Site, length: number, cloths: readonly string[]): void {
   for (let u = 0, k = 0; u <= length; u += 7, k++) {

@@ -22,6 +22,8 @@ export interface Palette {
   relief: number;
   /** Gum trees instead: pale trunks that fork, under a loose crown. */
   gums?: boolean;
+  /** Round trees have crowns that come down low, as at the edge of a wood. */
+  full?: boolean;
 }
 
 const PALETTES = {
@@ -150,7 +152,7 @@ export interface Extra {
   what:
     | 'timbered-house' | 'old-pits' | 'farmhouse' | 'church' | 'ferris-wheel' | 'hill-sign' | 'windmill'
     | 'cows' | 'floodlights' | 'palms' | 'camps' | 'kangaroos'
-    | 'grandstand' | 'bleachers' | 'tents' | 'flags' | 'crowd';
+    | 'grandstand' | 'covered-stand' | 'bleachers' | 'tents' | 'flags' | 'crowd';
   /** Metres from the start line, or for those on the last two lines a stretch of the lap. */
   at: number | [from: number, to: number];
   side: 'left' | 'right';
@@ -209,6 +211,10 @@ export interface Look {
   pitFloors?: number;
   /** Its real woods, houses and river (country.ts). Its stands have their real places too, in `extras`. */
   country?: boolean;
+  /** The real woods, fields and roads around it (woodland.ts). Its stands and crowds have their real places too. */
+  woodland?: boolean;
+  /** Stretches of the lap with a debris fence on the barrier, on a circuit without walls all round. It gets sponsor boards too. */
+  fences?: readonly { from: number; to: number; side: 'left' | 'right' }[];
   /** Where the haze starts and ends (m), for a circuit with real mountains around it. */
   haze?: [near: number, far: number];
   extras?: readonly Extra[];
@@ -242,6 +248,25 @@ const watkinsGlen: Look = { ...american, palette: { ...forest, relief: 0.5 }, st
 
 const LOOKS: Record<string, Look> = {
   barcelona: { ...spanish, bridge: 4400 },
+  // Everything stands where the aerial photo shows it.
+  dijon: {
+    ...DEFAULT,
+    // Every tree is a real one. Oaks and hornbeams, with a few pines.
+    palette: { ...lowland, trees: ['#3a5531', '#446038', '#4d6a3c', '#57733f', '#35502e', '#627a45'], round: 0.94, full: true, relief: 0.3 },
+    colours: [BLUE, WHITE, RED],
+    stands: [0, 0],
+    woodland: true,
+    towns: ['DIJON-PRENOIS', 'BOURGOGNE'],
+    fences: [
+      { from: 3360, to: 4110, side: 'left' },
+      { from: 860, to: 1210, side: 'left' },
+    ],
+    extras: [
+      { what: 'covered-stand', at: [3648, 3741], side: 'left', gap: 15, size: 91 },
+      { what: 'flags', at: [3560, 3640], side: 'left', gap: 5, size: 35 },
+      { what: 'flags', at: [90, 200], side: 'left', gap: 5, size: 49 },
+    ],
+  },
   valencia: { ...spanish, palette: { ...mediterranean, woods: 0.4 }, stands: [9, 8] },
   spa: {
     ...DEFAULT,

@@ -57,6 +57,14 @@ export interface OwnPits {
   /** Rows for the trucks and tents. */
   trucks: { frame: Frame; long: number }[];
   tents: { frame: Frame; long: number }[];
+  /** More paved strips, in the same form. */
+  paved?: { line: Point[]; wide: number }[];
+  /** Rows of parked cars. */
+  cars?: { frame: Frame; long: number }[];
+  /** Grass banks with rows of concrete steps to sit on, along the lowest step. They rise to the left of the line. */
+  terraces?: { line: Point[]; rows: number }[];
+  /** Lines along which people stand on the grass. */
+  crowds?: Point[][];
   /** A stand of its own, with people on it. */
   stand?: { frame: Frame; long: number; deep: number; build: (site: Site, people: V3[], rng: () => number) => void };
 }

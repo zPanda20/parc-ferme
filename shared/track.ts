@@ -8,6 +8,7 @@ import chicagolandOval from '../tracks/chicagoland-oval.json';
 import cleveland from '../tracks/cleveland.json';
 import daytona from '../tracks/daytona.json';
 import daytonaOval from '../tracks/daytona-oval.json';
+import dijon from '../tracks/dijon.json';
 import ennaPergusa from '../tracks/enna-pergusa.json';
 import fuji from '../tracks/fuji.json';
 import hockenheim from '../tracks/hockenheim.json';
@@ -50,6 +51,7 @@ const REAL = [
   cleveland,
   daytona,
   daytonaOval,
+  dijon,
   ennaPergusa,
   fuji,
   hockenheim,

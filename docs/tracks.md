@@ -40,6 +40,7 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 | `suzuka` | Grand Prix, 18 corners | 5,810 m | 5,807 m | 40.3 m | laser survey, 1 m grid; 280 m of the back straight from F1 car data, 2025 | laser survey; same 280 m **estimated** |
 | `mount-panorama` | current 23 corners, with The Chase | 6,192 m | 6,213 m | 175.5 m | two satellite surveys, 30 m grids: **approximate** | **estimated** |
 | `imola` | Grand Prix since 2008, without the motorcycle chicane | 4,914 m | 4,909 m | 34.3 m | laser survey, 0.5 m grid, 2022 | laser survey |
+| `dijon` | Grand Prix since 1976, 12 corners | 3,722 m | 3,801 m | 31.2 m | laser survey, 0.5 m grid | laser survey |
 | `enna-pergusa` | current, with all five chicanes | 4,985 m | 4,950 m | 1.0 m | laser survey, 2 m grid, 2012-13 | laser survey; Pineta **estimated** |
 | `brno` | Masaryk Circuit since 1987, 14 corners | 5,415 m | 5,403 m | 73.8 m | laser survey, 2 m grid, 2009-13 | laser survey |
 | `chang` | 12 corners | 4,554 m | 4,554 m | 13.2 m | satellite, 30 m grid: **approximate** | **estimated** |
@@ -115,6 +116,7 @@ The largest gaps are mostly on steep climbs and drops, where a 10 m error in a c
 | Fuji Speedway | TGR Corner 1.1, 2: 1.3, Coca-Cola 1.4, 100R 1.3, 5: 2.3, Hairpin 3.9, 7: 4.1, 8: 1.1, 300R 1.5, Dunlop 1.7, 11: 1.4, 12: -0.1, 13: 1.8, 14: 3.6, 15: 1.4, Panasonic 3.3 |
 | Suzuka Circuit | 1: 2.0, 2: 3.8, S Curves 0.1, 1.8 and 1.7, Gyaku Bank 2.2, Dunlop 2.8 then 2.1, Degner 2.1 and 3.9, 10: 1.4, Hairpin 4.2, 200R 2.0, Spoon 1.6 and 2.7, 130R 2.7, Casio Triangle 1.2 and 0.2, 18: 2.2 |
 | Long Beach Street Circuit | the curved front straight 4.5, 1: 0.6, 2: 0.0, 3: -0.2, 4: 2.8, 5: -0.7 (-2.4 on the way out), 6: 0.2, 7: 0.5, 8: -0.2, 9: -0.9, 10: 0.4, 11: 0.9 |
+| Circuit Dijon-Prenois | Villeroy 1.1 and 2.5, Sablières 0.8 and 2.1, La Bretelle 1.7, 6: 1.3, Parabolique 2.2, the double left 1.5 and 1.4, Gorgeolles 1.6, La Combe 1.1, Pouas 1.0 |
 | Autodromo Enzo e Dino Ferrari (Imola) | 1: 0.2, Variante Tamburello 0.6, 0.8 and 0.5, Variante Villeneuve 0.3 and 1.0, Tosa 2.3, 8: 0.7, Piratella 3.5, 10: 1.8, Acque Minerali 0.5, 1.2 and 0.6, Variante Alta -1.1 and 0.9, 16: 0.7, Rivazza 1.4 and 0.9, Variante Bassa -0.8 |
 | Autodromo di Pergusa (Enna) | Variante Vivaio -0.7 and 0.7, 3: 0.9, Variante Piscine 1.1 and -0.7, 6: 2.4, Chicane Proserpina 0.8, -0.5, -0.9 and 0.8, Chicane Pineta: estimated, Curvone 3.8, Chicane Zagaria 0.5, -0.7, -0.2 and 1.4, 18: 2.6 |
 | Automotodrom Brno (Masaryk Circuit) | 1: 1.2, 2: -0.2, 3: 1.0, 4: 1.2, 5: 1.1, 6: 1.1, 7: 1.2, 8: 0.9, 9: 1.2, 10: 1.0, 11: 1.4, 12: 1.0, 13: 1.2, 14: 1.1 |
@@ -203,6 +205,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 | Cleveland (Burke Lakefront Airport) | 934 m | 102 to 448 m | 142 to 386 m | estimate |
 | Suzuka Circuit | 855 m | 228 to 657 m | 354 to 590 m | F1 cars |
 | Autodromo Enzo e Dino Ferrari (Imola) | 1015 m | 166 to 763 m | 360 to 568 m | F1 cars |
+| Circuit Dijon-Prenois | 1085 m | 390 to 711 m | 472 to 676 m | estimate |
 | Autodromo di Pergusa (Enna) | 724 m | 198 to 542 m | 302 to 476 m | estimate |
 | Automotodrom Brno (Masaryk Circuit) | 924 m | 370 to 680 m | 478 to 668 m | aerial photo |
 | Mount Panorama Circuit | 781 m | 224 to 571 m | 288 to 494 m | estimate |
@@ -220,7 +223,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 - *Mount Panorama banking:* no figures are published. Banking as at Monza, except the way out of Griffins Bend and Forrest's Elbow, which are described as falling away to the outside: about 1 degree there (`camber`).
 - *Suzuka, back straight after Spoon:* from 3,830 to 4,110 m the survey is up to 2.4 m higher than the 2025 F1 cars, probably because it caught the banks beside the road. Heights there are from the cars and banking is estimated. Published height differences are 40.4 m (Formula 1) and 52 m (several Japanese sites); both the survey and the cars say 40.3 m.
 - *Short gaps in the survey:* where a ditch or stream runs under the road or a bridge stands beside it, height and tilt are carried straight across (60 m at Hockenheim, 50 m at Norisring, 66 m at Montreal, 148 m on the highway bridge at Surfers Paradise). At Monaco the same is done for 72 m beside the retaining wall before the Nouvelle Chicane.
-- *Road width* is one number for the whole lap (11 or 12 m; the pit lane 9 m), except on the ovals, at Cleveland, and at Monaco (10 m, and 8.5 m between the walls above the lower half of the hairpin).
+- *Road width* is one number for the whole lap (11 or 12 m; the pit lane 9 m), except on the ovals, at Dijon-Prenois (measured), at Cleveland, and at Monaco (10 m, and 8.5 m between the walls above the lower half of the hairpin).
 - *The land* more than about 15 m from the road follows the real hills to within 1 to 3 m on average. Monaco has a much closer model of its own: see The land around a circuit.
 
 **The land around a circuit.** `tracks/land/<id>.json` holds the real land in as few triangles as it can do with; so far only Monaco has one. `python tracks/source/land.py monaco` makes it, and `client/src/race/land.ts` draws it.
@@ -293,6 +296,26 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 
 ![Imola with its stands, woods and river](screenshots/imola-decorated.jpg)
 
+- *Dijon-Prenois:* clockwise, as on Luke's map. Every corner and the start line are where that map has them.
+- *Dijon's length:* the middle of the road is 79 m (2%) shorter than the published 3,801 m. Nothing is left out: the road between the white lines on the aerial photo is this long.
+- *Dijon's heights:* IGN's LiDAR HD. Mapterhorn has an older survey there, which doesn't show the road at Pouas and gave a tilt of 9 degrees the wrong way. The two agree on the hills; the published height difference is 31 m.
+- *Dijon's road and run-off* are measured on IGN's aerial photo by `tracks/source/photo.py`, into `dijon-measured.csv`: the white lines (to about 0.2 m), and the ends of the tarmac and the barriers, read by eye off the photo (to about 1 m). The road is 12 m wide on the straight and through Villeroy, and about 8.7 m from there to Pouas. The barriers stand where the real ones are, up to 40 m from the road; the engine lets them move out by a metre in four at most, so where a real one opens out suddenly ours does it more slowly.
+- *Dijon since the photo:* the circuit reports a tarmac run-off zone at Villeroy built in 2023. The photo still shows gravel there, with tarmac only at its start, so either the photo is older or that is the zone.
+- *Dijon's garages, start gantry and speed limit:* the boxes stand along the real garages, and the limit starts and ends at the lines on the photo. Which boxes teams use is an estimate.
+
+- *Dijon's woods* (`tracks/country/dijon.json`, made by `python tracks/source/woods.py dijon`, drawn by `trackside/woodland.ts`) come from the same laser survey, which also measured how high everything stands above the ground. About 2,600 trees along the edges and in the open stand in their real places at their real height. The closed woods are one surface over the crowns, so they stay cheap to draw. Beyond 190 m from the lap the ground is the real land, but no valley is deeper than 14 m below the lap. Fields and roads are OpenStreetMap's; what grows in the fields is made up.
+- *Dijon's buildings* (`trackside/dijonPits.ts`): outlines from the aerial photo, heights from the survey, both to about half a metre. The looks of the tower, the club house and the back of the pit building come from two visitors' photos. The front of the garages, their number and the inside of the grandstand are **estimates**.
+- *Dijon's footbridge, tunnel and pylons:* the footbridge over the short circuit's link road is where the aerial photo and the French national map (BD TOPO) show it, 30 m long and about 6 m up; that it is steel, and its red rails, are **our own**. The way in dives under the start straight in a cutting (`trackside/underpass.ts`): its line, its 26 m of tunnel and its depth of 5 m are measured. Ours is 2 m longer, as our pit exit is a little wider. The two 225 kV lines (`trackside/pylons.ts`) have every pylon at its real place and height, from BD TOPO; their shape follows a visitor's photo, and how far the wires hang through is an estimate.
+- *Dijon's people:* the covered stand and the concrete steps on the banks are where the photo shows them. The people on the grass, the flags, the fences' exact ends, the parked cars, trucks and sponsor boards are our own arrangement.
+
+![Dijon-Prenois: its pits and covered stand](screenshots/dijon-pits.jpg)
+
+![Dijon-Prenois: the woods around Gorgeolles and La Combe](screenshots/dijon-woods.jpg)
+
+![Dijon-Prenois: the road under the straight, the footbridge and the power lines](screenshots/dijon-tunnel.jpg)
+
+![Dijon-Prenois and its gravel traps, before its woods and buildings](screenshots/dijon.jpg)
+
 - *Enna-Pergusa:* clockwise round the lake, the lap used since 1995 with today's shapes. The grey curve on Luke's racingcircuits.info map is the old fast bend after the pits, cut out in 1976: that road is still there, but isn't built. The satellite picture titled "Gran Premio di Sicilia" is a fan's redesign and wasn't used. The built lap is 0.7% long, because it follows the middle of a wide road.
 - *Enna-Pergusa's heights and banking* are measured: the lap rises and falls by 1 m in all. The Curvone tilts 3.8 degrees, much the same all the way across; it isn't progressive. At Pineta (3,116 to 3,204 m) the survey shows the bank beside the road, so height and tilt are carried across from either side. The survey is older than the resurfacing of 2019.
 - *Enna-Pergusa's width* is 14 m, and 11 m in the chicanes: the circuit's own figures (average and least).
@@ -305,7 +328,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 
 ![Enna-Pergusa with its lake, pits, woods and village](screenshots/enna-pergusa-decorated.jpg)
 
-**Gravel traps.** Imola, Brno and Enna-Pergusa have them so far: `data.gravel` (below), and a circuit gets them with `gravel` in `circuits.py`.
+**Gravel traps.** Imola, Brno, Enna-Pergusa and Dijon-Prenois have them so far: `data.gravel` (below). A circuit gets them with `gravel` in `circuits.py`, or from an aerial photo with `photo.py`.
 - *Where they are* at Imola and Brno comes from OpenStreetMap, which has 14 at Imola. Ours are cut off at the barrier, 15 m from the road, so some are much less deep than the real ones (up to 50 m).
 - *Newer than the map:* in 2024 gravel replaced tarmac at Piratella, the Acque Minerali and the way out of the Variante Alta. That it is there is reported (Autosport, May 2024). How near the road and how long it is, is an **estimate**.
 - *What they do* is in `docs/race.md`, "Leaving the road".
@@ -327,8 +350,9 @@ Beyond the engine's own fields, `data` has:
 | `pitStops` | where `pitBoxes` and `pitLimit` come from: `f1` or `estimate` |
 | `chicanes` | `[from, to]` for each chicane marked out with kerbs on a wider street |
 | `walls` | on a street circuit: `{ left, right }`, `[distance, metres]` pairs, how far the walls are from the edges of the road. All of it is tarmac |
+| `tarmac` | tarmac run-off: `{ left, right }`, `[distance, metres]` pairs, from the road's edge to the grass or gravel. A circuit gets it with `paved` in `circuits.py`, or from `photo.py` |
+| `barriers` | where the real barriers stand, in the same form (from `photo.py`). Without it, `rules/openwheel/runoff.ts` decides |
 | `paved` | at an airport: `{ left, right }`, `[distance, metres]` pairs, how much tarmac there is past the edges of the road |
-| `tarmac` | tarmac run-off outside corners: `{ left, right }`, `[distance, metres]` pairs, from the road's edge to the grass or gravel. A circuit gets it with `paved` in `circuits.py` |
 | `oval` | on the ovals and their road courses: `{ outside, apron, runs }`, the side of the wall, the apron's width on the other side, and where the lap is on the oval |
 | `safetyCarLines` | distances along the lap where the pit lane leaves and joins |
 | `gravel` | `{ left, right }`: gravel traps, each a list of `[distance along the lap, from, to]`, the last two in metres from the road's edge |
@@ -348,6 +372,8 @@ The start line is where the grid starts. At Spa, Barcelona and Monza the real fi
 cd tracks/source
 pip install -r requirements.txt
 python3 build.py spa      # or no name, for all of them
+python3 woods.py dijon    # after it, for the trees, fields and roads around a circuit in a forest
+python3 photo.py dijon    # before that, for the road, run-off and barriers of a circuit measured on an aerial photo
 python3 edges.py          # before that, for the walls and widths of Michigan, Milwaukee, Auto Club and Chicagoland
 ```
 
@@ -365,5 +391,6 @@ python3 edges.py          # before that, for the walls and widths of Michigan, M
 - Mount Panorama, averaged with the above: NASA SRTM (public domain), by way of the Terrain Tiles on AWS.
 - Imola: Regione Emilia-Romagna, laser survey "DTM RER 2022" (CC BY 4.0).
 - Brno: © ČÚZK (Czech Office for Surveying, Mapping and Cadastre), laser surveys "DMR 5G" and "DMP 1G" (CC BY 4.0).
+- Dijon-Prenois: IGN, LiDAR HD, BD ORTHO and BD TOPO (Licence Ouverte 2.0).
 - Mugello: Regione Toscana, laser survey "Mugello - Sieve", 2006-07 (CC BY 4.0).
 - Enna-Pergusa: Regione Siciliana, SITR, 2 m terrain model from the 2012-13 flight (CC BY 4.0), by way of Mapterhorn.
