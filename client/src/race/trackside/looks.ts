@@ -531,6 +531,13 @@ const LOOKS: Record<string, Look> = {
   },
   'michigan-oval': { ...american, palette: { ...forest, relief: 0.1, woods: 0.9 }, towns: ['MICHIGAN', 'IRISH HILLS'] },
   'milwaukee-oval': { ...american, palette: { ...flat, woods: 0.35 }, colours: [BLUE, WHITE, RED], wall: [BLUE, WHITE], towns: ['MILWAUKEE', 'WEST ALLIS'] },
+  'charlotte-oval': {
+    ...american,
+    palette: { ...flat, woods: 0.7 },
+    towns: ['CHARLOTTE', 'CONCORD'],
+    garages: false,
+    extras: [{ what: 'floodlights', at: [1220, 1700], side: 'right', gap: 14, size: 32 }],
+  },
   interlagos: {
     ...DEFAULT,
     palette: { ...tropical, relief: 0.25 },
