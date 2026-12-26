@@ -217,6 +217,10 @@ export interface Look {
   banners?: readonly [string, string];
   /** Only the track itself, the pits and the barriers: no stands, crowds, paddock, flags or trees. */
   plain?: boolean;
+  /** The colour of the lap's road, if it isn't asphalt. The pit lane and an oval's apron stay as they are. */
+  road?: string;
+  /** False where the pit lane has only its wall, with the teams' stands on it. */
+  garages?: boolean;
   /** Floors on top of the garages. */
   pitFloors?: number;
   /** Its real woods, houses and river (country.ts). Its stands have their real places too, in `extras`. */
@@ -472,7 +476,7 @@ const LOOKS: Record<string, Look> = {
   },
   indianapolis,
   'indianapolis-oval': indianapolis,
-  // What stands round these four is in speedways.ts.
+  // What stands round these is in speedways.ts.
   'auto-club-oval': {
     ...american,
     palette: { ...golden, relief: 0, woods: 0 },
@@ -487,6 +491,31 @@ const LOOKS: Record<string, Look> = {
     towns: ['CHICAGOLAND', 'JOLIET'],
     extras: [{ what: 'floodlights', at: [300, 2180], side: 'right', gap: 14, size: 32 }],
   },
+  'kansas-oval': {
+    ...american,
+    palette: { ...flat, woods: 0.3 },
+    towns: ['KANSAS CITY', 'WYANDOTTE'],
+    extras: [{ what: 'floodlights', at: [390, 2130], side: 'right', gap: 14, size: 32 }],
+  },
+  // Its stands and landmarks are in dover.ts.
+  'dover-oval': { ...american, palette: { ...flat, woods: 0.35 }, road: '#a8a59c', towns: ['DOVER', 'MONSTER MILE'], garages: false },
+  // The Mojave Desert, with bare mountains all around.
+  'las-vegas-oval': {
+    ...american,
+    palette: {
+      ...golden,
+      grass: ['#b5a487', '#bfae91', '#ad9c80', '#b9a88b'],
+      verge: '#b3a184',
+      bounce: '#a3937a',
+      trees: ['#6f7a4e', '#7d8757', '#646f46'],
+      hills: ['#7f6f6b', '#8b7a72', '#74686b'],
+      relief: 0.5,
+      woods: 0,
+    },
+    towns: ['LAS VEGAS', 'NEVADA'],
+    extras: [{ what: 'floodlights', at: [420, 2000], side: 'right', gap: 14, size: 32 }],
+  },
+  'homestead-oval': { ...american, palette: { ...flat, relief: 0, woods: 0.3 }, plain: true }, // only the track so far, without stands and trees round it
   'michigan-oval': { ...american, palette: { ...forest, relief: 0.1, woods: 0.9 }, towns: ['MICHIGAN', 'IRISH HILLS'] },
   'milwaukee-oval': { ...american, palette: { ...flat, woods: 0.35 }, colours: [BLUE, WHITE, RED], wall: [BLUE, WHITE], towns: ['MILWAUKEE', 'WEST ALLIS'] },
   interlagos: {
