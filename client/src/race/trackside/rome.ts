@@ -48,10 +48,16 @@ const STEEL = '#eef1f2';
 const BLACK = '#23292e';
 const FLOOR = '#33414a';
 
-/** The obelisk stands in a flower bed on the oval Piazza Guglielmo Marconi: its middle, and half its length and width (m). */
-const PIAZZA_MARCONI = { x: -192, z: 95, long: 31, wide: 18 };
 /** The way Via Cristoforo Colombo runs, and all of the district with it. */
 const COLOMBO = [0.3749, -0.927] as const;
+/** The obelisk stands in a flower bed on the oval Piazza Guglielmo Marconi: its middle, and half its length and width (m). */
+const PIAZZA_MARCONI = { x: -192, z: 95, long: 31, wide: 18 };
+/** Nothing else stands on its lawn: x, z of each corner. */
+export const OBELISK_LAWN: number[] = Array.from({ length: 16 }, (_, i) => {
+  const { x, z, long, wide } = PIAZZA_MARCONI;
+  const [u, v] = [Math.cos((i / 8) * Math.PI) * wide, Math.sin((i / 8) * Math.PI) * long];
+  return [x + u * COLOMBO[1] + v * COLOMBO[0], z - u * COLOMBO[0] + v * COLOMBO[1]];
+}).flat();
 
 const levels = (ring: Ring, heightAt: HeightAt) => {
   const grounds = ring.map(({ x, y }) => heightAt(x, y));

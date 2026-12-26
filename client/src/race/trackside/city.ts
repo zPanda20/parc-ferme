@@ -26,7 +26,7 @@ import { downtown, type Skyline } from './downtown';
 import { FAR_LAND, newYork, type Harbour, type PortOutlines, type PortScene } from './newYork';
 import type { Palette } from './looks';
 import { EARTH, marrakesh, TERRACOTTA, type Oasis } from './marrakesh';
-import { eur, PIAZZA, TRAVERTINE, type EurOutlines } from './rome';
+import { eur, OBELISK_LAWN, PIAZZA, TRAVERTINE, type EurOutlines } from './rome';
 import type { Room } from './room';
 import { drawTrees, type Tree } from './trees';
 
@@ -221,7 +221,7 @@ function inland(track: Track, room: Room, map: CityMap, ground: ReturnType<typeo
     ground,
     meshes: [...buildings, landmarks, ...rest, drawStreets(map, room, ground.heightAt)],
     boats: [],
-    closed: besideAny([...map.buildings.map((b) => b.slice(3)), ...(map.forts ?? []).map((f) => f.slice(1)), ...(map.pools ?? []), ...(Object.values(map.landmarks ?? {}) as number[][])]),
+    closed: besideAny([...map.buildings.map((b) => b.slice(3)), ...(map.forts ?? []).map((f) => f.slice(1)), ...(map.pools ?? []), ...(map.forts ? [] : [OBELISK_LAWN]), ...(Object.values(map.landmarks ?? {}) as number[][])]),
     plant: (left) => plant(map, left, ground.heightAt, palette),
     land: faces.build(),
     landHeight: 0,
