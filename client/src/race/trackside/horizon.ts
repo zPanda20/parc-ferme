@@ -24,6 +24,7 @@ export function buildHorizon({ palette, horizon = {}, evening }: Look): THREE.Me
   if (horizon.volcano !== undefined) volcano(faces, towards(horizon.volcano, 3300));
   if (horizon.peaks) peaks(faces, horizon.peaks);
   if (horizon.tvTower !== undefined) tvTower(faces, towards(horizon.tvTower, 2300));
+  if (horizon.minaret !== undefined) minaret(faces, towards(horizon.minaret, 2300));
   if (horizon.city) city(faces, horizon.city);
   if (palette.relief > 0) hills(faces, palette.hills, palette.relief, horizon.hills);
 
@@ -88,10 +89,10 @@ function hills(faces: FlatBuilder, colours: readonly string[], relief: number, o
   }
 }
 
-function peaks(faces: FlatBuilder, { height, from, to }: { height: number; from: number; to: number }): void {
+function peaks(faces: FlatBuilder, { height, from, to, apart = 18 }: NonNullable<Horizon['peaks']>): void {
   const rng = createRng(1811);
   const [rock, wood, snow] = ['#6d7a8c', '#5a7568', '#f7fafd'];
-  const count = Math.max(3, Math.round((to - from) / 18));
+  const count = Math.max(3, Math.round((to - from) / apart));
   for (const [distance, share] of [
     [3700, 1],
     [3100, 0.62],
@@ -169,6 +170,16 @@ function tvTower(faces: FlatBuilder, [cx, cz]: [number, number]): void {
     const [r0, y0] = profile[i]!;
     for (let k = 0; k < N; k++) faces.quad(at(k + 1, r0, y0), at(k, r0, y0), at(k, r1, y1), at(k + 1, r1, y1), colour);
   });
+}
+
+/** The Koutoubia, 77 m high and 4.9 km away, over the roofs of the old town: a square tower, a smaller one on it and three copper balls. */
+function minaret(faces: FlatBuilder, [x, z]: [number, number]): void {
+  const M = 2300 / 4870;
+  const stage = (from: number, to: number, wide: number, colour: string) => faces.box([x, from * M, z], 0.2, [wide * M, (to - from) * M, wide * M], colour);
+  stage(-30, 57, 12.8, '#b9825f');
+  stage(50, 54, 13.2, '#5f9a92');
+  stage(57, 69, 6.8, '#b9825f');
+  stage(69, 77, 1.6, '#c89a4a');
 }
 
 function city(

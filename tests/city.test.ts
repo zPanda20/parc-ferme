@@ -3,6 +3,7 @@ import type * as THREE from 'three';
 import { expect, test } from 'vitest';
 import { buildCity } from '../client/src/race/trackside/city';
 import { lookOf } from '../client/src/race/trackside/looks';
+import { OWN_PITS } from '../client/src/race/trackside/ownPits';
 import { Room } from '../client/src/race/trackside/room';
 import { runoff } from '../rules/openwheel/runoff';
 import { trackDef } from '../shared/track';
@@ -189,4 +190,38 @@ test('New York stays light', () => {
     return sum + ((index?.count ?? attributes.position!.count) / 3) * ((mesh as THREE.InstancedMesh).count ?? 1);
   }, 0);
   expect(triangles).toBeLessThan(120_000);
+});
+
+const medina = new Track(trackDef('marrakesh'));
+const between = new Room(medina, barriersOf(medina, runoff.width));
+const oasis = buildCity(medina, between, lookOf('marrakesh').palette)!;
+
+test('Marrakesh has its town, hotels and garden wall on dry land that slopes as the track does', () => {
+  expect(new Set(oasis.meshes.map(({ name }) => name))).toEqual(new Set(['City', 'Landmarks', 'Pools', 'Streets']));
+  const [x0, z0, x1, z1] = medina.bounds();
+  for (const [x, z] of [[x0 - 300, z0 - 300], [0, 0], [x1 + 300, z1 + 300], [100, -400]] as const) expect(oasis.ground.heightAt(x, z)).toBe(medina.heightAt(x, z));
+  // Far away the land lies just under the ground that is drawn, or it would show through.
+  const { array } = oasis.land.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < array.length; i += 3) expect(array[i + 1]! + oasis.landHeight).toBeCloseTo(medina.heightAt(array[i]!, array[i + 2]!) - 1, 1);
+});
+
+test('nothing of Marrakesh stands on the track, and it stays light', () => {
+  const plants = oasis.plant(new Room(medina, barriersOf(medina, runoff.width), oasis.closed));
+  // Leaves may hang over a wall a little.
+  expect(cornersOf([...oasis.meshes.filter(({ name }) => name !== 'Streets'), ...plants.meshes]).filter(([x, , z]) => !between.free(x, z, -0.8))).toEqual([]);
+  expect(cornersOf([...oasis.meshes, ...plants.meshes]).length / 3).toBeLessThan(75_000);
+  expect(oasis.meshes.length + plants.meshes.length).toBeLessThan(60);
+});
+
+test('the pit buildings, boards and lamps of Marrakesh keep off the track', () => {
+  const { solids } = OWN_PITS.marrakesh!.build(medina);
+  const over = new Set<number>();
+  for (const { positions } of solids)
+    for (let i = 0; i < positions.length; i += 3) {
+      const [x, y, z] = [positions[i]!, positions[i + 1]!, positions[i + 2]!];
+      if (between.clearOfLap(x, z, 0)) continue;
+      const up = y - medina.heightAt(x, z);
+      if (up < 4.5) over.add(Math.round(x) * 10_000 + Math.round(z));
+    }
+  expect([...over]).toEqual([]);
 });

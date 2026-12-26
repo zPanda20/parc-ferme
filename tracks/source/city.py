@@ -47,6 +47,14 @@ FOOTBRIDGES = [
     [(-118.19504, 33.76373), (-118.19439, 33.76471)],
     [(-118.19168, 33.76378), (-118.19168, 33.76218)],
 ]
+FORTS = {
+    'kasbah le mirage': (9.5, (-7.98487, 31.58653)),
+    'menara 1': (11, (-7.98729, 31.58738)),
+    'menara 2': (11, (-7.98703, 31.58702)),
+    'menara 3': (13, (-7.98592, 31.58811), (-7.98666, 31.58829)),
+    'menara 4': (11, (-7.98571, 31.58766)),
+    'cesar': (13, (-7.98513, 31.58887)),
+}
 CITIES = {
     'surfers-paradise': {
         # The map area, as west, south, east, north.
@@ -136,6 +144,21 @@ CITIES = {
         'harbour': (-74.11, 40.63, -73.93, 40.745),
         'one world trade center': (-74.0132, 40.7130),
         'afloat': (60, 700, 12),
+    },
+    # The new town south of the medina, with the groves of the Agdal behind their wall.
+    'marrakesh': {
+        'area': (-8.000, 31.572, -7.965, 31.606),
+        'reach': 560,
+        'towers': 40,
+        'margin': 900,
+        'through': True,
+        'sea': 'none',
+        # Hotels that marrakesh.ts draws with battlements: a place inside each building, and how high it is (m). Heights are by eye.
+        'forts': FORTS,
+        # Drawn by hand in client/src/race/trackside/marrakeshRace.ts: the pits, the hall and what stands inside turn 1.
+        'drawn': [(42, [(-7.98223, 31.58211), (-7.98176, 31.57908)]), (56, [(-7.98086, 31.58288)])],
+        # Trees stand this near to the lap (m), in rows this far apart, turned this much (radians). So many at most.
+        'groves': (300, 14.5, -0.257, 600),
     },
 }
 # How far from the shore the grid of water looks (m). It has a point every 12 m, if a city has no `grid` of its own.
@@ -362,6 +385,69 @@ def afloat(rng, water, lap, near, far, most):
     return [[round(float(x), 1), round(float(z), 1), round(float(rng.normal(4, 0.25)), 2), 1 if rng.random() < 0.4 else 2, round(float(rng.uniform(0.6, 1)), 2)] for x, z in places]
 
 
+def forts_of(layer, places, to_track, clear, pools):
+    """[height, x, z, ...] of each wing of the hotels. A building around a pool is cut in two, with a courtyard between."""
+    out = []
+    for height, *at in places.values():
+        ring = outlines_of(layer, {0: at}, to_track, clear)[0]
+        g = Polygon(np.reshape(ring, (-1, 2))).buffer(1.5, join_style='mitre').buffer(-3, join_style='mitre').buffer(1.5, join_style='mitre')
+        for pool in pools:
+            if g.contains(pool.centroid):
+                box = pool.minimum_rotated_rectangle
+                a, b, c = (np.array(p) for p in box.exterior.coords[:3])
+                long = b - a if np.hypot(*(b - a)) > np.hypot(*(c - b)) else c - b
+                middle, way = np.array(box.centroid.coords[0]), long / np.hypot(*long)
+                g = g.difference(box.buffer(13, join_style='mitre')).difference(LineString([middle - way * 300, middle + way * 300]).buffer(3))
+        for wing in polygons([shapely.simplify(g, 1.6)]):
+            if wing.area > 120:
+                out.append([height, *ring_of(shapely.geometry.polygon.orient(wing))])
+    return out
+
+
+def in_rows(inside, step, turn, reach):
+    """Places in straight rows within a shape."""
+    if inside.is_empty:
+        return np.empty((0, 2))
+    (x0, z0, x1, z1), (c, s) = inside.bounds, (math.cos(turn), math.sin(turn))
+    k = np.arange(-reach, reach, step)
+    u, v = (a.ravel() for a in np.meshgrid(k, k))
+    at = np.column_stack([(x0 + x1) / 2 + u * c - v * s, (z0 + z1) / 2 + u * s + v * c])
+    return at[shapely.contains_xy(inside, *at.T)]
+
+
+def oasis(rng, c, map_, to_track, lap, clear, taken, streets):
+    """Marrakesh: hotels, pools, the wall of the Agdal and what grows in the town and the groves."""
+    pools = [g for g in polygons([unary_union([g for t, g in map_['water'] if 'Polygon' in g.geom_type])]) if 60 < g.area < 4000 and g.distance(lap) < 420 and not g.intersects(clear)]
+    forts = forts_of(map_['buildings'], c['forts'], to_track, clear, pools)
+    walls = unary_union([Polygon(np.reshape(f[1:], (-1, 2))) for f in forts])
+    agdal = max(polygons([unary_union([g.buffer(1) for t, g in map_['landuse'] if t['kind'] == 'park'])]), key=lambda g: g.area)
+    gardens = MultiPoint([p for f in forts if f[0] == 11 for p in np.reshape(f[1:], (-1, 2))]).convex_hull.buffer(12).difference(clear)
+    # Strips of garden with rows of palms, between and beside the avenues.
+    strips = [g for g in polygons([unary_union([g.buffer(0.5) for t, g in map_['landuse'] if t['kind'] == 'village_green'])]) if g.distance(lap) < 300]
+    taken = unary_union([taken, clear.buffer(2.5), *(p.buffer(4) for p in pools), walls.buffer(3), *(LineString(np.reshape(s[1:], (-1, 2))).buffer(s[0] / 2 + 1.5) for s in streets)])
+    shapely.prepare(taken)
+    palms = []
+    for g in strips:
+        a, b, d = (np.array(p) for p in g.minimum_rotated_rectangle.exterior.coords[:3])
+        way = b - a if np.hypot(*(b - a)) > np.hypot(*(d - b)) else d - b
+        rows = in_rows(g.buffer(-2).intersection(lap.buffer(260)), 15, math.atan2(way[1], way[0]), 1400)
+        palms += [p + rng.uniform(-1, 1, 2) for p in rows if rng.random() < 0.8]
+    palms += scattered(rng, gardens.difference(taken), 13, 80)
+    palms = [p for p in palms if not taken.contains(Point(p))]
+    near, step, turn, most = c['groves']
+    grove = agdal.buffer(-9).intersection(lap.buffer(near)).difference(taken)
+    olives = in_rows(grove, step, turn, 1500)
+    olives = olives[rng.random(len(olives)) < 0.86]
+    olives = (olives + rng.uniform(-1.4, 1.4, olives.shape))[np.argsort([Point(p).distance(lap) for p in olives])][:most]
+    frame = lap.buffer(620)
+    line = shapely.line_merge(shapely.simplify(agdal, 3).exterior.intersection(frame))
+    return {
+        'forts': forts,
+        'pools': [ring_of(shapely.simplify(g, 0.8)) for g in pools],
+        'rampart': [[round(v, 1) for p in g.coords for v in p] for g in getattr(line, 'geoms', [line]) if g.length > 30],
+    }, palms, olives, unary_union([gardens, *strips]), agdal, walls
+
+
 def scattered(rng, inside, apart, most):
     """Places at least `apart` metres from each other in a shape."""
     if inside.is_empty:
@@ -429,7 +515,9 @@ def build(track_id):
         route = net.route([circuit['start'], *circuit['via']], lambda road: road not in NOT_THE_LAP)
         line = smooth(net.points[route], net.vertex[route], True, circuit['stiff'])
     origin = line[np.hypot(*(line - circuit['start']).T).argmin()]
-    if 'level' in c:
+    if c.get('sea') == 'none':
+        level = 999
+    elif 'level' in c:
         level = circuit['altitude'] - c['level']
     else:
         level = float(LAND.get(circuit['data'], geo.survey)(circuit['data'], circuit['box'])(*net.lonlat(origin[None]))[0])
@@ -486,12 +574,21 @@ def build(track_id):
             if 'Line' in g.geom_type and g.length > 25 and (kind != 'minor_road' or g.distance(lap) < c['reach']):
                 streets.append([width, *[round(v, 1) for p in shapely.simplify(g, 1.5).coords for v in p]])
 
+    if c.get('sea') == 'none':
+        # In race week the paddock covers the kart track inside turns 1 to 5.
+        kart = Polygon(points).buffer(-6).intersection(rectangle(40, -185, 360, 230))
+        streets = [s for s in streets if not LineString(np.reshape(s[1:], (-1, 2))).intersects(kart)]
+
     # What longBeach.ts draws by hand is not drawn twice.
     drawn = {'landmarks': outlines_of(map_['buildings'], c['landmarks'], to_track, clear)} if 'landmarks' in c else {}
     by_hand = [Polygon(np.reshape(ring, (-1, 2))).buffer(0) for ring in drawn.get('landmarks', {}).values()]
     for reach, line in c.get('drawn', []):
         at = to_track(*np.array(line).T)
         by_hand.append((LineString(at) if len(at) > 1 else Point(at[0])).buffer(reach))
+    if 'forts' in c:
+        grown, dates, olives, gardens, groves, walls = oasis(np.random.default_rng(3), c, map_, to_track, lap, clear, unary_union([g for _, g in map_['buildings']]).buffer(3), streets)
+        by_hand.append(walls.buffer(2))
+        cover = np.where(shapely.contains_xy(groves, *fine), 2, np.where(shapely.contains_xy(unary_union([gardens, green.difference(groves)]), *fine), 1, 0))
     by_hand = unary_union(by_hand)
     layer = map_['buildings'] if by_hand.is_empty else [(t, g.difference(by_hand.buffer(1))) for t, g in map_['buildings'] if g.area == 0 or g.intersection(by_hand).area < 0.25 * g.area]
 
@@ -523,6 +620,8 @@ def build(track_id):
         trees = trees[~shapely.contains_xy(unary_union([clear.buffer(3), on_streets, water.buffer(4)]), *trees.T)]
     else:
         trees = scattered(rng, lawns, 13, 420)
+    if 'forts' in c:
+        palms, trees = [Point(p) for p in dates], [*olives, *trees]
     umbrellas = scattered(rng, sand.intersection(lap.buffer(230)).difference(ocean.buffer(16)).buffer(-14), 11, 110)
 
     height_of = None
@@ -543,8 +642,10 @@ def build(track_id):
         'notes': 'Built by tracks/source/city.py from OpenStreetMap. (c) OpenStreetMap contributors, ODbL.',
         'sea': round(-level, 2),
         **({'side': 'north', 'rise': c['rise']} if c.get('sea') == 'north' else {}),
+        **({'side': 'none', **grown} if 'forts' in c else {}),
         'grid': {'x': x0, 'z': z0, 'step': spacing, 'columns': shore.shape[1], 'rows': shore.shape[0], 'reach': SHORE},
-        'shore': base64.b64encode(shore.tobytes()).decode(),
+        # Far from any water there is no shore.
+        'shore': '' if c.get('sea') == 'none' else base64.b64encode(shore.tobytes()).decode(),
         'cover': {'step': COVER, 'columns': cover.shape[1], 'rows': cover.shape[0], 'runs': runs(cover)},
         **({'side': 'around', 'rise': c['rise'], 'quays': quays_of(water, frame, lap), 'far': skyline(c, to_track, frame.buffer(-1), lap)} if c.get('sea') == 'around' else {}),
         'coast': [] if not beach else [[round(v) for v in p] for p in coast_of(ocean, z0, z1)],
