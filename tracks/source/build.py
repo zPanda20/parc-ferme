@@ -644,6 +644,7 @@ LAND = {
     'dijon': geo.ign_lidar,
     'mount-panorama': geo.both_satellites,
     'long-beach': geo.long_beach,
+    'marrakesh': geo.marrakesh_slope,
 }
 
 
@@ -742,7 +743,7 @@ def build(track_id):
         widths = gaussian_filter1d(widths + (ring_widths[j] - widths) * on_ring, 10, mode='wrap')
     if c['heights'] == 'flat':
         road, slope, pit_road, tunnels = np.zeros(len(lap)), np.zeros(len(lap)), np.zeros(len(pit)), 0
-    elif c['heights'] == 'survey':
+    elif c['heights'] in ('survey', 'slope'):
         road, slope, tunnels = measured(lap, height, True, c.get('mend', ()))
         if c['banking'] == 'estimate':  # a survey too coarse to see across the road
             slope = guessed(k, c.get('guess', STEEPEST_GUESS))
@@ -925,7 +926,7 @@ def build(track_id):
 
 
 # Too little straight behind the start line for a normal grid.
-SHORT_GRID = {'le-mans', 'silverstone', 'chang', 'cleveland', 'bern', 'berlin', 'berlin-clockwise'}
+SHORT_GRID = {'le-mans', 'silverstone', 'chang', 'cleveland', 'bern', 'berlin', 'berlin-clockwise', 'marrakesh'}
 
 if __name__ == '__main__':
     for track in sys.argv[1:] or CIRCUITS:

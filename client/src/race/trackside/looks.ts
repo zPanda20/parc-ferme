@@ -551,6 +551,13 @@ const LOOKS: Record<string, Look> = {
       { what: 'flags', at: [2290, 2560], side: 'left', gap: 2, size: 42 },
     ],
   },
+  // Streets between walls, on dry red earth. No decoration yet.
+  marrakesh: {
+    ...DEFAULT,
+    palette: { ...mediterranean, grass: ['#a97a58', '#b88a68', '#a37455', '#b18262'], verge: '#b08263', bounce: '#a07a5e', relief: 0, woods: 0 },
+    colours: [RED, GREEN, WHITE],
+    plain: true,
+  },
   // Its streets and harbour are in city.ts, from the map. No decoration yet.
   'long-beach': { ...american, palette: { ...mediterranean, relief: 0, bounce: '#a3a198', woods: 0 }, plain: true },
   // Its town, beach and river are in city.ts, from the map. The hills are inland, behind the river.

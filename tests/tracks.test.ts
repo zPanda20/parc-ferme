@@ -20,7 +20,7 @@ const PIT_ANGLE: Record<string, number> = { spa: 22 }; // degrees; Spa's lane le
 const gap = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const lengthOf = (points: Point[]) => points.slice(1).reduce((sum, p, i) => sum + gap(points[i]!, p), 0);
 
-test('all forty-three layouts are there', () => expect(files).toHaveLength(43));
+test('all forty-four layouts are there', () => expect(files).toHaveLength(44));
 
 test('Bern starts from a line of its own, on the way up Laubeggstrasse, and its boxes are beside the finish', () => {
   const track = new Track(trackDef('bern'));
