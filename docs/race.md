@@ -144,6 +144,29 @@ In a race of 11 laps without a stop (`npm run ovals -- --races 4 --laps 11`), be
 | | 8 | 46.7 s | 73% | 16.5 | 22.8 |
 | | 10 | 47.8 s | 96% | 10 | 22.8 |
 
+## Stock cars
+
+![A pack of stock cars at Daytona](screenshots/stock-cars.jpg)
+
+Settings: `config/stock.ts`. Code: `rules/stock/`. They race on the ovals only, with the open-wheel cars' rules for tyres, fuel, stops, weather and strategy. What is different:
+
+- **The car** is heavier, slower and has little wing. On a short, flat oval it brakes for the turns.
+- **Packs:** the tow is stronger, and covered wheels let drivers run about a metre off the next bumper and half a metre from the next door. Neither lane is the quicker one, so rows of two last.
+- **Leaning:** a driver beside another sometimes steers into them for a second or so. Both lose a little speed. Now and then the other car gets loose and spins.
+- **Slides:** the tail steps out in the turns, rarely on new tyres and often on worn ones, and more in dirty air. The driver nearly always catches it.
+- **Contact:** a rub does nothing, and there are no wings to lose. A hard hit can still puncture a tyre, bend the suspension or spin a car.
+
+Measured with `npm run ovals -- --cars stock --races 4 --laps 8`, per race of 24 cars:
+
+| | Daytona | Milwaukee | Bristol | Talladega |
+|---|---|---|---|---|
+| Contacts | 0.5 | 3.75 | 1.25 | 0.25 |
+| Spins | 0.25 | 1.75 | 0.75 | 0 |
+
+At Daytona cars lean on each other about 124 times in such a race, and the biggest pack has 22 cars. At Milwaukee there are about 107 slides.
+
+The strategy page still works with the open-wheel cars' lap times.
+
 ## Rain
 
 `shared/weather.ts` has the weather, `weather.ts` what it does to the cars, and `tyres.ts` how much of its grip each tyre keeps (`water` in `TYRES`).

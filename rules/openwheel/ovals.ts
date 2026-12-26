@@ -3,11 +3,11 @@
  * config/ovals.ts. On every other circuit nothing here does anything, and cars have no fuel to mind.
  */
 import { bankAt, type Car, type DriveTarget, type Race, type RacingLine, type Track } from 'race-manager-3d-engine';
-import { FUEL, OVAL_GRIP } from '../../config/ovals';
+import { FUEL } from '../../config/ovals';
 import { PACE } from '../../config/drivers';
-import { SLIPSTREAM } from '../../config/overtaking';
 import type { Mode } from '../../shared/race';
 import type { OpenWheelCar, OpenWheelRace } from './index';
+import { tuningOf, type Tuning } from './tuning';
 import { cornerSpeed } from './tyres';
 import { gripOf } from './weather';
 
@@ -48,10 +48,10 @@ interface Turns {
   grip: number;
 }
 
-/** Worked out once for each line. It only depends on the line, so it is not part of a race's state. */
+/** Worked out once for each line. Every kind of car has lines of its own. It only depends on the line, so it is not part of a race's state. */
 const turnsOf = new WeakMap<RacingLine, Turns>();
 
-function turns(line: RacingLine, maxSpeed: number): Turns {
+function turns(line: RacingLine, maxSpeed: number, ovalGrip: Tuning['ovalGrip']): Turns {
   const known = turnsOf.get(line);
   if (known) return known;
   const n = line.k.length;
@@ -73,8 +73,8 @@ function turns(line: RacingLine, maxSpeed: number): Turns {
     help[i] = (G * Math.sign(bend) * bank) / (2 * reach + 1);
     asked = Math.max(asked, maxSpeed * maxSpeed * k[i]! - help[i]!);
   }
-  const spare = 1 + OVAL_GRIP.spare;
-  const result = { k, way, help, lanes: lanesOf(line, way, reach), grip: Math.min(OVAL_GRIP.most, asked * spare * spare) };
+  const spare = 1 + ovalGrip.spare;
+  const result = { k, way, help, lanes: lanesOf(line, way, reach), grip: Math.min(ovalGrip.most, asked * spare * spare) };
   turnsOf.set(line, result);
   return result;
 }
@@ -113,26 +113,27 @@ export function driveOval(race: R, car: C, target: DriveTarget): void {
   const { fuel, tyre, driver, overtaking, car: own } = car.ext;
   if (fuel === null || car.path !== 'main' || car.state !== 'drive' || car.finished) return;
   const { maxSpeed } = race.rules.vehicle;
+  const { ovalGrip, slipstream } = tuningOf(race);
   if (fuel <= 0) target.v = Math.min(target.v, maxSpeed * FUEL.dry);
   const line = race.line(car);
-  const known = turns(line, maxSpeed);
+  const known = turns(line, maxSpeed, ovalGrip);
   const off = car.d - line.d[car.i]!;
   const worn = Math.min(1, tyre.wear);
-  const dirty = OVAL_GRIP.dirtyAir.fresh + (OVAL_GRIP.dirtyAir.worn - OVAL_GRIP.dirtyAir.fresh) * worn;
+  const dirty = ovalGrip.dirtyAir.fresh + (ovalGrip.dirtyAir.worn - ovalGrip.dirtyAir.fresh) * worn;
   const fresh = cornerSpeed(tyre.compound, 0);
   const speed =
-    (fresh - OVAL_GRIP.wear * (fresh - cornerSpeed(tyre.compound, tyre.wear))) *
+    (fresh - ovalGrip.wear * (fresh - cornerSpeed(tyre.compound, tyre.wear))) *
     own.fast *
     (1 + PACE.smoothness * (driver.skills.smoothness - 15)) *
-    (1 - (OVAL_GRIP.fullTank * fuel) / FUEL.tank) *
-    (1 - dirty * Math.min(1, overtaking.tow / SLIPSTREAM.strength));
+    (1 - (ovalGrip.fullTank * fuel) / FUEL.tank) *
+    (1 - dirty * Math.min(1, overtaking.tow / slipstream.strength));
   const hold = known.grip * speed * speed * gripOf(car);
   for (let ahead = 0; ahead <= LOOK; ahead += STEP) {
     const i = line.path.indexAt(car.s + ahead);
     if (known.k[i]! < 1e-4) continue;
     const { bend, help } = turnAt(line, known, i, off);
     const most = Math.max(1, hold + help) / bend;
-    target.v = Math.min(target.v, Math.sqrt(most + 2 * OVAL_GRIP.lift * ahead));
+    target.v = Math.min(target.v, Math.sqrt(most + 2 * ovalGrip.lift * ahead));
   }
 }
 
@@ -146,7 +147,7 @@ export const newFuel = (track: Track, laps: number): FuelState => ({ fuel: isOva
 export function burnFuel(race: R, car: C, dt: number): void {
   const { ext } = car;
   if (ext.fuel === null) return;
-  const tow = 1 - FUEL.tow * Math.min(1, ext.overtaking.tow / SLIPSTREAM.strength);
+  const tow = 1 - FUEL.tow * Math.min(1, ext.overtaking.tow / tuningOf(race).slipstream.strength);
   ext.fuel = Math.max(0, ext.fuel - ((car.v * dt) / race.lapLength) * FUEL.modes[ext.mode] * tow);
 }
 

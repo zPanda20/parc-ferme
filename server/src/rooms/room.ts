@@ -13,10 +13,10 @@ import {
 import type { CarResult, CommandBody, RaceEntry, RaceSetup } from '../../../shared/race';
 import type { Seat } from '../../../shared/roles';
 import { standings, winnerOf, type SeasonRace, type SeasonRaces, type SeasonState } from '../../../shared/season';
-import type { CarSetup } from '../../../shared/carSetup';
+import type { CarSetup, CarType } from '../../../shared/carSetup';
 import type { Weather } from '../../../shared/weather';
 import { strategyProblem, type Strategy } from '../../../shared/strategy';
-import { DEFAULT_TRACK, isTrack, REAL_TRACKS, SPEEDWAYS, SPEEDWAY_FINALE } from '../../../shared/track';
+import { DEFAULT_TRACK, isTrack, mayRace, REAL_TRACKS, SPEEDWAYS, SPEEDWAY_FINALE } from '../../../shared/track';
 import type { RaceStore } from '../db/raceStore';
 import { driverInfo, racingField, teamInfo, type PlayerRow, type RoomRow, type RoomStore, type SeasonData } from '../db/roomStore';
 import { RaceThread } from '../race/raceThread';
@@ -108,6 +108,7 @@ export class Room {
   private starting = false;
   private stopped = false;
   private trackId = DEFAULT_TRACK;
+  private cars: CarType = 'open-wheel';
   /** The server prepares the default track before it opens. */
   private trackReady = true;
   /** What the host asked for, and what the next race gets. */
@@ -205,6 +206,7 @@ export class Room {
       drivers: this.field.drivers.map(driverInfo),
       roster: this.season.teams.map(teamInfo),
       trackId: this.trackId,
+      cars: this.cars,
       laps: this.laps,
       trackReady: this.trackReady,
       weather: { choice: this.weather, forecast: forecastBefore(this.nextWeather, this.trackId, this.laps) },
@@ -335,12 +337,13 @@ export class Room {
     this.broadcastState();
   }
 
-  async pickTrack(player: Player, trackId: string): Promise<void> {
+  async pickTrack(player: Player, trackId: string, cars?: CarType): Promise<void> {
     this.requireHost(player);
     if (this.phase === 'racing' || this.starting) throw new Refusal('wrong-phase');
     if (this.seasonOn) throw new Refusal('season-on');
     if (!isTrack(trackId)) throw new Refusal('no-such-track');
-    await this.setTrack(trackId);
+    if (cars && !mayRace(cars, trackId)) throw new Refusal('ovals-only');
+    await this.setTrack(trackId, cars);
   }
 
   pickWeather(player: Player, weather: Weather): void {
@@ -353,18 +356,20 @@ export class Room {
     this.broadcastState();
   }
 
-  /** If it can't be prepared, the room goes back to the track that always works. */
-  private async setTrack(trackId: string): Promise<void> {
+  /** If it can't be prepared, the room goes back to the track that always works. The cars stay the same where they may race. */
+  private async setTrack(trackId: string, cars: CarType = mayRace(this.cars, trackId) ? this.cars : 'open-wheel'): Promise<void> {
     if (trackId !== this.trackId) this.strategies.clear();
     this.trackId = trackId;
+    this.cars = cars;
     this.trackReady = false;
     this.broadcastState();
     try {
-      await this.services.sim.prepare(trackId);
-      if (this.trackId === trackId) this.trackReady = true;
+      await this.services.sim.prepare(trackId, cars);
+      if (this.trackId === trackId && this.cars === cars) this.trackReady = true;
     } catch (error) {
-      if (this.trackId !== trackId) return;
+      if (this.trackId !== trackId || this.cars !== cars) return;
       this.trackId = DEFAULT_TRACK;
+      this.cars = 'open-wheel';
       this.strategies.clear();
       this.trackReady = true;
       throw error;
@@ -379,7 +384,8 @@ export class Room {
     const trackId = plan?.tracks[this.rounds.length];
     if (!plan || !this.seasonOn || !trackId) return;
     try {
-      await this.setTrack(trackId);
+      // Seasons are for the open-wheel cars.
+      await this.setTrack(trackId, 'open-wheel');
     } catch (error) {
       if (this.stopped) return;
       console.error(`Round ${this.rounds.length + 1} moves to the test circuit.`, error);
@@ -460,7 +466,7 @@ export class Room {
       const round = this.seasonOn ? this.rounds.length : null;
       if (round === null) this.pickedLaps = laps;
       this.dropStrategies();
-      const setup = newRaceSetup(this.field, this.trackId, this.laps, undefined, this.strategies, this.nextWeather);
+      const setup = newRaceSetup(this.field, this.trackId, this.laps, undefined, this.strategies, this.nextWeather, this.cars);
       const thread = await RaceThread.create({
         setup,
         speed: raceSpeed,

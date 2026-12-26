@@ -369,7 +369,7 @@ export function centred(part: Part): Part {
 }
 
 /** A slick on a deep-dished rim, centred on its hub. `s` is the side of the car it's on. */
-function wheel(s: 1 | -1, width: number, detail: Detail): Part {
+export function wheel(s: 1 | -1, width: number, detail: Detail): Part {
   const part = new Part();
   const near = detail === 'near';
   const segments = near ? 20 : 8;

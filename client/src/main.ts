@@ -134,7 +134,7 @@ function showRoom(): void {
   app.replaceChildren(
     lobbyScreen(room, me, {
       pickSeat: (seat) => connection.send({ type: 'pickSeat', seat }),
-      pickTrack: (trackId) => connection.send({ type: 'pickTrack', trackId }),
+      pickTrack: (trackId, cars) => connection.send({ type: 'pickTrack', trackId, ...(cars && { cars }) }),
       pickTeams: (teams) => connection.send({ type: 'pickTeams', teams }),
       pickCar: (car) => connection.send({ type: 'pickCar', car }),
       planStrategy,

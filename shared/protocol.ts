@@ -2,7 +2,7 @@
  * Messages between the client and the server: JSON over one WebSocket at /ws.
  * The explanation is in docs/CONTRACTS.md. Keep the two in step.
  */
-import type { CarSetup } from './carSetup';
+import type { CarSetup, CarType } from './carSetup';
 import type { Skills, Trait } from './drivers';
 import type { CarResult, CommandBody, RaceEvent, RacePast, RaceSetup, TimelineInfo } from './race';
 import type { Seat } from './roles';
@@ -11,7 +11,7 @@ import type { ForecastLap, Weather } from './weather';
 import type { Strategy } from './strategy';
 
 /** Raise this when an old client could no longer talk to the server. */
-export const PROTOCOL_VERSION = 8;
+export const PROTOCOL_VERSION = 9;
 
 export const NAME_MAX = 20;
 export const ROOM_CODE_LENGTH = 4;
@@ -27,8 +27,8 @@ export type ClientMessage =
   | { type: 'rejoin'; code: string; token: string }
   /** null: give up the seat and spectate. */
   | { type: 'pickSeat'; seat: string | null }
-  /** Host only, between races. */
-  | { type: 'pickTrack'; trackId: string }
+  /** Host only, between races. `cars`: what they race with there; stock cars only on an oval (`mayRace`). Left out, they stay the same where they may race. */
+  | { type: 'pickTrack'; trackId: string; cars?: CarType }
   /** Host only, between races, in a season too: for every race from the next one on. */
   | { type: 'pickWeather'; weather: Weather }
   /** Host only, between races: how long the next one is. In a season, the season says. */
@@ -95,6 +95,8 @@ export interface RoomState {
   drivers: DriverInfo[];
   /** Where the next race is. */
   trackId: string;
+  /** What they race with there. A track that isn't an oval brings the open-wheel cars back. */
+  cars: CarType;
   /** How long it is. */
   laps: number;
   /** What the host asked for, and the forecast for the next race. */
@@ -122,6 +124,7 @@ export type ErrorCode =
   | 'no-such-seat'
   | 'no-such-track'
   | 'track-not-ready'
+  | 'ovals-only'
   | 'bad-teams'
   | 'bad-strategy'
   | 'not-your-car'

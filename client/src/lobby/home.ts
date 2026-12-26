@@ -1,12 +1,13 @@
 /** The first screen: create a room, join one, or go back to one. */
 import { LAPS, NAME_MAX, ROOM_CODE_LENGTH } from '../../../shared/protocol';
 import { SEASON_RACES } from '../../../shared/season';
-import { DEFAULT_TRACK } from '../../../shared/track';
+import { DEFAULT_TRACK, mayRace } from '../../../shared/track';
+import type { CarType } from '../../../shared/carSetup';
 import type { Weather } from '../../../shared/weather';
 import { h } from '../dom';
 import { credits } from './credits';
 import type { Place } from '../net/places';
-import { circuitsSelect, lapsAfterSwitch, lapsInput, racesInput, SPEEDWAY_HINT, trackSelect, weatherSelect } from './raceChoice';
+import { carsSelect, circuitsSelect, lapsAfterSwitch, lapsInput, racesInput, SPEEDWAY_HINT, trackSelect, weatherSelect } from './raceChoice';
 import type { Watch } from './watch';
 
 export interface HomeActions {
@@ -18,7 +19,7 @@ export interface HomeActions {
 }
 
 /** Kept for the next time this screen shows. */
-const choice = { trackId: DEFAULT_TRACK, laps: LAPS.default as number, races: SEASON_RACES.default as number, speedways: false, weather: 'any' as Weather };
+const choice = { trackId: DEFAULT_TRACK, cars: 'open-wheel' as CarType, laps: LAPS.default as number, races: SEASON_RACES.default as number, speedways: false, weather: 'any' as Weather };
 
 export function homeScreen(places: Place[], inviteCode: string, actions: HomeActions): HTMLElement {
   const name = h('input', {
@@ -73,6 +74,12 @@ export function homeScreen(places: Place[], inviteCode: string, actions: HomeAct
     showKind();
   });
   showKind();
+  const cars = h('div', { className: 'home-cars' });
+  const showCars = () => {
+    if (!mayRace(choice.cars, choice.trackId)) choice.cars = 'open-wheel';
+    cars.replaceChildren(h('label', { htmlFor: 'cars' }, 'Cars'), carsSelect(choice.cars, choice.trackId, (picked) => (choice.cars = picked)));
+  };
+  showCars();
   const watch = h(
     'form',
     { className: 'home-watch' },
@@ -86,9 +93,13 @@ export function homeScreen(places: Place[], inviteCode: string, actions: HomeAct
     h(
       'div',
       { className: 'home-join' },
-      trackSelect(choice.trackId, (trackId) => (choice.trackId = trackId)),
+      trackSelect(choice.trackId, (trackId) => {
+        choice.trackId = trackId;
+        showCars();
+      }),
       h('button', { type: 'submit' }, 'Watch a race'),
     ),
+    cars,
     h('label', { htmlFor: 'circuits' }, 'Circuits in a season'),
     h('div', { className: 'home-join' }, circuits, h('button', { type: 'button', onclick: watchSeason }, 'Watch a season')),
     racesField,
@@ -98,7 +109,7 @@ export function homeScreen(places: Place[], inviteCode: string, actions: HomeAct
   watch.noValidate = true;
   watch.onsubmit = (e) => {
     e.preventDefault();
-    if (laps.reportValidity()) actions.watch({ laps: choice.laps, weather: choice.weather, trackId: choice.trackId }, name.value);
+    if (laps.reportValidity()) actions.watch({ laps: choice.laps, weather: choice.weather, trackId: choice.trackId, cars: choice.cars }, name.value);
   };
 
   return h(

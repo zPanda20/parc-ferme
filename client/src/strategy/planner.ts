@@ -74,7 +74,7 @@ export function plannedCars(room: RoomState, me: string): PlannerCar[] {
     .map((seat) => {
       const team = room.teams.find((t) => t.id === seat.teamId)!;
       const { skills, traits } = room.drivers.find((d) => d.id === seat.driverId)!;
-      return { driverId: seat.driverId!, name: seat.label, team: team.name, teamId: team.id, colours: team.colours, skills, traits, engine: team.engine };
+      return { driverId: seat.driverId!, name: seat.label, team: team.name, teamId: team.id, colours: team.colours, skills, traits, ...(room.cars === 'open-wheel' && { engine: team.engine }) };
     });
 }
 

@@ -12,6 +12,7 @@ export const ERROR_TEXT: Record<ErrorCode, string> = {
   'seat-taken': 'Someone just took that seat.',
   'no-such-seat': 'That seat doesn’t exist.',
   'no-such-track': 'That track doesn’t exist.',
+  'ovals-only': 'Stock cars only race on the ovals.',
   'track-not-ready': 'The track is still being prepared.',
   'bad-teams': 'Those teams can’t race together. Choose again.',
   'bad-strategy': 'That plan doesn’t fit this race. Check the laps of the stops.',

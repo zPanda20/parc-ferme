@@ -1,7 +1,8 @@
 /** The fields for choosing a race: on the home screen and in the lobby. */
 import { LAPS } from '../../../shared/protocol';
 import { SEASON_RACES, SPEEDWAY_LAPS } from '../../../shared/season';
-import { SPEEDWAYS, TRACKS } from '../../../shared/track';
+import { CAR_TYPES, type CarType } from '../../../shared/carSetup';
+import { mayRace, SPEEDWAYS, TRACKS } from '../../../shared/track';
 import { WEATHERS, type Weather } from '../../../shared/weather';
 import { h } from '../dom';
 import { WEATHER_NAMES } from '../race/weatherText';
@@ -11,6 +12,18 @@ export function trackSelect(trackId: string, changed: (trackId: string) => void)
     'select',
     { id: 'track', onchange: () => changed(select.value) },
     ...TRACKS.map(({ id, name }) => h('option', { value: id, selected: id === trackId }, name)),
+  );
+  return select;
+}
+
+const CAR_NAMES: Record<CarType, string> = { 'open-wheel': 'Open-wheel cars', stock: 'Stock cars' };
+
+/** Off the ovals there is only one kind to choose. */
+export function carsSelect(cars: CarType, trackId: string, changed: (cars: CarType) => void): HTMLSelectElement {
+  const select = h(
+    'select',
+    { id: 'cars', onchange: () => changed(select.value as CarType) },
+    ...CAR_TYPES.map((c) => h('option', { value: c, selected: c === cars, disabled: !mayRace(c, trackId) }, mayRace(c, trackId) ? CAR_NAMES[c] : `${CAR_NAMES[c]} (ovals only)`)),
   );
   return select;
 }

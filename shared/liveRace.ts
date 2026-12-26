@@ -2,6 +2,7 @@
  * The live simulation interface: what the server's race loop needs, whoever provides it.
  * race-manager-3d-engine implements it, in server/src/sim/engine.ts.
  */
+import type { CarType } from './carSetup';
 import type { CarResult, RaceCommand, RaceEvent, RaceSetup, TimelineInfo } from './race';
 
 export interface StepResult {
@@ -39,9 +40,9 @@ export interface RaceSim {
   /** Name and version, stored with each race: a replay needs the same one. */
   readonly id: string;
   /**
-   * Works out what races on this track share (racing lines). The first time on a computer it can
+   * Works out what races on this track with these cars share (racing lines). The first time on a computer it can
    * take minutes, but nothing else has to wait for it. `create` does it if nobody has.
    */
-  prepare(trackId: string): Promise<void>;
+  prepare(trackId: string, cars?: CarType): Promise<void>;
   create(setup: RaceSetup): Promise<LiveRace>;
 }

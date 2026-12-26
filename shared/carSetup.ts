@@ -1,4 +1,8 @@
-/** What a principal chooses for the team's two cars. Everybody may see it. */
+/** What everybody races with: the open-wheel cars, or on an oval the stock cars. */
+export const CAR_TYPES = ['open-wheel', 'stock'] as const;
+export type CarType = (typeof CAR_TYPES)[number];
+
+/** What a principal chooses for the team's two open-wheel cars. Everybody may see it. Stock cars are all the same. */
 
 /** More grip in corners but more drag, or the other way round. */
 export const CHASSIS = ['high-downforce', 'low-downforce'] as const;
