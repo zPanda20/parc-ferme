@@ -96,7 +96,7 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
   const boards = new Boards();
   plan.landmarks?.({ track, steel, ground, lap, room, heightAt, sign: boards.add });
   const grass = new FlatBuilder();
-  const parked = new Map<string, { what: Vehicle; at: THREE.Matrix4[]; colours: THREE.Color[] }>();
+  const parked = new Map<string, { what: Vehicle; plain: boolean; at: THREE.Matrix4[]; colours: THREE.Color[] }>();
   const trees: Tree[] = [];
   // The tarmac under the lots first: the roads lie on top of it.
   for (const lot of plan.lots) if (lot.ground) pave(lot, lot.ground);
@@ -380,9 +380,12 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
           const at = next ? p.clone().lerp(next, k / steps) : p;
           const here = k === 0 ? way : next!.clone().sub(p).normalize();
           const side = (d: number) => lie(at.x - here.y * d, at.y + here.x * d, 0.14);
-          const now: [V3, V3] | null = room.free(at.x, at.y, half) ? [side(-half), side(half)] : null;
-          if (last && now) ground.quad(last[0], last[1], now[1], now[0], service ? plan.lane : MAIN_ROAD);
-          last = now;
+          const open = room.free(at.x, at.y, half);
+          // Far away in longer pieces: every other step, where the road is straight.
+          const passed = plan.plainOutside && open && last && k % 2 === 1;
+          const now: [V3, V3] | null = open ? [side(-half), side(half)] : null;
+          if (last && now && !passed) ground.quad(last[0], last[1], now[1], now[0], service ? plan.lane : MAIN_ROAD);
+          if (!passed) last = now;
           const key = `${Math.floor(at.x / CELL)},${Math.floor(at.y / CELL)}`;
           const cell = cells.get(key);
           if (cell) cell.push([at.x, at.y, half]);
@@ -409,9 +412,10 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
   }
 
   function park(what: Vehicle, x: number, z: number, yaw: number): void {
-    const key = `${what},${Math.floor(x / BLOCK)},${Math.floor(z / BLOCK)}`;
+    const plain = plan.plainOutside === true && main.project(x, z).lateral > 0;
+    const key = `${what},${plain},${Math.floor(x / BLOCK)},${Math.floor(z / BLOCK)}`;
     let group = parked.get(key);
-    if (!group) parked.set(key, (group = { what, at: [], colours: [] }));
+    if (!group) parked.set(key, (group = { what, plain, at: [], colours: [] }));
     const size = what === 'campers' ? 0.8 + rng() * 0.35 : 0.95 + rng() * 0.1;
     group.at.push(
       new THREE.Matrix4().compose(
@@ -499,9 +503,10 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
   });
   const crowd = [...seated].map(([colour, seats]) => seats.mesh(colour));
   const shapes = { campers: camper(), cars: car(), trucks: truck() };
+  const plainShapes = { campers: block([2.5, 2.7, 8.6], 0.5, 1), cars: block([1.85, 1.2, 4.6], 0.3, 0.72), trucks: block([2.6, 3.4, 17], 0.7, 1) };
   const paint = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const vehicles = [...parked.values()].map(({ what, at, colours }) => {
-    const mesh = new THREE.InstancedMesh(shapes[what], paint, at.length);
+  const vehicles = [...parked.values()].map(({ what, plain, at, colours }) => {
+    const mesh = new THREE.InstancedMesh((plain ? plainShapes : shapes)[what], paint, at.length);
     at.forEach((m, i) => {
       mesh.setMatrixAt(i, m);
       mesh.setColorAt(i, colours[i]!);
@@ -650,5 +655,22 @@ function truck(): THREE.BufferGeometry {
   faces.box([0, 0.7, -1.6], 0, [2.6, 3.4, 13.4], BODY);
   faces.box([0, 0.5, 7], 0, [2.5, 2.7, 2.6], BODY);
   faces.box([0, 1.9, 7.9], 0, [2.3, 0.9, 1], DARK);
+  return faces.build();
+}
+
+/** One from far away: a single block, half the triangles. `taper` is how long and wide it is at the top, as a share of the foot. */
+function block([wide, high, long]: V3, up: number, taper: number): THREE.BufferGeometry {
+  const faces = new FlatBuilder();
+  const p = (x: number, y: number, z: number): V3 => {
+    const k = y ? taper : 1;
+    return [(x * wide * k) / 2, up + y * high, (z * long * k) / 2];
+  };
+  const [a, b, c, d] = [p(-1, 0, -1), p(1, 0, -1), p(1, 0, 1), p(-1, 0, 1)];
+  const [e, f, g, h] = [p(-1, 1, -1), p(1, 1, -1), p(1, 1, 1), p(-1, 1, 1)];
+  faces.quad(e, h, g, f, BODY);
+  faces.quad(d, c, g, h, BODY);
+  faces.quad(b, a, e, f, BODY);
+  faces.quad(a, d, h, e, BODY);
+  faces.quad(c, b, f, g, BODY);
   return faces.build();
 }

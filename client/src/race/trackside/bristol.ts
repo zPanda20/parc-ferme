@@ -116,10 +116,10 @@ export const BRISTOL: Speedway = {
   towers: [],
   lots: [
     // Paved outside, and full of cars.
-    { from: 0, to: LAP, side: 1, near: 60, far: 118, ground: TARMAC },
-    { from: 300, to: 540, side: 1, near: 110, far: 230, what: 'cars', full: 0.75, ground: TARMAC },
-    { from: 175, to: 265, side: 1, near: 95, far: 160, what: 'cars', full: 0.6, ground: TARMAC },
-    { from: 700 - LAP, to: 100, side: 1, near: 126, far: 260, what: 'cars', full: 0.7, ground: TARMAC },
+    { from: 0, to: LAP, side: 1, near: 62, far: 118, ground: TARMAC, piece: 24 },
+    { from: 300, to: 540, side: 1, near: 110, far: 230, what: 'cars', full: 0.75, ground: TARMAC, piece: 24 },
+    { from: 175, to: 265, side: 1, near: 95, far: 160, what: 'cars', full: 0.6, ground: TARMAC, piece: 24 },
+    { from: 700 - LAP, to: 100, side: 1, near: 126, far: 260, what: 'cars', full: 0.7, ground: TARMAC, piece: 24 },
     { from: 540, to: 690, side: 1, near: 130, far: 230, what: 'campers', full: 0.7 },
     // The teams' lorries side by side on the infield, and their cars and vans.
     { from: 775 - LAP, to: 70, side: -1, near: 24, far: 48, what: 'trucks', full: 0.95 },
@@ -127,7 +127,9 @@ export const BRISTOL: Speedway = {
     { from: 775 - LAP, to: 70, side: -1, near: 50, far: 76, what: 'cars', full: 0.4 },
   ],
   lane: TARMAC,
-  along: 0.5,
+  along: 0.4,
+  // The bowl hides it from every camera beside the track.
+  plainOutside: true,
   landmarks,
   ground,
 };

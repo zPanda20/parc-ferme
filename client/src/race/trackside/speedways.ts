@@ -106,6 +106,8 @@ export interface Speedway {
   /** The colours of the service roads, and of what parks along those outside: share of the pitches that are taken. */
   lane: string;
   along: number;
+  /** What parks outside is drawn as plain blocks, where races are never seen from near it. */
+  plainOutside?: boolean;
   /** Builds what only this speedway has. It takes its own room, before anything is parked. */
   landmarks?: (kit: Kit) => void;
   /** Its ground, if it isn't grass all over. */

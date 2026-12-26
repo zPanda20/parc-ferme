@@ -479,7 +479,7 @@ const LOOKS: Record<string, Look> = {
   // The bowl and its infield are in bristol.ts.
   'bristol-oval': {
     ...american,
-    palette: { ...forest, relief: 0.5, woods: 1.2, verge: '#5a5d60' },
+    palette: { ...forest, relief: 0.5, woods: 0.8, verge: '#5a5d60' },
     colours: [RED, WHITE],
     wall: ['#e9eaea', '#e1e3e3'],
     bothWalls: true,
