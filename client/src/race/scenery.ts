@@ -18,6 +18,7 @@ import { buildCity } from './trackside/city';
 import { lookOf, stretchAt } from './trackside/looks';
 import { buildExcel, excelGround } from './trackside/excel';
 import { buildOverpass, type Roof } from './trackside/overpass';
+import { movistarArena } from './trackside/santiago';
 import { OWN_PITS } from './trackside/ownPits';
 import { Room } from './trackside/room';
 import { buildStadiums } from './trackside/seoul';
@@ -214,7 +215,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
   const ground: GroundShape | null = excelGround(track, city?.ground) ?? city?.ground ?? (look.woodland ? woodlandGround(track, palette) : null);
   if (ground?.plain !== undefined) land.position.y = ground.plain;
   const works = look.woodland && ground ? buildWorks(track, left, ground) : [];
-  const overpass = buildOverpass(track, left, plainGrass(palette.grass));
+  const overpass = track.def.id === 'santiago' ? movistarArena(track, left) : buildOverpass(track, left, plainGrass(palette.grass));
   const stadiums = buildStadiums(track, room, left);
   const roof = overpass ?? stadiums ?? buildExcel(track, left);
   const around = buildTrackside(track, left, tyres, ground?.heightAt);

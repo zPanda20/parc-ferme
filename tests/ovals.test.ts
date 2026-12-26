@@ -1,4 +1,4 @@
-import { createRace, createRaceContext, initPhysics, step, Track, type RaceContext } from 'race-manager-3d-engine';
+import { bankAt, createRace, createRaceContext, initPhysics, step, Track, type RaceContext } from 'race-manager-3d-engine';
 import { beforeAll, expect, test } from 'vitest';
 import { FUEL } from '../config/ovals';
 import { openWheel, type OpenWheelCar, type OpenWheelRace } from '../rules/openwheel';
@@ -87,3 +87,33 @@ test('no suggested plan has a stint that the fuel does not last', () => {
       expect(Math.max(...ends.slice(1).map((lap, i) => lap - ends[i]!))).toBeLessThanOrEqual(range(oval.track));
     }
 });
+
+test('Homestead gets steeper towards the wall, and a car up there carries more speed through the turns', () => {
+  const homestead = createRaceContext(new Track(trackDef('homestead-oval')), openWheel);
+  const line = homestead.lines.main!;
+  const { slopes } = line;
+  const all = Array.from(slopes!.bank, Math.abs);
+  const middle = all.indexOf(Math.max(...all));
+  const tilt = (d: number) => (Math.atan(-bankAt(slopes!, middle, d)) * 180) / Math.PI;
+  expect(tilt(-5)).toBeCloseTo(18, 0);
+  expect(tilt(0)).toBeCloseTo(19, 0);
+  expect(tilt(5)).toBeCloseTo(20, 0);
+
+  /** The slowest it goes on the third lap, all of it `d` metres right of the middle. */
+  const slowest = (d: number) => {
+    let least = Infinity;
+    drive({ ...homestead, rules: { ...openWheel, drive: (race, car, target) => {
+      if (car.lap >= 2) Object.assign(target, { d, follow: false });
+      openWheel.drive!(race, car, target);
+    } } as typeof openWheel }, 3, {}, (car) => {
+      if (car.lap === 3 && !car.finished) least = Math.min(least, car.v);
+    });
+    return least;
+  };
+  const speeds = [-5, -2.5, 0, 2.5, 5].map(slowest);
+  // Also between two lanes, and never by a jump.
+  for (let i = 1; i < speeds.length; i++) {
+    expect(speeds[i]! - speeds[i - 1]!).toBeGreaterThan(0.1);
+    expect(speeds[i]! - speeds[i - 1]!).toBeLessThan(1.5);
+  }
+}, 120_000);
