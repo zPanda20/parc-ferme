@@ -18,7 +18,7 @@ import type { PlannedStop, Strategy } from '../../shared/strategy';
 import { damagePace, repair, repairSeconds, TYRES as TYRE_PARTS } from './damage';
 import type { OpenWheelCar, OpenWheelRace } from './index';
 import { beyondRepair } from './limping';
-import { fillCost, fillTime, fuelFor, isOval, needsFuel, range } from './ovals';
+import { fillCost, fillTime, fuelFor, isOval, needsFuel, range, roomBelowWall } from './ovals';
 import { circuitWear, cornerSpeed, MODE_WEAR, TYRES, waterSlows, waterWear, type TyreCar } from './tyres';
 import { measuredAt, weatherOf } from './weather';
 
@@ -619,7 +619,7 @@ function giveRoom(race: R, pits: PitLane, car: C, target: DriveTarget): void {
       return o.path === 'main' && o.branch === 'pit' && o.branchLap === o.lap && ahead > -5 && ahead < 150;
     });
     if (slowing) {
-      target.d = -1.5 * pits.entrySide;
+      target.d = -Math.min(1.5, roomBelowWall(race, car)) * pits.entrySide;
       target.follow = false;
     }
   }
@@ -631,7 +631,7 @@ function giveRoom(race: R, pits: PitLane, car: C, target: DriveTarget): void {
     target.follow = false;
   } else if (target.d * pits.exitSide > -1.5 && race.cars.some((o) => o !== car && leaving(race, o) && fromMerge(race, pits, o) > past - 5)) {
     // A car whose line is over there already is left on it: in a bend it holds that better.
-    target.d = -1.5 * pits.exitSide;
+    target.d = -Math.min(1.5, roomBelowWall(race, car)) * pits.exitSide;
     target.follow = false;
   }
 }

@@ -4,8 +4,12 @@ import { FUEL } from '../config/ovals';
 import { openWheel, type OpenWheelCar, type OpenWheelRace } from '../rules/openwheel';
 import { fuelFor, isOval, range } from '../rules/openwheel/ovals';
 import { bestStrategies } from '../rules/openwheel/pits';
-import type { Compound, Mode } from '../shared/race';
+import { F, type Compound, type Mode } from '../shared/race';
 import type { PlannedStop } from '../shared/strategy';
+import { racingField } from '../server/src/db/roomStore';
+import { newSeason } from '../server/src/offline/offlineGame';
+import { newRaceSetup } from '../server/src/race/setup';
+import { sim } from '../server/src/sim';
 import { REAL_TRACKS, trackDef } from '../shared/track';
 
 let oval: RaceContext;
@@ -116,4 +120,39 @@ test('Homestead gets steeper towards the wall, and a car up there carries more s
     expect(speeds[i]! - speeds[i - 1]!).toBeGreaterThan(0.1);
     expect(speeds[i]! - speeds[i - 1]!).toBeLessThan(1.5);
   }
+}, 120_000);
+
+test('Bristol gets steeper towards the wall, and the field races in two lanes down low and one by the wall', async () => {
+  const id = 'bristol-oval';
+  const { slopes, path } = createRaceContext(new Track(trackDef(id)), openWheel).lines.main!;
+  const all = Array.from(slopes!.bank, Math.abs);
+  const middle = all.indexOf(Math.max(...all));
+  const [inside, outside] = [-3, 3].map((d) => (Math.atan(-bankAt(slopes!, middle, d)) * 180) / Math.PI);
+  expect(outside! - inside!).toBeGreaterThan(2);
+
+  await sim.prepare(id);
+  const race = await sim.create(newRaceSetup(racingField(newSeason()), id, 10, 1));
+  const { carCount, stride } = race.info;
+  const frame = new Float32Array(carCount * stride);
+  const up: number[] = [];
+  while (!race.finished) {
+    race.step([]);
+    if (race.tick % 30) continue;
+    race.writeFrame(frame);
+    for (let at = 0; at < frame.length; at += stride) {
+      const { s, lateral } = path.project(frame[at + F.x]!, frame[at + F.z]!);
+      const half = path.halfAt(s);
+      // Racing, on the road, in a turn.
+      if (frame[at + F.lap]! > 1 && frame[at + F.speed]! > 40 && Math.abs(lateral) < half && path.ks[path.indexAt(s)]! < -0.01) up.push((lateral + half) / (2 * half));
+    }
+  }
+  race.dispose();
+  expect(up.length).toBeGreaterThan(500);
+  const share = (from: number, to: number) => up.filter((u) => u >= from && u < to).length / up.length;
+  // Most are down low, and not all in one line.
+  expect(share(0, 0.55)).toBeGreaterThan(0.6);
+  expect(share(0.25, 0.55)).toBeGreaterThan(0.1);
+  // Some are by the wall, and hardly anyone in between.
+  expect(share(0.77, 1)).toBeGreaterThan(0.08);
+  expect(share(0.55, 0.77)).toBeLessThan(0.1);
 }, 120_000);
