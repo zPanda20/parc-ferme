@@ -7,7 +7,7 @@
   {"kind":"corner","path":"main","s":880.73,"lateral":-9.74,"height":2.6,"aim":875.71},
   {"kind":"corner","path":"main","s":940.72,"lateral":10.23,"height":2.6,"aim":935.66},
   {"kind":"corner","path":"main","s":1063.61,"lateral":10.46,"height":2.6,"aim":1058.6},
-  {"kind":"corner","path":"main","s":1132.64,"lateral":-10.41,"height":2.6,"aim":1127.55},
+  {"kind":"corner","path":"main","s":1147.55,"lateral":-10.39,"height":2.6,"aim":1127.55},
   {"kind":"corner","path":"main","s":1547.43,"lateral":-10.38,"height":2.6,"aim":1542.43},
   {"kind":"corner","path":"main","s":1714.4,"lateral":-10.72,"height":2.6,"aim":1709.38},
   {"kind":"corner","path":"main","s":1790.37,"lateral":10.57,"height":2.6,"aim":1785.36},
@@ -18,8 +18,14 @@
   {"kind":"start","path":"main","s":323.34,"lateral":-11.14,"height":1.8,"aim":307.34},
   {"kind":"corner","path":"main","s":354.99,"lateral":10.74,"height":2.6,"aim":310},
   {"kind":"corner","path":"main","s":460.01,"lateral":10.74,"height":2.6,"aim":485},
-  {"kind":"corner","path":"main","s":1295,"lateral":10.24,"height":2.6,"aim":1320},
-  {"kind":"corner","path":"main","s":1400,"lateral":10.26,"height":2.6,"aim":1425},
+  {"kind":"corner","path":"main","s":1250,"lateral":10.17,"height":2.6,"aim":1275},
+  {"kind":"corner","path":"main","s":1355,"lateral":10.25,"height":2.6,"aim":1380},
   {"kind":"corner","path":"pit","s":120,"lateral":-9.5,"height":2.6,"aim":145},
-  {"kind":"corner","path":"pit","s":225,"lateral":-9.5,"height":2.6,"aim":250}
+  {"kind":"corner","path":"pit","s":225,"lateral":-9.5,"height":2.6,"aim":250},
+  {"kind":"corner","path":"pit","s":277.54,"lateral":6.65,"height":7,"aim":365},
+  {"kind":"corner","path":"pit","s":236.7,"lateral":-7.51,"height":2.6,"aim":385},
+  {"kind":"corner","path":"pit","s":251.31,"lateral":-7.55,"height":2.6,"aim":390},
+  {"kind":"corner","path":"pit","s":191.58,"lateral":-7.54,"height":2.6,"aim":430},
+  {"kind":"corner","path":"pit","s":151.6,"lateral":-7.54,"height":2.6,"aim":460},
+  {"kind":"corner","path":"pit","s":574.98,"lateral":18.5,"height":2.6,"aim":530}
 ]

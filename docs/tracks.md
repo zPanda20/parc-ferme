@@ -316,11 +316,13 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 
 - *Paris:* the E-Prix of 2016 to 2019 around Les Invalides, clockwise, as numbered on Luke's two maps. The maps say which streets; the lap was then moved to between their kerbs, which show in the survey. It is 0.3% shorter than the official 1,920 m.
 - *Paris's start:* the grid is on Boulevard des Invalides, about 155 m after turn 14, and the finish line is between turns 12 and 13, as on the organisers' map. So the first lap is about 314 m shorter than the others (`grid_gap`).
-- *Paris's heights and banking* are measured in IGN's LiDAR HD: lowest at turn 12 on the Esplanade, highest on Boulevard des Invalides, at most 2.2% up and 1.2% down. The streets are cambered for drainage; the tilt in a corner is never more than 2 degrees. The dry moat right beside the walls is in the survey, but not drawn yet.
+- *Paris's heights and banking* are measured in IGN's LiDAR HD: lowest at turn 12 on the Esplanade, highest on Boulevard des Invalides, at most 2.2% up and 1.2% down. The streets are cambered for drainage; the tilt in a corner is never more than 2 degrees.
 - *Paris's width* is what fits between the kerbs, less about a metre on each side: 9 m behind the dome, 11.5 m on Boulevard des Invalides. The walls (14.5 m apart, opening out where a street goes straight on), the radius of the corners, the pit boxes and the speed limit lines are **estimates**. The cobbles of Place Vauban and the asphalt laid over them for the race are not told apart.
-- *Paris's pit lane* goes up Avenue du Maréchal Gallieni and back, as on the maps, with the garages on the eastern side. That it goes up on the west and comes back past the garages is our reading of them. The aerial photo is from the summer of the 2024 Olympics, so it shows none of the race's walls. Nothing is built around the lap yet.
+- *Paris's pit lane* goes up Avenue du Maréchal Gallieni and back, as on the maps, with the garages on the eastern side. That it goes up on the west and comes back past the garages is our reading of them. The aerial photo is from the summer of the 2024 Olympics, so it shows none of the race's walls.
+- *Around Paris's lap* (`tracks/source/paris.py`, `city.py paris`, `trackside/paris.ts`): outlines and heights of the houses and of Les Invalides are IGN's BD TOPO, the 1,185 trees near the lap stand where the laser survey has their crowns and are as high, the dry moat is read off the same survey, and lawns and streets are OpenStreetMap's. The dome is 107 m high and the Eiffel Tower 330 m, 1.4 km to the west. A block of houses has one height, the average of its own. Windows, dormers, columns, colours and the ironwork are by eye, and so are the stands, crowds, footbridges and boards.
+- *Paris far off is kept light:* more than 450 m from the lap the blocks have simple outlines, no courtyards and no streets between them.
 
-![Paris: the first lap at turns 1 and 2, the lap from above, turns 3 and 4 behind the dome, the hairpin at turn 7, and the pit lane](screenshots/paris.jpg)
+![Paris: Les Invalides from the north and from the south-east, Boulevard des Invalides, turns 12 to 14 with the Eiffel Tower, the golden dome, and the lap from above](screenshots/paris.jpg)
 
 - *New York:* the 2022 layout on Luke's map, clockwise, set by an aerial photo of 19 July 2022, two days after the race, when the walls, tyre marks, pit tents and footbridges still stood. The photo has 0.6 m to a pixel. The middle of the road measures 2,270 m, 2.2% less than the official 2,320 m.
 - *New York's width* is measured on that photo, wall to wall less 0.6 m on each side, good to about half a metre: 12.8 to 15.2 m on the main straight, 11 to 13 m in turns 1 to 5, about 11 m on the back straight, 8 to 8.8 m each way on Clinton Wharf, where the two directions share the wall in the middle, and 16 m at the hairpin, turn 10. The run-off at turns 7, 8 and 10 (8 to 9 m) is measured too. The pit boxes and speed limit lines are **estimates**.
@@ -490,7 +492,7 @@ python3 edges.py          # before that, for the walls and widths of Michigan, M
 - Dijon-Prenois: IGN, LiDAR HD, BD ORTHO and BD TOPO (Licence Ouverte 2.0).
 - Bern: © swisstopo, swissALTI3D, by way of Mapterhorn.
 - Hong Kong: ground around the circuit from the 2020 LiDAR survey of the Civil Engineering and Development Department, Government of the Hong Kong SAR, by way of the Common Spatial Data Infrastructure portal (csdi.gov.hk); hills from the Copernicus DEM (© DLR/Airbus, provided under Copernicus by the EU and ESA), by way of Mapterhorn.
-- Paris: IGN, LiDAR HD and BD ORTHO (Licence Ouverte 2.0).
+- Paris: IGN, LiDAR HD, BD ORTHO and BD TOPO (Licence Ouverte 2.0).
 - Rome: Regione Lazio, Carta Tecnica Regionale 1:5,000 with its 5 m heights, 2002-03, and Database Geotopografico (CC BY 4.0).
 - Mugello: Regione Toscana, laser survey "Mugello - Sieve", 2006-07 (CC BY 4.0).
 - Enna-Pergusa: Regione Siciliana, SITR, 2 m terrain model from the 2012-13 flight (CC BY 4.0), by way of Mapterhorn.
