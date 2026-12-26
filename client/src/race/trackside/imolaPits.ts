@@ -65,6 +65,8 @@ export interface OwnPits {
   terraces?: { line: Point[]; rows: number }[];
   /** Lines along which people stand on the grass. */
   crowds?: Point[][];
+  /** Open stands along the walls, with a debris fence in front: how many rows, and the colour of the seats. */
+  stands?: { frame: Frame; long: number; rows: number; seats: string }[];
   /** A stand of its own, with people on it. */
   stand?: { frame: Frame; long: number; deep: number; build: (site: Site, people: V3[], rng: () => number) => void };
 }

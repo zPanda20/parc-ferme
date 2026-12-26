@@ -124,7 +124,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
     };
     const verge = (s: number) =>
       crossed(s, side * (edge(s) + 2)) || barrier(s) <= edge(s) || paved(s) ? null : palette.verge;
-    const concrete = (side < 0 && look.wall) || [CONCRETE_JOINT, CONCRETE];
+    const concrete = ((side < 0 || look.bothWalls) && look.wall) || [CONCRETE_JOINT, CONCRETE];
     /** From where to where the gravel is, in metres from the middle of the road. */
     const gravel = (s: number): [from: number, to: number] | null => {
       const bed = gravelBeside(track, s, side);

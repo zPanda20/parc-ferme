@@ -14,7 +14,7 @@ const EDGE = 26;
 /** How far the ground goes past the circuit (m), as in ground.ts. */
 const MARGIN = 280;
 
-const inside = (ring: readonly Point[], x: number, z: number): boolean =>
+export const inside = (ring: readonly Point[], x: number, z: number): boolean =>
   ring.reduce((is, [ax, az], i) => {
     const [bx, bz] = ring.at(i - 1)!;
     return az > z !== bz > z && x < ax + ((z - az) / (bz - az)) * (bx - ax) ? !is : is;
@@ -40,6 +40,8 @@ export function apronGround(track: Track, grass: THREE.ColorRepresentation): Gro
   return {
     bounds: [x0 - MARGIN, z0 - MARGIN, x1 + MARGIN, z1 + MARGIN],
     heightAt: (x, z) => track.heightAt(x, z),
+    // What lies around it is drawn a little above this: see airfield.ts.
+    plain: -0.7,
     fineAt: (x, z) => away(ring, x, z) < EDGE,
     colourAt: (x, z, grain, out) =>
       inside(ring, x, z) ? out.lerpColors(CONCRETE, SLABS, grain) : out.copy(plain).multiplyScalar(0.97 + grain * 0.06),
