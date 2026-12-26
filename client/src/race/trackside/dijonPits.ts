@@ -7,6 +7,7 @@ import type { Track } from 'race-manager-3d-engine';
 import type { Solid } from 'race-manager-3d-engine/director';
 import * as THREE from 'three';
 import { FlatBuilder, hash2, Site, type Frame } from './build';
+import type { UnderpassPlan } from './underpass';
 
 type Point = [x: number, z: number];
 
@@ -40,6 +41,7 @@ const BLUE = '#2a4f8f';
 const GLASS = '#5d86ad';
 const DARK = '#23272d';
 const STEEL = '#6d7680';
+const RAIL = '#b23a35';
 const TENT = '#f6f6f2';
 const APRON = '#85878a';
 
@@ -69,10 +71,15 @@ const GANTRIES = [
   { a: -369.5, from: -12.6, to: 18.6, colour: BLUE },
   { a: 226.5, from: -13, to: 13, colour: DARK },
 ];
+/** From its stairs outside the lap to those on the mound, how far it is above the ground there, and how far the stairs reach (m). */
+const FOOTBRIDGE = { from: [-316.8, 161.5] as Point, to: [-318.6, 191.5] as Point, high: 6.2, wide: 2.2, climb: 7.5, down: 9.5 };
 /** Floors of the pit building (m). */
 const PITS = { bay: 5.6, door: 3.5, floor: 4.7, top: 8.3, tower: 14.5 };
 
 const line = (...points: Point[]): Point[] => points.map(([a, b]) => at(a, b));
+
+/** The way in: a road under the start straight. Measured, like the buildings, but 2 m longer at the pit exit, which is a little wider here. */
+export const DIJON_UNDERPASS: UnderpassPlan = { middle: at(44, 0), way: [-WAY[1], WAY[0]], ramps: [-58, 58], tunnel: [-12.6, 15.6], deep: 5.2 };
 
 export const DIJON = {
   taken: Object.values(BUILDINGS),
@@ -80,13 +87,13 @@ export const DIJON = {
     { line: line([-330, 76], [-4, 76]), wide: 48 },
     { line: line([-478, 57], [-333, 57]), wide: 42 },
     { line: line([-350, -39.5], [-157, -39.5]), wide: 36 },
-    { line: line([-4, 52], [58, 52]), wide: 32 },
+    { line: line([-4, 47], [34, 47]), wide: 22 },
     { line: line([-140, -84], [-140, -28]), wide: 15 },
   ],
   trucks: [right(-318, -262, 84, 98), right(-248, -196, 84, 98), right(-128, -96, 84, 98)],
   tents: [right(-186, -160, 85, 98)],
   cars: [
-    right(-400, -345, 72, 77), right(-90, -62, 84, 89), right(-90, -62, 92, 97), right(-54, -28, 84, 89), right(-54, -28, 92, 97), right(-112, -28, 53.5, 58.5),
+    right(-400, -345, 72, 77), right(-94, -62, 78, 83), right(-54, -28, 84, 89), right(-54, -28, 92, 97), right(-112, -28, 53.5, 58.5),
     left(-345, -165, -57, -52), left(-345, -165, -49, -44), left(-345, -165, -38, -33), left(-345, -230, -29, -24),
     right(100, 200, 62, 67), right(100, 200, 74, 79), right(100, 204, 86, 91), right(112, 196, 98, 103),
   ],
@@ -171,6 +178,7 @@ export function dijonPits(track: Track): { group: THREE.Group; solids: Solid[] }
     }
   }
   for (const { a, from, to, colour } of GANTRIES) gantry(faces, track, a, from, to, colour);
+  footbridge(faces, track);
 
   // Tarmac from the pit lane to the garages.
   const paving = new FlatBuilder();
@@ -279,6 +287,46 @@ function clubHouse(s: Site): void {
   s.box(long / 2, deep / 2, hi + 2.7, [long + 0.3, deep + 0.3, 0.4], BLUE, ROOF);
   s.box(11.4, 11, lo, [4, 4, hi - lo + 11.7], '#97a2ad', ROOF);
   for (let u = 9.6; u < 13.4; u += 0.75) for (const v of [8.98, 13.02]) s.box(u, v, hi + 3, [0.12, 0.08, 8.5], '#76818c');
+}
+
+/**
+ * The footbridge over the road that cuts the lap short, from the bank outside it to the mound inside. Where it stands is
+ * measured, and so is its height at the mound; that it is steel, on a post at each end, is what its shadow looks like.
+ */
+function footbridge(faces: FlatBuilder, track: Track): void {
+  const { from, to, high, wide, climb, down } = FOOTBRIDGE;
+  const [x, z] = at(...from);
+  const [x1, z1] = at(...to);
+  const long = Math.hypot(x1 - x, z1 - z);
+  const s = new Site({ x, z, dirX: (x1 - x) / long, dirZ: (z1 - z) / long }, faces, (px, pz) => track.heightAt(px, pz));
+  const deck = Math.max(s.g(0, 0), s.g(long, 0)) + high;
+  const half = wide / 2;
+  s.box(long / 2, 0, deck - 0.5, [long, wide, 0.5], STEEL, '#a9aba8');
+  for (const v of [-half, half]) {
+    s.box(long / 2, v, deck, [long, 0.08, 0.16], RAIL);
+    s.box(long / 2, v, deck + 1.05, [long, 0.1, 0.1], RAIL);
+    for (let u = 0; u <= long + 0.01; u += long / 14) s.box(u, v, deck, [0.1, 0.1, 1.1], RAIL);
+    for (const u of [0.6, long - 0.6]) s.box(u, v, s.g(u, v) - 0.5, [0.35, 0.35, deck - s.g(u, v)], STEEL);
+  }
+  /** Stairs from the deck at (u, v) to the ground, `run` metres along either axis. */
+  const stairs = (u: number, v: number, du: number, dv: number) => {
+    const run = Math.hypot(du, dv);
+    const foot = s.g(u + du, v + dv);
+    const count = Math.round((deck - foot) / 0.36);
+    const [a, b] = [du / run, dv / run];
+    for (let i = 0; i < count; i++) {
+      const [t, y] = [(i + 0.5) / count, deck - ((i + 1) * (deck - foot)) / count];
+      s.box(u + du * t, v + dv * t, y, [Math.abs(a) * (run / count + 0.05) + Math.abs(b) * wide, Math.abs(b) * (run / count + 0.05) + Math.abs(a) * wide, 0.14], '#a9aba8');
+    }
+    for (const side of [-half, half]) {
+      const at0 = (t: number, up: number): [number, number, number] => [u + du * t - b * side, v + dv * t + a * side, deck + (foot - deck) * t + up];
+      s.beam(at0(0, 1), at0(1, 1), 0.1, RAIL);
+      s.beam(at0(0, -0.3), at0(1, -0.3), 0.26, STEEL);
+      s.beam(at0(0.5, -0.3), at0(0.5, 1), 0.1, RAIL);
+    }
+  };
+  stairs(half, half, 0, climb);
+  stairs(long, 0, down, 0);
 }
 
 /** A gantry over the road with a board on both sides. `from` and `to` are metres right of the straight. */

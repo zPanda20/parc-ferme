@@ -33,6 +33,8 @@ export interface GroundShape {
   plain?: number;
   /** Is the ground fine around here, even without a road? */
   fineAt: (x: number, z: number) => boolean;
+  /** Where another mesh takes the place of the ground, such as the banks of a cutting. */
+  gapAt?: (x: number, z: number) => boolean;
   /** @param grain a random number from 0 to 1 for this place */
   colourAt: (x: number, z: number, grain: number, out: THREE.Color) => THREE.Color;
 }
@@ -138,6 +140,8 @@ export function buildGround(track: Track, grass: readonly string[], shape: Groun
       for (let j = 0; j < SPLIT; j++)
         for (let i = 0; i < SPLIT; i++) {
           const a = first + j * (SPLIT + 1) + i;
+          const [x, z] = [left + column * COARSE + i * FINE, top + row * COARSE + j * FINE];
+          if (shape?.gapAt && [0, 1, 2, 3].some((k) => shape.gapAt!(x + (k & 1) * FINE, z + (k >> 1) * FINE))) continue;
           square(a, a + 1, a + SPLIT + 1, a + SPLIT + 2);
         }
     }

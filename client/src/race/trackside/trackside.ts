@@ -412,7 +412,7 @@ export function buildTrackside(
   if (look.woodland) trees.push(...woodlandTrees(track.def.id, room, look.palette));
   const flat = [...streets, ...(look.country ? buildFlat(track.def.id, heightAt) : []), ...land.filter(({ name }) => name !== 'Trees')];
   for (const { line, wide } of paved) flat.push(paving(line, wide, heightAt));
-  const woods = [...drawTrees(track, trees, look.palette), ...land.filter(({ name }) => name === 'Trees')];
+  const woods = [...drawTrees({ heightAt }, trees, look.palette), ...land.filter(({ name }) => name === 'Trees')];
   for (const { from, to, side } of look.fences ?? []) watched.push({ from: main.wrap(from), to: main.wrap(from) + to - from, side: side === 'right' ? 1 : -1 });
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true,

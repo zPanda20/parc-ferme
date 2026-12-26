@@ -370,6 +370,17 @@ def ign_lidar(name, box, size=500, above=False):
     return at
 
 
+def ign_power_lines(area):
+    """The high-voltage lines of the French national map (BD TOPO): for each the longitudes, latitudes and heights (m) of its pylons."""
+    pad = 0.015  # so that the pylons just outside have their height too
+    around = ','.join(map(str, (area[0] - pad, area[1] - pad, area[2] + pad, area[3] + pad)))
+    ask = lambda kind: json.loads(fetch(
+        'https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&OUTPUTFORMAT=application/json&SRSNAME=EPSG:4326'
+        f'&TYPENAMES=BDTOPO_V3:{kind}&BBOX={around},EPSG:4326'))['features']
+    high = {tuple(np.round(p['geometry']['coordinates'][:2], 5)): p['properties']['hauteur'] for p in ask('pylone')}
+    return [tuple(np.array([[*q[:2], high.get(tuple(np.round(q[:2], 5))) or 33] for q in line['geometry']['coordinates']]).T) for line in ask('ligne_electrique')]
+
+
 def czechia(name, box, layer='dmr5g'):
     """(lon, lat) -> metres, from the Czech survey office's laser survey of 2009-13, "DMR 5G" (a map service with a 2 m grid; asked for at 1 m in EPSG:32633).
     Layer "dmp1g" is the same survey with trees and buildings."""

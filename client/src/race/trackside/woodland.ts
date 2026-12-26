@@ -8,8 +8,10 @@ import dijon from '../../../../tracks/country/dijon.json';
 import { grassAt, plainGrass, type GroundShape } from '../ground';
 import { FlatBuilder, hash2, type V3 } from './build';
 import type { Palette } from './looks';
+import { buildPylons, takePylons, type PowerLine } from './pylons';
 import type { Room } from './room';
 import type { Tree } from './trees';
+import { underpassOf } from './underpass';
 
 type HeightAt = (x: number, z: number) => number;
 type Point = [x: number, z: number];
@@ -29,6 +31,8 @@ interface WoodlandMap {
   roads: { kind: string; width: number; line: number[][] }[];
   /** x, z and height of each. */
   trees: number[];
+  /** The same of the pylons, line by line. */
+  power: PowerLine[];
 }
 
 const MAPS: Record<string, WoodlandMap> = { dijon };
@@ -63,6 +67,7 @@ export function woodlandGround(track: Track, { grass }: Palette): GroundShape | 
   const { start, step, roof, fields } = map as WoodlandMap & { start: Point };
   const bounds: GroundShape['bounds'] = [start[0], start[1], start[0] + (roof[0]!.length - 1) * step, start[1] + (roof.length - 1) * step];
   const { main } = track.paths;
+  const under = underpassOf(track);
   const away = distances(track, bounds);
   const every = Math.round((bounds[2] - bounds[0]) / step / (map.land[0]!.length - 1)) * step;
   let lowest = Infinity;
@@ -84,9 +89,11 @@ export function woodlandGround(track: Track, { grass }: Palette): GroundShape | 
     plain: lowest - 1,
     heightAt: (x, z) => {
       const share = Math.min(1, Math.max(0, (away(x, z) - OWN[0]) / (OWN[1] - OWN[0])));
-      return Math.max(lowest, (share < 1 ? track.heightAt(x, z) * (1 - share) : 0) + (share > 0 ? land(x, z) * share : 0));
+      const ground = Math.max(lowest, (share < 1 ? track.heightAt(x, z) * (1 - share) : 0) + (share > 0 ? land(x, z) * share : 0));
+      return under ? under.cut(x, z, ground) : ground;
     },
-    fineAt: () => false,
+    fineAt: (x, z) => under?.near(x, z) ?? false,
+    gapAt: under?.gapAt,
     colourAt: (x, z, grain, out) => {
       const [column, row] = [Math.round((x - start[0]) / step), Math.round((z - start[1]) / step)];
       const crop = Number(fields[row]?.[column]);
@@ -208,6 +215,16 @@ export function woodlandTrees(id: string, room: Room, { round, tall }: Palette):
   return out;
 }
 
+/** The road under the lap, and the power lines. What stands on the ground afterwards keeps clear of both. */
+export function buildWorks(track: Track, room: Room, ground: GroundShape): THREE.Object3D[] {
+  const under = underpassOf(track);
+  const { power = [] } = MAPS[track.def.id] ?? {};
+  under?.take(room);
+  takePylons(power, room);
+  const banks = under?.build(ground.heightAt, (x, z, out) => ground.colourAt(x, z, hash2(Math.round(x * 4), Math.round(z * 4)), out));
+  return [...(banks ? [banks] : []), ...buildPylons(power, ground.heightAt)];
+}
+
 /** The other roads: to the circuit, around it, through the woods, and a kart track. */
 export function buildRoads(id: string, room: Room, heightAt: HeightAt): THREE.Mesh[] {
   const map = MAPS[id];
@@ -217,8 +234,9 @@ export function buildRoads(id: string, room: Room, heightAt: HeightAt): THREE.Me
     const colour = ROADS[kind]!;
     let last: [V3, V3] | null = null;
     let run: [V3, V3, V3, V3][] = [];
+    let whole = true;
     const lay = () => {
-      if (run.length >= SHORTEST) for (const piece of run) faces.quad(...piece, colour);
+      if (whole || run.length >= SHORTEST) for (const piece of run) faces.quad(...piece, colour);
       run = [];
     };
     const points = line as Point[];
@@ -239,7 +257,10 @@ export function buildRoads(id: string, room: Room, heightAt: HeightAt): THREE.Me
         };
         const next: [V3, V3] = [edge(-1), edge(1)];
         if (last && [...last, ...next].every(([ex, , ez]) => room.free(ex, ez, 0.2))) run.push([last[1], next[1], next[0], last[0]]);
-        else lay();
+        else if (last) {
+          whole = false;
+          lay();
+        }
         last = next;
       }
     });

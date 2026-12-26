@@ -20,7 +20,7 @@ import { OWN_PITS } from './trackside/ownPits';
 import { Room } from './trackside/room';
 import { buildTown } from './trackside/town';
 import { buildTrackside, tyreWalls } from './trackside/trackside';
-import { woodlandGround } from './trackside/woodland';
+import { buildWorks, woodlandGround } from './trackside/woodland';
 
 const APRON = '#5b5e62';
 /** The verge drops to the level of the ground over this distance. The engine has cars drop with it. */
@@ -201,6 +201,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
   const left = city ? new Room(track, barriers, city.closed) : room;
   const ground: GroundShape | null = city?.ground ?? (look.woodland ? woodlandGround(track, palette) : null);
   if (ground?.plain !== undefined) land.position.y = ground.plain;
+  const works = look.woodland && ground ? buildWorks(track, left, ground) : [];
   const around = buildTrackside(track, left, tyres, ground?.heightAt);
   const plants = city?.plant(left) ?? { meshes: [], solids: [] };
   const own = OWN_PITS[track.def.id]?.build(track) ?? null;
@@ -212,6 +213,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
     ...beside(1),
     chequers(track),
     ...around.meshes,
+    ...works,
     ...(basin?.meshes ?? []),
     ...(basin?.plant(room) ?? []),
     ...(city?.meshes ?? []),

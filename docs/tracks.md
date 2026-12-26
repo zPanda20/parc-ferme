@@ -290,12 +290,15 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 - *Dijon's garages, start gantry and speed limit:* the boxes stand along the real garages, and the limit starts and ends at the lines on the photo. Which boxes teams use is an estimate.
 
 - *Dijon's woods* (`tracks/country/dijon.json`, made by `python tracks/source/woods.py dijon`, drawn by `trackside/woodland.ts`) come from the same laser survey, which also measured how high everything stands above the ground. About 2,600 trees along the edges and in the open stand in their real places at their real height. The closed woods are one surface over the crowns, so they stay cheap to draw. Beyond 190 m from the lap the ground is the real land, but no valley is deeper than 14 m below the lap. Fields and roads are OpenStreetMap's; what grows in the fields is made up.
-- *Dijon's buildings* (`trackside/dijonPits.ts`): outlines from the aerial photo, heights from the survey, both to about half a metre. The looks of the tower, the club house and the back of the pit building come from two visitors' photos. The front of the garages, their number and the inside of the grandstand are **estimates**. Left out: the bridge over the short circuit's link road, the tunnel under the straight and the pylons.
+- *Dijon's buildings* (`trackside/dijonPits.ts`): outlines from the aerial photo, heights from the survey, both to about half a metre. The looks of the tower, the club house and the back of the pit building come from two visitors' photos. The front of the garages, their number and the inside of the grandstand are **estimates**.
+- *Dijon's footbridge, tunnel and pylons:* the footbridge over the short circuit's link road is where the aerial photo and the French national map (BD TOPO) show it, 30 m long and about 6 m up; that it is steel, and its red rails, are **our own**. The way in dives under the start straight in a cutting (`trackside/underpass.ts`): its line, its 26 m of tunnel and its depth of 5 m are measured. Ours is 2 m longer, as our pit exit is a little wider. The two 225 kV lines (`trackside/pylons.ts`) have every pylon at its real place and height, from BD TOPO; their shape follows a visitor's photo, and how far the wires hang through is an estimate.
 - *Dijon's people:* the covered stand and the concrete steps on the banks are where the photo shows them. The people on the grass, the flags, the fences' exact ends, the parked cars, trucks and sponsor boards are our own arrangement.
 
 ![Dijon-Prenois: its pits and covered stand](screenshots/dijon-pits.jpg)
 
 ![Dijon-Prenois: the woods around Gorgeolles and La Combe](screenshots/dijon-woods.jpg)
+
+![Dijon-Prenois: the road under the straight, the footbridge and the power lines](screenshots/dijon-tunnel.jpg)
 
 ![Dijon-Prenois and its gravel traps, before its woods and buildings](screenshots/dijon.jpg)
 
@@ -373,6 +376,6 @@ python3 edges.py          # before that, for the walls and widths of Michigan, M
 - Mount Panorama, averaged with the above: NASA SRTM (public domain), by way of the Terrain Tiles on AWS.
 - Imola: Regione Emilia-Romagna, laser survey "DTM RER 2022" (CC BY 4.0).
 - Brno: © ČÚZK (Czech Office for Surveying, Mapping and Cadastre), laser surveys "DMR 5G" and "DMP 1G" (CC BY 4.0).
-- Dijon-Prenois: IGN, LiDAR HD and BD ORTHO (Licence Ouverte 2.0).
+- Dijon-Prenois: IGN, LiDAR HD, BD ORTHO and BD TOPO (Licence Ouverte 2.0).
 - Mugello: Regione Toscana, laser survey "Mugello - Sieve", 2006-07 (CC BY 4.0).
 - Enna-Pergusa: Regione Siciliana, SITR, 2 m terrain model from the 2012-13 flight (CC BY 4.0), by way of Mapterhorn.

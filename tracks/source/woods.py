@@ -1,5 +1,5 @@
 """Builds tracks/country/<id>.json for a circuit in a forest: every tree near the lap and the roof of the woods around it,
-as a laser survey measured them, and the fields and roads of OpenStreetMap. Run it again after build.py.
+as a laser survey measured them, the fields and roads of OpenStreetMap, and the power lines of the French national map. Run it again after build.py.
 
     python3 woods.py dijon
 
@@ -21,6 +21,7 @@ from city import features
 HERE = Path(__file__).parent
 FORESTS = {
     'dijon': {
+        'power': geo.ign_power_lines,
         'above': lambda area: geo.ign_lidar('dijon', area, above=True),
         'land': lambda area: geo.ign_lidar('dijon', area),
         'start': (-15.686, 313.85),  # where build.py puts the start line, in the metres of circuits.py
@@ -32,7 +33,7 @@ FORESTS = {
             (226, -62, 276, -40), (400, -62, 450, -40), (-352, 60, -330, 74), (-346, 30, -324, 46), (-326, 155, -310, 200), (-374, -14, -366, 18), (222, -20, 232, 14)],
         # Bare gravel: car parks, and the quarry above La Bretelle.
         'gravel': [
-            [(-118, -47), (28, -48), (36, -30), (34, -12), (-118, -12)],
+            [(-118, -47), (26, -48), (30, -30), (30, -12), (-118, -12)],
             [(70, -57), (215, -52), (228, -32), (222, -27), (68, -27)],
             [(90, 57), (208, 58), (214, 82), (268, 78), (262, 104), (222, 124), (196, 135), (110, 122), (92, 98)],
             [(-10, 76), (60, 74), (56, 98), (12, 142), (-18, 154), (-52, 146), (-78, 128), (-58, 102)],
@@ -118,6 +119,13 @@ def build(track_id):
                 continue
             roads.append({'kind': 'gravel' if kind == 'track' or 'Secours' in t.get('name', '') else 'tarmac', 'width': WIDTHS[kind],
                           'line': [[round(p, 1) for p in q] for q in line.simplify(0.4).coords]})
+    power = []
+    for lon, lat, tall in c['power'](area):
+        x, y = net.local.transform(lon, lat)
+        places = np.column_stack([x - sx, sy - y, tall])
+        inside = np.flatnonzero((places[:, 0] > x0) & (places[:, 0] < x1) & (places[:, 1] > z0) & (places[:, 1] < z1))
+        if len(inside):
+            power.append(places[max(0, inside[0] - 1) : inside[-1] + 2])
     out = {
         'start': [int(x0 + STEP / 2), int(z0 + STEP / 2)],
         'step': STEP,
@@ -127,6 +135,8 @@ def build(track_id):
         'fields': [''.join('.' if f == 0 else str(f) for f in row) for row in fields],
         'gravel': [[[round(p, 1) for p in q] for q in along(ring)] for ring in c['gravel']],
         'roads': roads,
+        # x, z and height of each pylon, for each line as far as the ground reaches, and one more.
+        'power': [[[round(float(n), 1) for n in p] for p in line] for line in power],
         # x, z and height of each.
         'trees': [round(n) for tree in trees for n in tree],
     }
