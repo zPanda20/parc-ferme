@@ -588,7 +588,7 @@ def along_inside(pit, lap, c, first, last):
     """
     n, t = len(lap), tangents(lap, True)
     inside = np.column_stack([t[:, 1], -t[:, 0]])  # ovals turn left
-    clear = c['oval']['turns'] / 2 + PIT_WIDTH / 2 + 0.5  # the turns' width, or a little more
+    clear = c['oval']['turns'] / 2 + PIT_WIDTH / 2 + c.get('pit_gap', 0.5)  # the turns' width, or more, to leave some of the apron in between
     _, j = cKDTree(lap).query(pit)
     away = ((pit - lap[j]) * inside[j]).sum(1)
     as_mapped = first is None

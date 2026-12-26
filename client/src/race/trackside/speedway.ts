@@ -113,14 +113,14 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
       const deep = depthAt(stand, s);
       const at = main.wrap(s);
       const base = wall(s);
-      const front = base + BEHIND_WALL;
+      const front = base + (stand.back ?? BEHIND_WALL);
       const foot = heightAt(...main.pointAt(at, base));
       /** A point `v` metres back, at height y. */
       const p = (v: number, y: number): V3 => {
         const [x, z] = main.pointAt(at, front + v);
         return [x, y, z];
       };
-      const low = foot + FRONT;
+      const low = foot + (stand.up ?? FRONT);
       const g = (v: number) => heightAt(...main.pointAt(at, front + v)) - 0.4;
       for (let v = 4; v < deep; v += 8) room.take(...main.pointAt(at, front + v), 7);
       return { p, g, deep, low, high: low + deep * stand.rake, s };
@@ -264,8 +264,8 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
     return main.project(x, z).dist > Math.abs(lateral) - slack;
   }
 
-  function pave({ from, to, side, near: inner, far }: Lot, colour: string): void {
-    const [long, deep] = [(to - from) / Math.round((to - from) / 12), (far - inner) / Math.round((far - inner) / 12)];
+  function pave({ from, to, side, near: inner, far, piece = 12 }: Lot, colour: string): void {
+    const [long, deep] = [(to - from) / Math.round((to - from) / piece), (far - inner) / Math.round((far - inner) / piece)];
     for (let s = from; s < to - 1; s += long)
       for (let d = inner; d < far - 1; d += deep) {
         const middle = main.pointAt(main.wrap(s + long / 2), side * (d + deep / 2));

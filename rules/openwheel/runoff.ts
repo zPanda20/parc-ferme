@@ -184,7 +184,8 @@ export const apronBeside: RunoffWidth = (track, s, side) => {
   const street = streetBeside(track, s, side);
   if (street !== null) return street;
   const oval = ovalAt(track, s);
-  return oval && (oval.outside === 'right') !== side > 0 ? oval.apron : Math.max(tarmacBeside(track, s, side), airportBeside(track, s, side));
+  const apron = oval && (oval.outside === 'right') !== side > 0 ? oval.apron : 0;
+  return Math.max(apron, tarmacBeside(track, s, side), airportBeside(track, s, side));
 };
 
 /** Grass and dirt: little grip, and clouds of dust. */

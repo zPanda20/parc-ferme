@@ -1343,7 +1343,7 @@ CIRCUITS = {
         'box': (-94.8395, 39.1085, -94.8215, 39.1225),
         'length': 2446,  # 1.52 miles, as IndyCar measured it
         'width': 13,  # edges.py has it all the way round
-        'oval': {'turns': 13.4, 'apron': 8},
+        'oval': {'turns': 13.4, 'apron': 7.3},
         'heights': 'survey',
         'banking': 'survey',
         'start': (-287, 118),
@@ -1355,6 +1355,11 @@ CIRCUITS = {
         'stops': 'estimate',
         'bank_width': (10, 10),
         'pit_unnamed': True,
+        'pit_gap': 6.5,  # so that half of the wide apron lies between the turns and the lane
+        # The apron where it is wider than that, from the aerial photo of May 2025. It goes on past 15 m in turn 1 and along the back straight.
+        'paved': [
+            ('left', [((-24, 451), 7.4), ((-49, 434), 9), ((-79, 407), 11), ((-107, 379), 9), ((-142, 343), 7.8), ((-262, 185), 8), ((-288, 118), 8), ((-305, 40), 9), ((-309, -40), 11.7), ((-305, -80), 13), ((-291, -158), 14), ((-276, -237), 15), ((-100, -433), 15), ((-40, -440), 13.5), ((0, -436), 13), ((135, -357), 13), ((148, -342), 15), ((327, 297), 15), ((318, 330), 12)]),
+        ],
         'turns': [
             (1, '', (-230, -345)),
             (2, '', (149, -336)),
