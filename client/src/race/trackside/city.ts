@@ -54,7 +54,7 @@ export interface CityMap {
   surf?: number[][];
   /** Along the western edge of the sea, from north to south. Empty where there is no beach. */
   coast: number[][];
-  /** Bottom and top (m above the ground), detail (0 to 2), then x, z of each corner. Empty for one that is left out because no camera sees it. */
+  /** Bottom and top (m above the ground), detail (0 to 2, or -1 for a plain block with its roof in its height), then x, z of each corner. Empty for one that is left out because no camera sees it. */
   buildings: number[][];
   /** Pitched ones, for each building in turn. */
   roofs?: Roof[];
@@ -70,7 +70,7 @@ export interface CityMap {
   streets: number[][];
   palms: number[];
   trees: number[];
-  /** How high each of the trees is (m), if that is known. */
+  /** How high each of the trees is (m), if that is known. 0 for one that no camera sees. */
   sizes?: number[];
   /** Umbrella pines. */
   pines?: number[];
@@ -214,13 +214,27 @@ function landAcross({ land }: Pick<Harbour, 'land'>, colour: THREE.ColorRepresen
 const soilOf = (map: CityMap) => (map.forts ? EARTH : map.rivers ? PLAZA : isParis(map) ? PAVING : PIAZZA);
 const isParis = (map: CityMap): map is CityMap & ParisMap => 'palaces' in map;
 
+/** Is a triangle far from the track, with its back to every camera there? */
+function facingAway(track: Track, room: Room): (a: V3, b: V3, c: V3) => boolean {
+  /** Higher over the road than the television helicopter flies, and how far beside it a camera may be (m). */
+  const [HIGH, WIDE] = [60, 30];
+  const main = track.paths.main!;
+  const lap = Array.from({ length: Math.ceil(main.length / 20) }, (_, i) => main.pointAt(i * 20)).map(([x, z]): V3 => [x, track.heightAt(x, z) + HIGH, z]);
+  return (a, b, c) => {
+    if ([a, b, c].some(([x, , z]) => room.fromRoad(x, z, FAR) < FAR)) return false;
+    const corner = new THREE.Vector3(...a);
+    const front = new THREE.Vector3(...b).sub(corner).cross(new THREE.Vector3(...c).sub(corner)).normalize();
+    return lap.every((at) => new THREE.Vector3(...at).sub(corner).dot(front) < -WIDE);
+  };
+}
+
 /** Dry land as far as the eye can see, on the same slope as the track. */
 function inland(track: Track, room: Room, map: CityMap, ground: ReturnType<typeof shapeOf>, palette: Palette): City {
   const { plain } = soilOf(map);
   // The streets, not the bottom of the moat.
   const heightAt = isParis(map) ? track.heightAt.bind(track) : ground.heightAt;
   // Seoul's towers go on for kilometres: in bigger pieces.
-  const buildings = drawBuildings(map, heightAt, map.forts ? TERRACOTTA : map.rivers ? APARTMENTS : isParis(map) ? LIMESTONE : TRAVERTINE, map.roofs, map.rivers ? 3 * BLOCK : BLOCK);
+  const buildings = drawBuildings(map, heightAt, map.forts ? TERRACOTTA : map.rivers ? APARTMENTS : isParis(map) ? LIMESTONE : TRAVERTINE, map.roofs, map.rivers ? 3 * BLOCK : BLOCK, isParis(map) ? facingAway(track, room) : undefined);
   const [landmarks, ...rest]: readonly [THREE.Mesh, ...THREE.Mesh[]] = map.forts
     ? marrakesh(map as unknown as Oasis, heightAt)
     : map.rivers
@@ -395,7 +409,7 @@ function shapeOf(track: Track, room: Room, map: CityMap, palette: Palette): Grou
     heightAt,
     toShore,
     coverAt,
-    ...(map.rivers || dug ? { farAt: (x: number, z: number) => room.fromRoad(x, z, FAR) > FAR, kindAt: dug ? (x: number, z: number) => coverAt(x, z) + 10 * dug.down(x, z) : coverAt } : {}),
+    ...(map.rivers || dug ? { farAt: (x: number, z: number) => room.fromRoad(x, z, FAR) > FAR, kindAt: dug ? (x: number, z: number) => (room.fromRoad(x, z, 2 * FAR) < 2 * FAR ? coverAt(x, z) : 0) + 10 * dug.down(x, z) : coverAt } : {}),
     // The edges of the beach or the harbour by the track, so that they aren't jagged.
     fineAt: (x, z) => {
       if (map.side === 'none') return dug?.beside(x, z, 12) ?? false;
@@ -509,8 +523,9 @@ export type Roof = readonly [high: number, ...tops: number[][][]] | 0;
 /**
  * @param roofs pitched ones, for each building in turn, if they have any
  * @param block buildings that stand this near each other share a mesh (m)
+ * @param turnedAway can nobody at the track see the front of this triangle? Then it isn't drawn
  */
-export function drawBuildings(map: Pick<CityMap, 'buildings'>, heightAt: (x: number, z: number) => number, paints = PALE, roofs: readonly Roof[] = [], block = BLOCK): THREE.Mesh[] {
+export function drawBuildings(map: Pick<CityMap, 'buildings'>, heightAt: (x: number, z: number) => number, paints = PALE, roofs: readonly Roof[] = [], block = BLOCK, turnedAway: (a: V3, b: V3, c: V3) => boolean = () => false): THREE.Mesh[] {
   const blocks = new Map<string, Facades>();
   const shopfronts = paints.shops ?? SHOPS;
   map.buildings.forEach(([bottom, top, detail, ...ring], k) => {
@@ -523,6 +538,9 @@ export function drawBuildings(map: Pick<CityMap, 'buildings'>, heightAt: (x: num
     const key = `${Math.floor(middle.x / block)},${Math.floor(middle.y / block)},${shade}`;
     let faces = blocks.get(key);
     if (!faces) blocks.set(key, (faces = new Facades()));
+    const draw = (...[corners, places, colour]: Parameters<Facades['tri']>) => {
+      if (!turnedAway(corners[0]!, corners[1]!, corners[2]!)) faces.tri(corners, places, colour);
+    };
     const heights = corners.map((p) => heightAt(p.x, p.y));
     const base = Math.max(...heights);
     const foot = bottom! > 0 ? base + bottom! : Math.min(...heights) - 0.5;
@@ -539,8 +557,8 @@ export function drawBuildings(map: Pick<CityMap, 'buildings'>, heightAt: (x: num
         const [a, b, c, d]: [V3, V3, V3, V3] = [[p.x, from, p.y], [q.x, from, q.y], [q.x, to, q.y], [p.x, to, p.y]];
         const [ua, ub] = [along, along + long];
         const [low, high] = [from - base, to - base];
-        faces.tri([a, c, b], [[ua, low, seen], [ub, high, seen], [ub, low, seen]], colour);
-        faces.tri([a, d, c], [[ua, low, seen], [ua, high, seen], [ub, high, seen]], colour);
+        draw([a, c, b], [[ua, low, seen], [ub, high, seen], [ub, low, seen]], colour);
+        draw([a, d, c], [[ua, low, seen], [ua, high, seen], [ub, high, seen]], colour);
         along += long;
       });
     };
@@ -549,14 +567,14 @@ export function drawBuildings(map: Pick<CityMap, 'buildings'>, heightAt: (x: num
       const all = [...ring, ...holes.flat()];
       for (const [i, j, l] of THREE.ShapeUtils.triangulateShape([...ring], holes)) {
         const at = (n: number): V3 => [all[n]!.x, n < ring.length ? y : inner, all[n]!.y];
-        faces.tri([at(i!), at(l!), at(j!)], null, colour);
+        draw([at(i!), at(l!), at(j!)], null, colour);
       }
     };
 
     // Shops, or an entrance, at the foot of what stands beside the track.
     const shops = detail === 2 && foot < base && top! > 2 * SHOP;
     if (shops) walls(corners, foot, base + SHOP, tint(shopfronts[k % shopfronts.length]!), 0);
-    walls(corners, shops ? base + SHOP : foot, roof, tint(paint), detail === 2 ? 1 : detail! * 0.5);
+    walls(corners, shops ? base + SHOP : foot, roof, tint(paint), detail === 2 ? 1 : Math.max(0, detail!) * 0.5);
     const covers = top! < paints.houses ? paints.tiles : paints.roofs;
     const cover = tint(covers[k % covers.length]!);
     const pitched = roofs[k];

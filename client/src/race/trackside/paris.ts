@@ -447,11 +447,11 @@ function seine(faces: FlatBuilder, gold: FlatBuilder, water: FlatBuilder, river:
       const [x, z] = [from[0] + dx * t, from[1] + dz * t];
       return [x + (-dz / long) * side, heightAt(x, z) + up, z + (dx / long) * side];
     };
-    const N = 10 * arches;
-    const under = (i: number) => -0.9 - ((((i / 10) % 1) * 2 - 1) ** 2) * 4.6;
+    const [N, ARC] = [6 * arches, 6];
+    const under = (i: number) => -0.9 - ((((i / ARC) % 1) * 2 - 1) ** 2) * 4.6;
     for (let i = 0; i < N; i++) {
       const [a, b] = [i / N, (i + 1) / N];
-      const [ya, yb] = [under(i), (i + 1) % 10 === 0 ? -5.5 : under(i + 1)];
+      const [ya, yb] = [under(i), (i + 1) % ARC === 0 ? -5.5 : under(i + 1)];
       faces.quad(at(a, -wide / 2, 0.35), at(b, -wide / 2, 0.35), at(b, wide / 2, 0.35), at(a, wide / 2, 0.35), '#9b9993');
       for (const e of [-wide / 2, wide / 2]) faces.quad(at(a, e, ya), at(b, e, yb), at(b, e, 1.3), at(a, e, 1.3), colour);
     }
@@ -488,18 +488,15 @@ function grandPalais(faces: FlatBuilder, outline: Ring, heightAt: HeightAt): voi
   const { low, base } = levels(outline, heightAt);
   const [GLASS, RIB] = ['#93b3b4', '#7f9c98'];
   block(faces, outline, low, base + 19, STONE, LEAD);
-  sides(outline, (at, long, yaw) => {
+  sides(outline, (at, long) => {
     faces.wall(at(0, base + 17.4, 0.3), at(long, base + 17.4, 0.3), 2.4, 1.2, PALE);
     if (long < 20) return;
-    for (let u = 3; u < long; u += 6.5) {
-      faces.quad(at(u, base + 3, 0.1), at(u, base + 14, 0.1), at(u + 3.4, base + 14, 0.1), at(u + 3.4, base + 3, 0.1), DARK);
-      faces.box(at(u - 1.5, base + 2, 0.7), yaw, [1.2, 14, 1.2], PALE);
-    }
+    for (let u = 3; u < long - 6; u += 13) faces.quad(at(u, base + 3, 0.1), at(u, base + 14, 0.1), at(u + 7, base + 14, 0.1), at(u + 7, base + 3, 0.1), DARK);
   });
   const vault = (from: [number, number], to: [number, number], half: number, rise: number) => {
     const [dx, dz] = [to[0] - from[0], to[1] - from[1]];
     const long = Math.hypot(dx, dz);
-    const [S, N] = [8, Math.round(long / 9)];
+    const [S, N] = [6, Math.round(long / 22)];
     const at = (k: number, i: number): V3 => {
       const a = (i / S) * Math.PI;
       const side = Math.cos(a) * half;
@@ -510,7 +507,7 @@ function grandPalais(faces: FlatBuilder, outline: Ring, heightAt: HeightAt): voi
   };
   vault([-53, -945], [-70, -733], 24, 15);
   vault([-66, -839], [-176, -845], 20, 13);
-  turned(faces, -65, -838.9, base, [[25, 26], [25, 31], [22, 36], [16, 40], [8, 42.6], [3, 43.2], [3, 47], [0, 50]], 20, GLASS);
+  turned(faces, -65, -838.9, base, [[25, 26], [25, 31], [22, 36], [16, 40], [3, 43.2], [0, 50]], 12, GLASS);
 }
 
 /** The lawns, cut into pieces small enough to follow the ground. */

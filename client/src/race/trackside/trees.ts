@@ -105,6 +105,8 @@ export function drawTrees(track: Pick<Track, 'heightAt'>, trees: readonly Tree[]
     const wide = bare ? size * 1.4 : size;
     const [c, s] = [Math.cos(turn) * wide, Math.sin(turn) * wide];
     const leaves = new THREE.Color(greens[Math.floor(rng() * greens.length)]);
+    // Left out, but the others stay as they were.
+    if (size === 0) continue;
     const add = (part: THREE.BufferGeometry, colour: THREE.Color) => {
       const p = part.attributes.position!;
       for (let i = 0; i < p.count; i++) {

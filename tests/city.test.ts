@@ -346,7 +346,7 @@ test('nothing of Paris stands on the track, and what is far off is light', () =>
   // The walls are 7.25 m from the middle of the road, and farther where a street goes straight on.
   expect(corners.filter((p) => away(p) < 40 && !barriers.free(p[0], p[2], -0.8))).toEqual([]);
   expect(corners.length / 3).toBeLessThan(150_000);
-  expect(corners.filter((p) => away(p) > 450).length / 3).toBeLessThan(20_000);
+  expect(corners.filter((p) => away(p) > 450).length / 3).toBeLessThan(13_000);
   expect(paris.meshes.length + plants.meshes.length).toBeLessThan(75);
 });
 
