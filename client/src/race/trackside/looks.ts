@@ -677,7 +677,7 @@ const LOOKS: Record<string, Look> = {
       { what: 'palms', at: [330, 560], side: 'right', gap: 5, size: 18 },
     ],
   },
-  // Public roads, and the running track of the Olympic Stadium, between blue walls. No stadium or town yet.
+  // Public roads, and the running track of the Olympic Stadium, between blue walls.
   seoul: {
     ...DEFAULT,
     palette: { ...lowland, relief: 0, woods: 0 },
@@ -685,6 +685,8 @@ const LOOKS: Record<string, Look> = {
     wall: ['#3fa9dc', '#3a9fd0'],
     bothWalls: true,
     tyres: ['#3a9fd0', WHITE],
+    // Its two stadiums are in seoul.ts, from the map. No crowds, boards or town yet.
+    over: true,
     plain: true,
   },
   // The Rambla between walls, with the beach and the ocean beside it: city.ts, from the map. No decoration yet.
