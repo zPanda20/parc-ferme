@@ -219,8 +219,9 @@ const TALLADEGA: Speedway = {
   lots: [
     // Behind the stands.
     { from: -960, to: 240, side: 1, near: 60, far: 84, ground: TARMAC },
-    { from: -1050, to: -40, side: 1, near: 104, far: 176, what: 'cars', full: 0.6, ground: TARMAC },
-    { from: -40, to: 230, side: 1, near: 92, far: 200, what: 'cars', full: 0.6, ground: TARMAC },
+    // Between these two the stands hide the car park from every racing camera, so it isn't there.
+    { from: -1050, to: -650, side: 1, near: 104, far: 176, what: 'cars', full: 0.6, ground: TARMAC },
+    { from: -150, to: 230, side: 1, near: 92, far: 200, what: 'cars', full: 0.6, ground: TARMAC },
     { from: 1290, to: 1700, side: 1, near: 58, far: 98, what: 'cars', full: 0.6, ground: TARMAC },
     // The tarmac inside the back straight is as wide as a runway.
     { from: 1240, to: 2400, side: -1, near: 12, far: 40, ground: TARMAC },

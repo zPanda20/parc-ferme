@@ -3,6 +3,9 @@ from the same OpenStreetMap tiles as its roads. Run it again after build.py has 
 
     python3 grounds.py michigan-oval milwaukee-oval auto-club-oval chicagoland-oval talladega-oval
 
+Where there is a <id>-seen.json beside this script, roads and trees that no racing camera shows are left out.
+`--all` keeps them: do that before scripts/seen.mjs measures it again.
+
 Auto Club Speedway is gone from the map, and there are warehouses on its land. Its buildings are found in the
 laser survey of 2013 instead, and its roads are drawn by hand over that survey.
 
@@ -212,6 +215,19 @@ def above_ground(track_id, c, circuit, to_track, cell=2):
     return height, trees
 
 
+def in_view(seen, lap, roads, trees):
+    """Only what a racing camera shows outside the lap: the roads with 20 m to spare, and the trees."""
+    squares = lambda key, size: [shapely.box(x * size, z * size, (x + 1) * size, (z + 1) * size) for x, z in np.reshape(seen[key], (-1, 2))]
+    low = unary_union([Polygon(lap.exterior), *squares('low', 20)]).buffer(20)
+    kept = []
+    for width, service, *line in roads:
+        for piece in shapely.get_parts(LineString(np.reshape(line, (-1, 2))).intersection(low)):
+            if piece.length > 15:
+                kept.append([width, service, *(round(v, 1) for p in piece.coords for v in p)])
+    high = unary_union([Polygon(lap.exterior), *squares('high', 10)])
+    return kept, [p for p in trees if shapely.contains_xy(high, *p)]
+
+
 def build(track_id):
     c, circuit = GROUNDS[track_id], CIRCUITS[track_id]
     track = json.loads((HERE.parent / f'{track_id}.json').read_text())
@@ -293,6 +309,9 @@ def build(track_id):
     for apart, row in c.get('rows', []):
         row = LineString(row)
         trees = [*trees, *(row.interpolate(d).coords[0] for d in np.arange(0, row.length, apart))]
+    seen = HERE / f'{track_id}-seen.json'
+    if seen.exists() and '--all' not in sys.argv:
+        roads, trees = in_view(json.loads(seen.read_text()), lap, roads, trees)
     out = {
         'notes': 'Built by tracks/source/grounds.py from ' + ('the laser survey of the USGS, in the public domain.' if gone else 'OpenStreetMap. (c) OpenStreetMap contributors, ODbL.'),
         'buildings': sorted(buildings, key=lambda b: (b[2], b[3])),
@@ -310,5 +329,5 @@ def build(track_id):
 
 
 if __name__ == '__main__':
-    for track in sys.argv[1:] or GROUNDS:
+    for track in [a for a in sys.argv[1:] if a != '--all'] or GROUNDS:
         build(track)
