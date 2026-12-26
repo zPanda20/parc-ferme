@@ -5,7 +5,7 @@
   São Paulo's laser points for Interlagos, the region of Tuscany's 1 m survey for Mugello,
   the region of Emilia-Romagna's 0.5 m survey for Imola, IGN's LiDAR HD (0.5 m) for Dijon, the Czech survey office's
   2 m grid for Brno, Hong Kong's 0.5 m survey, the region of Lazio's 5 m grid for Rome,
-  Canada's 1 m mosaic for Montreal's streets, Copernicus 30 m
+  Canada's 1 m mosaic for Montreal's streets, the city's spot heights for Seoul, Copernicus 30 m
   where nothing better is open.
 """
 import gzip
@@ -499,6 +499,25 @@ def lazio(name, box):
     def at(lon, lat):
         x, y = to.transform(lon, lat)
         return _bilinear(grid, (x - x0) / 5, (y - y0) / 5)
+
+    return at
+
+
+def seoul(_name, box):
+    """(lon, lat) -> metres, between the spot heights of the city of Seoul's 1:5,000 map around Jamsil.
+
+    seoul-heights.csv holds those below 18.3 m (dataset OA-22241 of data.seoul.go.kr): the higher ones are on expressways and bridges.
+    """
+    lon, lat, h = np.loadtxt(Path(__file__).parent / 'seoul-heights.csv', delimiter=',').T
+    scale = math.cos(math.radians((box[1] + box[3]) / 2))
+    known = np.column_stack([lon * scale, lat])
+    middle = known.mean(0)
+    between, nearest = LinearNDInterpolator(known - middle, h), cKDTree(known - middle)
+
+    def at(lon, lat):
+        p = np.stack([np.asarray(lon) * scale, np.asarray(lat)], -1) - middle
+        inside = between(p)
+        return np.where(np.isnan(inside), h[nearest.query(p)[1]], inside)
 
     return at
 
