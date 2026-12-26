@@ -43,6 +43,7 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 | `berlin`, `berlin-clockwise` | 2017 to 2023, 10 corners, both ways round | 2,340 m | 2,355 m | flat | flat, as Luke asked | flat, as Luke asked |
 | `marrakesh` | Formula E 2016 to 2022, 12 corners | 2,964 m | 2,971 m | 13.1 m | one even slope from two satellite surveys: **approximate** | as the ground lies, none added |
 | `punta-del-este` | on Luke's map, 18 corners | 2,706 m | 2,785 m, the 20-corner lap of 2015 and 2018 | 2.5 m | satellite, 30 m grid: **approximate** | flat, none added |
+| `seoul` | as first announced, 19 corners | 2,815 m | about 2,800 m; 2,618 m with 22 corners as raced in 2022 | 3.8 m | surveyed spot heights beside the lap | none added |
 | `cleveland` | since 1990, 10 corners | 3,379 m | 3,389 m | flat | flat, as Luke asked | flat, as Luke asked |
 | `suzuka` | Grand Prix, 18 corners | 5,810 m | 5,807 m | 40.3 m | laser survey, 1 m grid; 280 m of the back straight from F1 car data, 2025 | laser survey; same 280 m **estimated** |
 | `mount-panorama` | current 23 corners, with The Chase | 6,192 m | 6,213 m | 175.5 m | two satellite surveys, 30 m grids: **approximate** | **estimated** |
@@ -73,6 +74,8 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 ![Marrakesh: the pits with the flag in flowers and the High Atlas behind, the Kasbah Le Mirage, turn 1, the Kenzi Menara Palace, turn 3 beside the Agdal, the start straight](screenshots/marrakesh.jpg)
 
 ![Punta del Este: the towers, the start and the pits; the paddock on the beach; the whole lap; the start straight; turns 6 and 14 side by side; and the start of a race](screenshots/punta-del-este.jpg)
+
+![Seoul: the whole lap with its corners, the start on Olympic-ro, the hairpin at turn 18, and the lap into and out of the stadium](screenshots/seoul.jpg)
 
 ![Cleveland: the lap on the airport, turn 1 at the start, turns 3 and 4 and 9 and 10, turn 8](screenshots/cleveland.jpg)
 
@@ -232,6 +235,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 | New York City Street Circuit | 564 m | 142 to 424 m | 168 to 333 m | estimate |
 | Marrakesh Street Circuit | 594 m | 148 to 352 m | 104 to 398 m | estimate |
 | Punta del Este Street Circuit | 463 m | 130 to 310 m | 84 to 347 m | estimate |
+| Seoul Street Circuit | 397 m | 134 to 305 m | 112 to 331 m | estimate |
 | Autodromo di Pergusa (Enna) | 724 m | 198 to 542 m | 302 to 476 m | estimate |
 | Automotodrom Brno (Masaryk Circuit) | 924 m | 370 to 680 m | 478 to 668 m | aerial photo |
 | Mount Panorama Circuit | 781 m | 224 to 571 m | 288 to 494 m | estimate |
@@ -247,6 +251,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 - *Surfers Paradise banking:* the open survey has a 5 m grid, too coarse to see across a road. Corners get up to 1 degree, less than Monza's, because these are flat public streets. The city's own height model may be finer: data.gov.au, which has it, is shut until 4 January 2027.
 - *Mount Panorama heights:* the national laser survey leaves out Bathurst, so the heights are the average of Copernicus and SRTM, two separate satellite surveys. They typically differ by 1.5 m, at most 5.6 m. The built range of 175.5 m compares with the official 174 m, but the steepest climb comes out at about 14%, not the official 1 in 6.13 (16%), because the 30 m cells smooth it. Above sea level the satellites say 875 m at the top, the council 862 m.
 - *Punta del Este:* the lap is Luke's map laid over OpenStreetMap's streets, which it fits to 2 or 3 m. It runs on both sides of the Rambla Lorenzo Batlle Pacheco, and on the service road beside the beach for the start straight and turns 4 and 7 to 10. No length is published for this version. Heights are from the Copernicus satellites, whose errors are about as large as the 2.5 m found, so only "nearly flat, about 5 m above the sea" is sure. Road widths (10 to 12 m), walls, run-off, boxes and speed limit lines are estimates. Luke's map has the pit lane turn off at a right angle; here it leaves the straight at a slant.
+- *Seoul:* the lap is Luke's map laid over OpenStreetMap's streets, stadiums and halls, which it fits to about 5 m on most of the lap and 10 to 20 m at worst. That is the layout announced first, with 19 corners; the one raced in August 2022 was changed late to 2,618 m and 22 corners, and we have no map of it. Inside the Olympic Stadium the lap follows Luke's photo of the finished track instead, straightened out with the known size of the running track, which also gives its width there (10.5 m). The other widths (8.5 to 13 m), walls, run-off, boxes and speed limit lines are estimates. The two ways through the stadium's tunnel are 9 to 10 m apart. Heights are the surveyed points nearest to the lap, 23 m away at most, and evened out between them; no banking is published or can be measured from them, so none is added. The grid stands on Olympic-ro, 654 m before the finish line.
 - *Mount Panorama banking:* no figures are published. Banking as at Monza, except the way out of Griffins Bend and Forrest's Elbow, which are described as falling away to the outside: about 1 degree there (`camber`).
 - *Suzuka, back straight after Spoon:* from 3,830 to 4,110 m the survey is up to 2.4 m higher than the 2025 F1 cars, probably because it caught the banks beside the road. Heights there are from the cars and banking is estimated. Published height differences are 40.4 m (Formula 1) and 52 m (several Japanese sites); both the survey and the cars say 40.3 m.
 - *Short gaps in the survey:* where a ditch or stream runs under the road or a bridge stands beside it, height and tilt are carried straight across (60 m at Hockenheim, 50 m at Norisring, 66 m at Montreal, 148 m on the highway bridge at Surfers Paradise). At Monaco the same is done for 72 m beside the retaining wall before the Nouvelle Chicane.
@@ -480,6 +485,7 @@ python3 edges.py          # before that, for the walls and widths of Michigan, M
 - Bern: © swisstopo, swissALTI3D, by way of Mapterhorn.
 - Hong Kong: ground around the circuit from the 2020 LiDAR survey of the Civil Engineering and Development Department, Government of the Hong Kong SAR, by way of the Common Spatial Data Infrastructure portal (csdi.gov.hk); hills from the Copernicus DEM (© DLR/Airbus, provided under Copernicus by the EU and ESA), by way of Mapterhorn.
 - Rome: Regione Lazio, Carta Tecnica Regionale 1:5,000 with its 5 m heights, 2002-03, and Database Geotopografico (CC BY 4.0).
+- Seoul: Seoul Metropolitan Government, spot heights of the National Geographic Information Institute's 1:5,000 map, 2023 (data.seoul.go.kr, OA-22241; KOGL Type 1).
 - Mugello: Regione Toscana, laser survey "Mugello - Sieve", 2006-07 (CC BY 4.0).
 - Enna-Pergusa: Regione Siciliana, SITR, 2 m terrain model from the 2012-13 flight (CC BY 4.0), by way of Mapterhorn.
 - Berlin: Geoportal Berlin, aerial photo "TrueDOP 2023", "Gebäudehöhen 2022" and height model "bDOM" (Datenlizenz Deutschland Zero 2.0, no credit required).
