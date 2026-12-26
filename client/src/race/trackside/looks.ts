@@ -169,6 +169,8 @@ export interface Horizon {
   /** Snowy peaks up to this high (m). */
   peaks?: { height: number; from: number; to: number };
   volcano?: number;
+  /** Berlin's television tower. */
+  tvTower?: number;
   /** The towers of a city. */
   city?: { bearing: number; spread: number; towers: number; height: number };
 }
@@ -191,6 +193,8 @@ export interface Look {
   kerbs: readonly [string, string];
   /** The inside wall, if it isn't bare concrete. */
   wall?: readonly [string, string];
+  /** The outside one has the same colours. */
+  bothWalls?: boolean;
   /** Flags and the cloths on the stands. */
   colours: readonly string[];
   /** How many corners have a stand, and how many of those a big one. */
@@ -245,6 +249,22 @@ const indianapolis: Look = {
   horizon: { city: { bearing: 115, spread: 14, towers: 22, height: 170 } },
 };
 const watkinsGlen: Look = { ...american, palette: { ...forest, relief: 0.5 }, stands: [5, 2] };
+
+/** Everything stands where the aerial photo of race week shows it: see tempelhofRace.ts. */
+const BERLIN: Look = {
+  ...DEFAULT,
+  palette: { ...flat, relief: 0, woods: 0, trees: ['#4d6a3a', '#5a7540', '#6b7f47', '#465f36', '#7a8a52'], full: true },
+  kerbs: [RED, WHITE],
+  wall: ['#4d8fd6', WHITE],
+  bothWalls: true,
+  colours: [BLUE, WHITE, RED],
+  stands: [0, 0],
+  street: true,
+  towns: ['BERLIN', 'TEMPELHOF'],
+  haze: [600, 2500],
+  // The television tower at Alexanderplatz, 368 m high and 4.8 km away.
+  horizon: { tvTower: 10, city: { bearing: 5, spread: 60, towers: 26, height: 60 } },
+};
 
 const LOOKS: Record<string, Look> = {
   barcelona: { ...spanish, bridge: 4400 },
@@ -478,6 +498,9 @@ const LOOKS: Record<string, Look> = {
       { what: 'palms', at: [2500, 4000], side: 'right', gap: 10, size: 50 },
     ],
   },
+  // An old airport, now a park. Nothing but walls on the apron: no decoration yet.
+  berlin: BERLIN,
+  'berlin-clockwise': BERLIN,
   // The lake and the city are in city.ts, the airport in burke.ts. Where its stands were isn't known to us: the race built them up every year.
   cleveland: {
     ...american,

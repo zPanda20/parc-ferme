@@ -18,6 +18,7 @@ import { buildCity } from './trackside/city';
 import { lookOf } from './trackside/looks';
 import { OWN_PITS } from './trackside/ownPits';
 import { Room } from './trackside/room';
+import { apronGround, CONCRETE_SLABS } from './trackside/apron';
 import { buildTown } from './trackside/town';
 import { buildTrackside, tyreWalls } from './trackside/trackside';
 import { buildWorks, woodlandGround } from './trackside/woodland';
@@ -104,6 +105,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
     if (Math.abs(turn) / (KERB_REACH + 1) < 1 / KERB_RADIUS) return null;
     return Math.floor(s / KERB_LENGTH) % 2 ? kerbs[0] : kerbs[1];
   };
+  const paving = track.def.data?.apron ? CONCRETE_SLABS : APRON;
   const tyres = tyreWalls(track, room, KERB_LENGTH);
   const beside = (side: Side): THREE.Mesh[] => {
     const at = side > 0 ? barriers.right : barriers.left;
@@ -122,7 +124,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
     };
     const verge = (s: number) =>
       crossed(s, side * (edge(s) + 2)) || barrier(s) <= edge(s) || paved(s) ? null : palette.verge;
-    const concrete = (side < 0 && look.wall) || [CONCRETE_JOINT, CONCRETE];
+    const concrete = ((side < 0 || look.bothWalls) && look.wall) || [CONCRETE_JOINT, CONCRETE];
     /** From where to where the gravel is, in metres from the middle of the road. */
     const gravel = (s: number): [from: number, to: number] | null => {
       const bed = gravelBeside(track, s, side);
@@ -171,7 +173,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
         // In strips, or a wide one would cut through the kerb where the ground isn't flat.
         (s) =>
           [0, 0.1, 0.3, 0.6, 1].map((t): Edge => [side * (half(s) + (edge(s) - half(s)) * t), ROAD - 0.02]),
-        (s) => (edge(s) > half(s) && !crossed(s, side * half(s)) ? APRON : null),
+        (s) => (edge(s) > half(s) && !crossed(s, side * half(s)) ? paving : null),
         KERB_LENGTH,
       ),
       band(
@@ -227,7 +229,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
   return {
     group,
     solids: [...around.solids, ...pits.solids, ...(own?.solids ?? []), ...bridge.solids, ...(city?.solids ?? []), ...plants.solids, ...(town?.solids ?? [])],
-    ground: ground ?? basin?.ground ?? null,
+    ground: ground ?? basin?.ground ?? apronGround(track, plainGrass(palette.grass)),
   };
 }
 

@@ -23,6 +23,7 @@ export function buildHorizon({ palette, horizon = {}, evening }: Look): THREE.Me
   const faces = new FlatBuilder();
   if (horizon.volcano !== undefined) volcano(faces, towards(horizon.volcano, 3300));
   if (horizon.peaks) peaks(faces, horizon.peaks);
+  if (horizon.tvTower !== undefined) tvTower(faces, towards(horizon.tvTower, 2300));
   if (horizon.city) city(faces, horizon.city);
   if (palette.relief > 0) hills(faces, palette.hills, palette.relief, horizon.hills);
 
@@ -156,6 +157,18 @@ function volcano(faces: FlatBuilder, [cx, cz]: [number, number]): void {
       const c = new THREE.Color(bare ? '#6b7f90' : bands[r]).offsetHSL(0, 0, (hash2(k, r + 30) - 0.5) * 0.035);
       faces.quad(at(k + 1, r), at(k, r), at(k, r + 1), at(k + 1, r + 1), c);
     }
+}
+
+/** As high as it looks from 4.8 km away: a thin concrete shaft, a steel ball, and a red and white mast. */
+function tvTower(faces: FlatBuilder, [cx, cz]: [number, number]): void {
+  const H = (368 * 2300) / 4800;
+  const N = 8;
+  const profile = [[0.044, -0.3, '#a9adad'], [0.02, 0.2, '#a9adad'], [0.013, 0.54, '#b4b8b8'], [0.045, 0.565, '#8d979d'], [0.045, 0.6, '#aab4b9'], [0.012, 0.63, '#8d979d'], [0.009, 0.7, '#c95a4c'], [0.007, 0.8, '#e6e6e2'], [0.005, 0.9, '#c95a4c'], [0.002, 1, '#e6e6e2']] as const;
+  const at = (k: number, r: number, y: number): V3 => [cx + Math.cos((k / N) * TURN) * r * H, y * H, cz + Math.sin((k / N) * TURN) * r * H];
+  profile.slice(1).forEach(([r1, y1, colour], i) => {
+    const [r0, y0] = profile[i]!;
+    for (let k = 0; k < N; k++) faces.quad(at(k + 1, r0, y0), at(k, r0, y0), at(k, r1, y1), at(k + 1, r1, y1), colour);
+  });
 }
 
 function city(
