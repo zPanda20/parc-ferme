@@ -296,6 +296,23 @@ const LOOKS: Record<string, Look> = {
       { what: 'bleachers', at: [4640, 4775], side: 'left', gap: 29, size: 64 },
     ],
   },
+  // Its hills are the real ones (basin.ts), so there are none on the horizon.
+  'enna-pergusa': {
+    ...DEFAULT,
+    palette: { ...mediterranean, relief: 0, woods: 0, tall: 1.35, round: 0.82 },
+    colours: [GREEN, WHITE, RED],
+    stands: [0, 0],
+    country: true,
+    haze: [900, 9500],
+    // Stands at the chicanes are our own idea: the real ones are set up for big races only.
+    extras: [
+      { what: 'bleachers', at: [330, 400], side: 'left', gap: 14, size: 34 },
+      { what: 'bleachers', at: [900, 940], side: 'left', gap: 8, size: 36 },
+      { what: 'bleachers', at: [2060, 2135], side: 'left', gap: 8, size: 36 },
+      { what: 'bleachers', at: [4440, 4480], side: 'left', gap: 10, size: 36 },
+      { what: 'flags', at: [4760, 4900], side: 'left', gap: 2, size: 28 },
+    ],
+  },
   brno: {
     ...DEFAULT,
     palette: { ...forest, relief: 0.5, round: 0.6, woods: 0 },
@@ -441,6 +458,21 @@ const LOOKS: Record<string, Look> = {
   // An old airport, now a park. Nothing but walls on the apron: no decoration yet.
   berlin: BERLIN,
   'berlin-clockwise': BERLIN,
+  // The lake and the city are in city.ts, the airport in burke.ts. Where its stands were isn't known to us: the race built them up every year.
+  cleveland: {
+    ...american,
+    palette: { ...flat, relief: 0, woods: 0 },
+    street: true,
+    towns: ['CLEVELAND', 'LAKE ERIE'],
+    stands: [8, 4],
+    // Downtown is 1 to 2 km away, and has to be seen.
+    haze: [900, 5200],
+    extras: [
+      // Along the start straight, on the way to turn 1.
+      { what: 'grandstand', at: [110, 330], side: 'right', gap: 3, size: 52 },
+      { what: 'flags', at: [1240, 1420], side: 'left', gap: 2, size: 42 },
+    ],
+  },
   // Its streets and harbour are in city.ts, from the map. No decoration yet.
   'long-beach': { ...american, palette: { ...mediterranean, relief: 0, bounce: '#a3a198', woods: 0 }, plain: true },
   // Its town, beach and river are in city.ts, from the map. The hills are inland, behind the river.

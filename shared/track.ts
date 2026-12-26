@@ -7,8 +7,10 @@ import berlinClockwise from '../tracks/berlin-clockwise.json';
 import brno from '../tracks/brno.json';
 import chang from '../tracks/chang.json';
 import chicagolandOval from '../tracks/chicagoland-oval.json';
+import cleveland from '../tracks/cleveland.json';
 import daytona from '../tracks/daytona.json';
 import daytonaOval from '../tracks/daytona-oval.json';
+import ennaPergusa from '../tracks/enna-pergusa.json';
 import fuji from '../tracks/fuji.json';
 import hockenheim from '../tracks/hockenheim.json';
 import imola from '../tracks/imola.json';
@@ -49,8 +51,10 @@ const REAL = [
   brno,
   chang,
   chicagolandOval,
+  cleveland,
   daytona,
   daytonaOval,
+  ennaPergusa,
   fuji,
   hockenheim,
   imola,

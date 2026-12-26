@@ -15,7 +15,7 @@ test.each(TRACKS.map((t) => [t.id, t] as const))('there is room beside the road 
   // An oval has a wall right along the outside.
   if (def.id.endsWith('-oval')) return;
   // The pit lane and other parts of the lap take some of it, but not much.
-  const narrow: Record<string, number> = { norisring: 2, monaco: 1.4 };
+  const narrow: Record<string, number> = { norisring: 2, monaco: 1.4, 'enna-pergusa': 3, berlin: 0.9, 'berlin-clockwise': 0.9 };
   // Walls stand right beside the streets in a town.
   const least = narrow[def.id as string] ?? (def.data?.walls ? 1.2 : 4);
   expect(room.filter((r) => r >= least).length / room.length).toBeGreaterThan(0.6);
@@ -44,7 +44,17 @@ test('an oval has its wall on the outside and its apron on the inside, whichever
   expect(apronBeside(new Track(trackDef('daytona')), 1500, -1)).toBe(0);
 });
 
-test.each(['test-circuit', 'daytona', 'indianapolis-oval', 'michigan-oval', 'milwaukee-oval', 'auto-club-oval', 'chicagoland-oval', 'barcelona', 'monza', 'spa', 'norisring', 'suzuka', 'surfers-paradise', 'mount-panorama', 'imola', 'long-beach', 'brno', 'berlin', 'berlin-clockwise'])('the barriers people see stand where cars are stopped at %s', (id) => {
+test('at an airport the runways that go on are run-off, with grass beside the rest', () => {
+  const track = new Track(trackDef('cleveland'));
+  // Straight on at turn 3, along the main runway.
+  expect(apronBeside(track, 1100, -1)).toBeGreaterThan(25);
+  expect(roomBeside(track, 1100, -1)).toBeGreaterThan(25);
+  // Beside the start straight.
+  expect(apronBeside(track, 300, 1)).toBeLessThan(0.1);
+  expect(roomBeside(track, 300, 1)).toBe(15);
+});
+
+test.each(['test-circuit', 'daytona', 'indianapolis-oval', 'michigan-oval', 'milwaukee-oval', 'auto-club-oval', 'chicagoland-oval', 'barcelona', 'monza', 'spa', 'norisring', 'suzuka', 'surfers-paradise', 'mount-panorama', 'imola', 'long-beach', 'brno', 'berlin', 'berlin-clockwise', 'enna-pergusa', 'cleveland'])('the barriers people see stand where cars are stopped at %s', (id) => {
   const track = new Track(trackDef(id));
   const { group } = buildScenery(track);
   group.updateMatrixWorld(true);

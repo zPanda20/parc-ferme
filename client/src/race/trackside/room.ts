@@ -95,6 +95,11 @@ export class Room {
     return !this.taken.some(x, z, this.biggest + margin, (c) => Math.hypot(x - c.x, z - c.z) < c.r + margin);
   }
 
+  /** Is the lap itself, with its barriers, at least `margin` metres away? */
+  clearOfLap(x: number, z: number, margin: number): boolean {
+    return !this.lap.some(x, z, this.widest + margin, (p) => Math.hypot(x - p.x, z - p.z) < Math.max(p.left, p.right) + margin);
+  }
+
   /** Metres to the edge of the nearest road, or Infinity if that is further than `reach`. */
   fromRoad(x: number, z: number, reach: number): number {
     let nearest = Infinity;

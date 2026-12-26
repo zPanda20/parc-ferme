@@ -33,6 +33,27 @@ const WALLS: Record<string, { room?: number; walls?: Wall[]; deep?: Wall[] }> = 
       { from: 4010, to: 4180, side: 'right', room: 1.2 },
     ],
   },
+  // Around a lake, with guard rails close to the road except at the corners before and after the pits and at the chicanes.
+  // Rails, and the deep run-off, are read by eye off satellite pictures.
+  'enna-pergusa': {
+    walls: [
+      { from: 4640, to: 245, side: 'left', room: 2 },
+      { from: 500, to: 620, side: 'left', room: 10 },
+      { from: 620, to: 850, side: 'left', room: 7 },
+      { from: 1000, to: 1985, side: 'left', room: 3 },
+      { from: 1020, to: 1960, side: 'right', room: 5 },
+      { from: 2135, to: 2205, side: 'right', room: 6 },
+      { from: 2260, to: 4395, side: 'left', room: 3.5 },
+      { from: 2325, to: 4365, side: 'right', room: 4.5 },
+    ],
+    deep: [
+      { from: 925, to: 995, side: 'left', room: 20 },
+      { from: 2045, to: 2235, side: 'left', room: 20 },
+      { from: 2010, to: 2120, side: 'right', room: 18 },
+      { from: 2235, to: 2305, side: 'right', room: 18 },
+      { from: 4420, to: 4580, side: 'left', room: 20 },
+    ],
+  },
   // Wide run-off outside every corner: the barriers stand about where the far ends of the gravel traps are.
   brno: {
     // The start straight, from the aerial photo.
@@ -82,7 +103,7 @@ type Pairs = [s: number, metres: number][];
 type Sides = { left: Float32Array; right: Float32Array } | null;
 
 /** What a circuit's file says in `data[field]`, for every metre of the lap. Null where it says nothing. */
-function sidesOf(built: WeakMap<Track, Sides>, track: Track, field: 'walls' | 'tarmac'): Sides {
+function sidesOf(built: WeakMap<Track, Sides>, track: Track, field: 'walls' | 'tarmac' | 'paved'): Sides {
   let sides = built.get(track);
   if (sides === undefined) {
     const given = track.def.data?.[field] as { left: Pairs; right: Pairs } | undefined;
@@ -116,6 +137,10 @@ const paved = new WeakMap<Track, Sides>();
 /** Tarmac run-off outside a corner: `data.tarmac`. Behind it is grass or gravel. */
 const tarmacBeside = (track: Track, s: number, side: number) => metresAt(sidesOf(paved, track, 'tarmac'), s, side) ?? 0;
 
+const airports = new WeakMap<Track, Sides>();
+/** An airport has tarmac here and there, with grass between, and cars can run off onto all of it: `data.paved`. */
+const airportBeside = (track: Track, s: number, side: number) => metresAt(sidesOf(airports, track, 'paved'), s, side) ?? 0;
+
 /** Is this a chicane marked out with kerbs on a wider street? */
 export const inChicane = (track: Track, s: number): boolean =>
   ((track.def.data?.chicanes ?? []) as [number, number][]).some(([from, to]) => within(s, from, to));
@@ -146,15 +171,16 @@ export const roomBeside: RunoffWidth = (track, s, side) => {
   const here = (wall: Wall) => (wall.side === 'both' || (wall.side === 'right') === side > 0) && within(s, wall.from, wall.to);
   for (const wall of circuit?.deep ?? []) if (here(wall)) room = Math.max(room, wall.room);
   for (const wall of circuit?.walls ?? []) if (here(wall)) room = Math.min(room, wall.room);
-  return room;
+  // A runway that goes on is run-off as far as it is known.
+  return Math.max(room, airportBeside(track, s, side));
 };
 
-/** Metres of tarmac beside the road: an oval's apron, a street up to its walls, or run-off outside a corner. */
+/** Metres of tarmac beside the road: an oval's apron, a street up to its walls, run-off outside a corner, or the rest of an airport. */
 export const apronBeside: RunoffWidth = (track, s, side) => {
   const street = streetBeside(track, s, side);
   if (street !== null) return street;
   const oval = ovalAt(track, s);
-  return oval && (oval.outside === 'right') !== side > 0 ? oval.apron : tarmacBeside(track, s, side);
+  return oval && (oval.outside === 'right') !== side > 0 ? oval.apron : Math.max(tarmacBeside(track, s, side), airportBeside(track, s, side));
 };
 
 /** Grass and dirt: little grip, and clouds of dust. */

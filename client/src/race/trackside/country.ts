@@ -3,7 +3,9 @@
  * houses with tiled roofs, roads and a river. Trees keep their places on the map; houses are plain blocks of the right size.
  */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import brno from '../../../../tracks/country/brno.json';
+import enna from '../../../../tracks/country/enna-pergusa.json';
 import imola from '../../../../tracks/country/imola.json';
 import { FlatBuilder, hash2, Site, type Frame, type V3 } from './build';
 import type { Palette } from './looks';
@@ -22,9 +24,40 @@ interface CountryMap {
   trees: number[];
   /** How high each tree is (m), where that is measured. */
   heights?: number[];
+  /** The real roads outside the lap: width, then x, z of each point. */
+  streets?: number[][];
 }
 
-const MAPS: Record<string, CountryMap> = { brno, imola };
+interface HillGrid {
+  /** Side of a square (m). */
+  size: number;
+  heights: number[];
+}
+
+/** The country around a lake, with the hills it lies between: see ../basin.ts. */
+export interface BasinMap extends CountryMap {
+  lake: {
+    /** Height of the water, like all heights from the start line (m). */
+    level: number;
+    /** x, z of each corner of the water's edge. */
+    outline: number[];
+    /** How high the land is `bank` metres outside each corner. */
+    bank: number;
+    edge: number[];
+  };
+  middle: [x: number, z: number];
+  /** Heights (dm) in rows of squares about the middle, from the north-west. Every grid reaches further than the one before. */
+  hills: [HillGrid, ...HillGrid[]];
+  /** A letter for what covers each corner of the finest squares. */
+  cover: string[];
+  /** x, z of each clump. */
+  reeds: number[];
+}
+
+const BASINS: Record<string, BasinMap> = { 'enna-pergusa': enna as unknown as BasinMap };
+const MAPS: Record<string, CountryMap> = { brno, imola, ...BASINS };
+
+export const basinOf = (id: string): BasinMap | undefined => BASINS[id];
 
 const WALLS = ['#ecdcb9', '#e6cda0', '#f0e8d8', '#dfb995', '#e9d7c6'];
 const TILES = ['#b0634a', '#a8583f', '#bb7256'];
@@ -34,8 +67,9 @@ const ASPHALT = '#8b8a85';
 /** Flat things are drawn in pieces this long (m), this far above the ground around them. */
 const PIECE = 7;
 const LIFT = 0.3;
-/** Trees keep this far from every road (m). */
+/** Trees keep this far from every road (m). By a lake they stand close beside it, or they would be in the reeds. */
 const CLEARING = 22;
+const CLEARING_BY_LAKE = 11;
 /** Further from the road than this, others hide their trunks. */
 const DEEP = 70;
 /** How high a tree of size 1 is in trees.ts, on average (m). */
@@ -71,10 +105,11 @@ function hall(site: Site, long: number, deep: number, foot: number, top: number,
 
 export function treesOf(id: string, room: Room, { round, tall }: Palette): Tree[] {
   const { trees = [], heights } = MAPS[id] ?? {};
+  const clearing = basinOf(id) ? CLEARING_BY_LAKE : CLEARING;
   const out: Tree[] = [];
   for (let i = 0; i < trees.length; i += 2) {
     const [x, z] = [trees[i]!, trees[i + 1]!];
-    if (room.fromRoad(x, z, CLEARING) < CLEARING || !room.free(x, z, 2.5)) continue;
+    if (room.fromRoad(x, z, clearing) < clearing || !room.free(x, z, 2.5)) continue;
     const high = heights?.[i / 2];
     const size = high ? high / UNIT / tall : 0.95 + hash2(i, 3) * 0.75;
     out.push({ x, z, size, round: hash2(i, 4) < round, bare: high !== undefined && room.fromRoad(x, z, DEEP) === Infinity });
@@ -92,6 +127,39 @@ export function buildFlat(id: string, heightAt: HeightAt): THREE.Mesh[] {
     meshes.push(mesh);
   }
   return meshes;
+}
+
+/** The roads outside the lap, wherever nothing else is in the way. */
+export function buildStreets(id: string, room: Room, heightAt: HeightAt): THREE.Mesh[] {
+  const pieces: THREE.Mesh[] = [];
+  for (const [wide, ...flat] of MAPS[id]?.streets ?? []) {
+    const corners = Array.from({ length: flat.length / 2 }, (_, i): [number, number] => [flat[i * 2]!, flat[i * 2 + 1]!]);
+    let line: [number, number][] = [];
+    const end = () => {
+      if (line.length > 3) {
+        pieces.push(paving(line, wide!, heightAt));
+        keepClear(room, line, wide!);
+      }
+      line = [];
+    };
+    corners.slice(1).forEach(([x1, z1], i) => {
+      const [x0, z0] = corners[i]!;
+      const steps = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 8);
+      for (let k = i ? 1 : 0; k <= steps; k++) {
+        const [x, z] = [x0 + ((x1 - x0) * k) / steps, z0 + ((z1 - z0) * k) / steps];
+        if (room.free(x, z, wide! / 2 + 1)) line.push([x, z]);
+        else end();
+      }
+    });
+    end();
+  }
+  if (pieces.length === 0) return [];
+  const [first] = pieces;
+  const joined = mergeGeometries(pieces.map(({ geometry }) => geometry));
+  const mesh = new THREE.Mesh(joined, first!.material);
+  mesh.name = 'Streets';
+  mesh.receiveShadow = true;
+  return [mesh];
 }
 
 /** Keeps trees and houses off a strip along a line. */
