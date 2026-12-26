@@ -50,7 +50,7 @@ function build(id: string): World {
   const { palette } = look;
   const land = buildLand(track);
   const scenery = buildScenery(track, land);
-  paintBoards(scenery.group, look.towns);
+  paintBoards(scenery.group, look.towns, look.banners);
   const scene = new THREE.Group();
   const roads = buildTrackModel(track);
   roads.traverse((o) => {

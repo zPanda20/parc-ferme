@@ -154,7 +154,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
     const wall = (s: number) =>
       crossed(s, side * barrier(s), WALL_CLEAR) || tyres(s, side)
         ? null
-        : ((inChicane(track, main.wrap(s)) ? null : kerb(s)) ?? concrete[Math.floor(s / KERB_LENGTH) % 2]!);
+        : ((look.tyres || inChicane(track, main.wrap(s)) ? null : kerb(s)) ?? concrete[Math.floor(s / KERB_LENGTH) % 2]!);
     return [
       band(
         track,
@@ -211,7 +211,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
   const overpass = buildOverpass(track, left, plainGrass(palette.grass));
   const around = buildTrackside(track, left, tyres, ground?.heightAt);
   const plants = (city ?? town)?.plant?.(left) ?? { meshes: [], solids: [] };
-  const own = OWN_PITS[track.def.id]?.build(track) ?? null;
+  const own = OWN_PITS[track.def.id]?.build(track, ground?.heightAt) ?? null;
   const pits = buildPitLane(track, look.street || look.pitFloors || own ? look.colours : null, look.pitFloors, !own);
   const bridge = buildBridge(track);
   group.add(
