@@ -207,6 +207,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
     chequers(track),
     ...around.meshes,
     ...(city?.meshes ?? []),
+    ...(city?.boats ?? []),
     ...(town?.meshes ?? []),
     ...plants.meshes,
     pits.group,
