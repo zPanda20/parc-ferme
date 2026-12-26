@@ -150,7 +150,7 @@ const PALETTES = {
 /** Something that stands at one place beside the lap. */
 export interface Extra {
   what:
-    | 'timbered-house' | 'old-pits' | 'farmhouse' | 'church' | 'ferris-wheel' | 'hill-sign' | 'windmill'
+    | 'timbered-house' | 'old-pits' | 'farmhouse' | 'church' | 'ferris-wheel' | 'hill-sign' | 'windmill' | 'vip-hall'
     | 'cows' | 'floodlights' | 'palms' | 'camps' | 'kangaroos'
     | 'grandstand' | 'covered-stand' | 'bleachers' | 'tents' | 'flags' | 'crowd';
   /** Metres from the start line, or for those on the last two lines a stretch of the lap. */
@@ -514,6 +514,41 @@ const LOOKS: Record<string, Look> = {
       // Along the start straight, on the way to turn 1.
       { what: 'grandstand', at: [110, 330], side: 'right', gap: 3, size: 52 },
       { what: 'flags', at: [1240, 1420], side: 'left', gap: 2, size: 42 },
+    ],
+  },
+  // Streets between walls. No decoration yet.
+  bern: {
+    ...DEFAULT,
+    palette: { ...lowland, relief: 0, woods: 0 },
+    colours: ['#1c5fc0', WHITE, NAVY, '#23a7c4'],
+    stands: [7, 3],
+    street: true,
+    // At the top and bottom of Aargauerstalden and by Egelgasse, as on the plan for the residents (bsd-bern.ch).
+    bridge: [171, 716, 1841],
+    towns: ['BERN', 'BÄRENGRABEN'],
+    extras: [
+      { what: 'vip-hall', at: 752, side: 'right', gap: 3, size: 44 },
+      // The plan's stand on Laubeggstrasse. Its other one, outside turn 1, comes with the hall (bernRace.ts).
+      { what: 'bleachers', at: [2560, 2650], side: 'right', gap: 2.5, size: 26 },
+      // Our own, ahead of the grid, where the houses leave room.
+      { what: 'bleachers', at: [2230, 2500], side: 'left', gap: 2.5, size: 28 },
+      { what: 'bleachers', at: [2230, 2500], side: 'right', gap: 2.5, size: 28 },
+      // The plan's free zone on the river side of Aargauerstalden, and on the path below the rose garden.
+      { what: 'crowd', at: [160, 663], side: 'right', gap: 2.4, size: 8 },
+      { what: 'crowd', at: [219, 454], side: 'left', gap: 26, size: 5 },
+      // The neighbours' zones above the road, down to Tavelplätzli.
+      { what: 'crowd', at: [495, 678], side: 'left', gap: 12, size: 7 },
+      { what: 'crowd', at: [785, 860], side: 'left', gap: 5, size: 8 },
+      { what: 'crowd', at: [872, 927], side: 'left', gap: 8, size: 8 },
+      { what: 'crowd', at: [944, 1006], side: 'left', gap: 9, size: 9 },
+      // Our own again.
+      { what: 'crowd', at: [1100, 1440], side: 'right', gap: 2.4, size: 5 },
+      // Between the houses and the wall.
+      { what: 'crowd', at: [1620, 1930], side: 'left', gap: 2.4, size: 4 },
+      { what: 'crowd', at: [2060, 2540], side: 'right', gap: 2.4, size: 4 },
+      { what: 'crowd', at: [2060, 2540], side: 'left', gap: 2.4, size: 4 },
+      { what: 'flags', at: [450, 640], side: 'left', gap: 2, size: 42 },
+      { what: 'flags', at: [2290, 2560], side: 'left', gap: 2, size: 42 },
     ],
   },
   // Its streets and harbour are in city.ts, from the map. No decoration yet.

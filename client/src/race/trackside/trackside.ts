@@ -13,6 +13,7 @@ import { camp, hillSign, kangaroo, PITCH, windmill } from './bathurst';
 import { buildHouses, buildFlat, buildStreets, keepClear, keepRiverClear, paving, treesOf } from './country';
 import { FlatBuilder, hash2, Site, type Frame, type V3 } from './build';
 import { lookOf, type Extra } from './looks';
+import { bridgeTent, CORNER_STAND, PODIUM, podium, VIP_HALL, vipHall } from './bernRace';
 import { LEAN, oldPits } from './oldPits';
 import { OWN_PITS } from './ownPits';
 import type { Room } from './room';
@@ -170,6 +171,19 @@ export function buildTrackside(
 
   function landmark({ what, side: name, gap, size }: Extra, s: number): void {
     const side: Side = name === 'right' ? 1 : -1;
+    if (what === 'vip-hall') {
+      const { frame, long, deep } = VIP_HALL;
+      room.takeRect(frame, long, deep, 1);
+      const { site, people } = siteOf(frame);
+      vipHall(site, people, rng);
+      room.takeRect(PODIUM.frame, PODIUM.long, PODIUM.deep);
+      podium(siteOf(PODIUM.frame).site);
+      room.takeRect(CORNER_STAND.frame, CORNER_STAND.long, stands.bleacherDepth(CORNER_STAND.rows));
+      const corner = siteOf(CORNER_STAND.frame);
+      stands.bleachers(corner.site, CORNER_STAND.long, CORNER_STAND.rows, corner.people, rng, look.colours[0]!);
+      bridgeTent((at) => siteOf(at).site);
+      return watch(s, size, side);
+    }
     const depth = { 'old-pits': 10 + LEAN, 'ferris-wheel': 22, church: 9, 'hill-sign': 8, windmill: 5 }[what as string] ?? size * 0.7;
     // The old pits step down a bend in short lengths; everything else is one building.
     const parts = what === 'old-pits' ? Math.round(size / 51) : 1;
@@ -265,7 +279,8 @@ export function buildTrackside(
 
   function startLights(): void {
     // Its posts are part of the barriers: beside the pit lane there is no room behind them.
-    const { site, length, road } = across(main.length - 1.5, { left: 0.2, right: 0.2 });
+    // They stand just ahead of the front row, which isn't always at the finish line.
+    const { site, length, road } = across(main.length + 4.5 - track.def.grid.frontRowGap, { left: 0.2, right: 0.2 });
     stands.startGantry(site, length, road);
   }
 

@@ -19,9 +19,10 @@ from scipy.interpolate import LinearNDInterpolator
 from scipy.ndimage import gaussian_filter, grey_opening
 from scipy.spatial import Delaunay, cKDTree
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box, shape
-from shapely.ops import unary_union
+from shapely.ops import substring, unary_union
 
 import geo
+from city import lap_of
 from circuits import CIRCUITS
 
 ROOT = Path(__file__).parents[2]
@@ -36,12 +37,27 @@ LANDS = {
         'near': 750,  # half the side of the square with the fine survey (m)
         'far': 4500,
     },
+    'bern': {
+        'start': (-67.1, 608.2),
+        'altitude': 565.28,
+        'edge': 1.8,
+        'walls': True,  # the land starts behind the walls in the track file, which aren't the same distance away everywhere
+        'inland': True,  # rivers instead of the sea, and gardens instead of rock and paving
+        'pit': ([(-74, 490, 16), (-79, 511, 8)], 3.5),  # the bears', as circles that meet (track's x and z, radius), and its depth (m)
+        'near': 850,
+        'far': 4500,
+    },
 }
-KINDS = ('town', 'green', 'rock', 'paving', 'sand', 'wall', 'wood', 'road')
+KINDS = ('town', 'green', 'rock', 'paving', 'sand', 'wall', 'wood', 'road', 'water')
 GREEN = ('park', 'garden', 'wood', 'grass', 'forest', 'scrub', 'cemetery', 'pitch', 'farmland')
-TOWN, GREENS, ROCK, PAVING, SAND, WALL, WOOD, ROAD = range(len(KINDS))
+TOWN, GREENS, ROCK, PAVING, SAND, WALL, WOOD, ROAD, RIVER = range(len(KINDS))
 #: Inside of the tunnel, and what has to be over it at least (m above the road).
 CEILING, ROOF = 5.6, 6.6
+WOODS = ('wood', 'forest')
+#: Buildings this close to each other, in this much of it at least, are a town and not houses in gardens (m, m2).
+CLOSE, TOWNSHIP = 8, 25000
+#: The pit lane and its garages need this much to the left and right (m).
+PITS = 9, 21
 #: Walls go down to this far under the sea (m).
 SEA_BED = -3
 
@@ -55,7 +71,7 @@ def map_shapes(local, around, z):
         if not data:
             continue
         for name, layer in mapbox_vector_tile.decode(gzip.decompress(data), default_options={'y_coord_down': True}).items():
-            if name not in ('earth', 'landuse'):
+            if name not in ('earth', 'landuse', 'water', 'buildings'):
                 continue
 
             def metres(points, size=layer['extent']):
@@ -120,6 +136,26 @@ def triangulate(points, edges):
             return np.array(points), mesh.simplices
 
 
+def between_walls(track, more, place, pit, left_is=1):
+    """All that the track file's own heights count for: from wall to wall, and the pit lane with its garages.
+
+    @param place: turns the track's points into those of `pit`. `left_is` is -1 if y points down there.
+    """
+    points, (left, right) = lap_of(track)
+    way = np.roll(points, -1, 0) - np.roll(points, 1, 0)
+    way /= np.hypot(*way.T)[:, None]
+    # Seen from above with z down, the right is a quarter turn clockwise.
+    side = np.c_[-way[:, 1], way[:, 0]]
+    edges = place(points - side * (left + more)[:, None]), place(points + side * (right + more)[:, None])
+    nearby = [np.r_[[0], range(1, len(points))], np.r_[range(1, len(points)), [0]]]
+    parts = [Polygon([edges[0][i], edges[0][j], edges[1][j], edges[1][i]]).convex_hull for i, j in zip(*nearby)]
+    parts += [LineString([edges[k][i], edges[k][j]]).buffer(0.2) for k in (0, 1) for i, j in zip(*nearby)]
+    boxes, (lane, garages) = track['data']['pitBoxes'], PITS
+    row = substring(pit, boxes['from'] - boxes['spacing'], boxes['from'] + boxes['spacing'] * boxes['count'])
+    # The left of a line is positive to shapely.
+    return unary_union([*parts, pit.buffer(lane), row.buffer(-math.copysign(garages, boxes['side']) * left_is, single_sided=True)])
+
+
 def build(name):
     land, circuit = LANDS[name], CIRCUITS[name]
     network = geo.Network(name, circuit['box'], (), [('', [(0, 0), (3, 0)])])  # only for its map
@@ -135,12 +171,16 @@ def build(name):
     lap = LineString(lines['main'])
     half = track['paths']['main']['width'] / 2 + land['edge']
     ways = unary_union([LineString(line).buffer(half, quad_segs=3) for line in lines.values()])
+    if land.get('walls'):
+        ways = between_walls(track, land['edge'], lambda p: np.c_[p[:, 0] + sx, sy - p[:, 1]], LineString(lines['pit']))
     # No slivers of land between two roads side by side.
     ways = Polygon(ways.buffer(3).buffer(-3).simplify(0.15).exterior, [r for r in ways.buffer(3).buffer(-3).simplify(0.15).interiors if Polygon(r).area > 150])
     profile = np.array(track['elevation']['profiles']['main'], float)
-    first, last = land['tunnel']
-    tube_line = LineString([lap.interpolate(s) for s in range(first, last + 1, 4)])
-    tube = tube_line.buffer(half + 0.5, cap_style='flat').intersection(ways)
+    tube = Polygon()
+    if 'tunnel' in land:
+        first, last = land['tunnel']
+        tube_line = LineString([lap.interpolate(s) for s in range(first, last + 1, 4)])
+        tube = tube_line.buffer(half + 0.5, cap_style='flat').intersection(ways)
 
     def road_height(points):
         """Metres above the sea of the lap beside these points."""
@@ -158,8 +198,16 @@ def build(name):
     coast = unary_union([earth.intersection(box(-near, -near, near, near)).simplify(0.7),
                          earth.intersection(square).difference(box(-near, -near, near, near)).simplify(4),
                          wide['earth', 'earth'].intersection(whole).difference(square).simplify(20)]).buffer(0.3).buffer(-0.3)
-    piers = close['landuse', 'pier'].intersection(square).buffer(0.5, join_style='mitre').buffer(-0.3, join_style='mitre').simplify(0.4)
+    rivers = land.get('inland', False)
+    piers = close.get(('landuse', 'pier'), Polygon()).intersection(square).buffer(0.5, join_style='mitre').buffer(-0.3, join_style='mitre').simplify(0.4)
     ground = MultiPolygon(polygons(coast.difference(ways), 40))
+    river = township = Polygon()
+    if rivers:
+        river = close['water', 'water'].buffer(0.5).buffer(-0.5).intersection(square)
+        river = MultiPolygon(polygons(river.simplify(1.2), 300)).difference(ways.buffer(1))
+        houses = unary_union([shape.intersection(square) for key, shape in close.items() if key[0] == 'buildings'])
+        township = MultiPolygon(polygons(houses.buffer(CLOSE, quad_segs=1).buffer(-CLOSE - 2, quad_segs=1).simplify(4), TOWNSHIP)).difference(river)
+        piers = Polygon()
     piers = MultiPolygon(polygons(piers.difference(ground.buffer(0.05)).difference(ways), 8))
     # A pier meets the quay: no gap of a few centimetres.
     greens = unary_union([close[key] for key in close if key[0] == 'landuse' and key[1] in GREEN])
@@ -171,8 +219,9 @@ def build(name):
     fine = Raster(heights(network, name, near), near, 1)
     middle = Raster(heights(network, name + '-14', near + 700, 14), near + 700, 5)
     rough = Raster(heights(network, name + '-12', far, 12), far, 20)
-    flat = shapely.contains_xy(Polygon(land['flat']), fine.x, fine.y)
-    fine.h = np.where(flat, grey_opening(fine.h, 41), fine.h)
+    if 'flat' in land:
+        flat = shapely.contains_xy(Polygon(land['flat']), fine.x, fine.y)
+        fine.h = np.where(flat, grey_opening(fine.h, 41), fine.h)
     fine.h, middle.h, rough.h = gaussian_filter(fine.h, 1.5), gaussian_filter(middle.h, 1), gaussian_filter(rough.h, 1)
 
     def height(x, y):
@@ -202,7 +251,9 @@ def build(name):
 
     # One set of lines for everything that meets: cut where they cross.
     parks = MultiPolygon(polygons(greens.buffer(4).buffer(-4).intersection(box(-near, -near, near, near)).simplify(5), 1200)).intersection(ground.buffer(-6))
-    lines_all = unary_union([ways.boundary, ground.boundary, piers.boundary, tube.boundary, parks.boundary])
+    lines_all = unary_union([ways.boundary, ground.boundary, piers.boundary, tube.boundary, parks.boundary,
+                             # The bank is steep: the land is back at its own height a few steps from the water.
+                             river.boundary, river.buffer(3, quad_segs=2).simplify(1).boundary.difference(ways), township.boundary.difference(ways)])
     for line in getattr(lines_all, 'geoms', [lines_all]):
         d = lap.distance(line)
         ids = [add(p) for p in np.array(shapely.segmentize(line, 8 if d < 3 else 60 if d < 1200 else 400).coords)]
@@ -214,6 +265,9 @@ def build(name):
         """The lap without the part around s."""
         return [part for part in (main[along < s - 45], main[along > s + 45]) if len(part) > 1]
 
+    circles, deep = land.get('pit', ((), 0))
+    pit = unary_union([Point(x + sx, sy - z).buffer(radius, quad_segs=4) for x, z, radius in circles])
+    outline(MultiPolygon([pit.buffer(0.3), pit]) if circles else pit, lambda ring: 8)
     # The middle of the roads, so that the ground under them bends as they do.
     for key, line in lines.items():
         line = LineString(line)
@@ -225,7 +279,9 @@ def build(name):
             beside = key == 'main' and any(LineString(part).distance(centre) < 2 * half + 12 for part in elsewhere(s))
             if s % 9 and not beside:
                 continue
-            for off in (0, 4, -4, 5.6, -5.6) if beside else (0, 4, -4):
+            across = (0, 4, -4, 5.6, -5.6) if beside else (0, 4, -4)
+            # Where the walls stand far back, all the way to them.
+            for off in (*across, 8, -8, 12, -12, 16, -16) if land.get('walls') else across:
                 c = Point(centre.x + nx * off, centre.y + ny * off)
                 if ways.boundary.distance(c) > (0.4 if beside else 1.2):
                     add((c.x, c.y))
@@ -311,6 +367,16 @@ def build(name):
     at_edge = sea_dist < 0.5
     land_height = np.where(at_edge, inland, height(*points.T))
     land_height = np.maximum(land_height, 1.0)
+    if rivers:
+        # Water is level from bank to bank: the middle of what the survey has around there.
+        wet = np.r_[[p for step, size in ((6, near), (15, near + 590)) for p in spread(step, size) if river.contains(Point(p))]]
+        level = height(*wet.T)
+        in_river = shapely.distance(river, shapely.points(points)) < 0.1
+        land_height[in_river] = np.median(level[cKDTree(wet).query(points[in_river], 25)[1]], axis=1)
+    if circles:
+        away = shapely.distance(pit, shapely.points(points))
+        rim = float(np.median(height(*np.array(pit.buffer(3).exterior.coords).T)))
+        land_height = np.where(away < 0.1, rim - deep, np.where(away < 1.5, rim, land_height))
     over = np.maximum(gaussian_filter(fine.h, 4), 0)
     roof_at = lambda x, y: geo._bilinear(over, np.asarray(x) + near, np.asarray(y) + near)
     is_tube_point = shapely.distance(tube, shapely.points(points)) < 0.5
@@ -329,7 +395,7 @@ def build(name):
             elif what == 'ceiling':
                 place += [CEILING, 1]
             elif what == 'bed':
-                place.append(round(SEA_BED + above, 1))
+                place.append(round(land_height.min() - 5 + above if rivers else SEA_BED + above, 1))
             elif what == 'roof':
                 place.append(round(float(roofs[i]) + above, 1))
             elif what == 'land':
@@ -339,6 +405,23 @@ def build(name):
             numbers[key] = len(corners)
             corners.append(place)
         return numbers[key]
+
+    woods = unary_union([(close if near_by else wide).get(('landuse', kind), Polygon()) for near_by in (True, False) for kind in WOODS])
+    far_town = wide.get(('landuse', 'residential'), Polygon())
+    far_river = wide.get(('water', 'water'), Polygon()).difference(square)
+    for shaped in (woods, far_town, far_river, river, township, paved):
+        shapely.prepare(shaped)
+
+    def inland_kind(spot, steep, heights, distant):
+        if river.contains(spot) or far_river.contains(spot):
+            return RIVER
+        if woods.contains(spot):
+            return WOOD
+        if distant:
+            return GREENS
+        if steep > 62 and heights.max() - heights.min() > 3:
+            return WALL
+        return TOWN if township.contains(spot) and not parks.contains(spot) else GREENS
 
     surface = []
     faces = {'land': [], 'roof': []}
@@ -353,7 +436,9 @@ def build(name):
             steep = math.degrees(math.acos(min(1, abs(normal[2]) / (np.linalg.norm(normal) or 1))))
             spot = Point(m)
             distant = max(abs(m)) > near + 600
-            if distant:
+            if rivers:
+                kind = inland_kind(spot, steep, slope_h[t], distant)
+            elif distant:
                 kind = ROCK if steep > 38 else WOOD if wide_greens.contains(spot) or slope_h[t].mean() > 260 else TOWN
             elif steep > 47 and slope_h[t].max() - slope_h[t].min() > 6:
                 kind = ROCK
@@ -388,7 +473,7 @@ def build(name):
         ys = [corners[k][2] if len(corners[k]) == 3 else None for k in q]
         if None not in ys and abs(ys[0] - ys[3]) < 0.05 and abs(ys[1] - ys[2]) < 0.05:
             return
-        rocky = low == 'bed' and high == 'land' and land_height[[i, j]].mean() > 3.2
+        rocky = not rivers and low == 'bed' and high == 'land' and land_height[[i, j]].mean() > 3.2
         faces[group] += [[ROCK if rocky else WALL, q[0], q[1], q[2]], [ROCK if rocky else WALL, q[0], q[2], q[3]]]
 
     for (i, j), both in sides.items():
@@ -411,14 +496,15 @@ def build(name):
             wall('land', i, j, low, high)
 
     out = {
-        'sea': round(-land['altitude'], 2),
+        # Null where there is none.
+        'sea': None if rivers else round(-land['altitude'], 2),
         'kinds': KINDS,
         # x, either the height or how far above the road (by whether it is in `onRoad`), and z.
         'corners': [round(c[k], 1) for c in corners for k in (0, 2, 1)],
         'onRoad': [i for i, c in enumerate(corners) if len(c) == 4],
         # For each kind, three corners per triangle.
         **{group: [[i for face in made if face[0] == kind for i in face[1:]] for kind in range(len(KINDS))] for group, made in faces.items()},
-        'tunnel': list(land['tunnel']),
+        'tunnel': list(land.get('tunnel', ())),
     }
     path = ROOT / f'tracks/land/{name}.json'
     path.parent.mkdir(exist_ok=True)

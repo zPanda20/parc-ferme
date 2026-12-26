@@ -71,13 +71,13 @@ describe('the real land at Monaco', () => {
   });
 
   test('has the road above the water, the sea off the harbour front and the Rock behind it', () => {
-    for (let s = 0; s < main.length; s += 7) expect(track.heightAt(...main.pointAt(s))).toBeGreaterThan(land.sea + 0.8);
-    expect(track.heightAt(250, -100)).toBe(land.sea);
-    expect(track.heightAt(200, 400) - land.sea).toBeGreaterThan(45);
+    for (let s = 0; s < main.length; s += 7) expect(track.heightAt(...main.pointAt(s))).toBeGreaterThan(land.sea! + 0.8);
+    expect(track.heightAt(250, -100)).toBe(land.sea!);
+    expect(track.heightAt(200, 400) - land.sea!).toBeGreaterThan(45);
   });
 
   test('leaves room for cars under the roof of the tunnel, and none elsewhere', () => {
-    const p = land.roof.geometry.attributes.position!;
+    const p = land.roof!.geometry.attributes.position!;
     let lowest = Infinity;
     for (let i = 0; i < p.count; i++) lowest = Math.min(lowest, p.getY(i) - plain.heightAt(p.getX(i), p.getZ(i)));
     expect(lowest).toBeGreaterThan(5);
@@ -86,11 +86,35 @@ describe('the real land at Monaco', () => {
   });
 
   test('is light enough for a laptop', () => {
-    const triangles = (land.ground.geometry.attributes.position!.count + land.roof.geometry.attributes.position!.count) / 3;
+    const triangles = (land.ground.geometry.attributes.position!.count + land.roof!.geometry.attributes.position!.count) / 3;
     expect(triangles).toBeLessThan(26_000);
   });
 });
 
 test('circuits without a file of their own keep the plain ground', () => {
   expect(buildLand(new Track(trackDef('monza')))).toBeNull();
+});
+
+describe('the real land at Bern', () => {
+  const plain = new Track(trackDef('bern'));
+  const track = new Track(trackDef('bern'));
+  const land = buildLand(track)!;
+  const { main } = track.paths;
+
+  test('stays under the roads, and leaves their heights alone', () => {
+    expect(above(plain, heights(land.ground))).toBeLessThan(0);
+    for (let s = 0; s < main.length; s += 7)
+      for (const lateral of [-4, 0, 4]) {
+        const [x, z] = main.pointAt(s, lateral);
+        expect(track.heightAt(x, z)).toBeCloseTo(plain.heightAt(x, z), 6);
+      }
+  });
+
+  test('has the river far below the start, no sea and no tunnel, and the Bear Pit dug out', () => {
+    expect(land.sea).toBeNull();
+    expect(land.roof).toBeNull();
+    expect(land.inTunnel(...main.pointAt(100))).toBe(false);
+    expect(track.heightAt(-161, 400)).toBeCloseTo(-69, 0);
+    expect(track.heightAt(-74, 470) - track.heightAt(-74, 490)).toBeGreaterThan(3);
+  });
 });
