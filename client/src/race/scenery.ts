@@ -212,7 +212,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
   const around = buildTrackside(track, left, tyres, ground?.heightAt);
   const plants = (city ?? town)?.plant?.(left) ?? { meshes: [], solids: [] };
   const own = OWN_PITS[track.def.id]?.build(track, ground?.heightAt) ?? null;
-  const pits = buildPitLane(track, look.street || look.pitFloors || own ? look.colours : null, look.pitFloors, !own);
+  const pits = buildPitLane(track, look.street || look.pitFloors || look.garages === false || own ? look.colours : null, look.pitFloors, !own && look.garages !== false);
   const bridge = buildBridge(track);
   group.add(
     land,

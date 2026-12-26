@@ -87,6 +87,7 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
   for (const circle of taken) room.take(...circle);
 
   const ground = new FlatBuilder();
+  plan.landmarks?.({ track, steel, ground, lap, room, heightAt });
   const parked = new Map<string, { what: Vehicle; at: THREE.Matrix4[]; colours: THREE.Color[] }>();
   const trees: Tree[] = [];
   // The tarmac under the lots first: the roads lie on top of it.
@@ -108,19 +109,20 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
   /** A stand between two places on the lap, its rows running along the wall. */
   function build(stand: Stand, from: number, to: number): void {
     const count = Math.max(1, Math.round((to - from) / PIECE));
+    const { back = 0, up = 0 } = stand;
     const slices = Array.from({ length: count + 1 }, (_, i) => {
       const s = from + ((to - from) * i) / count;
       const deep = depthAt(stand, s);
       const at = main.wrap(s);
       const base = wall(s);
-      const front = base + BEHIND_WALL;
+      const front = base + BEHIND_WALL + back;
       const foot = heightAt(...main.pointAt(at, base));
       /** A point `v` metres back, at height y. */
       const p = (v: number, y: number): V3 => {
         const [x, z] = main.pointAt(at, front + v);
         return [x, y, z];
       };
-      const low = foot + FRONT;
+      const low = foot + FRONT + up;
       const g = (v: number) => heightAt(...main.pointAt(at, front + v)) - 0.4;
       for (let v = 4; v < deep; v += 8) room.take(...main.pointAt(at, front + v), 7);
       return { p, g, deep, low, high: low + deep * stand.rake, s };
