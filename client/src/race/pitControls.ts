@@ -16,7 +16,7 @@ import {
   type Compound,
 } from '../../../shared/race';
 import { h } from '../dom';
-import { planText, TYRE_NAMES, tyreOf, wearText } from './tyreText';
+import { fuelText, planText, TYRE_NAMES, tyreOf, wearText } from './tyreText';
 
 type CommandResult = Extract<ServerMessage, { type: 'commandResult' }>;
 type Call = Compound | 'stay';
@@ -32,6 +32,7 @@ export class PitControls {
   constructor(
     private readonly car: number,
     private readonly laps: number,
+    private readonly lapLength: number,
     hasPits: boolean,
     /** Gives the command's number, or null if it could not be sent. */
     private readonly send: (car: number, command: CommandBody) => number | null,
@@ -79,10 +80,10 @@ export class PitControls {
 
   update(race: TimelineView, time: number): void {
     const { car, buttons } = this;
-    const { lap, flags } = sampleCar(race, time, car);
+    const { lap, flags, progress } = sampleCar(race, time, car);
     const plan = decodePlan(sampleChannel(race, time, car, PLAN_CHANNEL));
     const inPits = (flags & FLAG.onBranch) !== 0;
-    this.tyre.textContent = `${TYRE_NAMES[tyreOf(race, time, car)]} tyres, ${wearText(race, time, car)}`;
+    this.tyre.textContent = `${TYRE_NAMES[tyreOf(race, time, car)]} tyres, ${wearText(race, time, car)}${fuelText(race, time, car, this.laps - progress / this.lapLength)}`;
     const mustStop = this.laps > LAPS_WITHOUT_STOP && sampleChannel(race, time, car, STOPS_CHANNEL) === 0;
     this.plan.textContent = inPits ? 'In the pits' : `${planText(plan, lap, sampleChannel(race, time, car, LATER_CHANNEL) >= 0)}${mustStop ? ' (one stop is required)' : ''}`;
     // One snapshot's grace, as for the modes.

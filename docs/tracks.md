@@ -34,6 +34,7 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 | `long-beach` | current 11 corners | 3,217 m | 3,167 m | 3.7 m | laser survey, 1 m grid, 2023 | laser survey |
 | `suzuka` | Grand Prix, 18 corners | 5,810 m | 5,807 m | 40.3 m | laser survey, 1 m grid; 280 m of the back straight from F1 car data, 2025 | laser survey; same 280 m **estimated** |
 | `mount-panorama` | current 23 corners, with The Chase | 6,192 m | 6,213 m | 175.5 m | two satellite surveys, 30 m grids: **approximate** | **estimated** |
+| `imola` | Grand Prix since 2008, without the motorcycle chicane | 4,914 m | 4,909 m | 34.3 m | laser survey, 0.5 m grid, 2022 | laser survey |
 | `chang` | 12 corners | 4,554 m | 4,554 m | 13.2 m | satellite, 30 m grid: **approximate** | **estimated** |
 
 ![Height and banking, set 1](screenshots/tracks.png)
@@ -74,6 +75,7 @@ The same check on the later tracks, against the 2025 cars (2020 for Portimão, t
 | Interlagos | 0.17 m | 1.4 m | 43 m | 43.4 m |
 | Monaco (without the tunnel) | 0.12 m | 0.8 m | 42 m | 41.9 m |
 | Suzuka | 0.12 m | 2.4 m (replaced, see Estimates) | 40.4 m | 40.3 m |
+| Imola | 0.08 m | 0.7 m |  | 34.3 m |
 
 The largest gaps are mostly on steep climbs and drops, where a 10 m error in a car's place along the lap already makes a metre of height.
 
@@ -104,6 +106,7 @@ The largest gaps are mostly on steep climbs and drops, where a 10 m error in a c
 | Fuji Speedway | TGR Corner 1.1, 2: 1.3, Coca-Cola 1.4, 100R 1.3, 5: 2.3, Hairpin 3.9, 7: 4.1, 8: 1.1, 300R 1.5, Dunlop 1.7, 11: 1.4, 12: -0.1, 13: 1.8, 14: 3.6, 15: 1.4, Panasonic 3.3 |
 | Suzuka Circuit | 1: 2.0, 2: 3.8, S Curves 0.1, 1.8 and 1.7, Gyaku Bank 2.2, Dunlop 2.8 then 2.1, Degner 2.1 and 3.9, 10: 1.4, Hairpin 4.2, 200R 2.0, Spoon 1.6 and 2.7, 130R 2.7, Casio Triangle 1.2 and 0.2, 18: 2.2 |
 | Long Beach Street Circuit | the curved front straight 4.5, 1: 0.6, 2: 0.0, 3: -0.2, 4: 2.8, 5: -0.7 (-2.4 on the way out), 6: 0.2, 7: 0.5, 8: -0.2, 9: -0.9, 10: 0.4, 11: 0.9 |
+| Autodromo Enzo e Dino Ferrari (Imola) | 1: 0.2, Variante Tamburello 0.6, 0.8 and 0.5, Variante Villeneuve 0.3 and 1.0, Tosa 2.3, 8: 0.7, Piratella 3.5, 10: 1.8, Acque Minerali 0.5, 1.2 and 0.6, Variante Alta -1.1 and 0.9, 16: 0.7, Rivazza 1.4 and 0.9, Variante Bassa -0.8 |
 
 **Ovals.** Daytona and Indianapolis each have two tracks: the road course, which also shows the whole oval, and the oval itself, raced anticlockwise.
 
@@ -153,6 +156,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 | Surfers Paradise Street Circuit | 564 m | 100 to 408 m | 170 to 340 m | estimate |
 | Long Beach Street Circuit | 820 m | 106 to 434 m | 160 to 358 m | estimate |
 | Suzuka Circuit | 855 m | 228 to 657 m | 354 to 590 m | F1 cars |
+| Autodromo Enzo e Dino Ferrari (Imola) | 1015 m | 166 to 763 m | 360 to 568 m | F1 cars |
 | Mount Panorama Circuit | 781 m | 224 to 571 m | 288 to 494 m | estimate |
 | Chang International Circuit | 1291 m | 460 to 791 m | 560 to 730 m | estimate |
 
@@ -206,6 +210,22 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 - *Mount Panorama:* public streets, traced by their names on the map. It goes anticlockwise, with the pit lane leaving Conrod Straight before Murrays Corner and joining Mountain Straight after Hell Corner. The width (11 m) and the walls (`rules/openwheel/runoff.ts`) are estimates. The start line is about 170 m before Hell Corner.
 - *Fuji:* runs clockwise, as the arrow on the map shows.
 
+- *Imola:* anticlockwise. Luke's map has the lap used since 2008; the grey part near the start is the motorcycles' chicane and is left out. The 2025 F1 cars drove the same lap. The survey shows an underpass 680 to 730 m after the start line, and the road is carried straight over it.
+- *Imola's pit buildings and tower* (`client/src/race/trackside/imolaPits.ts`, `ownPits` in `looks.ts`) are the real ones: the end block by the pit entry, the long row of garages with a white cover and three stair towers, the two halls with sloping roofs, and the tower at the pit exit. Outlines are measured from OpenStreetMap and the region's 2023 aerial photo, and looks from photos. OpenStreetMap gives the heights of the garages (5 m), the end block (11 m) and the tower's floors (23 m). The halls' roofs (9 to 12 m) and the red frames of the tower (30 m) are **estimates**. Our pit lane runs a little nearer to the buildings than the real one, so the hall by the tower stands about 1 m and the tower about 3 m further back. The tower's yellow shields have no logo, and there are no sponsors.
+- *The country around Imola:* `tracks/country/imola.json`, made by `python tracks/source/country.py imola` from OpenStreetMap: the woods, 223 houses and the river Santerno. Woods and rows of trees that the map lacks are drawn by hand after the 2023 aerial photo. Trees stand at random inside the real woods, and houses have the real size but a made-up height. The ground is the game's own, so the river lies level with its banks.
+- *Imola's stands* (`extras` in `looks.ts`) are where the real ones are, moved to just behind our barriers where those are in the way. They are our usual two kinds of stand, not models of the real ones. The people on the grass, the trucks, the tents and the two bridges are our own arrangement.
+
+![Imola's pit buildings and tower](screenshots/imola-pits.jpg)
+
+![Imola with its stands, woods and river](screenshots/imola-decorated.jpg)
+
+**Gravel traps.** Only Imola has them so far: `data.gravel` (below), and a circuit gets them with `gravel` in `circuits.py`.
+- *Where they are* comes from OpenStreetMap, which has 14 at Imola. Ours are cut off at the barrier, 15 m from the road, so some are much less deep than the real ones (up to 50 m).
+- *Newer than the map:* in 2024 gravel replaced tarmac at Piratella, the Acque Minerali and the way out of the Variante Alta. That it is there is reported (Autosport, May 2024). How near the road and how long it is, is an **estimate**.
+- *What they do* is in `docs/race.md`, "Leaving the road".
+
+![Imola and its gravel traps](screenshots/imola.jpg)
+
 **Left out.** The crown of the public roads at Le Mans (the engine has no crowned roads).
 
 ## What the files hold
@@ -223,6 +243,7 @@ Beyond the engine's own fields, `data` has:
 | `walls` | on a street circuit: `{ left, right }`, `[distance, metres]` pairs, how far the walls are from the edges of the road. All of it is tarmac |
 | `oval` | on the ovals and their road courses: `{ outside, apron, runs }`, the side of the wall, the apron's width on the other side, and where the lap is on the oval |
 | `safetyCarLines` | distances along the lap where the pit lane leaves and joins |
+| `gravel` | `{ left, right }`: gravel traps, each a list of `[distance along the lap, from, to]`, the last two in metres from the road's edge |
 | `altitude` | metres above sea level at the start line. Heights in the file count from there |
 
 The start line is where the grid starts. At Spa, Barcelona and Monza the real finish line is 100 to 300 m before it, but the engine has a single line. Le Mans, Silverstone and Chang have a tighter grid, because the last corner is so close.
@@ -253,4 +274,5 @@ python3 build.py spa      # or no name, for all of them
 - Kyalami, Chang and Mount Panorama: Copernicus DEM, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA.
 - Road heights at Monza and at Barcelona's turns 10 and 11, and on part of Suzuka's back straight and in Monaco's tunnel: TracingInsights-Archive/2025 (Apache 2.0).
 - Mount Panorama, averaged with the above: NASA SRTM (public domain), by way of the Terrain Tiles on AWS.
+- Imola: Regione Emilia-Romagna, laser survey "DTM RER 2022" (CC BY 4.0).
 - Mugello: Regione Toscana, laser survey "Mugello - Sieve", 2006-07 (CC BY 4.0).

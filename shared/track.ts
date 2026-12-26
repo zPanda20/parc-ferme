@@ -6,6 +6,7 @@ import daytona from '../tracks/daytona.json';
 import daytonaOval from '../tracks/daytona-oval.json';
 import fuji from '../tracks/fuji.json';
 import hockenheim from '../tracks/hockenheim.json';
+import imola from '../tracks/imola.json';
 import indianapolis from '../tracks/indianapolis.json';
 import indianapolisOval from '../tracks/indianapolis-oval.json';
 import interlagos from '../tracks/interlagos.json';
@@ -40,6 +41,7 @@ const REAL = [
   daytonaOval,
   fuji,
   hockenheim,
+  imola,
   indianapolis,
   indianapolisOval,
   interlagos,

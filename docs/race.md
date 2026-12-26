@@ -19,7 +19,7 @@ A team's principal chooses both, for both its cars:
 
 - **`npm run cars`** compares the four on every circuit but the ovals: lap times alone on the road, and points from races between equal drivers. Run it after changing the settings, and also after changing tyres or passing. Each car should be the best somewhere and none everywhere.
 - **The grid** reckons with the car too, until there is qualifying: high downforce starts further up on twisty circuits, and low downforce and the V12 on fast ones.
-- **The ovals** are meant to be lopsided: they are nearly all top speed, so low downforce with a V12 wins there. `npm run cars` leaves them out unless you name them.
+- **The ovals** are meant to be lopsided: they are nearly all top speed, which suits low downforce with a V12. High downforce stays flat out for longer on worn tyres, and on a short, flat oval it is the quicker one. `npm run cars` leaves them out unless you name them.
 - A race from before there was a choice has neither, and gets a car in between.
 
 ## Drivers
@@ -64,6 +64,7 @@ Settings: `rules/openwheel/runoff.ts`.
 ![Into the barrier](screenshots/runoff-barrier.jpg)
 
 - **Grass** beside the lap has little grip and kicks up dust. Half of all mistakes end 1 to 6 m past the road's edge.
+- **Gravel traps** (Imola) are grass that also holds a car back: 7 m/s² of drag down to a crawl, and no faster than 11 m/s until it is out. Settings: `rules/openwheel/gravel.ts`. Where they are is in the circuit's file (`docs/tracks.md`).
 - **Barriers** stand 15 m from the road, or nearer where another part of the lap or the pit lane is in the way. The race view draws them from the same numbers, so a car never hits anything that isn't there.
 - **Walls close to the road** are listed per circuit in `WALLS`: the Norisring, Montreal (with the Wall of Champions), Daytona's oval, Indianapolis and the public roads of Le Mans. These distances are **estimates**, not measurements.
 - **Spins** end at a standstill. The car waits 1 to 2.5 s, turns round, looks for a gap of 2.5 s in the traffic (for 8 s at most) and drives back to the road near where it stopped.
@@ -99,7 +100,7 @@ Settings: `config/battles.ts`. Code: `rules/openwheel/battles.ts`. No battle is 
 | Hard (white) | −1.8% | 19 laps |
 
 - A tyre loses 6.5% of its corner speed by the time it is worn out, and then goes off quickly. Flat out on a straight, tyres make no difference.
-- **Fast bends:** where the lap is flat out, harder and worn tyres scrub off speed (`SCRUB`). That is nearly all they do on the ovals.
+- **Fast bends:** where the lap is flat out, harder and worn tyres scrub off speed (`SCRUB`). The ovals have more: see below.
 - **Exits:** worn tyres put the power down later out of slow corners (`WORN_TRACTION`).
 
 What that comes to, for one car alone with an average driver in balanced mode, dry (median of 9 races, laps with a mistake left out):
@@ -109,12 +110,39 @@ What that comes to, for one car alone with an average driver in balanced mode, d
 | Silverstone | 1.37 s | +2.08 s | +5.07 s | lap 5 |
 | Monza | 1.02 s | +1.27 s | +2.30 s | lap 6 |
 | Norisring | 0.46 s | +0.90 s | +1.94 s | lap 5 |
-| Indianapolis oval | 0.15 s | +0.22 s | +0.37 s | lap 6 |
 
 - Wear is counted in laps, not kilometres, so a soft means much the same on every circuit.
-- **Circuits differ:** where tyres count for more of the lap they wear faster, from 20% slower (ovals, Le Mans) to 18% faster (Sachsenring), see `circuitWear`. Without that the same plan was the best on every circuit. `bestStrategies()` now starts on softs at some and mediums at others in races of 8 and 10 laps. From 12 laps, with the stop, softs are the best start everywhere.
+- **Circuits differ:** where tyres count for more of the lap they wear faster, from 20% slower (Le Mans) to 18% faster (Sachsenring), see `circuitWear`. On the ovals they last as the table says. Without that the same plan was the best on every circuit. `bestStrategies()` now starts on softs at some and mediums at others in races of 8 and 10 laps. From 12 laps, with the stop, softs are the best start everywhere.
 - Push wears them 35% faster and save 30% slower.
 - **Intermediate and wet** tyres (green and blue) last 14 and 18 laps on a wet road. On a dry one they overheat and wear three to four times as fast.
+
+## The ovals
+
+Settings: `config/ovals.ts`. Code: `rules/openwheel/ovals.ts`. All of it applies only where the whole lap is oval (`data.oval.runs` in the track file is one run round the lap). Road courses that use part of an oval race as before.
+
+The idea: a pack on fresh tyres, held together by the slipstream, that comes apart as the tyres wear.
+
+- **Grip in the turns.** A car can take a turn only so fast, by its radius and banking. Teams set up for the oval: on new tyres a big one is just flat out (`spare`). A short, flat one asks for more than any car has (`most`), so there drivers slow down on every lap.
+- **Wear** lowers that speed, more than on other circuits (`wear`). From about half worn, drivers have to lift.
+- **Dirty air** costs a car close behind another a little grip, and ten times as much on worn-out tyres (`dirtyAir`). That is what splits the pack.
+- **The driver and the car count:** smoothness is worth speed in the turns, and so is high downforce.
+- **Fuel** is counted in laps. A full tank is 12, and a car starts with what the race needs, up to that. Pushing burns 20% more and saving 18% less. Running close behind another car burns up to 20% less, so the leader uses the most. A full tank also makes a car slightly slower in the turns.
+- **Stops** last until the tyres are on and the fuel is in, at 1.6 laps of fuel a second. A usual one takes about 4 to 5 s, and one with more fuel left is quicker.
+- **Coming in,** a car keeps to the inside before the pit lane (`OVAL_ENTRY` in `pits.ts`). Out wide it would have to cut across the pack.
+- **The crew** doesn't plan a stint that is longer than the tank, and calls a car in that can't do another lap, whatever the plan. A player who says to stay out can run dry, and then the car crawls.
+- **Drivers** whose mode no player has chosen save when the fuel is short, and push over the last laps if there is enough. One told to push does, but saves at the last moment rather than run out before the finish.
+- `npm run ovals` shows a race lap by lap: lap times, wear, fuel, how many cars run nose to tail, and passes.
+
+In a race of 11 laps without a stop (`npm run ovals -- --races 4 --laps 11`), before these rules the field ran nose to tail to the end. Now:
+
+| | Lap | Lap time | Tyres worn | Biggest pack (cars) | Before these rules |
+|---|---|---|---|---|---|
+| Daytona | 3 | 45.2 s | 27% | 24 | 22.5 |
+| | 8 | 46.1 s | 71% | 16 | 22.5 |
+| | 10 | 47.3 s | 93% | 11 | 22.5 |
+| Indianapolis | 3 | 45.6 s | 28% | 22.5 | 22.8 |
+| | 8 | 46.7 s | 73% | 16.5 | 22.8 |
+| | 10 | 47.8 s | 96% | 10 | 22.8 |
 
 ## Rain
 
@@ -159,7 +187,7 @@ Players plan their race on a page of its own (`client/src/strategy/`), from the 
 - **The weather row** above it has the forecast lap by lap, and below it the water on the road. During the race the laps gone by keep the weather they had. The suggested plans, the pit windows, the wear and the race time all follow the forecast, so they are as wrong as it is.
 - **The pit window** of a stop holds the laps that cost at most 1 s more than the best one, with the other stops where they are (`WINDOW_COST` in `pits.ts`).
 - **The estimated race time** is the circuit's lap time, what the start and the tyres cost, and for every planned stop the way through the pit lane and the time standing (`stopCost()`). Repairs aren't counted. A car alone on the road finishes within about 3 s of it, start aside. In full races of 12 and 14 laps on five circuits, the middle one of the cars without trouble was 1 to 4 s slower on four of them and 13 s quicker on the fifth. Single cars differ by up to 35 s: traffic, mistakes and the driver count too. On a wet or drying road, with a forecast that comes true, a car alone finished within 16 s on four circuits.
-- **The numbers per circuit** are measured: `npm run lap-times` drives a car alone on every circuit and writes `rules/openwheel/lapTimes.json`, with the lap time, the part of it that tyres count for, how much rain slows it (`rain`: fast corners lose the most, so Silverstone far more than Monza), and what the pit lane costs. Run it after a change that makes the cars clearly faster or slower, and for a new circuit or pit lane. On the two ovals a dry lap is flat out all the way, so tyres cost little: many laps are about as good for a stop.
+- **The numbers per circuit** are measured: `npm run lap-times` drives a car alone on every circuit and writes `rules/openwheel/lapTimes.json`, with the lap time, the part of it that tyres count for, how much rain slows it (`rain`: fast corners lose the most, so Silverstone far more than Monza), and what the pit lane costs. Run it after a change that makes the cars clearly faster or slower, and for a new circuit or pit lane. On the ovals it is measured over 11 laps, as far as the fuel goes, and wear costs more towards the end of a stint than the straight line through it says.
 - `outlook()` in `pits.ts` works all of this out, for the page and from any point in a race. `bestStrategies()` gives the plans to start from.
 - **Calling the car in** during the race takes the place of its next planned stop. The ones after it stay.
 

@@ -7,6 +7,7 @@
 import { TICK, type Car, type DriveTarget, type Race, type Track } from 'race-manager-3d-engine';
 import type { Compound, Mode } from '../../shared/race';
 import type { OpenWheelCar, OpenWheelRace } from './index';
+import { isOval } from './ovals';
 import { gripOf, measuredAt } from './weather';
 
 export interface TyreCar {
@@ -55,7 +56,7 @@ const DEAD_LOSS = 0.16;
 /**
  * Tyres scrub off speed in a bend that is flat out: a drag that grows with how hard the car turns.
  * This is its share of the sideways acceleration, for each 1% that a new tyre grips less than a new
- * soft, and for a tyre that is worn out. Nearly all that tyres do on an oval.
+ * soft, and for a tyre that is worn out. On the ovals ovals.ts adds what they do in the turns.
  */
 export const SCRUB = { grip: 0.0021, worn: 0.017 };
 
@@ -64,12 +65,12 @@ export const WORN_TRACTION = { loss: 0.06, until: 65 };
 /** Both of these stop growing here: by then the corners are slow enough. */
 const MOST_WEAR = 1.5;
 
-/** How much faster tyres wear on a circuit where they count for more of the lap, the share where they last as TYRES says, and the least wear (the ovals). */
+/** How much faster tyres wear on a circuit where they count for more of the lap, the share where they last as TYRES says, and the least wear. On the ovals tyres last as TYRES says. */
 export const CIRCUIT_WEAR = { perCorners: 1, usual: 0.58, least: 0.8 };
 
 /** How many times as fast as usual this circuit wears the tyres. Without it the same plan would be the best everywhere. */
 export const circuitWear = (track: Track): number =>
-  Math.max(CIRCUIT_WEAR.least, 1 + CIRCUIT_WEAR.perCorners * (measuredAt(track).corners - CIRCUIT_WEAR.usual));
+  isOval(track) ? 1 : Math.max(CIRCUIT_WEAR.least, 1 + CIRCUIT_WEAR.perCorners * (measuredAt(track).corners - CIRCUIT_WEAR.usual));
 
 export const MODE_WEAR: Record<Mode, number> = { push: 1.35, balanced: 1, save: 0.7 };
 

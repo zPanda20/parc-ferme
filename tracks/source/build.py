@@ -251,6 +251,48 @@ def wall_to_wall(lap, widths, tarmac, chicanes, to_track, reach=26):
     return out
 
 
+def inside(p, ring):
+    """Which of the points p are inside a closed ring?"""
+    a, b = ring, np.roll(ring, -1, 0)
+    x, y = p[..., 0, None], p[..., 1, None]
+    crosses = (a[:, 1] > y) != (b[:, 1] > y)
+    with np.errstate(divide='ignore', invalid='ignore'):
+        at = a[:, 0] + (y - a[:, 1]) * (b[:, 0] - a[:, 0]) / (b[:, 1] - a[:, 1])
+    return ((crosses & (x < at)).sum(-1) % 2).astype(bool)
+
+
+def gravel_beside(lap, widths, rings, reach=16, step=0.5, shortest=16):
+    """The gravel traps on each side: stretches of [distance along the lap, from, to], the last two in metres from the road's edge.
+
+    `reach` is just past the barriers. Where there is more than one trap abreast, the nearest counts.
+    """
+    t = tangents(lap, True)
+    right = np.column_stack([-t[:, 1], t[:, 0]])
+    out = np.arange(1.5, reach, step)  # behind the kerb
+    tree, n, sides = cKDTree(lap), len(lap), {}
+    for name, side in (('left', -1), ('right', 1)):
+        p = lap[:, None] + side * right[:, None] * (widths[:, None] / 2 + out)[..., None]
+        on = np.zeros(p.shape[:2], bool)
+        for ring in rings:
+            on |= inside(p, ring)
+        # On the inside of a bend, or where two parts of the lap are close, it may belong to another part.
+        off = np.abs((tree.query(p)[1] - np.arange(n)[:, None] + n // 2) % n - n // 2)
+        on &= off * STEP < 12
+        first = on.argmax(1)
+        after = np.array([row[i:].argmin() if not row[i:].all() else len(row) - i for row, i in zip(on, first)])
+        there = on.any(1) & (after * step >= 1.5)
+        rows = []
+        for a, b in runs_of(there, n * STEP) if there.any() else []:
+            i = np.arange(a // STEP, b // STEP + (n if b < a else 0) + 1)
+            if len(i) * STEP < shortest:
+                continue
+            near, far = (gaussian_filter1d(v[i % n].astype(float), 1.5, mode='nearest') for v in (out[first], out[first] + after * step))
+            keep = sorted({*range(0, len(i), 3), len(i) - 1})
+            rows.append([[int(i[k] % n) * STEP, round(float(near[k]), 1), round(float(far[k]), 1)] for k in keep])
+        sides[name] = rows
+    return sides
+
+
 def runs_of(on, length):
     """[from, to] in metres for each stretch of the lap that is `on`; `to` is before `from` where it runs over the start line."""
     if on.all():
@@ -430,6 +472,7 @@ LAND = {
     'glen': lambda name, box: geo.geotiff(name, [geo.USGS + 'NY_FingerLakes_2020_A20/TIFF/USGS_1M_18_x34y469_NY_FingerLakes_2020_A20.tif'], box),
     'interlagos': geo.sao_paulo,
     'mugello': geo.tuscany,
+    'imola': geo.emilia_romagna,
     'mount-panorama': geo.both_satellites,
     'long-beach': geo.long_beach,
 }
@@ -627,6 +670,11 @@ def build(track_id):
         # A street circuit: tarmac up to the walls, and how far those are from the road's edges.
         left, right = wall_to_wall(lap, widths, c['tarmac'], chicanes, to_track)
         track['data']['walls'] = {'left': width_pairs(left, length), 'right': width_pairs(right, length)}
+    if 'gravel' in c:
+        # The traps on the map, and any newer than it.
+        rings = [to_track(np.array(net.local.transform(*ring.T)).T) for ring in geo.gravel(c['data'], c['box'])]
+        rings += [to_track(np.array(ring, float)) for ring in c['gravel']]
+        track['data']['gravel'] = gravel_beside(lap, widths, rings)
     if 'oval' in c or 'oval_of' in c:
         # Where the lap is on the oval, which side its wall is on, and how wide the flat apron along its other side is.
         on = np.ones(len(lap), bool) if 'oval' in c else d_ring < 1.2
