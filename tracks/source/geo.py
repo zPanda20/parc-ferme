@@ -10,7 +10,6 @@
 """
 import gzip
 import heapq
-import http.client
 import io
 import json
 import math
@@ -21,6 +20,7 @@ import urllib.request
 import zipfile
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from http.client import HTTPException
 from pathlib import Path
 
 import laspy
@@ -70,7 +70,7 @@ def fetch(url, first=None, size=None):
     for attempt in range(5):
         try:
             return urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=90).read()
-        except (OSError, http.client.HTTPException):
+        except (OSError, HTTPException):  # HTTPException: cut off halfway
             if attempt == 4:
                 raise
             time.sleep(1 + attempt)
