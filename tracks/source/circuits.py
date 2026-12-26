@@ -857,6 +857,69 @@ CIRCUITS = {
             (19, 'Variante Bassa', (319, 395)),
         ],
     },
+    'enna-pergusa': {
+        'name': 'Autodromo di Pergusa (Enna)',
+        'country': 'Italy',
+        'data': 'enna-pergusa',
+        'box': (14.290, 37.500, 14.322, 37.526),
+        'length': 4950,
+        # The circuit's own figures: 14 m on average, 11 m in the chicanes.
+        'width': 14,
+        'bank_width': (7.5, 4),
+        'narrow': [(275, 930, 11), (2010, 2285, 11), (3120, 3180, 11), (4395, 4590, 11)],
+        'heights': 'survey',
+        'banking': 'survey',
+        'mend': [(3116, 3204)],  # Pineta: the bank beside the road
+        'start': (-58, 790),
+        'via': [(100, 890), (200, 1010), (350, 1035), (490, 1040), (590, 840), (745, 480), (600, 50), (440, -280), (360, -350), (0, -575), (-470, -645), (-715, -400), (-585, 50), (-420, 425), (-370, 540), (-330, 620)],
+        'pit': [(-360, 505), (-325, 590), (-200, 685), (0, 803), (150, 915)],
+        'boxes': [(-190, 690), (-40, 780)],
+        'limit': [(-280, 640), (15, 815)],
+        'stops': 'estimate',
+        # Run-off is read by eye off satellite pictures, as it was after the resurfacing of 2019: to a few metres.
+        'paved': [
+            # Proserpina: the old, wider road outside it, and the way straight on at both ends.
+            ('left', [((482, -210), 14), ((462, -240), 16), ((361, -335), 16)]),
+            ('right', [((518, -173), 3), ((510, -196), 9), ((492, -211), 12)]),
+            ('right', [((362, -345), 10), ((359, -365), 14), ((331, -392), 14)]),
+            # Zagaria, the same.
+            ('left', [((-419, 427), 10), ((-407, 429), 14), ((-384, 457), 14)]),
+            ('right', [((-443, 408), 8), ((-431, 423), 12), ((-417, 427), 10)]),
+        ],
+        'gravel_reach': 20,
+        'gravel': [
+            # Straight on at Piscine.
+            [(608, 798), (635, 757), (646, 767), (624, 803)],
+            # Beside the road between the two halves of Proserpina.
+            [(474, -204), (458, -228), (447, -242), (431, -257), (431, -251), (440, -235), (446, -225), (457, -211)],
+            # Zagaria: outside, between the two halves, and up to the pit entry.
+            [(-387, 468), (-376, 492), (-391, 499), (-402, 475)],
+            [(-391, 428), (-372, 464), (-356, 500), (-356, 484), (-362, 467), (-375, 444)],
+            [(-369, 510), (-380, 526), (-367, 578), (-340, 622), (-350, 616), (-370, 594), (-383, 565), (-385, 526), (-382, 509), (-376, 509)],
+            [(-357, 521), (-370, 543), (-354, 571), (-334, 605), (-341, 587), (-356, 554), (-358, 542), (-353, 539)],
+        ],
+        # Luke's maps name the corners but don't number them: this count is ours.
+        'turns': [
+            (1, 'Variante Vivaio', (190, 943)),
+            (2, 'Variante Vivaio', (201, 996)),
+            (3, '', (492, 1038)),
+            (4, 'Variante Piscine', (602, 866)),
+            (5, 'Variante Piscine', (587, 822)),
+            (6, '', (749, 490)),
+            (7, 'Chicane Proserpina', (502, -210)),
+            (8, 'Chicane Proserpina', (478, -211)),
+            (9, 'Chicane Proserpina', (362, -329)),
+            (10, 'Chicane Proserpina', (357, -368)),
+            (11, 'Chicane Pineta', (-464, -639)),
+            (12, 'Chicane Pineta', (-477, -651)),
+            (13, 'Curvone', (-716, -420)),
+            (14, 'Chicane Zagaria', (-436, 419)),
+            (15, 'Chicane Zagaria', (-399, 432)),
+            (16, 'Chicane Zagaria', (-362, 512)),
+            (17, 'Chicane Zagaria', (-378, 538)),
+            (18, '', (-325, 625)),
+        ],
+    },
     'brno': {
         'name': 'Automotodrom Brno (Masaryk Circuit)',
         'country': 'Czechia',
@@ -1387,7 +1450,7 @@ CIRCUITS = {
 
 # Roads that make up the pit lanes, and roads beside the lap that aren't part of it (as named on OpenStreetMap).
 PIT_ROADS = {
-    'Pit Lane', 'Pitlane', 'Grand Prix Pit Lane', 'Pit Entry', 'Safety Car Pit Entry', 'Pit Exit',
+    'Corsia Box', 'Pit Lane', 'Pitlane', 'Grand Prix Pit Lane', 'Pit Entry', 'Safety Car Pit Entry', 'Pit Exit',
     'Entrada al Pit Lane', 'Sortida del Pit Lane', 'International pit lane', 'Enter Pit Line', 'Road Course Pit Lane', 'Boxengasse',
     'Boxenstraße', 'Voie des stands', 'Sortie des stands', 'Pit lane', 'IMS Pit Lane', 'IMS Formula One Pit Lane', 'IMS Road Course - Pit Entry', 'IMS Road Course - Pit Exit',
 }

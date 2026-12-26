@@ -10,7 +10,7 @@ import { inChicane, runoff } from '../../../../rules/openwheel/runoff';
 import { createRng } from '../../../../shared/rng';
 import * as around from './around';
 import { camp, hillSign, kangaroo, PITCH, windmill } from './bathurst';
-import { buildHouses, buildFlat, keepClear, keepRiverClear, paving, treesOf } from './country';
+import { buildHouses, buildFlat, buildStreets, keepClear, keepRiverClear, paving, treesOf } from './country';
 import { FlatBuilder, hash2, Site, type Frame, type V3 } from './build';
 import { lookOf, type Extra } from './looks';
 import { LEAN, oldPits } from './oldPits';
@@ -114,7 +114,7 @@ export function buildTrackside(
   const pitSide = lane && boxes ? (Math.sign(main.project(...lane.pointAt(boxes.from)).lateral) as Side) : 1;
 
   const own = OWN_PITS[track.def.id];
-  if (own) for (const { frame, long, deep } of own.taken) room.takeRect(frame, long, deep);
+  if (own) for (const { frame, long, deep } of [...own.taken, ...(own.stand ? [own.stand] : [])]) room.takeRect(frame, long, deep);
   else if (lane && boxes) {
     const side = Math.sign(boxes.side);
     for (let i = 0; i < boxes.count; i++) {
@@ -134,6 +134,10 @@ export function buildTrackside(
   if (speedway) watched.push({ from: 0, to: main.length, side: 1 });
   for (const s of [look.bridge ?? []].flat()) bridge(s);
   if (own) {
+    if (own.stand) {
+      const { site, people } = siteOf(own.stand.frame);
+      own.stand.build(site, people, rng);
+    }
     for (const { frame, long } of own.trucks) if (fitted(frame, long, 14)) around.trucks(siteOf(frame).site, long, TRUCKS, rng);
     for (const { frame, long } of own.tents) if (fitted(frame, long, 13)) around.tents(siteOf(frame).site, long, 13);
   } else if (lane && boxes && !look.plain) paddock(lane, boxes);
@@ -351,6 +355,7 @@ export function buildTrackside(
   }
 
   if (own?.line) keepClear(room, own.line, own.wide!);
+  const streets = look.country ? buildStreets(track.def.id, room, heightAt) : [];
   if (look.country) {
     keepRiverClear(track.def.id, room);
     buildHouses(track.def.id, room, siteOf);
@@ -359,7 +364,7 @@ export function buildTrackside(
   const trees = look.plain ? [] : plantTrees(track, room, look.palette).filter(({ x, z }) => !speedway || main.project(x, z).lateral > 0);
   if (speedway) trees.push(...speedway.trees);
   if (look.country) trees.push(...treesOf(track.def.id, room, look.palette));
-  const flat = look.country ? buildFlat(track.def.id, heightAt) : [];
+  const flat = [...streets, ...(look.country ? buildFlat(track.def.id, heightAt) : [])];
   if (own?.line) flat.push(paving(own.line, own.wide!, heightAt));
   const woods = drawTrees(track, trees, look.palette);
   const material = new THREE.MeshStandardMaterial({

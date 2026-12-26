@@ -40,6 +40,7 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 | `suzuka` | Grand Prix, 18 corners | 5,810 m | 5,807 m | 40.3 m | laser survey, 1 m grid; 280 m of the back straight from F1 car data, 2025 | laser survey; same 280 m **estimated** |
 | `mount-panorama` | current 23 corners, with The Chase | 6,192 m | 6,213 m | 175.5 m | two satellite surveys, 30 m grids: **approximate** | **estimated** |
 | `imola` | Grand Prix since 2008, without the motorcycle chicane | 4,914 m | 4,909 m | 34.3 m | laser survey, 0.5 m grid, 2022 | laser survey |
+| `enna-pergusa` | current, with all five chicanes | 4,985 m | 4,950 m | 1.0 m | laser survey, 2 m grid, 2012-13 | laser survey; Pineta **estimated** |
 | `brno` | Masaryk Circuit since 1987, 14 corners | 5,415 m | 5,403 m | 73.8 m | laser survey, 2 m grid, 2009-13 | laser survey |
 | `chang` | 12 corners | 4,554 m | 4,554 m | 13.2 m | satellite, 30 m grid: **approximate** | **estimated** |
 
@@ -115,6 +116,7 @@ The largest gaps are mostly on steep climbs and drops, where a 10 m error in a c
 | Suzuka Circuit | 1: 2.0, 2: 3.8, S Curves 0.1, 1.8 and 1.7, Gyaku Bank 2.2, Dunlop 2.8 then 2.1, Degner 2.1 and 3.9, 10: 1.4, Hairpin 4.2, 200R 2.0, Spoon 1.6 and 2.7, 130R 2.7, Casio Triangle 1.2 and 0.2, 18: 2.2 |
 | Long Beach Street Circuit | the curved front straight 4.5, 1: 0.6, 2: 0.0, 3: -0.2, 4: 2.8, 5: -0.7 (-2.4 on the way out), 6: 0.2, 7: 0.5, 8: -0.2, 9: -0.9, 10: 0.4, 11: 0.9 |
 | Autodromo Enzo e Dino Ferrari (Imola) | 1: 0.2, Variante Tamburello 0.6, 0.8 and 0.5, Variante Villeneuve 0.3 and 1.0, Tosa 2.3, 8: 0.7, Piratella 3.5, 10: 1.8, Acque Minerali 0.5, 1.2 and 0.6, Variante Alta -1.1 and 0.9, 16: 0.7, Rivazza 1.4 and 0.9, Variante Bassa -0.8 |
+| Autodromo di Pergusa (Enna) | Variante Vivaio -0.7 and 0.7, 3: 0.9, Variante Piscine 1.1 and -0.7, 6: 2.4, Chicane Proserpina 0.8, -0.5, -0.9 and 0.8, Chicane Pineta: estimated, Curvone 3.8, Chicane Zagaria 0.5, -0.7, -0.2 and 1.4, 18: 2.6 |
 | Automotodrom Brno (Masaryk Circuit) | 1: 1.2, 2: -0.2, 3: 1.0, 4: 1.2, 5: 1.1, 6: 1.1, 7: 1.2, 8: 0.9, 9: 1.2, 10: 1.0, 11: 1.4, 12: 1.0, 13: 1.2, 14: 1.1 |
 
 **Ovals.** Daytona and Indianapolis each have two tracks: the road course, which also shows the whole oval, and the oval itself, raced anticlockwise.
@@ -201,6 +203,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 | Cleveland (Burke Lakefront Airport) | 934 m | 102 to 448 m | 142 to 386 m | estimate |
 | Suzuka Circuit | 855 m | 228 to 657 m | 354 to 590 m | F1 cars |
 | Autodromo Enzo e Dino Ferrari (Imola) | 1015 m | 166 to 763 m | 360 to 568 m | F1 cars |
+| Autodromo di Pergusa (Enna) | 724 m | 198 to 542 m | 302 to 476 m | estimate |
 | Automotodrom Brno (Masaryk Circuit) | 924 m | 370 to 680 m | 478 to 668 m | aerial photo |
 | Mount Panorama Circuit | 781 m | 224 to 571 m | 288 to 494 m | estimate |
 | Chang International Circuit | 1291 m | 460 to 791 m | 560 to 730 m | estimate |
@@ -290,8 +293,20 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 
 ![Imola with its stands, woods and river](screenshots/imola-decorated.jpg)
 
-**Gravel traps.** Imola and Brno have them so far: `data.gravel` (below), and a circuit gets them with `gravel` in `circuits.py`.
-- *Where they are* comes from OpenStreetMap, which has 14 at Imola. Ours are cut off at the barrier, 15 m from the road, so some are much less deep than the real ones (up to 50 m).
+- *Enna-Pergusa:* clockwise round the lake, the lap used since 1995 with today's shapes. The grey curve on Luke's racingcircuits.info map is the old fast bend after the pits, cut out in 1976: that road is still there, but isn't built. The satellite picture titled "Gran Premio di Sicilia" is a fan's redesign and wasn't used. The built lap is 0.7% long, because it follows the middle of a wide road.
+- *Enna-Pergusa's heights and banking* are measured: the lap rises and falls by 1 m in all. The Curvone tilts 3.8 degrees, much the same all the way across; it isn't progressive. At Pineta (3,116 to 3,204 m) the survey shows the bank beside the road, so height and tilt are carried across from either side. The survey is older than the resurfacing of 2019.
+- *Enna-Pergusa's width* is 14 m, and 11 m in the chicanes: the circuit's own figures (average and least).
+- *Enna-Pergusa's run-off, gravel and guard rails* are read by eye off current satellite pictures (Google Maps), to a few metres: tarmac at Proserpina and Zagaria, gravel at Piscine, Proserpina and Zagaria, and rails 2 to 5 m from the road round most of the lap. The start line is where the pictures show it. The turn numbers are our own count.
+- *The lake at Pergusa* (`client/src/race/basin.ts`, data in `tracks/country/enna-pergusa.json`, made by `python tracks/source/country.py enna-pergusa`) has its outline from OpenStreetMap and its level from the survey, 4 m below the start line. That is the lake when full: it shrinks in dry years, and satellite pictures show it smaller, behind a wide bare shore. Its colours and the reeds are after photos on Wikimedia Commons. The hills are the real ones, from the same survey, for 9 km around. Within 22 m of the road the ground is the track's own, so cars and racing are unchanged.
+- *The country around it:* the big woods, 483 houses and the roads are from OpenStreetMap. Other trees, fields and which land is reeds are drawn by eye after satellite pictures and photos.
+- *Pergusa's pits* (`client/src/race/trackside/ennaPits.ts`): outlines of the garages, the control tower and the covered stand are from OpenStreetMap, their looks from photos, and their heights are estimates. The two bridges are where satellite pictures show them. No sponsors or logos. The small stands and the people at the chicanes, the trucks and the tents are ours.
+
+![Enna-Pergusa: a race, Proserpina, Zagaria and the pit entry, Vivaio, before the decoration](screenshots/enna-pergusa.jpg)
+
+![Enna-Pergusa with its lake, pits, woods and village](screenshots/enna-pergusa-decorated.jpg)
+
+**Gravel traps.** Imola, Brno and Enna-Pergusa have them so far: `data.gravel` (below), and a circuit gets them with `gravel` in `circuits.py`.
+- *Where they are* at Imola and Brno comes from OpenStreetMap, which has 14 at Imola. Ours are cut off at the barrier, 15 m from the road, so some are much less deep than the real ones (up to 50 m).
 - *Newer than the map:* in 2024 gravel replaced tarmac at Piratella, the Acque Minerali and the way out of the Variante Alta. That it is there is reported (Autosport, May 2024). How near the road and how long it is, is an **estimate**.
 - *What they do* is in `docs/race.md`, "Leaving the road".
 
@@ -351,3 +366,4 @@ python3 edges.py          # before that, for the walls and widths of Michigan, M
 - Imola: Regione Emilia-Romagna, laser survey "DTM RER 2022" (CC BY 4.0).
 - Brno: © ČÚZK (Czech Office for Surveying, Mapping and Cadastre), laser surveys "DMR 5G" and "DMP 1G" (CC BY 4.0).
 - Mugello: Regione Toscana, laser survey "Mugello - Sieve", 2006-07 (CC BY 4.0).
+- Enna-Pergusa: Regione Siciliana, SITR, 2 m terrain model from the 2012-13 flight (CC BY 4.0), by way of Mapterhorn.

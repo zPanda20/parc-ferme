@@ -33,6 +33,27 @@ const WALLS: Record<string, { room?: number; walls?: Wall[]; deep?: Wall[] }> = 
       { from: 4010, to: 4180, side: 'right', room: 1.2 },
     ],
   },
+  // Around a lake, with guard rails close to the road except at the corners before and after the pits and at the chicanes.
+  // Rails, and the deep run-off, are read by eye off satellite pictures.
+  'enna-pergusa': {
+    walls: [
+      { from: 4640, to: 245, side: 'left', room: 2 },
+      { from: 500, to: 620, side: 'left', room: 10 },
+      { from: 620, to: 850, side: 'left', room: 7 },
+      { from: 1000, to: 1985, side: 'left', room: 3 },
+      { from: 1020, to: 1960, side: 'right', room: 5 },
+      { from: 2135, to: 2205, side: 'right', room: 6 },
+      { from: 2260, to: 4395, side: 'left', room: 3.5 },
+      { from: 2325, to: 4365, side: 'right', room: 4.5 },
+    ],
+    deep: [
+      { from: 925, to: 995, side: 'left', room: 20 },
+      { from: 2045, to: 2235, side: 'left', room: 20 },
+      { from: 2010, to: 2120, side: 'right', room: 18 },
+      { from: 2235, to: 2305, side: 'right', room: 18 },
+      { from: 4420, to: 4580, side: 'left', room: 20 },
+    ],
+  },
   // Wide run-off outside every corner: the barriers stand about where the far ends of the gravel traps are.
   brno: {
     // The start straight, from the aerial photo.
