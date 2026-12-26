@@ -81,7 +81,7 @@ function sailing(): THREE.BufferGeometry {
   return faces.build();
 }
 
-/** @param places x, z, heading and kind of each: 0 a superyacht, 1 a motor cruiser, 2 a sailing boat */
+/** @param places x, z, heading and kind of each: 0 a superyacht, 1 a motor cruiser, 2 a sailing boat. Those in a marina have a size too. */
 export function boats(places: readonly number[][], sea: number): THREE.InstancedMesh[] {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, side: THREE.DoubleSide });
   const models: [THREE.BufferGeometry, (place: number[], i: number) => boolean][] = [
@@ -96,8 +96,8 @@ export function boats(places: readonly number[][], sea: number): THREE.Instanced
   return models.map(([geometry, mine]) => {
     const own = places.filter(mine);
     const mesh = new THREE.InstancedMesh(geometry, material, own.length);
-    own.forEach(([x, z, heading], i) => {
-      const size = 0.88 + hash2(Math.round(x!), Math.round(z!)) * 0.14;
+    own.forEach(([x, z, heading, , given], i) => {
+      const size = given ?? 0.88 + hash2(Math.round(x!), Math.round(z!)) * 0.14;
       mesh.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(x, sea, z), turn.setFromAxisAngle(up, heading!), new THREE.Vector3(size, size, size)));
     });
     mesh.name = 'Boats';

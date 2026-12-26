@@ -52,3 +52,54 @@ test('it stays light enough for a laptop', () => {
   // Each mesh is a draw call.
   expect(city.meshes.length).toBeLessThan(110);
 });
+
+const beach = new Track(trackDef('long-beach'));
+const space = new Room(beach, barriersOf(beach, runoff.width));
+const harbour = buildCity(beach, space, lookOf('long-beach').palette)!;
+const cornersOf = (meshes: readonly THREE.Mesh[]): [x: number, y: number, z: number][] =>
+  meshes.flatMap(({ geometry }) => {
+    const { array } = geometry.attributes.position as THREE.BufferAttribute;
+    return Array.from({ length: array.length / 3 }, (_, i) => [array[3 * i]!, array[3 * i + 1]!, array[3 * i + 2]!] as [number, number, number]);
+  });
+
+test('Long Beach has its town on dry land and its harbour to the south', () => {
+  expect(new Set(harbour.meshes.map(({ name }) => name))).toEqual(new Set(['City', 'Docks', 'Landmarks', 'Spray', 'Streets', 'Water']));
+  const water = cornersOf(harbour.meshes.filter(({ name }) => name === 'Water'))[0]![1];
+  const lap = beach.paths.main;
+  for (let s = 0; s < lap.length; s += 15) {
+    const [x, z] = lap.pointAt(s);
+    expect(beach.heightAt(x, z)).toBeGreaterThan(water + 0.5);
+    expect(harbour.ground.heightAt(x, z)).toBeCloseTo(beach.heightAt(x, z), 5);
+  }
+  expect(harbour.ground.heightAt(0, beach.bounds()[3] + 700)).toBeLessThan(water);
+});
+
+test('nothing of Long Beach stands on the track, and it stays light', () => {
+  const left = new Room(beach, barriersOf(beach, runoff.width), harbour.closed);
+  const plants = harbour.plant(left);
+  const buildings = harbour.meshes.filter(({ name }) => name === 'City');
+  // Leaves may hang over a wall a little.
+  expect(cornersOf([...buildings, ...plants.meshes]).filter(([x, , z]) => !space.free(x, z, -0.8))).toEqual([]);
+  const triangles = cornersOf([...harbour.meshes, ...plants.meshes]).length / 3;
+  const afloat = harbour.boats.reduce((sum, { geometry, count }) => sum + (geometry.attributes.position!.count / 3) * count, 0);
+  expect(triangles).toBeLessThan(80_000);
+  expect(afloat).toBeLessThan(60_000);
+  expect(harbour.meshes.length + plants.meshes.length + harbour.boats.length).toBeLessThan(110);
+  for (const boat of harbour.boats) expect(boat.count).toBeGreaterThan(0);
+});
+
+test('the landmarks of Long Beach keep off the track, and its footbridges go over it', () => {
+  const landmarks = harbour.meshes.filter(({ name }) => name === 'Landmarks');
+  let over = 0;
+  for (const { geometry } of landmarks) {
+    const { array } = geometry.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < array.length; i += 3) {
+      const [x, y, z] = [array[i]!, array[i + 1]!, array[i + 2]!];
+      if (space.free(x, z)) continue;
+      over++;
+      expect(y - beach.heightAt(x, z)).toBeGreaterThan(4.5);
+    }
+  }
+  expect(over).toBeGreaterThan(0);
+  expect(landmarks.reduce((sum, { geometry }) => sum + geometry.attributes.position!.count / 3, 0)).toBeLessThan(35_000);
+});
