@@ -530,6 +530,7 @@ const LOOKS: Record<string, Look> = {
     extras: [{ what: 'floodlights', at: [380, 2110], side: 'right', gap: 12, size: 32 }],
   },
   'michigan-oval': { ...american, palette: { ...forest, relief: 0.1, woods: 0.9 }, towns: ['MICHIGAN', 'IRISH HILLS'] },
+  'talladega-oval': { ...american, palette: { ...forest, relief: 0.1, woods: 0.6 }, towns: ['TALLADEGA', 'ALABAMA'] },
   'milwaukee-oval': { ...american, palette: { ...flat, woods: 0.35 }, colours: [BLUE, WHITE, RED], wall: [BLUE, WHITE], towns: ['MILWAUKEE', 'WEST ALLIS'] },
   'charlotte-oval': {
     ...american,
