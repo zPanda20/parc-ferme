@@ -1336,6 +1336,35 @@ CIRCUITS = {
             (4, '', (-296, 278)),
         ],
     },
+    'homestead-oval': {
+        'name': 'Homestead-Miami Speedway',
+        'country': 'United States',
+        'data': 'homestead',
+        'box': (-80.4200, 25.4440, -80.3970, 25.4600),
+        'length': 2414,
+        'width': 14.6,  # edges.py has it all the way round
+        'oval': {'turns': 14.6, 'apron': 3.5},
+        'heights': 'survey',
+        'banking': 'survey',
+        'start': (-121.7, 187.7),
+        'via': [(-320, 91), (-480, -80), (-470, -210), (-270, -336), (-110, -285), (200, -127), (400, 30), (425, 130), (330, 296), (200, 320), (110, 305)],
+        'roads': 'Homestead-Miami Speedway',
+        # The real one is this long: a lane inside the apron, from the back straight round turns 3 and 4 and on round turns 1 and 2.
+        'pit': [(355, -2), (395, 141), (355, 231), (124, 281), (-61, 188), (-347, 44), (-466, -124), (-263, -317), (-110, -285)],
+        'pit_in': (13, 100),  # where the painted line leaves the back straight
+        # The laser survey shows the painted boxes and the lines across the lane.
+        'boxes': [(85, 260), (-312, 60)],
+        'limit': [(115, 274), (-330, 51)],
+        'stops': 'estimate',
+        'bank_width': (10, 10),
+        'pit_unnamed': True,
+        'turns': [
+            (1, '', (-466, -30)),
+            (2, '', (-376, -317)),
+            (3, '', (405, 47)),
+            (4, '', (207, 319)),
+        ],
+    },
     'long-beach': {
         'name': 'Long Beach Street Circuit',
         'country': 'United States',

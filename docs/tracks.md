@@ -31,6 +31,7 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 | `milwaukee-oval` | 4 turns | 1,662 m | 1,661 m | 1.1 m | laser survey, 1 m grid | laser survey |
 | `auto-club-oval` | D-shaped oval, 4 turns | 3,229 m | 3,219 m | 6.9 m | laser survey, 1 m grid | laser survey |
 | `chicagoland-oval` | tri-oval, 4 turns | 2,470 m | 2,446 m | 3.5 m | laser survey, about 3 points per m² | laser survey |
+| `homestead-oval` | 4 turns | 2,404 m | 2,414 m | 6.9 m | laser survey | laser survey |
 | `interlagos` | Grand Prix | 4,302 m | 4,309 m | 43.4 m | laser survey, about 1.5 points per m² | laser survey |
 | `fuji` | Grand Prix, 16 corners | 4,555 m | 4,563 m | 37.2 m | laser survey, 1 m grid | laser survey |
 | `monaco` | Grand Prix, 19 corners | 3,333 m | 3,337 m | 41.9 m | laser survey, about 0.5 m grid; the tunnel from F1 car data, 2025 | laser survey; the tunnel **estimated** |
@@ -180,6 +181,21 @@ The largest gaps are mostly on steep climbs and drops, where a 10 m error in a c
 - *Chicagoland's length:* 1.52 miles, as IndyCar measured it. NASCAR uses 1.5. The middle of the road is 1% longer.
 - *Pit lanes* come out along the apron through turns 1 and 2, as at Michigan (`pit_inside`). Where the real ones end is an **estimate**, and so are boxes and speed limits.
 
+**Homestead-Miami.** Only the oval, raced anticlockwise, without stands or surroundings so far.
+
+![Homestead: the back straight, turns 1 and 2 with the pit lane inside them, turn 3 from above, the whole circuit](screenshots/homestead.jpg)
+
+![Tilt across the track in both ends, from the laser points, and what the game has](screenshots/homestead-tilt.png)
+
+- *Edges:* measured as at Michigan, in the points of Miami-Dade County's own laser survey of April 2021 (about 30 a square metre), which NOAA hosts. The USGS's points don't cover the place. Heights come from Mapterhorn.
+- *Width, wall to white line:* 15.6 m all the way round, then 3.5 m of apron at 3 degrees in the turns. The Speedway publishes 55 ft (16.8 m). Widths here are level; along the slope the turns have 16.5 m.
+- *The banking is progressive*, as published: three lanes of about 5 m at 18, 19 and 20 degrees, from the white line up to the wall, in both ends. The straights have 3 degrees, as the Speedway says (others say 4).
+- *One tilt across the road:* the game has 19 degrees all the way across. So the lane by the wall is 1 degree too flat and the lowest one 1 degree too steep, and the high line doesn't get the extra grip it has in reality. The road's surface is nowhere more than about 15 cm from the real one.
+- *Heights:* the back straight is 4.4 m higher than the front straight.
+- *Pit lane:* the real one is a lane of its own inside the apron. It leaves the back straight before turn 3, where the survey shows the painted line, and goes on round turns 1 and 2 to the back straight. The row of boxes (40.5 m between ours) and the speed limit lines are from the paint on the lane; which of the lines across it are the limit's, and where exactly the lane joins the back straight, are **estimates**.
+- *Barriers inside the turns* are an **estimate** too: in reality there is only grass between the oval and the pit lane.
+- *Lap length:* 1.5 miles is NASCAR's figure. The middle of the road is 0.4% shorter.
+
 **Pit lanes.** Every lane follows the real one: the route, the side of the lap and the places where it leaves and joins come from OpenStreetMap, and match the lanes drawn on Luke's maps (Norisring's is drawn by hand). The last metres at each end are smoothed, because the map joins the roads with a kink. Six lanes differ from the map: Monza has the longer exit used since 2024, Indianapolis runs through the Speedway's own pit lane, and Milwaukee's, Michigan's, Auto Club's and Chicagoland's are longer (see Ovals).
 
 Where F1 has raced recently, the row of boxes and the speed limit lines come from the cars' own pit stops (2025, 2020 and 2019). The cars' tracks through the lane match the built lanes to within 1 to 2 m. Hockenheim 2019 has no positions in the pits, so its places come from the cars' speed, good to about 15 m. For the others the boxes stand along the real garages, where the map has them (not at Le Mans, Norisring, Daytona and Indianapolis), and the limit is assumed to start 100 m before the first box and end 60 m after the last. The real rows are shared out over 12 teams, at least 15 m apart.
@@ -215,6 +231,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 | The Milwaukee Mile | 1342 m | 600 to 860 m | 640 to 824 m | estimate |
 | Auto Club Speedway | 1787 m | 234 to 896 m | 286 to 868 m | estimate |
 | Chicagoland Speedway | 1394 m | 160 to 598 m | 210 to 548 m | estimate |
+| Homestead-Miami Speedway | 1839 m | 610 to 1108 m | 642 to 1088 m | laser survey; limit **estimated** |
 | Autódromo José Carlos Pace (Interlagos) | 1454 m | 320 to 794 m | 478 to 698 m | F1 cars |
 | Fuji Speedway | 1329 m | 568 to 947 m | 668 to 887 m | estimate |
 | Circuit de Monaco | 615 m | 56 to 362 m | 112 to 277 m | F1 cars |
@@ -458,7 +475,7 @@ pip install -r requirements.txt
 python3 build.py spa      # or no name, for all of them
 python3 woods.py dijon    # after it, for the trees, fields and roads around a circuit in a forest
 python3 photo.py dijon    # before that, for the road, run-off and barriers of a circuit measured on an aerial photo
-python3 edges.py          # before that, for the walls and widths of Michigan, Milwaukee, Auto Club and Chicagoland
+python3 edges.py          # before that, for the walls and widths of Michigan, Milwaukee, Auto Club, Chicagoland and Homestead
 ```
 
 `circuits.py` holds each circuit's start line, a few places the lap passes through, its pit lane and its corners, and `bridge`, a place near the crossing, if the lap goes over itself. `build.py` downloads the road and the terrain (into `cache/`), traces, measures and writes `tracks/<id>.json`. Don't edit the JSON files by hand.
@@ -468,7 +485,8 @@ python3 edges.py          # before that, for the walls and widths of Michigan, M
 - Track shapes: **© OpenStreetMap contributors**, Open Database License, by way of Protomaps. The shapes in these files stay under that licence.
 - Heights, by way of Mapterhorn: Spa, Service public de Wallonie (CC BY 4.0). Barcelona and Valencia, scne.es / CNIG (CC BY 4.0). Le Mans, IGN (Licence Ouverte 2.0). Land around Monza, Regione Lombardia (CC BY 4.0). Silverstone, © Environment Agency (Open Government Licence). Portimão, Direção-Geral do Território (CC BY 4.0). Nürburgring, © GeoBasis-DE / LVermGeoRP 2025 (dl-de/by-2-0). Hockenheim, LGL, www.lgl-bw.de (dl-de/by-2-0). Red Bull Ring, BEV (CC BY 4.0). Sachsenring, GeoSN (dl-de/by-2-0). Norisring, Bayerische Vermessungsverwaltung (CC BY 4.0). Montreal and Mosport, Natural Resources Canada (Open Government Licence - Canada). Fuji and Suzuka, Geospatial Information Authority of Japan (under GSI's terms for its map data). Surfers Paradise, © Commonwealth of Australia (Geoscience Australia), 5 m DEM from LiDAR (CC BY 4.0).
 - Monaco: © Mapterhorn. Which national survey it passes on for Monaco is still to be confirmed.
-- Watkins Glen, Laguna Seca, Daytona, Indianapolis, Michigan, Milwaukee, Auto Club, Chicagoland, Long Beach and Cleveland (width only): U.S. Geological Survey (public domain).
+- Watkins Glen, Laguna Seca, Daytona, Indianapolis, Michigan, Milwaukee, Auto Club, Chicagoland, Homestead (heights), Long Beach and Cleveland (width only): U.S. Geological Survey (public domain).
+- Homestead, edges and paint: 2021 Miami-Dade ITD Lidar, Miami-Dade County, by way of NOAA's Digital Coast (no use restrictions).
 - New York: U.S. Geological Survey (public domain), by way of Mapterhorn; aerial photo of 2022 from the USDA's NAIP (public domain), by way of Microsoft Planetary Computer; heights of the sheds and cranes from the 2014 laser survey of New York City.
 - Interlagos: Prefeitura Municipal de São Paulo, 2017 laser survey, by way of the Registry of Open Data on AWS (listed there under GPL 3.0).
 - Kyalami, Chang, Mount Panorama and Punta del Este: Copernicus DEM, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA.
