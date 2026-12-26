@@ -231,7 +231,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 | Bern Street Circuit | 582 m | 90 to 256 m | 70 to 392 m | estimate |
 | Hong Kong Central Harbourfront Circuit | 359 m | 114 to 298 m | 128 to 293 m | estimate |
 | Rome Street Circuit | 832 m | 132 to 300 m | 50 to 604 m | estimate |
-| Paris Street Circuit | 618 m | 368 to 544 m | 70 to 556 m | estimate |
+| Paris Street Circuit | 614 m | 366 to 542 m | 68 to 554 m | estimate |
 | New York City Street Circuit | 564 m | 142 to 424 m | 168 to 333 m | estimate |
 | Marrakesh Street Circuit | 594 m | 148 to 352 m | 104 to 398 m | estimate |
 | Punta del Este Street Circuit | 463 m | 130 to 310 m | 84 to 347 m | estimate |
