@@ -646,6 +646,7 @@ LAND = {
     'long-beach': geo.long_beach,
     'hong-kong': geo.hong_kong,
     'marrakesh': geo.marrakesh_slope,
+    'punta-del-este': geo.copernicus,
 }
 
 
@@ -766,7 +767,7 @@ def build(track_id):
         else:
             # 30 m satellite cells, trees and buildings included: only the shape of the land is real.
             road = gaussian_filter1d(height(lap), c.get('soften', 25), mode='wrap')
-        slope = guessed(k)
+        slope = guessed(k, c.get('guess', STEEPEST_GUESS))
         for place, reach, share in c.get('camber', ()):  # corners known not to be banked the usual way
             at = np.exp(-(((lap - to_track(np.array(place, float))) / reach) ** 2).sum(1))
             slope = slope * (1 + (share - 1) * at)
@@ -928,7 +929,7 @@ def build(track_id):
 
 
 # Too little straight behind the start line for a normal grid.
-SHORT_GRID = {'le-mans', 'silverstone', 'chang', 'cleveland', 'bern', 'berlin', 'berlin-clockwise', 'marrakesh', 'new-york', 'hong-kong'}
+SHORT_GRID = {'le-mans', 'silverstone', 'chang', 'cleveland', 'bern', 'berlin', 'berlin-clockwise', 'marrakesh', 'new-york', 'hong-kong', 'punta-del-este'}
 
 if __name__ == '__main__':
     for track in sys.argv[1:] or CIRCUITS:

@@ -8,9 +8,11 @@ import { ENNA, ennaPits } from './ennaPits';
 import { HARBOURFRONT, harbourfront } from './hongKongRace';
 import { imolaPits, PADDOCK, type OwnPits } from './imolaPits';
 import { MARRAKESH, marrakeshRace } from './marrakeshRace';
+import { PUNTA, puntaRace } from './puntaRace';
 import { TEMPELHOF, tempelhof } from './tempelhofRace';
 
-export const OWN_PITS: Record<string, OwnPits & { build: (track: Track) => { group: THREE.Group; solids: Solid[] } }> = {
+/** `heightAt` is the ground, if that isn't the track's own. */
+export const OWN_PITS: Record<string, OwnPits & { build: (track: Track, heightAt?: (x: number, z: number) => number) => { group: THREE.Group; solids: Solid[] } }> = {
   imola: { ...PADDOCK, build: imolaPits },
   berlin: { ...TEMPELHOF, build: tempelhof },
   'berlin-clockwise': { ...TEMPELHOF, build: tempelhof },
@@ -18,5 +20,6 @@ export const OWN_PITS: Record<string, OwnPits & { build: (track: Track) => { gro
   dijon: { ...DIJON, build: dijonPits },
   'hong-kong': { ...HARBOURFRONT, build: harbourfront },
   marrakesh: { ...MARRAKESH, build: marrakeshRace },
+  'punta-del-este': { ...PUNTA, build: puntaRace },
   'enna-pergusa': { ...ENNA, build: ennaPits },
 };

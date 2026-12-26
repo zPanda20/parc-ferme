@@ -242,7 +242,7 @@ function stroke(faces: FlatBuilder, [a0, b0]: readonly [number, number], [a1, b1
 }
 
 /** Letters standing at (u, v) on a site, to be read from in front of it, or from behind. */
-function letters(s: Site, word: string, u: number, v: number, y: number, high: number, colour: string, upright = false): void {
+export function letters(s: Site, word: string, u: number, v: number, y: number, high: number, colour: string, upright = false): void {
   const way = v < 0 ? -1 : 1;
   strokes(word, high, (a, b) => {
     const place = (p: number, q: number): V3 => (upright ? s.p(u - way * q, v, y + p) : s.p(u + way * p, v, y + q));

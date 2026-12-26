@@ -33,6 +33,10 @@ export function buildStreet(track: Track, barriers: Barriers, tyres: TyreWalls, 
   };
   /** Is there a wall here, and not the way into the pits? */
   const walled = (s: number, side: Side) => !besideOther(point(s, side, 0, 0), 0.5);
+  const onOwn = (s: number, side: Side) => {
+    const [x, , z] = point(s, side, 0, 0);
+    return lap.clearOfLap(x, z, -0.5);
+  };
   const besideOther = ([x, , z]: V3, near: number) => others.some((road) => road.project(x, z).dist < road.width / 2 + near);
 
   const posts = new FlatBuilder();
@@ -87,6 +91,8 @@ export function buildStreet(track: Track, barriers: Barriers, tyres: TyreWalls, 
           (s) =>
             walled(s, side) &&
             !tyres(s, side) &&
+            // Two parts of the lap can run so close by each other that this wall is inside the other one's.
+            onOwn(s, side) &&
             !inChicane(track, main.wrap(s)) &&
             Math.abs(main.ks[main.indexAt(main.wrap(s))]!) < 1 / STRAIGHT,
         );

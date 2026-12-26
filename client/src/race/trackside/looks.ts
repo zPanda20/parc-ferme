@@ -193,6 +193,8 @@ export interface Look {
   palette: Palette;
   /** Kerbs and tyre walls. */
   kerbs: readonly [string, string];
+  /** The tyre walls, if they aren't like the kerbs. The walls in the corners aren't then either. */
+  tyres?: readonly [string, string];
   /** The inside wall, if it isn't bare concrete. */
   wall?: readonly [string, string];
   /** The outside one has the same colours. */
@@ -211,6 +213,8 @@ export interface Look {
   boards?: boolean;
   /** What the sponsor boards call the place, on a circuit that has them. */
   towns?: readonly [string, string];
+  /** All those boards are in these two colours in turn, with white letters. */
+  banners?: readonly [string, string];
   /** Only the track itself, the pits and the barriers: no stands, crowds, paddock, flags or trees. */
   plain?: boolean;
   /** Floors on top of the garages. */
@@ -633,6 +637,20 @@ const LOOKS: Record<string, Look> = {
       { what: 'palms', at: [1900, 2080], side: 'right', gap: 4, size: 13 },
       { what: 'palms', at: [330, 560], side: 'right', gap: 5, size: 18 },
     ],
+  },
+  // The Rambla between walls, with the beach and the ocean beside it: city.ts, from the map. No decoration yet.
+  'punta-del-este': {
+    ...DEFAULT,
+    palette: { ...lowland, sky: '#bfd6e6', grass: ['#8b9358', '#97a064', '#7f9052', '#8c9a5b'], verge: '#93a060', bounce: '#a39c84', relief: 0, woods: 0 },
+    colours: ['#2fa7d6', WHITE, BLUE],
+    wall: ['#38a9db', '#2f9fd2'],
+    bothWalls: true,
+    tyres: ['#2f9fd2', WHITE],
+    boards: true,
+    towns: ['PUNTA DEL ESTE', 'URUGUAY'],
+    banners: ['#1b4f9c', '#1577b8'],
+    // Its towers are in city.ts, from the map, and its paddock in puntaRace.ts. No stands, crowds or palms yet.
+    plain: true,
   },
   // Its streets and harbour are in city.ts, from the map. No decoration yet.
   'long-beach': { ...american, palette: { ...mediterranean, relief: 0, bounce: '#a3a198', woods: 0 }, plain: true },

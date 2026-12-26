@@ -225,3 +225,51 @@ test('the pit buildings, boards and lamps of Marrakesh keep off the track', () =
     }
   expect([...over]).toEqual([]);
 });
+
+const seafront = new Track(trackDef('punta-del-este'));
+const walled = new Room(seafront, barriersOf(seafront, runoff.width));
+const brava = buildCity(seafront, walled, lookOf('punta-del-este').palette)!;
+
+test('Punta del Este has its towers, its streets, its beach and the ocean, with the track on dry land', () => {
+  expect(new Set(brava.meshes.map(({ name }) => name))).toEqual(new Set(['City', 'Foam', 'Streets', 'Water']));
+  expect(cornersOf(brava.meshes.filter(({ name }) => name === 'City')).filter(([x, , z]) => !walled.free(x, z, -0.8))).toEqual([]);
+  const water = brava.meshes.find(({ name }) => name === 'Water')!.position.y;
+  const lap = seafront.paths.main;
+  for (let s = 0; s < lap.length; s += 15) {
+    const [x, z] = lap.pointAt(s);
+    expect(seafront.heightAt(x, z)).toBeGreaterThan(water + 1);
+    expect(brava.ground.heightAt(x, z)).toBeCloseTo(seafront.heightAt(x, z), 5);
+  }
+  // The ocean is to the south-east, and the bay across the peninsula.
+  expect(brava.ground.heightAt(500, 300)).toBeLessThan(water);
+  expect(brava.ground.heightAt(-1000, 0)).toBeLessThan(water);
+  expect(brava.landHeight).toBeGreaterThan(water);
+});
+
+test('the surf of Punta del Este breaks on the water, and its streets stop at the barriers', () => {
+  const surf = cornersOf(brava.meshes.filter(({ name }) => name === 'Foam'));
+  expect(surf.length).toBeGreaterThan(0);
+  // The line on the beach may wash over the sand a little.
+  expect(surf.filter(([x, y, z]) => brava.ground.heightAt(x, z) > y + 1)).toEqual([]);
+  expect(cornersOf(brava.meshes.filter(({ name }) => name === 'Streets')).filter(([x, , z]) => !walled.free(x, z, -0.8))).toEqual([]);
+  expect(cornersOf(brava.meshes).length / 3).toBeLessThan(80_000);
+});
+
+test('the paddock of Punta del Este keeps off the track, and reaches the beach but not the water', () => {
+  const { solids } = OWN_PITS['punta-del-este']!.build(seafront, brava.ground.heightAt);
+  const pit = seafront.paths.pit!;
+  const water = brava.meshes.find(({ name }) => name === 'Water')!.position.y;
+  const [inTheWay, wet] = [[] as number[][], [] as number[][]];
+  let far = 0;
+  for (const { positions } of solids)
+    for (let i = 0; i < positions.length; i += 3) {
+      const [x, y, z] = [positions[i]!, positions[i + 1]!, positions[i + 2]!];
+      const lane = pit.project(x, z);
+      if (y - seafront.heightAt(x, z) < 4.5 && (!walled.clearOfLap(x, z, 0) || lane.dist < pit.halfAt(lane.s))) inTheWay.push([x, y, z]);
+      if (brava.ground.heightAt(x, z) < water) wet.push([x, y, z]);
+      far = Math.max(far, lane.dist);
+    }
+  expect(inTheWay).toEqual([]);
+  expect(wet).toEqual([]);
+  expect(far).toBeGreaterThan(80);
+});

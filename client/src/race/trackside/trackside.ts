@@ -53,7 +53,7 @@ export type TyreWalls = (s: number, side: Side) => string | null;
 /** @param piece the plain barrier is drawn in pieces about this long (m) */
 export function tyreWalls(track: Track, room: Room, piece: number): TyreWalls {
   const { main } = track.paths;
-  const { kerbs } = lookOf(track.def.id);
+  const { kerbs, tyres: paints = kerbs } = lookOf(track.def.id);
   const barriers = barriersOf(track, runoff.width);
   const count = Math.round(main.length / piece);
   const long = main.length / count;
@@ -79,7 +79,7 @@ export function tyreWalls(track: Track, room: Room, piece: number): TyreWalls {
   return (s, side) => {
     const at = main.wrap(s);
     const tyres = walls[side > 0 ? 1 : 0]![Math.min(count - 1, Math.floor(at / long + 1e-6))];
-    return tyres ? kerbs[Math.floor(at / TYRE_LENGTH) % 2]! : null;
+    return tyres ? paints[Math.floor(at / TYRE_LENGTH) % 2]! : null;
   };
 }
 
