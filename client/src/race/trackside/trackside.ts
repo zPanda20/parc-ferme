@@ -17,6 +17,7 @@ import { bridgeTent, CORNER_STAND, PODIUM, podium, VIP_HALL, vipHall } from './b
 import { LEAN, oldPits } from './oldPits';
 import { OWN_PITS } from './ownPits';
 import type { Room } from './room';
+import { ELIPSE, elipse } from './santiagoPark';
 import { buildSpeedway } from './speedway';
 import { SPEEDWAYS } from './speedways';
 import * as stands from './stands';
@@ -183,6 +184,12 @@ export function buildTrackside(
       stands.bleachers(corner.site, CORNER_STAND.long, CORNER_STAND.rows, corner.people, rng, look.colours[0]!);
       bridgeTent((at) => siteOf(at).site);
       return watch(s, size, side);
+    }
+    if (what === 'elipse') {
+      const { site, people } = siteOf(ELIPSE.frame);
+      elipse(site, people, rng);
+      room.takeRect(ELIPSE.frame, ELIPSE.long, ELIPSE.deep);
+      return watch(s, ELIPSE.long, side);
     }
     const depth = { 'old-pits': 10 + LEAN, 'ferris-wheel': 22, church: 9, 'hill-sign': 8, windmill: 5 }[what as string] ?? size * 0.7;
     // The old pits step down a bend in short lengths; everything else is one building.

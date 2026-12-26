@@ -2,7 +2,11 @@ import { barriersOf, roadLift, Track } from 'race-manager-3d-engine';
 import * as THREE from 'three';
 import { expect, test } from 'vitest';
 import { buildScenery } from '../client/src/race/scenery';
+import { buildCity } from '../client/src/race/trackside/city';
+import { lookOf } from '../client/src/race/trackside/looks';
+import { Room } from '../client/src/race/trackside/room';
 import { ARENA } from '../client/src/race/trackside/santiago';
+import { ELIPSE } from '../client/src/race/trackside/santiagoPark';
 import { runoff } from '../rules/openwheel/runoff';
 import { trackDef } from '../shared/track';
 
@@ -50,4 +54,40 @@ test('from above, cars show through the part over the road and through nothing e
   expect(roof!.over.map(({ name }) => name)).toEqual(['Hall over the road']);
   expect(roof!.covers(...main.pointAt(gate))).toBe(true);
   for (const s of [gate - 16, gate + 16, 0]) expect(roof!.covers(...main.pointAt(s)), `at ${s}`).toBe(false);
+});
+
+const city = buildCity(track, new Room(track, barriersOf(track, runoff.width)), lookOf(track.def.id).palette)!;
+const corners = (mesh: THREE.Mesh) => {
+  const { array } = mesh.geometry.attributes.position!;
+  return Array.from({ length: array.length / 3 }, (_, i) => [array[3 * i]!, array[3 * i + 1]!, array[3 * i + 2]!] as const);
+};
+
+test('nothing of the park or the city stands on the track', () => {
+  const room = new Room(track, barriersOf(track, runoff.width));
+  const left = new Room(track, barriersOf(track, runoff.width), city.closed);
+  const standing = city.meshes.filter(({ name }) => name === 'City' || name === 'Landmarks');
+  // Leaves may hang over a wall a little.
+  expect([...standing, ...city.plant(left).meshes].flatMap(corners).filter(([x, , z]) => !room.free(x, z, -0.8))).toEqual([]);
+});
+
+test('the ground beside the track stays as the race has it', () => {
+  for (let s = 0; s < main.length; s += 15) {
+    const [x, z] = main.pointAt(s, main.halfAt(s));
+    expect(city.ground.heightAt(x, z)).toBeCloseTo(track.heightAt(x, z), 5);
+  }
+});
+
+test('the reviewing stand faces the start line, behind the barrier', () => {
+  const { frame, long, deep } = ELIPSE;
+  const room = new Room(track, barriersOf(track, runoff.width));
+  expect(room.fits(frame, long, deep, 0)).toBe(true);
+  expect(Math.abs(frame.z + (frame.dirZ * long) / 2)).toBeLessThan(40);
+});
+
+test('every piece of Santiago together stays light enough for a laptop', () => {
+  let triangles = 0;
+  group.traverse((thing) => {
+    if (thing instanceof THREE.Mesh) triangles += ((thing.geometry.index?.count ?? thing.geometry.attributes.position!.count) / 3) * (thing instanceof THREE.InstancedMesh ? thing.count : 1);
+  });
+  expect(triangles).toBeLessThan(400_000);
 });

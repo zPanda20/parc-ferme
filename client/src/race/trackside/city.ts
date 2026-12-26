@@ -13,6 +13,7 @@ import redHook from '../../../../tracks/city/new-york.json';
 import marrakech from '../../../../tracks/city/marrakesh.json';
 import puntaDelEste from '../../../../tracks/city/punta-del-este.json';
 import eurMap from '../../../../tracks/city/rome.json';
+import parqueOHiggins from '../../../../tracks/city/santiago.json';
 import surfersParadise from '../../../../tracks/city/surfers-paradise.json';
 import { plainGrass, type GroundShape } from '../ground';
 import { buildSea } from '../sea';
@@ -28,6 +29,7 @@ import type { Palette } from './looks';
 import { EARTH, marrakesh, TERRACOTTA, type Oasis } from './marrakesh';
 import { eur, OBELISK_LAWN, PIAZZA, TRAVERTINE, type EurOutlines } from './rome';
 import type { Room } from './room';
+import { BLOCKS, PARQUE, parque, RIDES } from './santiagoPark';
 import { drawTrees, type Tree } from './trees';
 
 interface CityMap {
@@ -62,6 +64,8 @@ interface CityMap {
   streets: number[][];
   palms: number[];
   trees: number[];
+  /** Which share of those are cedars and cypresses, with a pointed crown. */
+  cones?: number;
   /** Umbrella pines. */
   pines?: number[];
   umbrellas: number[];
@@ -71,7 +75,7 @@ interface CityMap {
   boats?: number[][];
 }
 
-const CITIES: Record<string, CityMap> = { cleveland, 'long-beach': longBeach, marrakesh: marrakech, 'new-york': redHook, 'punta-del-este': puntaDelEste, rome: eurMap, 'surfers-paradise': surfersParadise };
+const CITIES: Record<string, CityMap> = { cleveland, 'long-beach': longBeach, marrakesh: marrakech, 'new-york': redHook, 'punta-del-este': puntaDelEste, rome: eurMap, santiago: parqueOHiggins, 'surfers-paradise': surfersParadise };
 
 const COVER = { park: 1, sand: 2, yard: 3 };
 /** Buildings that stand this near each other share a mesh (m). */
@@ -199,13 +203,14 @@ function landAcross({ land }: Pick<Harbour, 'land'>, colour: THREE.ColorRepresen
 }
 
 /** What covers the ground of a town without water. */
-const soilOf = (map: CityMap) => (map.forts ? EARTH : PIAZZA);
+const soilOf = (map: CityMap) => (map.forts ? EARTH : isPark(map) ? PARQUE : PIAZZA);
+const isPark = ({ landmarks }: CityMap) => landmarks !== undefined && 'elipse' in landmarks;
 
 /** Dry land as far as the eye can see, on the same slope as the track. */
 function inland(track: Track, room: Room, map: CityMap, ground: ReturnType<typeof shapeOf>, palette: Palette): City {
   const { plain } = soilOf(map);
-  const buildings = drawBuildings(map, ground.heightAt, map.forts ? TERRACOTTA : TRAVERTINE);
-  const [landmarks, ...rest] = map.forts ? marrakesh(map as unknown as Oasis, ground.heightAt) : eur(map.landmarks as EurOutlines, ground.heightAt);
+  const buildings = drawBuildings(map, ground.heightAt, map.forts ? TERRACOTTA : isPark(map) ? BLOCKS : TRAVERTINE);
+  const [landmarks, ...rest] = map.forts ? marrakesh(map as unknown as Oasis, ground.heightAt) : isPark(map) ? parque(map.pools!, ground.heightAt) : eur(map.landmarks as EurOutlines, ground.heightAt);
   const faces = new FlatBuilder();
   const at = (x: number, z: number): V3 => [x, track.heightAt(x, z) - 1, z];
   // Only around the ground that is drawn, which may lie lower than this in places.
@@ -221,7 +226,7 @@ function inland(track: Track, room: Room, map: CityMap, ground: ReturnType<typeo
     ground,
     meshes: [...buildings, landmarks, ...rest, drawStreets(map, room, ground.heightAt)],
     boats: [],
-    closed: besideAny([...map.buildings.map((b) => b.slice(3)), ...(map.forts ?? []).map((f) => f.slice(1)), ...(map.pools ?? []), ...(map.forts ? [] : [OBELISK_LAWN]), ...(Object.values(map.landmarks ?? {}) as number[][])]),
+    closed: besideAny([...map.buildings.map((b) => b.slice(3)), ...(map.forts ?? []).map((f) => f.slice(1)), ...(map.pools ?? []), ...(map.forts ? [] : isPark(map) ? RIDES.map(([x, z, r]) => [x - r, z - r, x + r, z - r, x + r, z + r, x - r, z + r]) : [OBELISK_LAWN]), ...(Object.values(map.landmarks ?? {}) as number[][])]),
     plant: (left) => plant(map, left, ground.heightAt, palette),
     land: faces.build(),
     landHeight: 0,
@@ -265,7 +270,7 @@ function plant(map: CityMap, room: Room, heightAt: (x: number, z: number) => num
   const parks: Tree[] = [];
   for (let i = 0; i < map.trees.length; i += 2) {
     const [x, z] = [map.trees[i]!, map.trees[i + 1]!];
-    if (room.free(x, z, 3)) parks.push({ x, z, size: 0.75 + hash2(i, 3) * 0.5, round: true });
+    if (room.free(x, z, 3)) parks.push({ x, z, size: 0.75 + hash2(i, 3) * 0.5, round: hash2(i, 5) >= (map.cones ?? 0) });
   }
   for (let i = 0; i < pines.length; i += 2) {
     const [x, z] = [pines[i]!, pines[i + 1]!];
