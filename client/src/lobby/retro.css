@@ -280,3 +280,7 @@
     white-space: normal;
   }
 }
+/* The wide letters leave little room for the points. */
+.look-retro .season :is(th, td) {
+  padding-right: 0.3rem;
+}

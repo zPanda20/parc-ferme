@@ -14,6 +14,10 @@
   max-height: 24rem;
   overflow: auto;
 }
+/* All of a speedway championship, with the winners. */
+.season-parts > div:has(> .calendar) {
+  max-height: 34rem;
+}
 .season-parts h3 {
   position: sticky;
   top: 0;
