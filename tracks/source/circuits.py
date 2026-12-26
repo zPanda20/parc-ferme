@@ -1134,6 +1134,62 @@ CIRCUITS = {
             (11, '', (682, 94)),
         ],
     },
+    'michigan-oval': {
+        'name': 'Michigan International Speedway',
+        'country': 'United States',
+        'data': 'michigan',
+        'box': (-84.254, 42.055, -84.228, 42.077),
+        'length': 3219,
+        'width': 13.5,  # on the straights; edges.py has it all the way round
+        'oval': {'turns': 18, 'apron': 4.4},
+        'heights': 'survey',
+        'banking': 'survey',
+        'start': (-310, 189),
+        'via': [(-344, -58), (-307, -378), (-158, -526), (55, -517), (190, -359), (252, -143), (302, 60), (359, 295), (380, 524), (257, 703), (66, 731), (-75, 647), (-193, 478)],
+        'roads': 'Speedway',
+        'pit': [(-137, 568), (-193, 359), (-296, -58), (-337, -226)],
+        # The survey shows a white line leading the lane onto the apron inside turn 1. Where it ends isn't clear: here, on the back straight.
+        'pit_inside': [None, (262, -100)],
+        'boxes': [(-190, 370), (-286, -20)],
+        'limit': [(-172, 440), (-303, -90)],
+        'stops': 'estimate',
+        'bank_width': (10, 10),
+        'pit_unnamed': True,
+        'turns': [
+            (1, '', (-307, -378)),
+            (2, '', (90, -496)),
+            (3, '', (363, 581)),
+            (4, '', (28, 718)),
+        ],
+    },
+    'milwaukee-oval': {
+        'name': 'The Milwaukee Mile',
+        'country': 'United States',
+        'data': 'milwaukee',
+        'box': (-88.022, 43.010, -88.001, 43.030),
+        'length': 1661,  # 1.032 miles, as IndyCar measured it from 1997
+        'width': 15,  # edges.py has it all the way round
+        'oval': {'turns': 20.8, 'apron': 4},
+        'heights': 'survey',
+        'banking': 'survey',
+        'start': (-115, 50),
+        'via': [(-116, -69), (-71, -194), (51, -238), (156, -162), (176, 40), (178, 242), (97, 416), (-32, 415), (-106, 307)],
+        'roads': 'Milwaukee Mile',
+        'pit': [(-112, 216), (-93, 90), (-94, -102), (-32, -223)],
+        # The real lane starts after turn 4 and joins in turn 2. On a lap this short that puts slow cars in the way of the others.
+        'pit_inside': [(178, 250), (174, -60)],
+        'boxes': [(-93, 125), (-94, -60)],
+        'limit': [(-92, 165), (-94, -95)],
+        'stops': 'estimate',
+        'bank_width': (9, 8),
+        'pit_unnamed': True,
+        'turns': [
+            (1, '', (-85, -170)),
+            (2, '', (100, -220)),
+            (3, '', (165, 335)),
+            (4, '', (-55, 397)),
+        ],
+    },
 }
 
 # Roads that make up the pit lanes, and roads beside the lap that aren't part of it (as named on OpenStreetMap).

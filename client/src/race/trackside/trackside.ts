@@ -16,6 +16,8 @@ import { PADDOCK } from './imolaPits';
 import { lookOf, type Extra } from './looks';
 import { LEAN, oldPits } from './oldPits';
 import type { Room } from './room';
+import { buildSpeedway } from './speedway';
+import { SPEEDWAYS } from './speedways';
 import * as stands from './stands';
 import { buildStreet, type Watched } from './street';
 import { drawTrees, plantTrees } from './trees';
@@ -125,6 +127,10 @@ export function buildTrackside(
   // What has one right place comes first, then what fits in around it.
   for (const extra of look.extras ?? []) if (typeof extra.at === 'number') landmark(extra, extra.at);
   startLights();
+  const plan = SPEEDWAYS[track.def.id];
+  const speedway = plan ? buildSpeedway(track, plan, room, barriers, heightAt) : null;
+  // The fence stands all along the outside wall.
+  if (speedway) watched.push({ from: 0, to: main.length, side: 1 });
   for (const s of [look.bridge ?? []].flat()) bridge(s);
   if (look.ownPits) {
     for (const { frame, long } of PADDOCK.trucks) if (fitted(frame, long, 14)) around.trucks(siteOf(frame).site, long, TRUCKS, rng);
@@ -134,7 +140,7 @@ export function buildTrackside(
   /** Stands with a place of their own go before those at the corners. */
   const seated = stretches.filter(({ what }) => what === 'grandstand' || what === 'bleachers');
   for (const extra of seated) alongside(extra, extra.at as [number, number]);
-  if (!look.plain) seats();
+  if (!look.plain && !speedway) seats();
   for (const extra of stretches) if (!seated.includes(extra)) alongside(extra, extra.at as [number, number]);
 
   /** Takes the place, if it is free. */
@@ -343,7 +349,9 @@ export function buildTrackside(
     keepRiverClear(track.def.id, room);
     buildHouses(track.def.id, room, siteOf);
   }
-  const trees = look.plain ? [] : plantTrees(track, room, look.palette);
+  // People need the infield of a speedway to park and to see across.
+  const trees = look.plain ? [] : plantTrees(track, room, look.palette).filter(({ x, z }) => !speedway || main.project(x, z).lateral > 0);
+  if (speedway) trees.push(...speedway.trees);
   if (look.country) trees.push(...treesOf(track.def.id, room, look.palette));
   const flat = look.country ? buildRiver(track.def.id, heightAt) : [];
   if (look.ownPits) flat.push(paving(PADDOCK.line, PADDOCK.wide, heightAt));
@@ -374,8 +382,8 @@ export function buildTrackside(
     index: null,
   }));
   const crowds = [...blocks.values()].filter(({ people }) => people.length > 0).map(({ people }) => drawPeople(people));
-  const street = look.street ? buildStreet(track, barriers, tyres, watched) : [];
-  return { meshes: [...woods, ...buildings, ...flat, ...lights, ...crowds, ...street, ...drawTyres(track, tyres)], solids };
+  const street = look.street || speedway ? buildStreet(track, barriers, tyres, watched) : [];
+  return { meshes: [...(speedway?.meshes ?? []), ...woods, ...buildings, ...flat, ...lights, ...crowds, ...street, ...drawTyres(track, tyres)], solids: [...solids, ...(speedway?.solids ?? [])] };
 }
 
 const TRUCKS = ['#f1f1ee', '#e3e5e7', '#c8262c', '#1f5fae', '#2d2f33', '#f2c230', '#f1f1ee'];

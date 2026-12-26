@@ -187,6 +187,8 @@ export interface Look {
   palette: Palette;
   /** Kerbs and tyre walls. */
   kerbs: readonly [string, string];
+  /** The inside wall, if it isn't bare concrete. */
+  wall?: readonly [string, string];
   /** Flags and the cloths on the stands. */
   colours: readonly string[];
   /** How many corners have a stand, and how many of those a big one. */
@@ -197,6 +199,8 @@ export interface Look {
   evening?: Evening;
   /** Walls all round: debris fences where people sit, sponsor boards, and a pit building with suites and stands on the pit wall. */
   street?: boolean;
+  /** What the sponsor boards call the place, on a circuit that has them. */
+  towns?: readonly [string, string];
   /** Only the track itself, the pits and the barriers: no stands, crowds, paddock, flags or trees. */
   plain?: boolean;
   /** Floors on top of the garages. */
@@ -366,6 +370,9 @@ const LOOKS: Record<string, Look> = {
   },
   indianapolis,
   'indianapolis-oval': indianapolis,
+  // What stands round these two is in speedways.ts.
+  'michigan-oval': { ...american, palette: { ...forest, relief: 0.1, woods: 0.9 }, towns: ['MICHIGAN', 'IRISH HILLS'] },
+  'milwaukee-oval': { ...american, palette: { ...flat, woods: 0.35 }, colours: [BLUE, WHITE, RED], wall: [BLUE, WHITE], towns: ['MILWAUKEE', 'WEST ALLIS'] },
   interlagos: {
     ...DEFAULT,
     palette: { ...tropical, relief: 0.25 },

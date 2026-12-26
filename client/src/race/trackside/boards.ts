@@ -2,8 +2,11 @@
 import * as THREE from 'three';
 import { BOARDS, NAMES } from './boardNames';
 
-/** One board after another, from the top down, as street.ts lays them on the walls. */
-export function paintBoards(scene: THREE.Object3D): void {
+/**
+ * One board after another, from the top down, as street.ts lays them on the walls.
+ * @param towns what the boards with the names of the town and its coast say somewhere else
+ */
+export function paintBoards(scene: THREE.Object3D, towns?: readonly [string, string]): void {
   const mesh = scene.getObjectByName(BOARDS) as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> | undefined;
   if (!mesh) return;
   const [wide, high] = [1024, 128];
@@ -12,7 +15,8 @@ export function paintBoards(scene: THREE.Object3D): void {
   const ink = canvas.getContext('2d')!;
   ink.textAlign = 'center';
   ink.textBaseline = 'middle';
-  NAMES.forEach(([name, paint, colour], i) => {
+  NAMES.forEach(([usual, paint, colour], i) => {
+    const name = (i === 0 && towns?.[0]) || (i === NAMES.length - 1 && towns?.[1]) || usual;
     ink.fillStyle = paint;
     ink.fillRect(0, i * high, wide, high);
     ink.fillStyle = colour;

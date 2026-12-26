@@ -17,6 +17,7 @@ HERE = Path(__file__).parent
 STEP = 2  # metres between samples of a road while building
 CARS = 24
 EASE = 20  # metres over which banking changes from one value to the next
+WALL_GAP = 1  # metres between an oval's road and its outside wall (OVAL_WALL in rules/openwheel/runoff.ts)
 ESCAPE = 14  # metres of run-off at most where a street carries straight on at a corner
 STEEPEST_GUESS = 2.0  # degrees of banking given to corners where no survey shows it
 
@@ -145,12 +146,28 @@ def level_bridge(line, road, slope, place):
     return {'x': x, 'z': z, 'dirX': t[0], 'dirZ': t[1], **DECK, 'base': top, 'top': top}, top - float(road[under])
 
 
+def edges_of(track_id):
+    """An oval's outside wall (map coordinates, the way it is raced) and the road's width beside each point, from edges.py."""
+    file = HERE / f'{track_id}-edges.csv'
+    if not file.exists():
+        return None
+    known = np.loadtxt(file, delimiter=',')
+    wall, _ = resample(known[:, :2], len(known) * 5, True)
+    return wall, gaussian_filter1d(np.interp(np.arange(len(wall)) / 5, np.arange(len(known) + 1), np.r_[known[:, 2], known[0, 2]]), 5, mode='wrap')
+
+
 def oval(c, net, height):
     """The middle of an oval's racing surface, in map coordinates and the way it is raced.
 
     The map gives the way round to a metre or two, which is enough to make cars weave at 300 km/h. The survey shows both
     edges of the surface, where the tilt changes, so the middle comes from there wherever they are clear.
+    Where edges.py has found the wall and the road's width in the laser points, they give the middle.
     """
+    if edges := edges_of(c['id']):
+        wall, width = edges
+        t = tangents(wall, True)
+        inward = np.column_stack([-t[:, 1], t[:, 0]])  # ovals turn left
+        return smooth(wall + inward * (WALL_GAP + width / 2)[:, None], np.ones(len(wall), bool), True, 1e5)
     named = c.get('roads')
     route = net.route([c['start'], *c['via']], (lambda road: str(road).startswith(named)) if named else lambda road: True)
     line = smooth(net.points[route], net.vertex[route], True, 1e6)
@@ -418,6 +435,38 @@ def points_of(line, closed, digits=2):
     return [[round(float(x), digits), round(float(z), digits)] for x, z in line[out]]
 
 
+PIT_WIDTH = 9
+BESIDE = 80  # metres over which a pit lane along the inside of an oval moves on and off the road
+
+
+def along_inside(pit, lap, c, first, last):
+    """An oval's pit lane made longer at both ends, along the inside of the turns, so that cars slow down and get up to speed off the road.
+
+    It leaves the lap at index `first` and joins it at `last`; in between it is the mapped lane where that is clear of the turns.
+    Without `first` it starts as mapped.
+    """
+    n, t = len(lap), tangents(lap, True)
+    inside = np.column_stack([t[:, 1], -t[:, 0]])  # ovals turn left
+    clear = c['oval']['turns'] / 2 + PIT_WIDTH / 2 + 0.5  # the turns' width, or a little more
+    _, j = cKDTree(lap).query(pit)
+    away = ((pit - lap[j]) * inside[j]).sum(1)
+    as_mapped = first is None
+    if as_mapped:
+        first = int(j[0])
+    i = np.arange(first, first + (last - first) % n + 1)
+    at = (j - first) % n
+    mapped = (away > clear) | (as_mapped & (at < at[away.argmax()]))
+    order = np.argsort(at[mapped])
+    known, off = at[mapped][order], away[mapped][order]
+    m = round(BESIDE / STEP)
+    ahead = i - first
+    start, far = ([], []) if as_mapped else ([0, m, known[0] - m / 2], [0, clear, clear])
+    offset = np.interp(ahead, np.r_[start, known, known[-1] + m / 2, ahead[-1] - m, ahead[-1]], np.r_[far, off, clear, clear, 0])
+    offset = gaussian_filter1d(offset, 8, mode='nearest')
+    offset[[0, -1]] = 0
+    return lap[i % n] + inside[i % n] * offset[:, None]
+
+
 def merged(pit, lap, into=None, out=None):
     """The pit lane with ends that ease off and onto the lap, where the map has kinks.
 
@@ -479,7 +528,7 @@ LAND = {
 
 
 def build(track_id):
-    c = CIRCUITS[track_id]
+    c = {**CIRCUITS[track_id], 'id': track_id}
     # 'trace': streets that aren't mapped as a race track, drawn by hand over the map and the survey. 'kinds' adds mapped roads to them.
     kinds = c.get('kinds', () if 'trace' in c else ('raceway',))
     net = geo.Network(c['data'], c['box'], kinds, c.get('trace', ()))
@@ -489,7 +538,7 @@ def build(track_id):
         mapped = mapped & (np.hypot(*(net.points[route] - [x, y]).T) > r)
     land = LAND.get(c['data'], geo.copernicus if c['heights'] == 'satellite' else geo.survey)(c['data'], c['box'])
     if 'oval' in c or 'oval_of' in c:
-        around = CIRCUITS[c.get('oval_of', track_id)]
+        around = {**CIRCUITS[c.get('oval_of', track_id)], 'id': c.get('oval_of', track_id)}
         ring = oval(around, net, lambda p: land(*net.lonlat(p)))
     if 'oval' in c:
         lap = ring
@@ -515,6 +564,8 @@ def build(track_id):
     lap, length = resample(to_track(lap), round(length / STEP), True)
     ends = cKDTree(lap)
     pit = to_track(pit)
+    if 'pit_inside' in c:
+        pit = along_inside(pit, lap, c, *(p and int(ends.query(to_track(np.array(p, float)))[1]) for p in c['pit_inside']))
     pit[0], pit[-1] = lap[ends.query(pit[0])[1]], lap[ends.query(pit[-1])[1]]
     pit_length = np.hypot(*np.diff(pit, axis=0).T).sum()
     pit, _ = resample(pit, round(pit_length / STEP) + 1, False)
@@ -531,6 +582,9 @@ def build(track_id):
         widths = gaussian_filter1d(widths, 5, mode='wrap')
     if 'oval' in c:
         widths = oval_widths(c, k)
+        if edges := edges_of(track_id):
+            wall, width = edges
+            widths = gaussian_filter1d(width[cKDTree(to_track(wall)).query(lap)[1]], 3, mode='wrap')
     chicanes = [[int(ends.query(to_track(np.array(p, float)))[1]) * STEP for p in (a, b)] for a, b, _ in c.get('chicanes', ())]
     for (a, b), (*_, wide) in zip(chicanes, c.get('chicanes', ())):
         widths[a // STEP : b // STEP + 1] = wide
@@ -626,7 +680,7 @@ def build(track_id):
         'notes': 'Built by tracks/source/build.py. See docs/tracks.md for where the shape, heights and banking come from.',
         'paths': {
             'main': {'closed': True, 'width': c['width'], 'points': points_of(lap, True, 3 if 'oval' in c or 'oval_of' in c else 2)},
-            'pit': {'closed': False, 'width': 9, 'points': points_of(pit, False), 'from': {'path': 'main'}, 'to': {'path': 'main'}},
+            'pit': {'closed': False, 'width': PIT_WIDTH, 'points': points_of(pit, False), 'from': {'path': 'main'}, 'to': {'path': 'main'}},
         },
         'surfaces': {},
         'elevation': {

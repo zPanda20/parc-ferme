@@ -1,0 +1,122 @@
+"""Finds an oval's outside wall and the width of its road in the laser survey's own points: writes <id>-edges.csv.
+
+    python3 edges.py michigan-oval milwaukee-oval
+
+The wall stands up out of the points beside the road. How far the inside edge is from it was read by eye off the picture
+this script saves in cache/, where the laser's brightness shows painted lines, tarmac (dark) and grass (light).
+"""
+import io
+import json
+import sys
+from concurrent.futures import ThreadPoolExecutor
+
+import laspy
+import numpy as np
+from PIL import Image
+from pyproj import Transformer
+from scipy.ndimage import gaussian_filter1d, median_filter
+from scipy.spatial import cKDTree
+from scipy.stats import binned_statistic_2d
+
+import geo
+from build import HERE, STEP, WALL_GAP, oval, tangents
+from circuits import CIRCUITS
+
+POINTS = 'https://usgs-lidar-public.s3.us-west-2.amazonaws.com/'
+EVERY = 10  # metres along the lap between two places where the edges are measured
+REACH = 45  # metres either side of the lap
+
+# survey: the points. inside: [metres from the start line, metres from the wall in to the inside edge of the road].
+OVALS = {
+    # To the white line, with the apron beyond it.
+    'michigan-oval': {
+        'survey': 'USGS_LPC_MI_31Co_Lenawee_2017_LAS_2019',
+        'inside': [(0, 14.3), (380, 14.6), (440, 16), (500, 17), (560, 18.2), (620, 18.9), (1130, 18.9), (1230, 18.2), (1270, 16.8), (1320, 15), (1900, 14.8), (1950, 16.5), (2000, 18.6), (2050, 19), (2500, 19), (2640, 18.6), (2740, 17), (2800, 16.5), (2890, 15.5), (2930, 14.3)],
+    },
+    # To the end of the tarmac, or the pit wall, less an apron of 4 m: there is no line to go by.
+    'milwaukee-oval': {
+        'survey': 'USGS_LPC_WI_SEWRPC_2017_LAS_2019',
+        'apron': 4,
+        'inside': [(0, 22), (120, 22), (170, 21), (210, 22), (250, 25), (300, 25.3), (360, 25.8), (400, 22.8), (450, 21.8), (500, 20.5), (550, 18.3), (600, 17.5), (640, 18), (900, 18.2), (950, 19), (1000, 18.5), (1050, 19.5), (1100, 21), (1150, 22), (1200, 23), (1250, 24.3), (1300, 24.8), (1340, 24.5), (1400, 21.5), (1480, 18.3), (1530, 21), (1560, 22)],
+    },
+}
+
+
+def laser_points(survey, net, lap):
+    """x, y, z, brightness and class of the points near `lap`, from an Entwine point cloud."""
+    root = f'{POINTS}{survey}/'
+    low = json.loads(geo.fetch(root + 'ept.json'))['bounds']
+    size = low[3] - low[0]
+    near = cKDTree(np.column_stack(Transformer.from_crs(4326, 3857, always_xy=True).transform(*net.lonlat(lap))))
+    counts, todo, blocks = {}, ['0-0-0-0'], []
+    more = lambda key: counts.update(json.loads(geo.fetch(f'{root}ept-hierarchy/{key}.json')))
+    more('0-0-0-0')
+    while todo:
+        key = todo.pop()
+        d, x, y, z = map(int, key.split('-'))
+        s = size / 2**d
+        if key not in counts or near.query([low[0] + (x + 0.5) * s, low[1] + (y + 0.5) * s])[0] > s * 0.71 + REACH * 1.4:
+            continue
+        if counts[key] == -1:
+            more(key)
+        blocks.append(key)
+        todo += [f'{d + 1}-{2 * x + i}-{2 * y + j}-{2 * z + k}' for i in (0, 1) for j in (0, 1) for k in (0, 1)]
+
+    def load(key):
+        p = laspy.read(io.BytesIO(geo.fetch(f'{root}ept-data/{key}.laz')))
+        out = np.column_stack([p.x, p.y, p.z, p.intensity, p.classification]).astype(float)
+        return out[near.query(out[:, :2], distance_upper_bound=REACH * 1.4)[0] < np.inf]
+
+    with ThreadPoolExecutor(12) as pool:
+        points = np.concatenate(list(pool.map(load, blocks)))
+    lon, lat = Transformer.from_crs(3857, 4326, always_xy=True).transform(*points[:, :2].T)
+    points[:, 0], points[:, 1] = net.local.transform(lon, lat)
+    return points[points[:, 4] <= 2]  # without noise
+
+
+def find(track_id):
+    known = OVALS[track_id]
+    c = {**CIRCUITS[track_id], 'id': ''}  # the lap as the map and the terrain have it
+    net = geo.Network(c['data'], c['box'], ('raceway',))
+    land = geo.survey(c['data'], c['box'])
+    lap = oval(c, net, lambda p: land(*net.lonlat(p)))
+    lap = np.roll(lap, -cKDTree(lap).query(c['start'])[1], 0)
+    points = laser_points(known['survey'], net, lap)
+    t = tangents(lap, True)
+    right = np.column_stack([t[:, 1], -t[:, 0]])
+    j = cKDTree(lap).query(points[:, :2])[1]
+    off = ((points[:, :2] - lap[j]) * right[j]).sum(1)
+    count = round(len(lap) * STEP / EVERY)
+    place = j * count // len(lap)
+    wall = np.full(count, np.nan)
+    for i in range(count):
+        here = place == i
+        o, z, ground = off[here], points[here, 2], points[here, 4] == 2
+        road = ground & (o > 0) & (o < 6)
+        if road.sum() < 20:
+            continue
+        up = z - np.polyval(np.polyfit(o[road], z[road], 1), o)
+        tall = np.sort(o[(o > 5.5) & (o < 17) & (up > 0.45) & (up < 1.6)])
+        close = np.nonzero(tall[4:] - tall[:-4] < 0.4)[0]  # five points close together: not a bird or a post
+        if len(close):
+            wall[i] = tall[close[0]]
+    seen = ~np.isnan(wall)
+    wall = np.interp(np.arange(count), np.nonzero(seen)[0], wall[seen], period=count)
+    wall = gaussian_filter1d(median_filter(wall, 7, mode='wrap'), 1.5, mode='wrap')
+    s = (np.arange(count) + 0.5) * EVERY
+    at = np.round(s / STEP).astype(int) % len(lap)
+    inside = np.interp(s, *np.array(known['inside'], float).T, period=len(lap) * STEP)
+    width = inside - known.get('apron', 0) - WALL_GAP
+    np.savetxt(HERE / f'{track_id}-edges.csv', np.column_stack([lap[at] + right[at] * wall[:, None], width]), fmt='%.2f', delimiter=',')
+    ground = points[:, 4] == 2
+    inward = np.interp(j * STEP, s, wall, period=len(lap) * STEP) - off
+    light = binned_statistic_2d(inward[ground], (j * STEP)[ground], points[ground, 3], 'median', [np.arange(-2, 34, 0.25), np.arange(0, len(lap) * STEP + 1, 4)])[0]
+    dark, bright = np.nanpercentile(light, (2, 90))
+    picture = np.nan_to_num(np.clip((light - dark) / (bright - dark), 0, 1) * 255, nan=255).astype(np.uint8)
+    Image.fromarray(picture).resize((picture.shape[1] * 4, picture.shape[0] * 5), Image.NEAREST).save(geo.CACHE / f'{track_id}-across.png')
+    print(f'{track_id}: wall seen at {seen.sum()} of {count} places, road {width.min():.1f} to {width.max():.1f} m wide')
+
+
+if __name__ == '__main__':
+    for track in sys.argv[1:] or OVALS:
+        find(track)
