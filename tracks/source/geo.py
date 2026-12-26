@@ -52,6 +52,9 @@ IGN = (
 CZECHIA = 'https://ags.cuzk.gov.cz/arcgis2/rest/services/{}/ImageServer/exportImage?f=image&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation'
 HONG_KONG = 'https://bulkdata.csdi.gov.hk/cedd/lidar/2020dtm/'
 LAZIO = 'https://geoportale.regione.lazio.it/cartografia/'
+# The southern halls of the ExCeL: metres east and north of the middle of London's box, and their floor above the sea.
+EXCEL_HALLS = (-336, -78, 248, 9)
+EXCEL_FLOOR = 10.4
 LAZIO_SHEETS = ('374141', '374142', '374143', '374144')
 HONG_KONG_SHEETS = ('11SW8B(e833n816,e834n816)', '11SW8D(e833n815,e834n816)', '11SW9A(e834n816,e835n816)', '11SW9C(e834n815,e835n816)')
 TUSCANY_SHEETS = (
@@ -422,6 +425,24 @@ def hong_kong(name, _box):
     def at(lon, lat):
         x, y = to.transform(lon, lat)
         return _bilinear(grid, (x - tr.c) / tr.a - 0.5, (y - tr.f) / tr.e - 0.5)
+
+    return at
+
+
+def excel_london(name, box):
+    """(lon, lat) -> metres, at the ExCeL in London: the ground from the Environment Agency's laser survey, and above it the
+    exhibition halls' floor and the raised lorry road around them, which the survey of the bare ground leaves out (london-decks.csv)."""
+    ground = survey(name, box)
+    local = Transformer.from_crs(4326, CRS.from_proj4(f'+proj=tmerc +lat_0={(box[1] + box[3]) / 2} +lon_0={(box[0] + box[2]) / 2} +k=1 +ellps=WGS84'), always_xy=True)
+    x, y, reach, height = np.loadtxt(Path(__file__).parent / 'london-decks.csv', delimiter=',').T
+    tree = cKDTree(np.column_stack([x, y]))
+    west, south, east, north = EXCEL_HALLS
+
+    def at(lon, lat):
+        p = np.stack(local.transform(lon, lat), -1)
+        far, i = tree.query(p)
+        inside = (p[..., 0] > west) & (p[..., 0] < east) & (p[..., 1] > south) & (p[..., 1] < north)
+        return np.where(inside, EXCEL_FLOOR, np.where(far < reach[i], height[i], ground(lon, lat)))
 
     return at
 

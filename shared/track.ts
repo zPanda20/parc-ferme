@@ -23,6 +23,7 @@ import interlagos from '../tracks/interlagos.json';
 import kyalami from '../tracks/kyalami.json';
 import lagunaSeca from '../tracks/laguna-seca.json';
 import leMans from '../tracks/le-mans.json';
+import london from '../tracks/london.json';
 import longBeach from '../tracks/long-beach.json';
 import marrakesh from '../tracks/marrakesh.json';
 import michiganOval from '../tracks/michigan-oval.json';
@@ -74,6 +75,7 @@ const REAL = [
   kyalami,
   lagunaSeca,
   leMans,
+  london,
   longBeach,
   marrakesh,
   michiganOval,

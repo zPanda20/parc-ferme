@@ -13,6 +13,7 @@ const TRACK_CREDITS = [
   'Dijon-Prenois: IGN, LiDAR HD, BD ORTHO and BD TOPO (Licence Ouverte 2.0).',
   'Imola: Regione Emilia-Romagna, laser survey "DTM RER 2022" (CC BY 4.0).',
   'Rome: Regione Lazio, Carta Tecnica Regionale 1:5,000, 2002-03, and Database Geotopografico (CC BY 4.0).',
+  'London: Environment Agency, LIDAR Composite (Open Government Licence v3.0).',
   'Enna-Pergusa: Regione Siciliana, SITR, 2 m terrain model from the 2012-13 flight (CC BY 4.0), by way of Mapterhorn.',
   'Mugello: Regione Toscana, laser survey "Mugello - Sieve", 2006-07 (CC BY 4.0).',
 ];
