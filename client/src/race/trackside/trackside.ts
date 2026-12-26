@@ -13,7 +13,7 @@ import { camp, hillSign, kangaroo, PITCH, windmill } from './bathurst';
 import { buildHouses, buildFlat, buildStreets, keepClear, keepRiverClear, paving, treesOf } from './country';
 import { FlatBuilder, hash2, Site, type Frame, type V3 } from './build';
 import { lookOf, type Extra } from './looks';
-import { VIP_HALL, vipHall } from './bernRace';
+import { bridgeTent, CORNER_STAND, PODIUM, podium, VIP_HALL, vipHall } from './bernRace';
 import { LEAN, oldPits } from './oldPits';
 import { OWN_PITS } from './ownPits';
 import type { Room } from './room';
@@ -176,6 +176,12 @@ export function buildTrackside(
       room.takeRect(frame, long, deep, 1);
       const { site, people } = siteOf(frame);
       vipHall(site, people, rng);
+      room.takeRect(PODIUM.frame, PODIUM.long, PODIUM.deep);
+      podium(siteOf(PODIUM.frame).site);
+      room.takeRect(CORNER_STAND.frame, CORNER_STAND.long, stands.bleacherDepth(CORNER_STAND.rows));
+      const corner = siteOf(CORNER_STAND.frame);
+      stands.bleachers(corner.site, CORNER_STAND.long, CORNER_STAND.rows, corner.people, rng, look.colours[0]!);
+      bridgeTent((at) => siteOf(at).site);
       return watch(s, size, side);
     }
     const depth = { 'old-pits': 10 + LEAN, 'ferris-wheel': 22, church: 9, 'hill-sign': 8, windmill: 5 }[what as string] ?? size * 0.7;

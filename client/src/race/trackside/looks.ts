@@ -523,19 +523,25 @@ const LOOKS: Record<string, Look> = {
     colours: ['#1c5fc0', WHITE, NAVY, '#23a7c4'],
     stands: [7, 3],
     street: true,
-    // Over Aargauerstalden and by the Nydegg bridge. The third it had, by Egelgasse, finds no room between our houses.
-    bridge: [330, 655],
+    // At the top and bottom of Aargauerstalden and by Egelgasse, as on the plan for the residents (bsd-bern.ch).
+    bridge: [171, 716, 1841],
     towns: ['BERN', 'BÄRENGRABEN'],
     extras: [
       { what: 'vip-hall', at: 752, side: 'right', gap: 3, size: 44 },
-      // The big stand across the road from the Bear Pit.
-      { what: 'grandstand', at: [782, 884], side: 'left', gap: 2.5, size: 48 },
-      // Ahead of the grid, where the houses leave room.
+      // The plan's stand on Laubeggstrasse. Its other one, outside turn 1, comes with the hall (bernRace.ts).
+      { what: 'bleachers', at: [2560, 2650], side: 'right', gap: 2.5, size: 26 },
+      // Our own, ahead of the grid, where the houses leave room.
       { what: 'bleachers', at: [2230, 2500], side: 'left', gap: 2.5, size: 28 },
       { what: 'bleachers', at: [2230, 2500], side: 'right', gap: 2.5, size: 28 },
-      // Free places to stand all the way down Aargauerstalden, and for the neighbours above Grosser Muristalden.
-      { what: 'crowd', at: [215, 640], side: 'right', gap: 2.4, size: 8 },
-      { what: 'crowd', at: [900, 1080], side: 'left', gap: 3, size: 7 },
+      // The plan's free zone on the river side of Aargauerstalden, and on the path below the rose garden.
+      { what: 'crowd', at: [160, 663], side: 'right', gap: 2.4, size: 8 },
+      { what: 'crowd', at: [219, 454], side: 'left', gap: 26, size: 5 },
+      // The neighbours' zones above the road, down to Tavelplätzli.
+      { what: 'crowd', at: [495, 678], side: 'left', gap: 12, size: 7 },
+      { what: 'crowd', at: [785, 860], side: 'left', gap: 5, size: 8 },
+      { what: 'crowd', at: [872, 927], side: 'left', gap: 8, size: 8 },
+      { what: 'crowd', at: [944, 1006], side: 'left', gap: 9, size: 9 },
+      // Our own again.
       { what: 'crowd', at: [1100, 1440], side: 'right', gap: 2.4, size: 5 },
       // Between the houses and the wall.
       { what: 'crowd', at: [1620, 1930], side: 'left', gap: 2.4, size: 4 },

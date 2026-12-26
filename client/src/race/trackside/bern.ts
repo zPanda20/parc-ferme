@@ -265,17 +265,9 @@ function bears(faces: FlatBuilder, heightAt: HeightAt): void {
       faces.wall([a[0], y - 0.4, a[2]], [b[0], y - 0.4, b[2]], 1.6, 0.7, PARAPET);
     }
   });
-  // Something to climb on, rocks and a bath.
+  // The hall of the race stands over the pits (bernRace.ts). The bears are in the park on the bank below, where they live today.
   const ground = (x: number, z: number) => heightAt(x, z);
-  const tree = ground(-70, 488);
-  faces.wall([-70, tree, 488], [-69.6, tree, 488], 7, 0.5, '#7a6248');
-  faces.wall([-70, tree + 3.2, 488], [-67, tree + 4.6, 490], 0.35, 0.35, '#7a6248');
-  faces.wall([-70, tree + 4.6, 488], [-72.6, tree + 6, 486], 0.35, 0.35, '#7a6248');
-  for (const [x, z, r] of [[-80, 484, 2.2], [-77.5, 481.5, 1.5], [-66, 497, 1.8]] as const) turned(faces, x, z, ground(x, z) - 0.3, [[r, 0], [r * 0.8, r * 0.6], [0, r * 0.8]], 5, '#9a968a');
-  turned(faces, -80, 494, ground(-80, 494), [[3.4, 0], [3.4, 0.3], [2.9, 0.3]], 9, PARAPET);
-  turned(faces, -80, 494, ground(-80, 494) + 0.2, [[2.9, 0], [0, 0.01]], 9, '#5d9b94');
-  // Two in the pit, and the others in the park on the bank below, where they live today.
-  for (const [x, z, yaw] of [[-68, 482, 2.4], [-74, 499, 0.5], [-111, 520, 1.2], [-106, 556, 4], [-114, 570, 0.2]] as const) bear(faces, x, ground(x, z), z, yaw);
+  for (const [x, z, yaw] of [[-111, 520, 1.2], [-106, 556, 4], [-114, 570, 0.2]] as const) bear(faces, x, ground(x, z), z, yaw);
 }
 
 /** Bern's animal, 2 m long, walking. */

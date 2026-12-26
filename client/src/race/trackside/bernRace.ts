@@ -1,13 +1,20 @@
 /**
- * The hall for the guests of honour that Bern had for its race: at the head of the Nydegg bridge, above the Bear Pit.
- * Its builders give 30 by 45 m, two floors behind glass, a white tent roof on arches, and a terrace with a view of the
- * track (framewert.com). Where on the square it stood, its heights and all details are our own impression.
+ * What Bern put up for its race in 2019 by the Bear Pit: the hall for the guests of honour, the podium in front of it and
+ * a smaller tent on the Nydegg bridge. The hall is 30 by 45 m with two floors, a white tent roof on arches and a terrace.
+ * It stood on scaffolding over the old round pits, between the bridge and the restaurant, open towards turn 4: all from
+ * its builders' photos (framewert.com) and the plan for the residents (bsd-bern.ch). Heights and details are by eye.
  */
 import type { Frame, Site, V3 } from './build';
 import { strokes } from './burke';
 
-/** Its front looks at turn 4 from behind the barrier, and it goes back over the first of the bridge. */
-export const VIP_HALL: { frame: Frame; long: number; deep: number } = { frame: { x: -71, z: 443.5, dirX: 0, dirZ: 1 }, long: 30, deep: 45 };
+/** Its front looks north over the square at turn 4, and its long side at the river. */
+export const VIP_HALL: { frame: Frame; long: number; deep: number } = { frame: { x: -94, z: 478.5, dirX: 1, dirZ: 0 }, long: 30, deep: 45 };
+/** The square in front of the hall, with the podium. */
+export const PODIUM: typeof VIP_HALL = { frame: { x: -86, z: 462.5, dirX: 1, dirZ: 0 }, long: 14, deep: 9.5 };
+/** The public stand outside turn 1, across the end of the closed street there. */
+export const CORNER_STAND = { frame: { x: -121.7, z: -117.3, dirX: -0.66, dirZ: 0.751 }, long: 22, rows: 9 };
+/** The tent on the bridge, along its deck (m). */
+const BRIDGE_TENT = { frame: { x: -147, z: 440.4, dirX: 0.9945, dirZ: 0.1049 }, long: 42, deep: 12, deck: -45.4 };
 
 const WHITE = '#f4f5f3';
 const FRAME = '#d9dcdc';
@@ -56,21 +63,21 @@ export function vipHall(s: Site, people: V3[], rng: () => number): void {
     for (let v = from; v <= deep; v += 3.9) for (const u of [0.25, long - 0.25]) s.box(u, v, y, [0.3, 0.18, high], WHITE);
   }
 
-  // The viewing deck along the front and down the side above the bears: glass to lean on, and guests.
+  // The viewing deck along the front and down the side above the river: glass to lean on, and guests.
   const SIDE = 4;
-  s.box(long + SIDE / 2, 14, second - 0.45, [SIDE, 26, 0.45], WHITE, DECK);
-  for (const v of [3, 14, 26]) s.box(long + SIDE - 0.3, v, s.g(long + SIDE - 0.3, v) - 1, [0.25, 0.25, second - s.g(long + SIDE - 0.3, v) + 0.6], WHITE);
+  s.box(-SIDE / 2, deep / 2, second - 0.45, [SIDE, deep - 2, 0.45], WHITE, DECK);
+  for (let v = 3; v < deep; v += 9.5) s.box(0.3 - SIDE, v, s.g(0.3 - SIDE, v) - 1, [0.25, 0.25, second - s.g(0.3 - SIDE, v) + 0.6], WHITE);
   const rail = (u: number, v: number, du: number, dv: number) => {
     s.box(u, v, second, [du, dv, 1], '#a9c0cb');
     s.box(u, v, second + 1, [du + 0.06, dv + 0.06, 0.08], WHITE);
   };
-  rail((long + SIDE) / 2, 1.35, long + SIDE, 0.08);
-  rail(long + SIDE, 14, 0.08, 25.4);
-  rail(long + SIDE / 2, 26.9, SIDE, 0.08);
-  rail(-0.3, 5, 0.08, 7.4);
-  crowd(0.6, long + SIDE - 0.6, 1.9, 4.3, second, 0.72);
-  crowd(0.6, long + SIDE - 0.6, 4.6, 7.8, second, 0.22);
-  crowd(long + 1.2, long + SIDE - 0.5, 8, 26, second, 0.35);
+  rail((long - SIDE) / 2, 1.35, long + SIDE, 0.08);
+  rail(-SIDE, deep / 2, 0.08, deep - 2.6);
+  rail(-SIDE / 2, deep - 1.3, SIDE, 0.08);
+  rail(long + 0.3, 5, 0.08, 7.4);
+  crowd(0.6 - SIDE, long - 0.6, 1.9, 4.3, second, 0.72);
+  crowd(0.6 - SIDE, long - 0.6, 4.6, 7.8, second, 0.22);
+  crowd(0.5 - SIDE, -1.2, 8, deep - 2, second, 0.3);
   // Parasols and high tables further back.
   for (let u = 4; u < long; u += 5.5) {
     s.box(u, 6.4, second, [0.7, 0.7, 1.1], WHITE);
@@ -100,4 +107,28 @@ export function vipHall(s: Site, people: V3[], rng: () => number): void {
     for (const [v, colour] of [[UPPER, GLASS], [deep, FRAME]] as const) s.faces.quad(s.p(u0, v, eaves - 0.2), s.p(u1, v, eaves - 0.2), s.p(u1, v, y1), s.p(u0, v, y0), colour);
     for (let v = from; v <= to; v += (to - from) / 6) s.beam([u0, v, y0 + 0.05], [u1, v, y1 + 0.05], 0.22, FRAME);
   }
+}
+
+/** The winners' stage with its back to the road and a screen over it, as the guests in the hall see it. */
+export function podium(s: Site): void {
+  const { long, deep } = PODIUM;
+  const { lo, hi } = s.ground(4, long, 1, deep - 1);
+  s.box(long - 2.5, deep / 2, lo - 0.5, [5, deep - 2, hi - lo + 1.3], NAVY, '#23a7c4');
+  s.box(long - 0.3, deep / 2, hi + 0.8, [0.5, deep - 1, 5.5], '#1c5fc0');
+  s.box(long - 0.7, deep / 2, hi + 3.2, [0.3, 5, 2.6], '#20242c');
+  for (const [v, high] of [[-1.8, 0.7], [0, 1], [1.8, 0.45]] as const) s.box(long - 2.6, deep / 2 + v, hi + 0.8, [1.6, 1.7, high], WHITE);
+}
+
+/** One glazed floor on scaffolding over the bridge's roadway, under a white roof. */
+export function bridgeTent(siteAt: (frame: Frame) => Site): void {
+  const { frame, long, deep, deck } = BRIDGE_TENT;
+  const s = siteAt(frame);
+  const floor = deck + 3.6;
+  for (let u = 0.3; u <= long; u += (long - 0.6) / 7) for (const v of [0.3, deep - 0.3]) {
+    s.box(u, v, deck - 0.5, [0.25, 0.25, 4], STEEL);
+    s.box(u, v, floor, [0.2, 0.2, 2.9], WHITE);
+  }
+  s.box(long / 2, deep / 2, floor - 0.4, [long, deep, 0.4], FRAME, DECK);
+  s.box(long / 2, deep / 2, floor, [long - 1, deep - 1.4, 2.8], GLASS, WHITE);
+  s.hipRoof([-0.5, long + 0.5], [-0.5, deep + 0.5], floor + 2.8, 2.6, 0, WHITE);
 }
