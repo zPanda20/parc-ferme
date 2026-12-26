@@ -47,6 +47,7 @@ import newYork from '../tracks/new-york.json';
 import norisring from '../tracks/norisring.json';
 import nurburgring from '../tracks/nurburgring.json';
 import paris from '../tracks/paris.json';
+import poconoOval from '../tracks/pocono-oval.json';
 import portimao from '../tracks/portimao.json';
 import puntaDelEste from '../tracks/punta-del-este.json';
 import redBullRing from '../tracks/red-bull-ring.json';
@@ -112,6 +113,7 @@ const REAL = [
   norisring,
   nurburgring,
   paris,
+  poconoOval,
   portimao,
   puntaDelEste,
   redBullRing,

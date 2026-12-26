@@ -1451,6 +1451,39 @@ CIRCUITS = {
             (4, '', (20, 472)),
         ],
     },
+    'pocono-oval': {
+        'name': 'Pocono Raceway',
+        'country': 'United States',
+        'data': 'pocono',
+        'box': (-75.5245, 41.046, -75.497, 41.0645),
+        'length': 4023,  # 2.5 miles
+        'width': 18,  # edges.py has it all the way round
+        'oval': {'turns': 17.5, 'apron': 1.5},
+        'heights': 'survey',
+        'banking': 'survey',
+        'start': (-83, -291),  # the painted line
+        'via': [(371, -477), (606, -571), (833, -528), (885, -304), (593, 107), (291, 513), (168, 588), (71, 590), (-377, 361), (-572, 213), (-580, -22), (-390, -168)],
+        'roads': 'Pocono Raceway',
+        # The pit lane along the middle of its tarmac, from the aerial photo: the map has it leave the road with a kink.
+        'kinds': ('raceway',),
+        'trace': [('pits', [(-548, -71), (-519, -97), (-487, -118), (-433, -139), (-374, -156), (-316, -173), (-267, -189), (-219, -206), (-144, -236), (-91, -257), (7, -296), (101, -335), (195, -373), (270, -404), (316, -424), (362, -446), (417, -472), (472, -497), (528, -522), (584, -547)])],
+        'pit': [(-548, -71), (-487, -118), (-374, -156), (-267, -189), (-144, -236), (7, -296), (195, -373), (316, -424), (417, -472), (584, -547)],
+        'pit_inside': [None, (806, -185)],  # along the apron through turn 1, as at Michigan
+        'boxes': [(-196, -221), (232, -394)],
+        'limit': [(-268, -192), (275, -412)],  # the yellow lines across the lane
+        'stops': 'photo',
+        'bank_width': ('road', 9),
+        'pit_unnamed': True,
+        # Tarmac inside the yellow line, from the aerial photo of April 2022. None to speak of on the front straight (the pit wall) and in turn 3 (grass).
+        'paved': [
+            ('left', [((640, -575), 3.5), ((833, -528), 4), ((885, -304), 4.5), ((800, -175), 7), ((744, -97), 8.5), ((593, 107), 9.5), ((370, 410), 9.5), ((285, 520), 5), ((168, 588), 4), ((71, 590), 5), ((20, 570), 9), ((-154, 482), 9), ((-377, 361), 9)]),
+        ],
+        'turns': [
+            (1, '', (832, -527)),
+            (2, '', (168, 588)),
+            (3, '', (-604, 73)),
+        ],
+    },
     'dover-oval': {
         'name': 'Dover Motor Speedway',
         'country': 'United States',
