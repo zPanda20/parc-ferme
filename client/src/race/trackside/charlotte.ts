@@ -33,7 +33,8 @@ const LAWN = [-196, 190] as const;
 const LOOPS = [[-98, -83], [86, 101]] as const;
 
 /** What is painted on the ground. The cars that leave the road drive over it. */
-export function paintCharlotte(track: Track): THREE.Mesh[] {
+/** @param first where the grass starts along the lap, if the road course needs some of it */
+export function paintCharlotte(track: Track, first: number = LAWN[0]): THREE.Mesh[] {
   const { main, pit } = track.paths;
   const at = (s: number, d: number, up: number): V3 => {
     const [x, z] = main.pointAt(main.wrap(s), d);
@@ -55,7 +56,7 @@ export function paintCharlotte(track: Track): THREE.Mesh[] {
   const lawn = { grass: new FlatBuilder(), paint: new FlatBuilder(), over: new FlatBuilder(), car: new FlatBuilder() };
   const STEP = 6;
   const BANDS = 8;
-  for (let s = LAWN[0]; s < LAWN[1] - 0.1; s += STEP) {
+  for (let s = first; s < LAWN[1] - 0.1; s += STEP) {
     const loop = LOOPS.some(([from, to]) => s + STEP / 2 > from && s + STEP / 2 < to);
     const [a, b] = [edges(s), edges(s + STEP)];
     for (let k = 0; k < BANDS; k++) {

@@ -169,7 +169,8 @@ def oval(c, net, height):
         wall, width = edges
         t = tangents(wall, True)
         inward = np.column_stack([-t[:, 1], t[:, 0]])  # ovals turn left
-        return smooth(wall + inward * (WALL_GAP + width / 2)[:, None], np.ones(len(wall), bool), True, 1e5)
+        line = smooth(wall + inward * (WALL_GAP + width / 2)[:, None], np.ones(len(wall), bool), True, 1e5)
+        return np.roll(line, -cKDTree(line).query(c['start'])[1], 0)  # so that metres along it are the same on a road course there
     named = c.get('roads')
     route = net.route([c['start'], *c['via']], (lambda road: str(road).startswith(named)) if named else lambda road: True)
     line = smooth(net.points[route], net.vertex[route], True, 1e6)
@@ -684,13 +685,13 @@ def build(track_id):
         c['edges'] = road_of(c['edges'])
     kinds = c.get('kinds', () if 'trace' in c else ('raceway',))
     net = geo.Network(c['data'], c['box'], kinds, c.get('trace', ()))
-    route = [] if 'edges' in c else net.route([c['start'], *c['via']], lambda road: road not in NOT_THE_LAP)
+    # The road and what lies beside it as photo.py or roval.py measured them on an aerial photo.
+    photo = HERE / f'{track_id}-measured.csv'
+    seen = np.loadtxt(photo, delimiter=',') if photo.exists() else None
+    route = [] if 'edges' in c or 'via' not in c else net.route([c['start'], *c['via']], lambda road: road not in NOT_THE_LAP)
     mapped = net.vertex[route]
     for x, y, r in c.get('loosen', ()):  # a corner the map draws with a kink: leave out its points there
         mapped = mapped & (np.hypot(*(net.points[route] - [x, y]).T) > r)
-    # The road and what lies beside it as photo.py measured them on an aerial photo.
-    photo = HERE / f'{track_id}-measured.csv'
-    seen = np.loadtxt(photo, delimiter=',') if photo.exists() else None
     land = None if c['heights'] == 'flat' else LAND.get(c['data'], geo.copernicus if c['heights'] == 'satellite' else geo.survey)(c['data'], c['box'])
     if 'oval' in c or 'oval_of' in c:
         around = {**CIRCUITS[c.get('oval_of', track_id)], 'id': c.get('oval_of', track_id)}
@@ -699,6 +700,8 @@ def build(track_id):
         lap, sides = between(*c['edges'])
     elif 'oval' in c:
         lap = ring
+    elif 'oval_of' in c and seen is not None:
+        lap = smooth(*onto(seen[:, :2], np.ones(len(seen), bool), ring), True, c.get('stiff', 60))
     elif 'oval_of' in c:
         lap = smooth(*onto(net.points[route], mapped, ring), True, c.get('stiff', 60))
     elif seen is not None:
@@ -765,6 +768,9 @@ def build(track_id):
         ring = to_track(ring)
         ring, ring_length = resample(ring, round(np.hypot(*np.diff(np.r_[ring, ring[:1]], axis=0).T).sum() / STEP), True)
         ring_widths = oval_widths(around, curvature(ring, True))
+        if edges := edges_of(around['id']):
+            wall, width = edges
+            ring_widths = gaussian_filter1d(width[cKDTree(to_track(wall)).query(ring)[1]], 3, mode='wrap')
         d, j = cKDTree(ring).query(lap)
         d_ring, j_ring = d, j
         on_ring = gaussian_filter1d((d < 0.7).astype(float), 8, mode='wrap')

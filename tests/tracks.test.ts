@@ -15,12 +15,12 @@ interface TrackFile {
 const files = readdirSync('tracks').filter((f) => f.endsWith('.json') && f !== 'test-circuit.json');
 // Laps that may differ more from the official length: Dijon's real road is shorter than its published lap (docs/tracks.md), Pergusa's follows the middle of a wide road, Norisring, Surfers Paradise, Long Beach, Bern, Berlin, Hong Kong and Seoul are drawn by hand, Punta del Este's is that of an older layout with two corners more, and ovals are officially measured nearer the inside.
 const LENGTH_WITHIN: Record<string, number> = { 'enna-pergusa': 0.008, dijon: 0.022, norisring: 0.008, berlin: 0.01, 'berlin-clockwise': 0.01, 'surfers-paradise': 0.013, 'long-beach': 0.017, bern: 0.014, 'hong-kong': 0.01, 'new-york': 0.023, seoul: 0.007, 'punta-del-este': 0.029, daytona: 0.006, 'indianapolis-oval': 0.012, 'chicagoland-oval': 0.012, 'charlotte-oval': 0.024 };
-const STEEP: Record<string, number> = { daytona: 36, 'daytona-oval': 36, indianapolis: 13, 'indianapolis-oval': 11, 'michigan-oval': 19, 'auto-club-oval': 16, 'chicagoland-oval': 20, 'charlotte-oval': 26 }; // degrees; the ovals' turns are banked at 31, 9, 18, 14, 18 and 24
+const STEEP: Record<string, number> = { daytona: 36, 'daytona-oval': 36, indianapolis: 13, 'indianapolis-oval': 11, 'michigan-oval': 19, 'auto-club-oval': 16, 'chicagoland-oval': 20, 'charlotte-oval': 26, 'charlotte-roval': 26 }; // degrees; the ovals' turns are banked at 31, 9, 18, 14, 18 and 24
 const PIT_ANGLE: Record<string, number> = { spa: 22 }; // degrees; Spa's lane leaves in the middle of the chicane
 const gap = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const lengthOf = (points: Point[]) => points.slice(1).reduce((sum, p, i) => sum + gap(points[i]!, p), 0);
 
-test('all fifty layouts are there', () => expect(files).toHaveLength(50));
+test('all fifty-one layouts are there', () => expect(files).toHaveLength(51));
 
 test('Bern starts from a line of its own, on the way up Laubeggstrasse, and its boxes are beside the finish', () => {
   const track = new Track(trackDef('bern'));
@@ -95,7 +95,7 @@ test.each(TRACKS.map((t) => t.id))('%s has its TV cameras, all on the lap', (id)
   }
 });
 
-test.each(['daytona', 'daytona-oval', 'indianapolis', 'indianapolis-oval', 'michigan-oval', 'milwaukee-oval', 'auto-club-oval', 'chicagoland-oval', 'charlotte-oval'])('%s runs smoothly along its oval', (id) => {
+test.each(['daytona', 'daytona-oval', 'indianapolis', 'indianapolis-oval', 'michigan-oval', 'milwaukee-oval', 'auto-club-oval', 'chicagoland-oval', 'charlotte-oval', 'charlotte-roval'])('%s runs smoothly along its oval', (id) => {
   const track = new Track(trackDef(id));
   const { main } = track.paths;
   const { runs } = track.def.data!.oval as { runs: [number, number][] };
@@ -105,11 +105,11 @@ test.each(['daytona', 'daytona-oval', 'indianapolis', 'indianapolis-oval', 'mich
       expect(Math.abs(main.sample(s).k), `${id} at ${main.wrap(s)}`).toBeLessThan(1 / (id === 'milwaukee-oval' ? 120 : 180)); // a mile is short: its turns have a radius of about 130 m
 });
 
-test.each(['daytona', 'indianapolis'])('%s shows its whole oval, on the same tarmac as the lap', (id) => {
+test.each([['daytona', 4023], ['indianapolis', 4023], ['charlotte-roval', 2359]] as const)('%s shows its whole oval, on the same tarmac as the lap', (id, long) => {
   const track = new Track(trackDef(id));
   const oval = track.otherRoads.oval!;
   const { main } = track.paths;
-  expect(Math.abs(oval.length / 4023 - 1)).toBeLessThan(0.012);
+  expect(Math.abs(oval.length / long - 1)).toBeLessThan(0.012);
   const { runs } = track.def.data!.oval as { runs: [number, number][] };
   for (const [from, to] of runs)
     for (let s = from + 150; s < (to > from ? to : to + main.length) - 150; s += 20) {

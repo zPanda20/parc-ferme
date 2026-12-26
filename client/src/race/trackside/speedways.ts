@@ -9,6 +9,7 @@ import milwaukee from '../../../../tracks/grounds/milwaukee-oval.json';
 import type { FlatBuilder } from './build';
 import { buildCharlotte, paintCharlotte } from './charlotte';
 import type { Room } from './room';
+import { buildRoval, paintRoval } from './roval';
 
 /** What tracks/source/grounds.py found on the map, or in the laser survey. */
 export interface Grounds {
@@ -76,8 +77,8 @@ export interface Speedway {
   along: number;
   /** What no other speedway has. It goes first, and takes its room. */
   own?: (track: Track, faces: FlatBuilder, room: Room, heightAt: (x: number, z: number) => number) => void;
-  /** What is painted on the ground beside the road. */
-  paint?: (track: Track) => THREE.Mesh[];
+  /** What is painted on the ground beside the road. `real` is the track as it is raced, if that isn't the oval alone. */
+  paint?: (track: Track, real: Track) => THREE.Mesh[];
   /** Its garages are among the real buildings: no row of them along the pit lane. */
   garages?: false;
 }
@@ -243,8 +244,19 @@ const CHARLOTTE: Speedway = {
   lane: TARMAC,
   along: 0.3,
   own: buildCharlotte,
-  paint: paintCharlotte,
+  paint: (track) => paintCharlotte(track),
   garages: false,
+};
+
+/** The same, around the road course. All of it is measured along the oval, not along the lap. */
+const ROVAL: Speedway = {
+  ...CHARLOTTE,
+  own: (track, faces, room, heightAt) => {
+    buildRoval(track, faces, room, heightAt);
+    buildCharlotte(track, faces, room, heightAt);
+  },
+  // The grass ends where the chicane comes back onto the front straight.
+  paint: (track, real) => [...paintCharlotte(track, -84), ...paintRoval(track, real)],
 };
 
 export const SPEEDWAYS: Record<string, Speedway> = {
@@ -253,4 +265,5 @@ export const SPEEDWAYS: Record<string, Speedway> = {
   'auto-club-oval': AUTO_CLUB,
   'chicagoland-oval': CHICAGOLAND,
   'charlotte-oval': CHARLOTTE,
+  'charlotte-roval': ROVAL,
 };

@@ -18,6 +18,7 @@ import { LEAN, oldPits } from './oldPits';
 import { OWN_PITS } from './ownPits';
 import type { Room } from './room';
 import { buildSpeedway } from './speedway';
+import { ovalAround } from './roval';
 import { SPEEDWAYS } from './speedways';
 import * as stands from './stands';
 import { buildStreet, type Watched } from './street';
@@ -133,9 +134,11 @@ export function buildTrackside(
   for (const extra of look.extras ?? []) if (typeof extra.at === 'number') landmark(extra, extra.at);
   startLights();
   const plan = SPEEDWAYS[track.def.id];
-  const speedway = plan ? buildSpeedway(track, plan, room, barriers, heightAt) : null;
+  /** The whole oval, where the lap uses only part of it. */
+  const oval = plan ? ovalAround(track) : null;
+  const speedway = plan ? buildSpeedway(oval?.track ?? track, plan, room, oval?.barriers ?? barriers, heightAt) : null;
   // The fence stands all along the outside wall.
-  if (speedway) watched.push({ from: 0, to: main.length, side: 1 });
+  if (speedway && !oval) watched.push({ from: 0, to: main.length, side: 1 });
   for (const s of [look.bridge ?? []].flat()) bridge(s);
   if (own) {
     if (own.stand) {
@@ -428,7 +431,7 @@ export function buildTrackside(
     buildHouses(track.def.id, room, siteOf);
   }
   // People need the infield of a speedway to park and to see across.
-  const trees = look.plain || look.woodland ? [] : plantTrees(track, room, look.palette).filter(({ x, z }) => !speedway || main.project(x, z).lateral > 0);
+  const trees = look.plain || look.woodland ? [] : plantTrees(track, room, look.palette).filter(({ x, z }) => !speedway || (oval?.track ?? track).paths.main.project(x, z).lateral > 0);
   if (speedway) trees.push(...speedway.trees);
   if (look.country) trees.push(...treesOf(track.def.id, room, look.palette));
   if (look.woodland) trees.push(...woodlandTrees(track.def.id, room, look.palette));
@@ -463,6 +466,7 @@ export function buildTrackside(
   }));
   const crowds = [...blocks.values()].filter(({ people }) => people.length > 0).map(({ people }) => drawPeople(people));
   const street = look.street || look.boards || look.fences || speedway ? buildStreet(track, barriers, tyres, watched) : [];
+  if (oval) street.push(...buildStreet(oval.track, oval.barriers, () => null, [{ from: 0, to: oval.track.paths.main.length, side: 1 }]).filter(({ name }) => name === 'Fence'));
   return { meshes: [...(speedway?.meshes ?? []), ...woods, ...buildings, ...flat, ...lights, ...crowds, ...street, ...drawTyres(track, tyres)], solids: [...solids, ...(speedway?.solids ?? [])] };
 }
 
