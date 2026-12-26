@@ -1336,6 +1336,33 @@ CIRCUITS = {
             (4, '', (-296, 278)),
         ],
     },
+    'charlotte-oval': {
+        'name': 'Charlotte Motor Speedway',
+        'country': 'United States',
+        'data': 'charlotte',
+        'box': (-80.695, 35.341, -80.670, 35.363),
+        'length': 2414,
+        'width': 15,  # edges.py has it all the way round
+        'oval': {'turns': 12.4, 'apron': 9.5},
+        'heights': 'survey',
+        'banking': 'survey',
+        'start': (-280, 28),
+        'via': [(-312, -100), (-262, -395), (-100, -500), (60, -420), (150, -200), (212, 80), (238, 220), (170, 375), (40, 425), (-112, 344), (-247, 160)],
+        'roads': 'Charlotte Motor Speedway',
+        'pit': [(-112, 344), (-185, 119), (-235, -51), (-269, -166), (-300, -290)],
+        'pit_inside': [None, (120, -300)],  # along the apron through turns 1 and 2, as at Michigan
+        'boxes': [(-150, 235), (-256, -120)],  # as many as the stalls painted on the lane reach
+        'limit': [(-128, 305), (-266, -158)],
+        'stops': 'estimate',
+        'bank_width': (6.5, 9),
+        'pit_unnamed': True,
+        'turns': [
+            (1, '', (-262, -395)),
+            (2, '', (60, -420)),
+            (3, '', (238, 220)),
+            (4, '', (40, 425)),
+        ],
+    },
     'long-beach': {
         'name': 'Long Beach Street Circuit',
         'country': 'United States',
