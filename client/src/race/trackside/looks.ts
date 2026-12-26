@@ -495,6 +495,18 @@ const LOOKS: Record<string, Look> = {
   },
   indianapolis,
   'indianapolis-oval': indianapolis,
+  // The bowl and its infield are in bristol.ts.
+  'bristol-oval': {
+    ...american,
+    palette: { ...forest, relief: 0.5, woods: 0.8, verge: '#5a5d60' },
+    colours: [RED, WHITE],
+    wall: ['#e9eaea', '#e1e3e3'],
+    bothWalls: true,
+    banners: ['#1b1d20', '#24272b'],
+    towns: ['BRISTOL', 'THUNDER VALLEY'],
+    road: '#a8a59c',
+    garages: false,
+  },
   // What stands round these is in speedways.ts.
   'auto-club-oval': {
     ...american,
