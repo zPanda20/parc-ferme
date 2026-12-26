@@ -25,7 +25,7 @@
     {"id": "sakura-works-racing", "name": "Sakura Works Racing", "short": "Sakura", "colours": ["#f4afcb", "#791c49"]},
     {"id": "jadewing-racing", "name": "Jadewing Racing", "short": "Jadewing", "colours": ["#0b8a6f", "#c4f5de"]},
     {"id": "overvolt-motorsport", "name": "Overvolt Motorsport", "short": "Overvolt", "colours": ["#ff841a", "#202329"]},
-    {"id": "phantom-circuit-racing", "name": "Phantom Circuit Racing", "short": "Phantom Circuit", "colours": ["#bb9ceb", "#211435"]},
+    {"id": "phantom-circuit-racing", "name": "Phantom Talon", "short": "Phantom Talon", "colours": ["#bb9ceb", "#211435"]},
     {"id": "imperial-racing", "name": "Imperial Racing", "short": "Imperial", "colours": ["#d3aa63", "#641b35"]},
     {"id": "outlaw-performance", "name": "Outlaw Performance", "short": "Outlaw", "colours": ["#c8582a", "#f0e6cb"]}
   ],

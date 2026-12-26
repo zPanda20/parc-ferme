@@ -11,6 +11,8 @@ One logo per team, copied from RallyX Manager's `liveries/logos/`, on a transpar
 
 They are traced from small marks on the liveries, so they look clean up to about 150 px. Redraw one before showing it bigger.
 
+Phantom Talon's files are called `phantom-circuit-racing`, the team's name before it joined with Talon from the livery garage. Its id stays, because saved seasons use it.
+
 Every screen gets them from `teamLogo()` in `client/src/teams/teamLogo.ts`.
 
 ![The logos when choosing teams](../../docs/screenshots/logos-teams.jpg)
