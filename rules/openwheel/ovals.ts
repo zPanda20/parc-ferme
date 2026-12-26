@@ -2,7 +2,7 @@
  * The ovals: how fast a car can take the turns on its tyres, and its fuel. The numbers are in
  * config/ovals.ts. On every other circuit nothing here does anything, and cars have no fuel to mind.
  */
-import type { Car, DriveTarget, Race, RacingLine, Track } from 'race-manager-3d-engine';
+import { bankAt, type Car, type DriveTarget, type Race, type RacingLine, type Track } from 'race-manager-3d-engine';
 import { FUEL, OVAL_GRIP } from '../../config/ovals';
 import { PACE } from '../../config/drivers';
 import { SLIPSTREAM } from '../../config/overtaking';
@@ -39,7 +39,11 @@ export function isOval(track: Track): boolean {
 /** The turns along a line: how sharp they are (1/m) and what the banking gives (m/s²), smoothed. */
 interface Turns {
   k: Float64Array;
+  /** Which way: +1 right, -1 left. */
+  way: Int8Array;
   help: Float64Array;
+  /** On progressive banking: the same at every metre across the road, from `-reach` to `reach` m right of its middle. */
+  lanes: { reach: number; help: Float64Array[] } | null;
   /** Sideways grip of a car on new mediums, set up for this oval (m/s²). */
   grip: number;
 }
@@ -53,6 +57,7 @@ function turns(line: RacingLine, maxSpeed: number): Turns {
   const n = line.k.length;
   const reach = Math.round((SMOOTH * n) / line.path.length);
   const k = new Float64Array(n);
+  const way = new Int8Array(n);
   const help = new Float64Array(n);
   let asked = 0;
   for (let i = 0; i < n; i++) {
@@ -64,13 +69,43 @@ function turns(line: RacingLine, maxSpeed: number): Turns {
     }
     bend /= 2 * reach + 1;
     k[i] = Math.abs(bend);
+    way[i] = Math.sign(bend);
     help[i] = (G * Math.sign(bend) * bank) / (2 * reach + 1);
     asked = Math.max(asked, maxSpeed * maxSpeed * k[i]! - help[i]!);
   }
   const spare = 1 + OVAL_GRIP.spare;
-  const result = { k, help, grip: Math.min(OVAL_GRIP.most, asked * spare * spare) };
+  const result = { k, way, help, lanes: lanesOf(line, way, reach), grip: Math.min(OVAL_GRIP.most, asked * spare * spare) };
   turnsOf.set(line, result);
   return result;
+}
+
+/** What the banking gives in every lane, smoothed along the lap like the line's. */
+function lanesOf(line: RacingLine, way: Int8Array, reach: number): Turns['lanes'] {
+  const { slopes, path } = line;
+  if (!slopes?.lanes) return null;
+  const n = way.length;
+  const wide = Math.ceil(path.halves.reduce((a, b) => Math.max(a, b)));
+  const help = Array.from({ length: 2 * wide + 1 }, (_, lane) => {
+    const out = new Float64Array(n);
+    let bank = 0;
+    for (let j = -reach; j <= reach; j++) bank += bankAt(slopes, (j + n) % n, lane - wide);
+    for (let i = 0; i < n; i++) {
+      out[i] = (G * way[i]! * bank) / (2 * reach + 1);
+      bank += bankAt(slopes, (i + reach + 1) % n, lane - wide) - bankAt(slopes, (i - reach + n) % n, lane - wide);
+    }
+    return out;
+  });
+  return { reach: wide, help };
+}
+
+/** How sharp the turn is for a car `off` metres right of the line, and what the banking gives it there. Both change smoothly across the road. */
+function turnAt(line: RacingLine, { k, way, help, lanes }: Turns, i: number, off: number): { bend: number; help: number } {
+  if (!lanes) return { bend: k[i]!, help: help[i]! };
+  const at = Math.max(0, Math.min(2 * lanes.reach, line.d[i]! + off + lanes.reach));
+  const low = Math.min(2 * lanes.reach - 1, Math.floor(at));
+  const [a, b] = [lanes.help[low]![i]!, lanes.help[low + 1]![i]!];
+  // Further out, the turn is wider.
+  return { bend: k[i]! / (1 - way[i]! * k[i]! * off), help: a + (b - a) * (at - low) };
 }
 
 /** In `drive`, once it is clear how fast the car wants to go: no faster than its tyres can take the turns. */
@@ -80,7 +115,8 @@ export function driveOval(race: R, car: C, target: DriveTarget): void {
   const { maxSpeed } = race.rules.vehicle;
   if (fuel <= 0) target.v = Math.min(target.v, maxSpeed * FUEL.dry);
   const line = race.line(car);
-  const { k, help, grip } = turns(line, maxSpeed);
+  const known = turns(line, maxSpeed);
+  const off = car.d - line.d[car.i]!;
   const worn = Math.min(1, tyre.wear);
   const dirty = OVAL_GRIP.dirtyAir.fresh + (OVAL_GRIP.dirtyAir.worn - OVAL_GRIP.dirtyAir.fresh) * worn;
   const fresh = cornerSpeed(tyre.compound, 0);
@@ -90,11 +126,12 @@ export function driveOval(race: R, car: C, target: DriveTarget): void {
     (1 + PACE.smoothness * (driver.skills.smoothness - 15)) *
     (1 - (OVAL_GRIP.fullTank * fuel) / FUEL.tank) *
     (1 - dirty * Math.min(1, overtaking.tow / SLIPSTREAM.strength));
-  const hold = grip * speed * speed * gripOf(car);
+  const hold = known.grip * speed * speed * gripOf(car);
   for (let ahead = 0; ahead <= LOOK; ahead += STEP) {
     const i = line.path.indexAt(car.s + ahead);
-    if (k[i]! < 1e-4) continue;
-    const most = Math.max(1, hold + help[i]!) / k[i]!;
+    if (known.k[i]! < 1e-4) continue;
+    const { bend, help } = turnAt(line, known, i, off);
+    const most = Math.max(1, hold + help) / bend;
     target.v = Math.min(target.v, Math.sqrt(most + 2 * OVAL_GRIP.lift * ahead));
   }
 }
