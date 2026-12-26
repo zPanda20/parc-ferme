@@ -39,6 +39,8 @@ const WALLS: Record<string, { room?: number; walls?: Wall[]; deep?: Wall[] }> = 
       { from: 370, to: 1030, side: 'left', room: 19 },
       { from: 1030, to: 1430, side: 'left', room: 22 },
       { from: 1430, to: 2080, side: 'left', room: 19 },
+      // The grass between the front straight and the pit lane has no wall.
+      { from: 2150, to: 320, side: 'left', room: 60 },
     ],
   },
   // Around a lake, with guard rails close to the road except at the corners before and after the pits and at the chicanes.

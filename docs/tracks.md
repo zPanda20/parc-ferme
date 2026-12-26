@@ -181,9 +181,9 @@ The largest gaps are mostly on steep climbs and drops, where a 10 m error in a c
 - *Chicagoland's length:* 1.52 miles, as IndyCar measured it. NASCAR uses 1.5. The middle of the road is 1% longer.
 - *Pit lanes* come out along the apron through turns 1 and 2, as at Michigan (`pit_inside`). Where the real ones end is an **estimate**, and so are boxes and speed limits.
 
-**Las Vegas.** Only the oval, raced anticlockwise, and only the track so far: no stands, mountains or infield road course.
+**Las Vegas.** Only the oval, raced anticlockwise. The infield road course and the half-mile track are there to see, not to race.
 
-![Las Vegas in the race view](screenshots/las-vegas.jpg)
+![Las Vegas in the race view, and the front straight from above the suites](screenshots/las-vegas.jpg)
 
 ![Tilt across the track, from the laser points](screenshots/las-vegas-tilt.png)
 
@@ -284,6 +284,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 - *Surfers Paradise's run-off:* tarmac from wall to wall. At turns 3 to 6, 8, 9, 11 and 12 a real street carries straight on, so there the barriers open out to as much as 14 m from the road. The engine lets a barrier move out by a metre in four, so these are wide bays, not narrow escape roads. The depth is an estimate.
 - *Around Michigan and Milwaukee:* `tracks/grounds/<id>.json`, made by `tracks/source/grounds.py` from OpenStreetMap: buildings, roads, camping lanes, woods and ponds. Outlines are real, most heights are guesses by size. Run it again after changing the track, and then `npm run cameras`.
 - *Around Auto Club and Chicagoland:* made the same way. Chicagoland's buildings, roads and lanes are from the map, with heights measured in the laser survey of 2014. Auto Club has warehouses on its land now, so nothing is from the map: its buildings are the ones found in the survey of 2013, and its roads, the road course in the infield, the kart track outside turn 4 and the rows of trees are drawn by hand over that survey. Colours, floodlights, what is parked where and the shape of the mountains are our own.
+- *Around Las Vegas:* `tracks/grounds/las-vegas-oval.json`, made the same way. Outlines of buildings and the roads, the infield road course and the half-mile track are from the map; heights are from the laser survey of 2022. The stands' length, depth and height are from that survey too, and the car parks, camper terraces and painted banks from an aerial photo of 2022. The words and badges on the grass, all colours, what is parked where and the shape of the mountains are our own. The road course has a gap of about 20 m, as on the map.
 - *Surfers Paradise's city:* `tracks/city/surfers-paradise.json`, made by `tracks/source/city.py` from OpenStreetMap, as the city is today. Outlines are real. About two in three buildings by the track, and most of the towers, have a height on the map; the rest get a guess by their size. Houses more than 600 m from the lap are left out. Buildings that would stand on the track, or in the way of the TV helicopter, are cut back. Colours, palms, trees and umbrellas are our own. Run the script again after changing the track, and then `npm run cameras`.
 - *Surfers Paradise's stands, pit building, fences and boards* are our own arrangement, not the real event's. They stand where there is room between the buildings.
 - *Long Beach:* the plain map Luke sent, with 11 corners, on public streets. That map fits the streets of OpenStreetMap to about 3 m. The corners, the hairpin and the pit lane were traced from it, because they only exist on race weekends. The lap is 50 m (1.6%) long, because it follows the middle of the road. The start line is where the map has it. The width (11 m), the pit boxes and the walls (1.5 m from the road) are estimates.
