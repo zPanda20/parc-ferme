@@ -1336,6 +1336,59 @@ CIRCUITS = {
             (4, '', (-296, 278)),
         ],
     },
+    'talladega-oval': {
+        'name': 'Talladega Superspeedway',
+        'country': 'United States',
+        'data': 'talladega',
+        'box': (-86.082, 33.554, -86.048, 33.578),
+        'length': 4281,  # 2.66 miles
+        'width': 14.6,  # edges.py has it all the way round
+        'oval': {'turns': 12, 'apron': 7},
+        'heights': 'survey',
+        'banking': 'survey',
+        'start': (-396.7, -302.3),  # the painted line, far past the middle of the tri-oval
+        'via': [(-190, -582), (-61, -682), (80, -711), (217, -682), (350, -580), (402, -400), (390, -275), (259, 301), (179, 652), (90, 850), (-60, 970), (-192, 993), (-400, 890), (-500, 690), (-550, 407), (-583, 160), (-560, 20)],
+        'pit': [(-551, 407), (-546, 301), (-470, 0), (-375, -329)],
+        'pit_inside': [None, (374, -167)],  # along the apron through turns 1 and 2, as at Michigan
+        'boxes': [(-539, 254), (-435, -184)],
+        'limit': [(-547, 288), (-428, -213)],
+        'stops': 'estimate',
+        'bank_width': ('road', 16),  # so steep that a wider bank would dig a ditch along the apron, where the pit lane comes out
+        'pit_unnamed': True,
+        'turns': [
+            (1, '', (-61, -682)),
+            (2, '', (350, -580)),
+            (3, '', (90, 850)),
+            (4, '', (-400, 890)),
+        ],
+    },
+    'charlotte-oval': {
+        'name': 'Charlotte Motor Speedway',
+        'country': 'United States',
+        'data': 'charlotte',
+        'box': (-80.695, 35.341, -80.670, 35.363),
+        'length': 2414,
+        'width': 15,  # edges.py has it all the way round
+        'oval': {'turns': 12.4, 'apron': 9.5},
+        'heights': 'survey',
+        'banking': 'survey',
+        'start': (-280, 28),
+        'via': [(-312, -100), (-262, -395), (-100, -500), (60, -420), (150, -200), (212, 80), (238, 220), (170, 375), (40, 425), (-112, 344), (-247, 160)],
+        'roads': 'Charlotte Motor Speedway',
+        'pit': [(-112, 344), (-185, 119), (-235, -51), (-269, -166), (-300, -290)],
+        'pit_inside': [None, (120, -300)],  # along the apron through turns 1 and 2, as at Michigan
+        'boxes': [(-150, 235), (-256, -120)],  # as many as the stalls painted on the lane reach
+        'limit': [(-128, 305), (-266, -158)],
+        'stops': 'estimate',
+        'bank_width': (6.5, 9),
+        'pit_unnamed': True,
+        'turns': [
+            (1, '', (-262, -395)),
+            (2, '', (60, -420)),
+            (3, '', (238, 220)),
+            (4, '', (40, 425)),
+        ],
+    },
     'kansas-oval': {
         'name': 'Kansas Speedway',
         'country': 'United States',
@@ -1454,6 +1507,45 @@ CIRCUITS = {
             (2, '', (-376, -317)),
             (3, '', (405, 47)),
             (4, '', (207, 319)),
+        ],
+    },
+    # The lap since October 2024, with the hairpin at turn 7. roval.py measured it on an aerial photo of June 2025.
+    'charlotte-roval': {
+        'grid_gap': 8,  # the posts of the start lights stand clear of where the barrier opens by the line
+        'name': 'Charlotte Motor Speedway (Roval)',
+        'country': 'United States',
+        'data': 'charlotte',
+        'box': (-80.695, 35.341, -80.670, 35.363),
+        'oval_of': 'charlotte-oval',
+        'length': 3669,
+        'width': 13,
+        'heights': 'survey',
+        'banking': 'survey',
+        'start': (-280, 28),
+        # In as on the oval, and out inside turn 1 to join the lap after turn 2.
+        'pit': [(-112, 344), (-185, 119), (-235, -51), (-269, -166), (-190, -190), (-64, -101)],
+        'boxes': [(-150, 235), (-256, -120)],
+        'limit': [(-128, 305), (-266, -158)],
+        'stops': 'estimate',
+        'pit_unnamed': True,
+        'turns': [
+            (1, '', (-290, -189)),
+            (2, '', (-115, -190)),
+            (3, '', (-25, -26)),
+            (4, '', (118, -44)),
+            (5, '', (45, -340)),
+            (6, '', (-215, -390)),
+            (7, '', (-268, -231)),
+            (8, '', (-262, -395)),
+            (9, '', (60, -420)),
+            (10, '', (179, -27)),
+            (11, '', (154, 0)),
+            (12, '', (205, 80)),
+            (13, '', (238, 220)),
+            (14, '', (40, 425)),
+            (15, '', (-184, 230)),
+            (16, '', (-203, 134)),
+            (17, '', (-250, 128)),
         ],
     },
     'long-beach': {

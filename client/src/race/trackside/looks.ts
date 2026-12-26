@@ -290,6 +290,13 @@ const BERLIN: Look = {
   horizon: { tvTower: 10, city: { bearing: 5, spread: 60, towers: 26, height: 60 } },
 };
 
+const charlotte: Look = {
+  ...american,
+  palette: { ...flat, woods: 0.7 },
+  towns: ['CHARLOTTE', 'CONCORD'],
+  extras: [{ what: 'floodlights', at: [1220, 1700], side: 'right', gap: 14, size: 32 }],
+};
+
 const LOOKS: Record<string, Look> = {
   barcelona: { ...spanish, bridge: 4400 },
   // Everything stands where the aerial photo shows it.
@@ -529,7 +536,10 @@ const LOOKS: Record<string, Look> = {
   },
   'homestead-oval': { ...american, palette: { ...flat, relief: 0, woods: 0.3 }, plain: true }, // only the track so far, without stands and trees round it
   'michigan-oval': { ...american, palette: { ...forest, relief: 0.1, woods: 0.9 }, towns: ['MICHIGAN', 'IRISH HILLS'] },
+  'talladega-oval': { ...american, palette: { ...forest, relief: 0.1, woods: 0.6 }, towns: ['TALLADEGA', 'ALABAMA'] },
   'milwaukee-oval': { ...american, palette: { ...flat, woods: 0.35 }, colours: [BLUE, WHITE, RED], wall: [BLUE, WHITE], towns: ['MILWAUKEE', 'WEST ALLIS'] },
+  'charlotte-oval': charlotte,
+  'charlotte-roval': { ...charlotte, extras: [{ what: 'floodlights', at: [2720, 2995], side: 'right', gap: 14, size: 32 }] },
   interlagos: {
     ...DEFAULT,
     palette: { ...tropical, relief: 0.25 },

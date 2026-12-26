@@ -11,7 +11,7 @@ import { createRng } from '../../../../shared/rng';
 import { FlatBuilder, hash2, Site, type V3 } from './build';
 import { strokes } from './burke';
 import { Room } from './room';
-import type { Lawn, Lot, Speedway, Stand, Tower } from './speedways';
+import type { Along, Lawn, Lot, Speedway, Stand, Tower } from './speedways';
 import { GLASS } from './stands';
 import type { Tree } from './trees';
 
@@ -56,6 +56,8 @@ const PAINTS = {
   trucks: ['#f1f1ee', '#e3e5e7', '#c8262c', '#1f5fae', '#2d2f33', '#f2c230', '#f1f1ee'],
 };
 type Vehicle = keyof typeof PAINTS;
+/** From here on what is parked is drawn with fewer faces, where the plan is `light` (m from the road). */
+const FAR_PARKED = 80;
 
 export interface SpeedwayScenery {
   meshes: THREE.Mesh[];
@@ -71,7 +73,8 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
   /** The lap and the pits alone, without anything that stands beside them. */
   const lap = new Room(track, barriers);
 
-  const seats = new Seats();
+  /** The seats, by their colour, or the two of a chequered pattern. */
+  const seats = new Map<string, Seats>();
   const steel = new FlatBuilder();
   /** The undersides of the stands. Only seen from below: from far above they would show through the seats. */
   const below = new FlatBuilder();
@@ -90,9 +93,9 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
   for (const circle of taken) room.take(...circle);
 
   const ground = new FlatBuilder();
-  plan.landmarks?.({ track, steel, ground, lap, room, heightAt });
+  plan.landmarks?.({ track, steel, ground, lap, barriers, room, heightAt });
   const grass = new FlatBuilder();
-  const parked = new Map<string, { what: Vehicle; at: THREE.Matrix4[]; colours: THREE.Color[] }>();
+  const parked = new Map<string, { what: Vehicle; far: boolean; at: THREE.Matrix4[]; colours: THREE.Color[] }>();
   const trees: Tree[] = [];
   // The tarmac under the lots first: the roads lie on top of it.
   for (const lot of plan.lots) if (lot.ground) pave(lot, lot.ground);
@@ -116,21 +119,24 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
     const count = Math.max(1, Math.round((to - from) / PIECE));
     const slices = Array.from({ length: count + 1 }, (_, i) => {
       const s = from + ((to - from) * i) / count;
-      const deep = depthAt(stand, s);
+      const deep = valueAt(stand.depth, s);
       const at = main.wrap(s);
       const base = wall(s);
-      const front = base + BEHIND_WALL + (stand.back?.[0] ?? 0);
+      const front = stand.near === undefined ? base + BEHIND_WALL + (stand.back?.[0] ?? 0) : valueAt(stand.near, s);
       const foot = heightAt(...main.pointAt(at, base));
       /** A point `v` metres back, at height y. */
       const p = (v: number, y: number): V3 => {
         const [x, z] = main.pointAt(at, front + v);
         return [x, y, z];
       };
-      const low = foot + (stand.back?.[1] ?? FRONT);
+      const low = stand.low === undefined ? foot + (stand.back?.[1] ?? FRONT) : track.heightOn('main', at, ...main.pointAt(at)) + stand.low;
       const g = (v: number) => heightAt(...main.pointAt(at, front + v)) - 0.4;
       for (let v = 4; v < deep; v += 8) room.take(...main.pointAt(at, front + v), 7);
       return { p, g, deep, low, high: low + deep * stand.rake, s };
     });
+    const colours = stand.checks?.join() ?? stand.seats ?? plan.seats;
+    const rows = seats.get(colours) ?? new Seats();
+    seats.set(colours, rows);
     let along = 0;
     slices.forEach((a, i) => {
       const b = slices[i + 1];
@@ -140,7 +146,7 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
       const u = [along / CROWD.length, (along + long) / CROWD.length] as const;
       along += long;
       // On the right of the road, against the clock is along it, then back, seen from above.
-      seats.quad([p0, p1, p2, p3], [[u[0], 0], [u[1], 0], [u[1], b.deep / ROW / CROWD.rows], [u[0], a.deep / ROW / CROWD.rows]]);
+      rows.quad([p0, p1, p2, p3], [[u[0], 0], [u[1], 0], [u[1], b.deep / ROW / CROWD.rows], [u[0], a.deep / ROW / CROWD.rows]]);
       const under = 0.7;
       const drop = ([x, y, z]: V3, d: number): V3 => [x, y - d, z];
       below.quad(drop(p0, under), drop(p1, under), drop(p2, under), drop(p3, under), '#5d6266');
@@ -148,6 +154,14 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
       steel.quad(a.p(-0.1, a.g(0)), b.p(-0.1, b.g(0)), b.p(-0.1, b.low + 0.8), a.p(-0.1, a.low + 0.8), plan.front);
       steel.quad(a.p(a.deep, a.high - under), b.p(b.deep, b.high - under), b.p(b.deep, b.high + 1.3), a.p(a.deep, a.high + 1.3), CONCRETE);
       if (i % 2 === 0) frame(a);
+      if (!stand.roof) return;
+      const [front, back] = [stand.roof, -1];
+      const up = 5.5;
+      steel.quad(a.p(a.deep - front, a.high + up + 1.5), b.p(b.deep - front, b.high + up + 1.5), b.p(b.deep - back, b.high + up), a.p(a.deep - back, a.high + up), '#f1f3f3');
+      const lower = up - 0.15;
+      steel.quad(a.p(a.deep - back, a.high + lower), b.p(b.deep - back, b.high + lower), b.p(b.deep - front, b.high + lower + 1.5), a.p(a.deep - front, a.high + lower + 1.5), '#a9b0cc');
+      const post = a.p(a.deep - 0.4, a.high);
+      steel.wall(post, [post[0] + 0.4, post[1], post[2]], up, 0.4, STEEL);
     });
     const ends = [slices[0]!, slices.at(-1)!];
     for (const e of ends) {
@@ -157,7 +171,7 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
     }
     // Lamps along the back of the biggest ones.
     slices.forEach((a, i) => {
-      if (i % 7 === 3 && a.deep > 26) {
+      if (i % 7 === 3 && a.deep > 26 && !plan.dark && !stand.roof) {
         const foot = a.p(a.deep, a.high);
         steel.wall(foot, [foot[0] + 0.25, foot[1], foot[2]], 9, 0.25, '#c9cdd0');
         const lamp = a.p(a.deep - 0.8, a.high + 8.4);
@@ -401,9 +415,10 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
   }
 
   function park(what: Vehicle, x: number, z: number, yaw: number): void {
-    const key = `${what},${Math.floor(x / BLOCK)},${Math.floor(z / BLOCK)}`;
+    const far = !!plan.light && room.fromRoad(x, z, FAR_PARKED) >= FAR_PARKED;
+    const key = `${what},${far},${Math.floor(x / BLOCK)},${Math.floor(z / BLOCK)}`;
     let group = parked.get(key);
-    if (!group) parked.set(key, (group = { what, at: [], colours: [] }));
+    if (!group) parked.set(key, (group = { what, far, at: [], colours: [] }));
     const size = what === 'campers' ? 0.8 + rng() * 0.35 : 0.95 + rng() * 0.1;
     group.at.push(
       new THREE.Matrix4().compose(
@@ -489,11 +504,12 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
     mesh.receiveShadow = true;
     return [mesh];
   });
-  const crowd = seats.mesh(plan.seats);
+  const crowds = [...seats].map(([colours, rows]) => rows.mesh(colours.split(',')));
   const shapes = { campers: camper(), cars: car(), trucks: truck() };
+  const rough = { campers: block([2.5, 2.7, 8.6], 0.5, '#ececea'), cars: block([1.8, 1, 4.4], 0.3, '#b4b4b4'), trucks: block([2.6, 3.4, 16.6], 0.7, BODY) };
   const paint = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const vehicles = [...parked.values()].map(({ what, at, colours }) => {
-    const mesh = new THREE.InstancedMesh(shapes[what], paint, at.length);
+  const vehicles = [...parked.values()].map(({ what, far, at, colours }) => {
+    const mesh = new THREE.InstancedMesh((far ? rough : shapes)[what], paint, at.length);
     at.forEach((m, i) => {
       mesh.setMatrixAt(i, m);
       mesh.setColorAt(i, colours[i]!);
@@ -503,8 +519,8 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
     return mesh;
   });
   return {
-    meshes: [...floors, crowd, undersides, ...solid, ...vehicles],
-    solids: [crowd, ...solid].map(({ geometry }) => ({ positions: geometry.attributes.position!.array, index: null })),
+    meshes: [...floors, ...crowds, undersides, ...solid, ...vehicles],
+    solids: [...crowds, ...solid].map(({ geometry }) => ({ positions: geometry.attributes.position!.array, index: null })),
     trees,
   };
 }
@@ -517,11 +533,11 @@ function blocksOf({ from, to, block }: Stand): [number, number][] {
   return Array.from({ length: count }, (_, i) => [from + i * each, from + (i + 1) * each - GAP]);
 }
 
-function depthAt({ depth }: Stand, s: number): number {
-  if (typeof depth === 'number') return depth;
-  const i = depth.findIndex(([at]) => at >= s);
-  if (i <= 0) return depth[i < 0 ? depth.length - 1 : 0]![1];
-  const [[s0, d0], [s1, d1]] = [depth[i - 1]!, depth[i]!];
+function valueAt(along: Along, s: number): number {
+  if (typeof along === 'number') return along;
+  const i = along.findIndex(([at]) => at >= s);
+  if (i <= 0) return along[i < 0 ? along.length - 1 : 0]![1];
+  const [[s0, d0], [s1, d1]] = [along[i - 1]!, along[i]!];
   return THREE.MathUtils.mapLinear(s, s0, s1, d0, d1);
 }
 
@@ -545,12 +561,13 @@ class Seats {
     this.uvs.push(...ta!, ...tc!, ...tb!, ...ta!, ...td!, ...tc!);
   }
 
-  mesh(seat: string): THREE.Mesh {
+  /** @param colours of the seats: one, or two for a chequered pattern */
+  mesh(colours: readonly string[]): THREE.Mesh {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3));
     geometry.setAttribute('uv', new THREE.Float32BufferAttribute(this.uvs, 2));
     geometry.computeVertexNormals();
-    const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ map: crowdPicture(seat), roughness: 0.95, shadowSide: THREE.DoubleSide }));
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ map: crowdPicture(colours), roughness: 0.95, shadowSide: THREE.DoubleSide }));
     mesh.name = 'Seats';
     mesh.castShadow = true;
     return mesh;
@@ -558,7 +575,7 @@ class Seats {
 }
 
 /** Rows of people, one pixel to 25 cm, with stairs between the blocks and here and there an empty seat. */
-function crowdPicture(seat: string): THREE.DataTexture {
+function crowdPicture(colours: readonly string[]): THREE.DataTexture {
   const { wide, rows, perRow } = CROWD;
   const rng = createRng(12);
   const data = new Uint8Array(wide * rows * perRow * 4);
@@ -570,17 +587,20 @@ function crowdPicture(seat: string): THREE.DataTexture {
     const out = c.getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace);
     data.set([out.r * 255 * shade, out.g * 255 * shade, out.b * 255 * shade, 255], i);
   };
+  const plain = colours.length === 1;
   for (let row = 0; row < rows; row++) {
     const y = row * perRow;
-    const walkway = row % 16 === 15;
-    for (let x = 0; x < wide; x++) for (let k = 0; k < perRow; k++) set(x, y + k, walkway ? '#a9adb0' : seat, k === 0 ? 0.55 : 0.92);
+    const walkway = plain && row % 16 === 15;
+    /** Squares of 8 rows and 8 m. */
+    const seatAt = (x: number) => colours[(Math.floor(row / 8) + Math.floor(x / 32)) % colours.length]!;
+    for (let x = 0; x < wide; x++) for (let k = 0; k < perRow; k++) set(x, y + k, walkway ? '#a9adb0' : seatAt(x), k === 0 ? 0.55 : 0.92);
     if (walkway) continue;
     for (let x = 0; x < wide; x += 2) {
       if (x % 64 < 4) {
         for (const dx of [0, 1]) for (let k = 0; k < perRow; k++) set(x + dx, y + k, '#b9bcbe', k === 0 ? 0.8 : 1);
         continue;
       }
-      if (rng() < 0.12) continue;
+      if (rng() < (plain ? 0.12 : 0.6)) continue;
       const pick = (from: readonly string[]) => from[Math.floor(rng() * from.length)]!;
       const [shirt, light] = [pick(SHIRTS), 0.85 + rng() * 0.15];
       for (const dx of [0, 1]) {
@@ -604,6 +624,13 @@ function crowdPicture(seat: string): THREE.DataTexture {
 /** White takes the colour of each one. */
 const BODY = '#ffffff';
 const DARK = '#3a4148';
+
+/** A vehicle from far away: its sides a little darker for the windows. */
+function block(size: V3, up: number, side: string): THREE.BufferGeometry {
+  const faces = new FlatBuilder();
+  faces.box([0, up, 0], 0, size, side, BODY);
+  return faces.build();
+}
 
 function camper(): THREE.BufferGeometry {
   const faces = new FlatBuilder();

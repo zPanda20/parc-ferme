@@ -169,7 +169,8 @@ def oval(c, net, height):
         wall, width = edges
         t = tangents(wall, True)
         inward = np.column_stack([-t[:, 1], t[:, 0]])  # ovals turn left
-        return smooth(wall + inward * (WALL_GAP + width / 2)[:, None], np.ones(len(wall), bool), True, 1e5)
+        line = smooth(wall + inward * (WALL_GAP + width / 2)[:, None], np.ones(len(wall), bool), True, 1e5)
+        return np.roll(line, -cKDTree(line).query(c['start'])[1], 0)  # so that metres along it are the same on a road course there
     named = c.get('roads')
     route = net.route([c['start'], *c['via']], (lambda road: str(road).startswith(named)) if named else lambda road: True)
     line = smooth(net.points[route], net.vertex[route], True, 1e6)
@@ -472,7 +473,7 @@ EVEN = 0.75  # up to this share of the turns' slope, an oval's road is as steep 
 def bank_rows(line, slope, half_width, edge, lanes=None):
     """The engine's banked corners: arcs of constant slope that ease into each other over EASE metres.
 
-    `lanes` is an oval's progressive banking: the slope in the middle of its turns, and how much steeper it is at some
+    `half_width` may differ for each point. `lanes` is an oval's progressive banking: the slope in the middle of its turns, and how much steeper it is at some
     places across the road, as (metres to the right, m per m) pairs. The engine blends evenly from one to the next.
     The straights are even across, so it comes in as the road tilts into the turns.
     """
@@ -513,7 +514,7 @@ def bank_rows(line, slope, half_width, edge, lanes=None):
         angle = np.unwrap(np.arctan2(d[:, 1], d[:, 0]))
         clockwise = angle[-1] > angle[0]  # on a map with z down, that is a right turn
         a0, a1 = (angle[0], angle[-1]) if clockwise else (angle[-1], angle[0])
-        half = min(half_width, r * 0.6)
+        half = min(np.broadcast_to(half_width, n)[np.arange(a, b) % n].mean(), r * 0.6)
         out = -1 if clockwise else 1  # which way is outwards: + to the right
         across = {}
         if lanes:
@@ -722,13 +723,13 @@ def build(track_id):
         c['edges'] = road_of(c['edges'])
     kinds = c.get('kinds', () if 'trace' in c else ('raceway',))
     net = geo.Network(c['data'], c['box'], kinds, c.get('trace', ()))
-    route = [] if 'edges' in c else net.route([c['start'], *c['via']], lambda road: road not in NOT_THE_LAP)
+    # The road and what lies beside it as photo.py or roval.py measured them on an aerial photo.
+    photo = HERE / f'{track_id}-measured.csv'
+    seen = np.loadtxt(photo, delimiter=',') if photo.exists() else None
+    route = [] if 'edges' in c or 'via' not in c else net.route([c['start'], *c['via']], lambda road: road not in NOT_THE_LAP)
     mapped = net.vertex[route]
     for x, y, r in c.get('loosen', ()):  # a corner the map draws with a kink: leave out its points there
         mapped = mapped & (np.hypot(*(net.points[route] - [x, y]).T) > r)
-    # The road and what lies beside it as photo.py measured them on an aerial photo.
-    photo = HERE / f'{track_id}-measured.csv'
-    seen = np.loadtxt(photo, delimiter=',') if photo.exists() else None
     land = None if c['heights'] == 'flat' else LAND.get(c['data'], geo.copernicus if c['heights'] == 'satellite' else geo.survey)(c['data'], c['box'])
     if 'oval' in c or 'oval_of' in c:
         around = {**CIRCUITS[c.get('oval_of', track_id)], 'id': c.get('oval_of', track_id)}
@@ -737,6 +738,8 @@ def build(track_id):
         lap, sides = between(*c['edges'])
     elif 'oval' in c:
         lap = ring
+    elif 'oval_of' in c and seen is not None:
+        lap = smooth(*onto(seen[:, :2], np.ones(len(seen), bool), ring), True, c.get('stiff', 60))
     elif 'oval_of' in c:
         lap = smooth(*onto(net.points[route], mapped, ring), True, c.get('stiff', 60))
     elif seen is not None:
@@ -803,6 +806,9 @@ def build(track_id):
         ring = to_track(ring)
         ring, ring_length = resample(ring, round(np.hypot(*np.diff(np.r_[ring, ring[:1]], axis=0).T).sum() / STEP), True)
         ring_widths = oval_widths(around, curvature(ring, True))
+        if edges := edges_of(around['id']):
+            wall, width = edges
+            ring_widths = gaussian_filter1d(width[cKDTree(to_track(wall)).query(ring)[1]], 3, mode='wrap')
         d, j = cKDTree(ring).query(lap)
         d_ring, j_ring = d, j
         on_ring = gaussian_filter1d((d < 0.7).astype(float), 8, mode='wrap')
@@ -855,7 +861,8 @@ def build(track_id):
         own = gaussian_filter1d((d_ring > 1.2).astype(float), 5, mode='wrap')
         banks = ring_banks + bank_rows(lap, (slope - there) * own, 6.5, 4)
     else:
-        banks = bank_rows(lap, slope, *c.get('bank_width', (6.5, 4)), lanes=lanes_of(c))  # half the road, then the metres over which the tilt ends
+        half, edge = c.get('bank_width', (6.5, 4))  # half the road, then the metres over which the tilt ends
+        banks = bank_rows(lap, slope, widths / 2 + 0.5 if half == 'road' else half, edge, lanes_of(c))
     base = float(road[0])
     road, pit_road = road - base, pit_road - base
     # The pit lane starts and ends as part of the lap's road, so there it takes that road's height.

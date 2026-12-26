@@ -1,14 +1,19 @@
 /** Where everything stands around the speedways. looks.ts gives each its look, speedway.ts builds it. */
-import type { Side, Track } from 'race-manager-3d-engine';
+import type { Barriers, Side, Track } from 'race-manager-3d-engine';
+import type * as THREE from 'three';
 import autoClub from '../../../../tracks/grounds/auto-club-oval.json';
+import charlotte from '../../../../tracks/grounds/charlotte-oval.json';
 import chicagoland from '../../../../tracks/grounds/chicagoland-oval.json';
 import kansas from '../../../../tracks/grounds/kansas-oval.json';
 import lasVegas from '../../../../tracks/grounds/las-vegas-oval.json';
 import michigan from '../../../../tracks/grounds/michigan-oval.json';
 import milwaukee from '../../../../tracks/grounds/milwaukee-oval.json';
+import talladega from '../../../../tracks/grounds/talladega-oval.json';
 import type { FlatBuilder } from './build';
+import { buildCharlotte, paintCharlotte } from './charlotte';
 import { DOVER } from './dover';
 import type { Room } from './room';
+import { buildRoval, paintRoval } from './roval';
 
 /** What tracks/source/grounds.py found on the map, or in the laser survey. */
 export interface Grounds {
@@ -20,18 +25,31 @@ export interface Grounds {
   trees: number[];
 }
 
+/** One number all the way, or that at some places along the lap: metres from the start line, and the number there. */
+export type Along = number | readonly (readonly [s: number, value: number])[];
+
 /** A stand along the outside wall. All places are metres from the start line, and may be less than 0. */
 export interface Stand {
   from: number;
   to: number;
   /** How deep it is, or that at some places along it (m). */
-  depth: number | readonly (readonly [s: number, depth: number])[];
+  depth: Along;
   /** How much the seats rise per metre. */
   rake: number;
+  /** Where the front row is, from the middle of the road, or that at some places along it (m). Without it, right behind the wall. */
+  near?: Along;
+  /** How far the front row is above the middle of the road (m). Without it, just above the foot of the wall. */
+  low?: number;
+  /** Seats in a chequered pattern, with fewer people on them so that it shows. Two colours. */
+  checks?: readonly [string, string];
   /** How far behind the wall it starts, and how high its front row is above the foot of the wall (m). Without it, it starts at the wall. */
   back?: readonly [behind: number, up: number];
   /** In blocks about this long with gaps between them (m). Without it, it is one long stand. */
   block?: number;
+  /** Its seats, if they have another colour than the rest. */
+  seats?: string;
+  /** How far a roof reaches forward from its back (m). */
+  roof?: number;
 }
 
 /** Ground filled with rows of what people came in, beside a stretch of the lap. */
@@ -71,6 +89,7 @@ export interface Kit {
   ground: FlatBuilder;
   /** The lap and the pits alone. */
   lap: Room;
+  barriers: Barriers;
   /** The same with all that stands there so far. */
   room: Room;
   heightAt: (x: number, z: number) => number;
@@ -92,13 +111,19 @@ export interface Speedway {
   seats: string;
   front: string;
   towers: readonly Tower[];
+  /** No lamps on the stands: they don't race at night there. */
+  dark?: boolean;
   lots: readonly Lot[];
   lawn?: Lawn;
   /** The colours of the service roads, and of what parks along those outside: share of the pitches that are taken. */
   lane: string;
   along: number;
+  /** What stands far from the lap is drawn with fewer faces. */
+  light?: boolean;
   /** Builds what only this speedway has. It takes its own room, before anything is parked. */
   landmarks?: (kit: Kit) => void;
+  /** What is painted on the ground beside the road. `real` is the track as it is raced, if that isn't the oval alone. */
+  paint?: (track: Track, real: Track) => THREE.Mesh[];
 }
 
 const DIRT = '#a59c85';
@@ -219,6 +244,95 @@ const CHICAGOLAND: Speedway = {
   along: 0.4,
 };
 
+/**
+ * The front stands as in the 2020 laser survey: a low tier on the bank behind the wall and a high one behind that. The chequered seats,
+ * the ends of the high tier and the stand on the back straight are from Luke's older photos: they were gone by then.
+ */
+const TALLADEGA: Speedway = {
+  grounds: talladega,
+  stands: [
+    { from: -1000, to: 230, near: [[-1000, 14], [-340, 14], [-120, 13], [230, 14]], low: 3, depth: [[-1000, 14], [-800, 14], [-700, 12.5], [-560, 7], [-480, 5.5], [-300, 5.5], [-200, 8], [-120, 10], [0, 13], [230, 15]], rake: 0.33, checks: ['#f4f4f1', '#1f2126'] },
+    { from: -960, to: -494, near: [[-960, 32], [-835, 31], [-650, 29.5], [-560, 24], [-494, 21.5]], low: 13, depth: [[-960, 23], [-650, 23], [-560, 24], [-494, 25]], rake: 0.54 },
+    { from: -492, to: -140, near: [[-492, 21.5], [-340, 21], [-230, 23.5], [-140, 28]], low: 13, depth: [[-492, 36], [-260, 36], [-235, 41], [-140, 37]], rake: 0.52 },
+    { from: -138, to: 230, near: [[-138, 28], [0, 31], [230, 33]], low: 13, depth: 23, rake: 0.54 },
+    { from: 1330, to: 1675, near: 20, low: 5.5, depth: 36, rake: 0.5, checks: ['#f3ecd2', '#cda649'] },
+  ],
+  seats: '#6f78b0',
+  dark: true,
+  front: '#d9dbdc',
+  towers: [
+    { from: -238, to: -140, near: 67, depth: 16, height: 42, colour: '#e6e8e9', sign: '#1c3f94' },
+    { from: -8, to: 24, near: 56, depth: 16, height: 28, colour: '#e3e5e6', sign: '#c93434' },
+  ],
+  lots: [
+    // Behind the stands.
+    { from: -960, to: 240, side: 1, near: 60, far: 84, ground: TARMAC },
+    // Between these two the stands hide the car park from every racing camera, so it isn't there.
+    { from: -1050, to: -650, side: 1, near: 104, far: 176, what: 'cars', full: 0.6, ground: TARMAC },
+    { from: -150, to: 230, side: 1, near: 92, far: 200, what: 'cars', full: 0.6, ground: TARMAC },
+    { from: 1290, to: 1700, side: 1, near: 58, far: 98, what: 'cars', full: 0.6, ground: TARMAC },
+    // The tarmac inside the back straight is as wide as a runway.
+    { from: 1240, to: 2400, side: -1, near: 12, far: 40, ground: TARMAC },
+    // The paddock: haulers between the garages, then cars.
+    { from: -740, to: 60, side: -1, near: 90, far: 320, ground: TARMAC },
+    { from: -640, to: 0, side: -1, near: 150, far: 235, what: 'trucks', full: 0.7 },
+    { from: -740, to: 0, side: -1, near: 240, far: 320, what: 'cars', full: 0.6 },
+    // Campers in both ends of the infield, and between the old runway and the back straight.
+    { from: 330, to: 1290, side: -1, near: 52, far: 400, what: 'campers', full: 0.8 },
+    { from: 2330, to: 3420, side: -1, near: 52, far: 420, what: 'campers', full: 0.8 },
+    { from: 1700, to: 2150, side: -1, near: 60, far: 150, what: 'campers', full: 0.5 },
+  ],
+  lane: '#b39a76',
+  along: 0.5,
+};
+
+/**
+ * Along the front and round turns 1 and 4 as on the aerial photo of 2025. The purple stand all the way to turn 3 and the
+ * black one out of turn 2 are from the older picture Luke sent: they are gone now. How steep they all are is a guess.
+ */
+const CHARLOTTE: Speedway = {
+  grounds: charlotte,
+  stands: [
+    { from: 1715 - 2359, to: -309, depth: [[-640, 33], [-487, 38], [-345, 38], [-315, 30]], rake: 0.45, seats: '#75649b' },
+    { from: -305, to: 310, depth: [[165, 44], [175, 48]], rake: 0.45 },
+    { from: 330, to: 430, depth: 28, rake: 0.45 },
+    { from: 434, to: 700, depth: 28, rake: 0.42 },
+    { from: 745, to: 1050, depth: [[745, 34], [800, 40]], rake: 0.55, seats: '#33363c', roof: 11 },
+    { from: 1058, to: 1145, depth: 14, rake: 0.4, seats: '#a5726d' },
+  ],
+  seats: '#a9adb3',
+  front: '#e8eaeb',
+  towers: [
+    ...[-150, -75, 0].map((from) => ({ from, to: from + 74, near: 45, depth: 11, height: 28, colour: '#e9ebec', sign: from === 0 ? '#2f6fb8' : undefined })),
+    { from: 118, to: 168, near: 45, depth: 11, height: 28, colour: '#e9ebec' },
+    { from: 330, to: 380, near: 32, depth: 9, height: 19, colour: '#dfe1e2' },
+    { from: 381, to: 430, near: 32, depth: 9, height: 19, colour: '#dfe1e2' },
+  ],
+  lots: [
+    // Behind the stands.
+    { from: -640, to: 320, side: 1, near: 12, far: 80, ground: TARMAC },
+    { from: 320, to: 700, side: 1, near: 12, far: 52, ground: TARMAC },
+    { from: -560, to: 300, side: 1, near: 92, far: 200, what: 'cars', full: 0.65 },
+    { from: 1230, to: 1690, side: 1, near: 40, far: 170, what: 'campers', full: 0.6 },
+    // The woods all round.
+    { from: 760, to: 1230, side: 1, near: 170, far: 245, what: 'trees', full: 0.8 },
+    { from: 1230, to: 1720, side: 1, near: 178, far: 265, what: 'trees', full: 0.8 },
+    { from: 340, to: 760, side: 1, near: 150, far: 215, what: 'trees', full: 0.6 },
+    // The paddock, then campers on the grass between the roads of the infield.
+    { from: -240, to: 215, side: -1, near: 66, far: 215, ground: TARMAC },
+    { from: 40, to: 215, side: -1, near: 100, far: 205, what: 'trucks', full: 0.75 },
+    { from: -165, to: -90, side: -1, near: 100, far: 205, what: 'trucks', full: 0.75 },
+    { from: -60, to: -15, side: -1, near: 114, far: 205, what: 'cars', full: 0.7 },
+    { from: 330, to: 1000, side: -1, near: 60, far: 260, what: 'campers', full: 0.7 },
+    { from: 1000, to: 1500, side: -1, near: 60, far: 170, what: 'campers', full: 0.7 },
+    { from: 1500, to: 1990, side: -1, near: 60, far: 200, what: 'campers', full: 0.55 },
+  ],
+  lane: TARMAC,
+  along: 0.3,
+  landmarks: (kit) => buildCharlotte(kit),
+  paint: (track) => paintCharlotte(track),
+};
+
 /** Heights from the 2018 laser survey, places from the aerial photo taken on race day in May 2025. The stands are built into a bank, in two tiers with a walkway between. */
 const KANSAS: Speedway = {
   grounds: kansas,
@@ -323,12 +437,29 @@ const LAS_VEGAS: Speedway = {
   along: 0,
 };
 
+/** Where the Roval's last chicane comes back onto the front straight. The grass and the pit wall start there. */
+const CHICANE = -84;
+
+/** The same, around the road course. All of it is measured along the oval, not along the lap. */
+const ROVAL: Speedway = {
+  ...CHARLOTTE,
+  light: true,
+  landmarks: (kit) => {
+    buildRoval(kit);
+    buildCharlotte(kit, CHICANE);
+  },
+  paint: (track, real) => [...paintCharlotte(track, CHICANE), ...paintRoval(track, real)],
+};
+
 export const SPEEDWAYS: Record<string, Speedway> = {
   'michigan-oval': MICHIGAN,
   'milwaukee-oval': MILWAUKEE,
   'auto-club-oval': AUTO_CLUB,
   'chicagoland-oval': CHICAGOLAND,
+  'talladega-oval': TALLADEGA,
   'kansas-oval': KANSAS,
   'dover-oval': DOVER,
   'las-vegas-oval': LAS_VEGAS,
+  'charlotte-oval': CHARLOTTE,
+  'charlotte-roval': ROVAL,
 };

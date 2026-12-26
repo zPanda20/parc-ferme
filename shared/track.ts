@@ -7,6 +7,8 @@ import berlin from '../tracks/berlin.json';
 import berlinClockwise from '../tracks/berlin-clockwise.json';
 import brno from '../tracks/brno.json';
 import chang from '../tracks/chang.json';
+import charlotteOval from '../tracks/charlotte-oval.json';
+import charlotteRoval from '../tracks/charlotte-roval.json';
 import chicagolandOval from '../tracks/chicagoland-oval.json';
 import cleveland from '../tracks/cleveland.json';
 import daytona from '../tracks/daytona.json';
@@ -58,6 +60,7 @@ import suzuka from '../tracks/suzuka.json';
 import valencia from '../tracks/valencia.json';
 import watkinsGlenLong from '../tracks/watkins-glen-long.json';
 import watkinsGlenShort from '../tracks/watkins-glen-short.json';
+import talladegaOval from '../tracks/talladega-oval.json';
 import testCircuit from '../tracks/test-circuit.json';
 
 const REAL = [
@@ -68,6 +71,8 @@ const REAL = [
   berlinClockwise,
   brno,
   chang,
+  charlotteOval,
+  charlotteRoval,
   chicagolandOval,
   cleveland,
   daytona,
@@ -116,6 +121,7 @@ const REAL = [
   spa,
   surfersParadise,
   suzuka,
+  talladegaOval,
   valencia,
   watkinsGlenLong,
   watkinsGlenShort,
