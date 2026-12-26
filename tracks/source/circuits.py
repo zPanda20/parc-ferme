@@ -1336,6 +1336,37 @@ CIRCUITS = {
             (4, '', (-296, 278)),
         ],
     },
+    'las-vegas-oval': {
+        'name': 'Las Vegas Motor Speedway',
+        'country': 'United States',
+        'data': 'las-vegas',
+        'box': (-115.024, 36.262, -114.997, 36.282),
+        'length': 2485,  # 1.544 miles, as IndyCar measured it
+        'width': 15,  # edges.py has it all the way round
+        'oval': {'turns': 13.2, 'apron': 4.8},
+        'heights': 'survey',
+        'banking': 'survey',
+        'start': (-191, 278),
+        'via': [(-313, 123), (-398, -112), (-318, -307), (-164, -365), (-10, -310), (231, -112), (383, 34), (440, 180), (346, 364), (204, 411), (16, 377)],
+        'pit': [(250, 407), (31, 339), (-240, 130), (-339, 5), (-394, -176)],
+        'pit_inside': [None, (-60, -340)],  # along the apron through turns 1 and 2, as at Michigan
+        # The concrete pads and the yellow lines across the lane on the aerial photo of 11 June 2022 (NAIP).
+        'boxes': [(38, 321), (-285, 55)],
+        'limit': [(93, 371), (-328, 23)],
+        'stops': 'photo',
+        # The tarmac inside the turns and the back straight goes on past the apron, up to a wall.
+        'paved': [
+            ('left', [((-370, -17), 18), ((-395, -162), 19), ((-108, -354), 19), ((-26, -318), 20), ((38, -270), 22.5), ((292, -59), 22.5), ((360, 0), 19.5), ((408, 64), 19), ((199, 410), 19), ((159, 405), 18)]),
+        ],
+        'bank_width': (10, 10),
+        'pit_unnamed': True,
+        'turns': [
+            (1, '', (-380, -205)),
+            (2, '', (-75, -349)),
+            (3, '', (425, 90)),
+            (4, '', (300, 390)),
+        ],
+    },
     'long-beach': {
         'name': 'Long Beach Street Circuit',
         'country': 'United States',
