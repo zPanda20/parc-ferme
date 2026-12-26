@@ -100,28 +100,49 @@ test('one spectator watches a season from start to finish, across a server resta
   expect([again.raced, again.over, total(again.drivers)]).toEqual([0, false, 0]);
 });
 
-test('a speedway championship visits every speedway once and ends at Indianapolis', async () => {
+test.each(['speedways', 'stock'] as const)('a championship (%s) visits every speedway once and ends at Indianapolis', async (races) => {
+  const cars = races === 'stock' ? 'stock' : 'open-wheel';
   expect(SPEEDWAYS).toEqual(expect.arrayContaining(['daytona-oval', 'indianapolis-oval', 'michigan-oval', 'milwaukee-oval']));
   // Six races: the season above has real ones, here only the calendar matters.
   await server.close();
   server = await startServer({ ...options, raceWorker: resolve(import.meta.dirname, 'instantRaceWorker.ts') });
   const { client } = await alone();
-  client.send({ type: 'startSeason', races: 'speedways', laps: 1 });
+  client.send({ type: 'startSeason', races, laps: 1 });
   let { room } = await client.next('room', (m) => m.room.season !== null && m.room.trackReady);
   const calendar = room.season!.rounds.map((r) => r.trackId);
   expect([...calendar].sort()).toEqual([...SPEEDWAYS].sort());
   expect(calendar.at(-1)).toBe(SPEEDWAY_FINALE);
-  expect(room.season!.speedways).toBe(true);
+  expect([room.season!.speedways, room.season!.cars]).toEqual([true, cars]);
 
   for (const [i, trackId] of calendar.entries()) {
     client.send({ type: 'startRace', laps: 1 });
     const start = await client.next('raceStart');
-    expect([start.setup.trackId, start.round]).toEqual([trackId, i]);
+    expect([start.setup.trackId, start.setup.cars ?? 'open-wheel', start.round]).toEqual([trackId, cars, i]);
     await client.next('raceEnd');
     ({ room } = await client.next('room', (m) => m.room.season!.raced === i + 1 && m.room.trackReady));
   }
   expect(room.season!.over).toBe(true);
   expect(total(room.season!.drivers)).toBe(calendar.length * POINTS.reduce((a, b) => a + b));
+});
+
+test('the Stock Car championship leaves out a circuit that cannot be prepared', async () => {
+  const good = ['daytona-oval', 'milwaukee-oval'];
+  broken = SPEEDWAYS.filter((id) => !good.includes(id));
+  const { client } = await alone();
+  client.send({ type: 'startSeason', races: 'stock', laps: 1 });
+  const { room } = await client.next('room', (m) => m.room.season !== null && m.room.trackReady);
+  expect(room.cars).toBe('stock');
+  expect(good).toContain(room.trackId);
+  expect(room.season!.rounds[0]!.trackId).toBe(room.trackId);
+});
+
+test('a Stock Car championship without a circuit left is called off', async () => {
+  broken = [...SPEEDWAYS];
+  const { client } = await alone();
+  client.send({ type: 'startSeason', races: 'stock', laps: 1 });
+  await client.next('room', (m) => m.room.season !== null);
+  const { room } = await client.next('room', (m) => m.room.season === null && m.room.trackReady);
+  expect([room.trackId, room.cars]).toEqual([DEFAULT_TRACK, 'open-wheel']);
 });
 
 test('a circuit that cannot be prepared makes way for the test circuit', async () => {

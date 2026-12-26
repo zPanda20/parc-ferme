@@ -1,6 +1,6 @@
 /** What the page tells the offline game's worker. The worker answers with the server's own messages. */
 import type { ClientMessage } from '../../../shared/protocol';
-import type { CarSetup } from '../../../shared/carSetup';
+import type { CarSetup, CarType } from '../../../shared/carSetup';
 import type { Weather } from '../../../shared/weather';
 import type { Strategy } from '../../../shared/strategy';
 
@@ -9,6 +9,8 @@ export interface OfflineStart {
   type: 'offlineStart';
   trackId: string;
   laps: number;
+  /** What they race with. Default: open-wheel. */
+  cars?: CarType;
   weather: Weather;
   /** Whose car the player drives; null to watch. */
   driverId: string | null;

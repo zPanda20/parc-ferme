@@ -1,8 +1,8 @@
 /** Checks everything a client sends before the server acts on it. */
-import { CHASSIS, ENGINES, type CarSetup } from './carSetup';
+import { CAR_TYPES, CHASSIS, ENGINES, type CarSetup } from './carSetup';
 import { LAPS, TEAMS_IN_RACE, type ClientMessage } from './protocol';
 import { COMPOUNDS, DIVE_ORDERS, MODES, type CommandBody } from './race';
-import { SEASON_RACES } from './season';
+import { CHAMPIONSHIPS, SEASON_RACES } from './season';
 import { WEATHERS } from './weather';
 import { MAX_STOPS, type PlannedStop, type Strategy } from './strategy';
 
@@ -77,8 +77,10 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return isText(m.code, 20) && isText(m.token, 100) ? { type: 'rejoin', code: m.code, token: m.token } : null;
     case 'pickSeat':
       return m.seat === null || isText(m.seat, 100) ? { type: 'pickSeat', seat: m.seat } : null;
-    case 'pickTrack':
-      return isText(m.trackId, 100) ? { type: 'pickTrack', trackId: m.trackId } : null;
+    case 'pickTrack': {
+      const cars = CAR_TYPES.find((c) => c === m.cars);
+      return isText(m.trackId, 100) && (cars || m.cars === undefined) ? { type: 'pickTrack', trackId: m.trackId, ...(cars && { cars }) } : null;
+    }
     case 'pickTeams':
       return Array.isArray(m.teams) && m.teams.length === TEAMS_IN_RACE && m.teams.every((t) => isText(t, 100))
         ? { type: 'pickTeams', teams: m.teams }
@@ -101,10 +103,10 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     }
     case 'startRace':
       return isWithin(m.laps, LAPS) ? { type: 'startRace', laps: m.laps } : null;
-    case 'startSeason':
-      return (m.races === 'speedways' || isWithin(m.races, SEASON_RACES)) && isWithin(m.laps, LAPS)
-        ? { type: 'startSeason', races: m.races, laps: m.laps }
-        : null;
+    case 'startSeason': {
+      const races = CHAMPIONSHIPS.find((c) => c === m.races) ?? (isWithin(m.races, SEASON_RACES) ? m.races : null);
+      return races !== null && isWithin(m.laps, LAPS) ? { type: 'startSeason', races, laps: m.laps } : null;
+    }
     case 'endSeason':
       return { type: 'endSeason' };
     case 'backToLobby':

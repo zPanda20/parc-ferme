@@ -12,11 +12,11 @@ export class LocalConnection {
     type: 'module',
   });
 
-  constructor(start: Pick<OfflineStart, 'trackId' | 'laps' | 'weather' | 'seed' | 'driverId' | 'strategy' | 'car'>, receive: (message: ServerMessage) => void) {
+  constructor(start: Pick<OfflineStart, 'trackId' | 'cars' | 'laps' | 'weather' | 'seed' | 'driverId' | 'strategy' | 'car'>, receive: (message: ServerMessage) => void) {
     this.worker.onmessage = (e: MessageEvent<ServerMessage>) => receive(e.data);
     // The worker's file didn't load. What goes wrong later, it reports itself.
     this.worker.onerror = () => receive({ type: 'error', code: 'server-error' });
-    const lines = LINES[`../../../var/offline-lines/${start.trackId}.json`];
+    const lines = LINES[`../../../var/offline-lines/${start.trackId}.${start.cars ?? 'open-wheel'}.json`];
     // In full: the worker's file is in another folder.
     const linesUrl = lines ? new URL(lines, document.baseURI).href : null;
     this.send({ type: 'offlineStart', ...start, linesUrl });

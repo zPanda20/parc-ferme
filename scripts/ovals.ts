@@ -4,6 +4,7 @@
  *
  *   npm run ovals                                       every oval, 8 races of 20 laps each
  *   npm run ovals -- --tracks daytona-oval --races 16 --laps 12
+ *   npm run ovals -- --cars stock                       with stock cars
  *
  * The same command always runs the same races, so run it before and after changing config/ovals.ts.
  */
@@ -13,11 +14,13 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { sampleOf } from './ovalLaps';
 import { sim } from '../server/src/sim';
+import { CAR_TYPES, type CarType } from '../shared/carSetup';
 import { isTrack, TRACKS } from '../shared/track';
 
 interface Job {
   trackId: string;
   laps: number;
+  cars: CarType;
   seeds: number[];
 }
 type Rows = Awaited<ReturnType<typeof sampleOf>>;
@@ -37,15 +40,17 @@ const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / Math.max(1, l
 async function main(): Promise<void> {
   const all = TRACKS.filter((t) => t.id.endsWith('-oval')).map((t) => t.id);
   const { values } = parseArgs({
-    options: { tracks: { type: 'string', default: all.join(',') }, races: { type: 'string', default: '8' }, laps: { type: 'string', default: '20' } },
+    options: { tracks: { type: 'string', default: all.join(',') }, races: { type: 'string', default: '8' }, laps: { type: 'string', default: '20' }, cars: { type: 'string', default: 'open-wheel' } },
   });
   const tracks = values.tracks.split(',');
   const unknown = tracks.filter((id) => !isTrack(id));
   if (unknown.length) throw new Error(`No such circuit: ${unknown.join(', ')}.`);
   const [races, laps] = [Number(values.races), Number(values.laps)];
   if (!(races >= 1 && laps >= 2)) throw new Error('--races must be 1 or more, and --laps 2 or more.');
-  for (const id of tracks) await sim.prepare(id);
-  const jobs = tracks.flatMap((trackId) => Array.from({ length: races }, (_, i): Job => ({ trackId, laps, seeds: [i + 1] })));
+  const cars = CAR_TYPES.find((c) => c === values.cars);
+  if (!cars) throw new Error(`--cars must be one of ${CAR_TYPES.join(', ')}.`);
+  for (const id of tracks) await sim.prepare(id, cars);
+  const jobs = tracks.flatMap((trackId) => Array.from({ length: races }, (_, i): Job => ({ trackId, laps, cars, seeds: [i + 1] })));
   const found = new Map<string, Rows>(tracks.map((id) => [id, { laps: [], races: [] }]));
   await Promise.all(
     Array.from({ length: Math.max(1, availableParallelism()) }, async () => {
@@ -58,7 +63,7 @@ async function main(): Promise<void> {
   );
   for (const id of tracks) {
     const rows = found.get(id)!;
-    console.log(`\n${id}, ${sim.id}: ${races} races of ${laps} laps`);
+    console.log(`\n${id}, ${sim.id}: ${races} races of ${laps} laps, ${cars} cars`);
     console.table(
       Object.fromEntries(
         Array.from({ length: laps - 1 }, (_, i) => i + 2).map((lap) => {
@@ -85,13 +90,17 @@ async function main(): Promise<void> {
       'cars out of fuel': of((r) => r.dry),
       'cars finishing (%)': of((r) => r.finished),
       contacts: of((r) => r.contacts),
+      spins: of((r) => r.spins),
+      'parts damaged': of((r) => r.damage),
+      'pairs side by side (s)': of((r) => r.beside),
+      ...(cars === 'stock' && { 'leaning on another car': of((r) => r.leans), 'slides caught': of((r) => r.slides) }),
     });
   }
 }
 
 if (process.send) {
   process.once('message', (job) => {
-    const { trackId, laps, seeds } = job as Job;
-    void sampleOf(trackId, laps, seeds).then((rows) => process.send!(rows, () => process.disconnect()));
+    const { trackId, laps, cars, seeds } = job as Job;
+    void sampleOf(trackId, laps, seeds, cars).then((rows) => process.send!(rows, () => process.disconnect()));
   });
 } else await main();

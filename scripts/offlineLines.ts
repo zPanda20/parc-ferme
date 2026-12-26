@@ -7,12 +7,14 @@ import { join, resolve } from 'node:path';
 import { Track } from 'race-manager-3d-engine';
 import { linesFor } from '../server/src/sim/lines';
 import { linesToJson, pack } from '../server/src/sim/packedLines';
-import { TRACKS } from '../shared/track';
+import { CAR_TYPES } from '../shared/carSetup';
+import { mayRace, TRACKS } from '../shared/track';
 
 const folder = resolve(import.meta.dirname, '../var/offline-lines');
 rmSync(folder, { recursive: true, force: true });
 mkdirSync(folder, { recursive: true });
 for (const def of TRACKS) {
-  writeFileSync(join(folder, `${def.id}.json`), linesToJson(pack(await linesFor(new Track(def)))));
+  for (const cars of CAR_TYPES.filter((c) => mayRace(c, def.id)))
+    writeFileSync(join(folder, `${def.id}.${cars}.json`), linesToJson(pack(await linesFor(new Track(def), cars))));
   console.log(`${def.name}: ready`);
 }

@@ -36,7 +36,7 @@ export function newSeason(seed = 1): SeasonData {
   };
 }
 
-function roomFor({ trackId, laps, driverId, weather }: OfflineStart, season: SeasonData): RoomState {
+function roomFor({ trackId, cars = 'open-wheel', laps, driverId, weather }: OfflineStart, season: SeasonData): RoomState {
   const field = racingField(season);
   return {
     code: '',
@@ -49,6 +49,7 @@ function roomFor({ trackId, laps, driverId, weather }: OfflineStart, season: Sea
     drivers: field.drivers.map(driverInfo),
     roster: season.teams.map(teamInfo),
     trackId,
+    cars,
     laps,
     trackReady: true,
     weather: { choice: weather, forecast: [] },
@@ -63,11 +64,11 @@ export async function startOffline(
   start: OfflineStart,
   send: (message: ServerMessage) => void,
 ): Promise<(command: OfflineCommand) => void> {
-  const { trackId, laps, weather, driverId, strategy, car, seed = randomSeed(), speed = 1 } = start;
+  const { trackId, laps, weather, driverId, strategy, car, cars, seed = randomSeed(), speed = 1 } = start;
   const season = newSeason(seed);
   const mine = season.drivers.find((d) => d.id === driverId)?.teamId;
   if (car) season.teams = season.teams.map((t) => (t.id === mine ? { ...t, ...car } : t));
-  const setup = newRaceSetup(racingField(season), trackId, laps, seed, new Map(driverId && strategy ? [[driverId, strategy]] : []), newWeather(weather, seed));
+  const setup = newRaceSetup(racingField(season), trackId, laps, seed, new Map(driverId && strategy ? [[driverId, strategy]] : []), newWeather(weather, seed), cars);
   let tell: (message: ToRace) => void = () => undefined;
   const sendPlan = (plan: Strategy | undefined) => send({ type: 'strategies', strategies: driverId && plan ? { [driverId]: plan } : {} });
   await hostRace(sim, { setup, speed }, {

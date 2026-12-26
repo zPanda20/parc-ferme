@@ -1,5 +1,6 @@
 /** The circuits, in the engine's track format (its docs/API.md, "Tracks"). docs/tracks.md has their sources. */
 import type { TrackDef } from 'race-manager-3d-engine';
+import type { CarType } from './carSetup';
 import autoClubOval from '../tracks/auto-club-oval.json';
 import barcelona from '../tracks/barcelona.json';
 import bern from '../tracks/bern.json';
@@ -135,6 +136,9 @@ export const REAL_TRACKS: readonly string[] = REAL.map((t) => t.id);
 /** The ovals raced all the way round: every one once in a speedway championship, which ends at the finale. */
 export const SPEEDWAYS: readonly string[] = REAL_TRACKS.filter((id) => id.endsWith('-oval'));
 export const SPEEDWAY_FINALE = 'indianapolis-oval';
+
+/** Stock cars race on the ovals only. */
+export const mayRace = (cars: CarType, trackId: string): boolean => cars !== 'stock' || SPEEDWAYS.includes(trackId);
 
 /** In the order the lobby lists them: the test circuit, then the real ones by name. */
 export const TRACKS: readonly TrackDef[] = [

@@ -1,4 +1,5 @@
 import { Track } from 'race-manager-3d-engine';
+import type { CarType } from '../../../shared/carSetup';
 import { gridGain } from '../../../rules/openwheel/carSetup';
 import { trackDef } from '../../../shared/track';
 import { TRAIT } from '../../../config/drivers';
@@ -25,18 +26,21 @@ export function newRaceSetup(
   /** The players' plans, by driver id. */
   strategies: ReadonlyMap<string, Strategy> = new Map(),
   weather: WeatherPlan | null = null,
+  cars: CarType = 'open-wheel',
 ): RaceSetup {
   const rng = createRng(seed);
   const track = new Track(trackDef(trackId));
-  const cars = new Map(season.teams.map(({ id, chassis, engine }) => [id, { chassis, engine }]));
+  // Stock cars are all the same.
+  const setups = new Map(cars === 'stock' ? [] : season.teams.map(({ id, chassis, engine }) => [id, { chassis, engine }]));
   const grid = season.drivers
-    .map((driver) => ({ driver, score: gridPace(driver) + gridGain(cars.get(driver.teamId), track) + rng() * 20 }))
+    .map((driver) => ({ driver, score: gridPace(driver) + gridGain(setups.get(driver.teamId), track) + rng() * 20 }))
     .sort((a, b) => b.score - a.score);
   return {
     seed,
     trackId,
     laps,
     weather,
+    ...(cars !== 'open-wheel' && { cars }),
     entries: grid.map(({ driver: d }) => ({
       driverId: d.id,
       teamId: d.teamId,
@@ -46,7 +50,7 @@ export function newRaceSetup(
       number: d.number,
       skills: d.skills,
       traits: d.traits,
-      ...cars.get(d.teamId),
+      ...setups.get(d.teamId),
       ...(strategies.has(d.id) && { strategy: strategies.get(d.id)! }),
     })),
   };

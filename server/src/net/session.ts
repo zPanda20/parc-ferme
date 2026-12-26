@@ -59,7 +59,7 @@ export class Session implements Connection {
         room.remove(player);
         return this.rooms.releaseIfIdle(room);
       case 'pickTrack':
-        return room.pickTrack(player, m.trackId);
+        return room.pickTrack(player, m.trackId, m.cars);
       case 'pickWeather':
         return room.pickWeather(player, m.weather);
       case 'pickTeams':

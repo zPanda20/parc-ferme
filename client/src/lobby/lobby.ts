@@ -3,7 +3,7 @@ import type { RoomState, TeamInfo } from '../../../shared/protocol';
 import { SEASON_RACES, type SeasonRaces, type SeasonState } from '../../../shared/season';
 import { trackDef } from '../../../shared/track';
 import { ROLE_NAMES, type Role, type Seat } from '../../../shared/roles';
-import type { CarSetup } from '../../../shared/carSetup';
+import type { CarSetup, CarType } from '../../../shared/carSetup';
 import type { Weather } from '../../../shared/weather';
 import { h } from '../dom';
 import { type Look, lookFor } from '../theme/theme';
@@ -14,7 +14,7 @@ import { carNames, carPanel } from '../roles/principal/carChoice';
 import { plannedCars } from '../strategy/planner';
 import { heroPictures, teamPicture } from './carPictures';
 import { championText, roundText, seasonPanel } from './season';
-import { circuitsSelect, lapsAfterSwitch, lapsInput, racesInput, SPEEDWAY_HINT, trackSelect, weatherSelect } from './raceChoice';
+import { carsSelect, lapsAfterSwitch, lapsInput, racesInput, seasonSelect, SPEEDWAY_HINT, trackSelect, weatherSelect, type SeasonKind } from './raceChoice';
 import { teamColours, teamPicker } from './teamPicker';
 import './modern.css';
 import './club.css';
@@ -24,7 +24,7 @@ import './glam.css';
 export interface LobbyActions {
   pickSeat(seat: string | null): void;
   removePlayer(playerId: string): void;
-  pickTrack(trackId: string): void;
+  pickTrack(trackId: string, cars?: CarType): void;
   pickTeams(teams: string[]): void;
   pickLaps(laps: number): void;
   pickWeather(weather: Weather): void;
@@ -40,7 +40,7 @@ const PADDOCK: Exclude<Role, 'spectator'>[] = ['governing', 'sponsor', 'gambler'
 
 /** Kept while the lobby is redrawn around it. */
 let races: number = SEASON_RACES.default;
-let speedways = false;
+let seasonKind: SeasonKind = 'all';
 
 export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions): HTMLElement {
   const nameOf = (id: string) => room.players.find((p) => p.id === id)?.name ?? '';
@@ -74,7 +74,7 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
       { className: `team${team.id === mySeat?.teamId ? ' my-team' : ''}`, style: teamColours(team) },
       teamPicture(look, team),
       h('h3', { title: team.name }, teamLogo(team.id, look === 'plain' ? 'badge' : 'bare'), look === 'plain' || look === 'club' ? team.name : team.short),
-      carNames(team),
+      room.cars === 'stock' ? null : carNames(team),
       ...room.seats
         .filter((s) => s.teamId === team.id)
         .map((s) => seatButton(s, s.role === 'principal' ? ROLE_NAMES.principal : s.label)),
@@ -123,7 +123,7 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
         ? seasonOn
           ? seasonControls(room, seasonOn, actions)
           : startControls(room, actions)
-        : h('p', { className: 'lobby-wait' }, room.trackReady ? `${room.laps} laps. Waiting for ${nameOf(room.hostId)} to start the race.` : preparing(room)),
+        : h('p', { className: 'lobby-wait' }, room.trackReady ? `${room.laps} laps${room.cars === 'stock' ? ' in stock cars' : ''}. Waiting for ${nameOf(room.hostId)} to start the race.` : preparing(room)),
       h('p', { className: 'lobby-hint' }, h('b', {}, 'Forecast: '), forecastBefore(room.weather.forecast)),
       plannedCars(room, me).length > 0 && h('button', { className: 'plan-open', onclick: actions.planStrategy }, 'Plan your race strategy'),
     ),
@@ -221,7 +221,8 @@ function startControls(room: RoomState, actions: LobbyActions): HTMLElement {
   const form = h(
     'form',
     { className: 'start-race' },
-    field('Track', trackSelect(room.trackId, actions.pickTrack)),
+    field('Track', trackSelect(room.trackId, (trackId) => actions.pickTrack(trackId))),
+    field('Cars', carsSelect(room.cars, room.trackId, (cars) => actions.pickTrack(room.trackId, cars))),
     field('Laps', input),
     weatherField(room, actions),
     h('button', { className: 'primary', type: 'submit', disabled: !room.trackReady }, 'Start race'),
@@ -234,15 +235,15 @@ function startControls(room: RoomState, actions: LobbyActions): HTMLElement {
   const racesField = field('Races', racesInput(races, (n) => (races = n)));
   const hint = h('span', { className: 'small' }, SPEEDWAY_HINT);
   const showKind = () => {
-    racesField.hidden = speedways;
-    hint.hidden = !speedways;
+    racesField.hidden = seasonKind !== 'all';
+    hint.hidden = seasonKind === 'all';
   };
-  const circuits = circuitsSelect(speedways, (only) => {
-    speedways = only;
+  const kinds = seasonSelect(seasonKind, (kind) => {
+    seasonKind = kind;
     showKind();
     if (!input.checkValidity()) return;
     // The lobby isn't drawn again when only the laps change.
-    const laps = lapsAfterSwitch(input.valueAsNumber, only);
+    const laps = lapsAfterSwitch(input.valueAsNumber, kind);
     if (laps === input.valueAsNumber) return;
     input.value = String(laps);
     actions.pickLaps(laps);
@@ -251,14 +252,14 @@ function startControls(room: RoomState, actions: LobbyActions): HTMLElement {
   const seasonForm = h(
     'form',
     { className: 'start-race' },
-    field('Circuits', circuits),
+    field('Season', kinds),
     racesField,
     h('button', { type: 'submit' }, 'Start a season'),
     hint,
   );
   seasonForm.onsubmit = (e) => {
     e.preventDefault();
-    if (input.reportValidity()) actions.startSeason(speedways ? 'speedways' : races, input.valueAsNumber);
+    if (input.reportValidity()) actions.startSeason(seasonKind === 'all' ? races : seasonKind, input.valueAsNumber);
   };
   return h('div', { className: 'start-choices' }, form, seasonForm);
 }
