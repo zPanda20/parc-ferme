@@ -133,7 +133,7 @@ export class Broadcast {
       if (o.name === 'Crowd' || o.name === 'City') o.visible = view !== 'circuit';
     });
     this.world.horizon.visible = view !== 'circuit';
-    for (const over of this.world.land?.over ?? []) over.visible = view !== 'circuit';
+    for (const over of this.world.roof?.over ?? []) over.visible = view !== 'circuit';
     this.scaleCars();
     if (view === 'tv') this.shot = null; // Cut to whatever the director shows.
     else if (view !== 'circuit') this.rig.setMode(view);
@@ -183,11 +183,11 @@ export class Broadcast {
         this.shot = shot;
         car = picked ?? shot.car;
       }
-      const { land } = this.world;
-      if (land) {
+      const { floors } = this.world;
+      if (floors) {
         const { y } = sampleCar(race, time, car);
         const flying = (view === 'tv' ? shot.cam : view) === 'heli';
-        stage.groundAt = flying ? (x, z) => land.floorUnderHelicopter(x, z, y) : land.floorAt;
+        stage.groundAt = flying ? (x, z) => floors.floorUnderHelicopter(x, z, y) : floors.floorAt;
       }
       rig.update(race, time, car, seconds);
     }
@@ -201,15 +201,15 @@ export class Broadcast {
     return car;
   }
 
-  /** From above, the roof of a tunnel would hide the car the picture is about. */
+  /** From above, the roof of a tunnel or a road over the lap would hide the car the picture is about. */
   private seeThroughRoof(race: TimelineBuffer, time: number, car: number, seconds: number): void {
-    const { land } = this.world;
-    if (!land) return;
+    const { roof } = this.world;
+    if (!roof) return;
     const { x, y, z } = sampleCar(race, time, car);
-    const hidden = this.stage.camera.position.y > y + 5 && land.inTunnel(x, z);
+    const hidden = this.stage.camera.position.y > y + 5 && roof.covers(x, z);
     const cut = this.lastRoofView !== (this.lastRoofView = this.view === 'tv' ? this.shot : this.view);
     const share = cut ? 1 : 1 - Math.exp(-seconds / ROOF_FADE);
-    for (const { material } of land.over) {
+    for (const { material } of roof.over) {
       material.opacity += ((hidden ? ROOF_LEFT : 1) - material.opacity) * share;
       const solid = material.opacity > 0.99;
       if (material.transparent !== solid) continue;

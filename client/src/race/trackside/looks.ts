@@ -225,6 +225,8 @@ export interface Look {
   woodland?: boolean;
   /** Stretches of the lap with a debris fence on the barrier, on a circuit without walls all round. It gets sponsor boards too. */
   fences?: readonly { from: number; to: number; side: 'left' | 'right' }[];
+  /** The TV helicopter flies high, to look down between buildings that stand right beside the track. */
+  over?: boolean;
   /** Where the haze starts and ends (m), for a circuit with real mountains around it. */
   haze?: [near: number, far: number];
   extras?: readonly Extra[];
@@ -578,6 +580,43 @@ const LOOKS: Record<string, Look> = {
       { what: 'crowd', at: [2060, 2540], side: 'left', gap: 2.4, size: 4 },
       { what: 'flags', at: [450, 640], side: 'left', gap: 2, size: 42 },
       { what: 'flags', at: [2290, 2560], side: 'left', gap: 2, size: 42 },
+    ],
+  },
+  // Streets between walls, and the road over the lap (overpass.ts).
+  rome: {
+    ...DEFAULT,
+    palette: { ...mediterranean, sky: '#bcd6ea', bounce: '#b7b7b4', relief: 0, woods: 0 },
+    kerbs: [RED, WHITE],
+    colours: ['#1f5fc4', '#f0b323', '#a3283a', WHITE],
+    // Blue and white, as in Luke's photos of the race.
+    wall: ['#1f5fc4', '#eceeee'],
+    bothWalls: true,
+    tyres: ['#1f5fc4', WHITE],
+    // Its palaces, streets and pines are in city.ts and rome.ts, from the map and the region's survey.
+    over: true,
+    haze: [900, 5200],
+    stands: [8, 2],
+    street: true,
+    towns: ['ROMA', 'EUR'],
+    // Over the start, as in the photo of the grid. Its exact place, and all below, are our own.
+    bridge: 1990,
+    extras: [
+      // On the lawns along the grid, and across from La Nuvola.
+      { what: 'grandstand', at: [2050, 2105], side: 'right', gap: 3, size: 48 },
+      { what: 'bleachers', at: [1880, 2045], side: 'right', gap: 3, size: 36 },
+      { what: 'bleachers', at: [2150, 2262], side: 'right', gap: 3, size: 34 },
+      { what: 'bleachers', at: [2300, 2420], side: 'left', gap: 3, size: 36 },
+      // By the Palazzo dei Congressi, before and after the finish line.
+      { what: 'bleachers', at: [2680, 2745], side: 'right', gap: 3, size: 30 },
+      { what: 'bleachers', at: [160, 360], side: 'left', gap: 3, size: 36 },
+      { what: 'crowd', at: [160, 360], side: 'left', gap: 2.4, size: 4 },
+      { what: 'crowd', at: [1400, 1600], side: 'left', gap: 2.4, size: 4 },
+      { what: 'crowd', at: [1130, 1370], side: 'right', gap: 2.4, size: 4 },
+      { what: 'crowd', at: [1760, 1880], side: 'right', gap: 2.4, size: 5 },
+      { what: 'crowd', at: [2460, 2590], side: 'right', gap: 2.4, size: 4 },
+      { what: 'flags', at: [1420, 1590], side: 'right', gap: 2, size: 42 },
+      { what: 'flags', at: [2470, 2590], side: 'left', gap: 2, size: 42 },
+      { what: 'flags', at: [380, 530], side: 'right', gap: 2, size: 42 },
     ],
   },
   // The harbour, the hills and the city are from the map (land.ts, town.ts, hongKong.ts), the pits and paddock in hongKongRace.ts.

@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from scipy.interpolate import PchipInterpolator
 from scipy.ndimage import gaussian_filter1d, maximum_filter1d, median_filter, minimum_filter1d
 from scipy.sparse import coo_matrix, diags
 from scipy.sparse.linalg import spsolve
@@ -427,6 +428,29 @@ def paved_beside(lap, stretches, to_track):
     return out['left'], out['right']
 
 
+def through_spots(line, spots, closed):
+    """The height of a road at each of its points, from heights known at places (x, y, metres) on it: smooth, and never past a known height."""
+    known = {}
+    for i, h in zip(cKDTree(line).query([p[:2] for p in spots])[1], [p[2] for p in spots]):
+        known.setdefault(int(i), []).append(h)
+    at = np.array(sorted(known))
+    h = np.array([np.mean(known[i]) for i in at])
+    n, i = len(line), np.arange(len(line))
+    if closed:
+        at, h = np.r_[at[-3:] - n, at, at[:3] + n], np.r_[h[-3:], h, h[:3]]
+    return gaussian_filter1d(PchipInterpolator(at, h)(np.clip(i, at[0], at[-1])), 4, mode='wrap' if closed else 'nearest')
+
+
+def tilted(lap, k, tilts, to_track, reach=8):
+    """Cross slope (m per m, up to the right) from degrees of tilt into the corner at some places, easing off over about `reach` metres."""
+    slope, n = np.zeros(len(lap)), len(lap)
+    for place, degrees in tilts:
+        at = cKDTree(lap).query(to_track(np.array(place, float)))[1]
+        far = np.abs((np.arange(n) - at + n // 2) % n - n // 2) * STEP
+        slope -= np.sign(k[at]) * np.radians(degrees) * np.exp(-np.maximum(far - reach, 0) ** 2 / (2 * reach**2))
+    return slope
+
+
 def runs_of(on, length):
     """[from, to] in metres for each stretch of the lap that is `on`; `to` is before `from` where it runs over the start line."""
     if on.all():
@@ -646,6 +670,7 @@ LAND = {
     'long-beach': geo.long_beach,
     'hong-kong': geo.hong_kong,
     'marrakesh': geo.marrakesh_slope,
+    'rome': geo.lazio,
     'punta-del-este': geo.copernicus,
 }
 
@@ -745,6 +770,10 @@ def build(track_id):
         widths = gaussian_filter1d(widths + (ring_widths[j] - widths) * on_ring, 10, mode='wrap')
     if c['heights'] == 'flat':
         road, slope, pit_road, tunnels = np.zeros(len(lap)), np.zeros(len(lap)), np.zeros(len(pit)), 0
+    elif c['heights'] == 'spots':
+        track_spots = lambda key: [(*to_track(np.array(p[:2], float)), p[2]) for p in c[key]]
+        road, slope, tunnels = through_spots(lap, track_spots('spots'), True), tilted(lap, k, c['tilts'], to_track), 0
+        pit_road = through_spots(pit, track_spots('pit_spots'), False)
     elif c['heights'] in ('survey', 'slope'):
         road, slope, tunnels = measured(lap, height, True, c.get('mend', ()))
         if c['banking'] == 'estimate':  # a survey too coarse to see across the road
@@ -929,7 +958,7 @@ def build(track_id):
 
 
 # Too little straight behind the start line for a normal grid.
-SHORT_GRID = {'le-mans', 'silverstone', 'chang', 'cleveland', 'bern', 'berlin', 'berlin-clockwise', 'marrakesh', 'new-york', 'hong-kong', 'punta-del-este'}
+SHORT_GRID = {'le-mans', 'silverstone', 'chang', 'cleveland', 'bern', 'berlin', 'berlin-clockwise', 'marrakesh', 'new-york', 'hong-kong', 'rome', 'punta-del-este'}
 
 if __name__ == '__main__':
     for track in sys.argv[1:] or CIRCUITS:

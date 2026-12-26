@@ -273,3 +273,38 @@ test('the paddock of Punta del Este keeps off the track, and reaches the beach b
   expect(wet).toEqual([]);
   expect(far).toBeGreaterThan(80);
 });
+
+const colombo = new Track(trackDef('rome'));
+const walls = new Room(colombo, barriersOf(colombo, runoff.width));
+const eur = buildCity(colombo, walls, lookOf('rome').palette)!;
+
+test('Rome has its palaces, La Nuvola with its cloud and the streets of the EUR on the hills of the track', () => {
+  expect(new Set(eur.meshes.map(({ name }) => name))).toEqual(new Set(['City', 'Cloud', 'Glass', 'Landmarks', 'Streets']));
+  for (const [x, z] of [[0, 0], [-650, -256], [135, 47], [-192, 95]] as const) expect(eur.ground.heightAt(x, z)).toBe(colombo.heightAt(x, z));
+  // Far away the land lies just under the ground that is drawn, and only around it.
+  const [x0, z0, x1, z1] = eur.ground.bounds;
+  const { array } = eur.land.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < array.length; i += 3) {
+    const [x, y, z] = [array[i]!, array[i + 1]!, array[i + 2]!];
+    expect(x > x0 && x < x1 && z > z0 && z < z1).toBe(false);
+    expect(y + eur.landHeight).toBeCloseTo(colombo.heightAt(x, z) - 1, 1);
+  }
+});
+
+test('the landmarks of Rome are as high as the real ones', () => {
+  const corners = cornersOf(eur.meshes.filter(({ name }) => name === 'Landmarks'));
+  const top = (x: number, z: number, reach: number) => Math.max(...corners.filter((p) => Math.hypot(p[0] - x, p[2] - z) < reach).map((p) => p[1])) - colombo.heightAt(x, z);
+  // From the ground in the middle, which can lie higher than the corners. The obelisk, the Palazzo della Civiltà with its podium, the hall of the Palazzo dei Congressi, and the basilica.
+  for (const [x, z, reach, high] of [[-192, 95, 8, 45], [-651, -257, 45, 68], [115, 41, 32, 37], [-1150, 78, 30, 72]] as const) {
+    expect(top(x, z, reach)).toBeGreaterThan(high - 4);
+    expect(top(x, z, reach)).toBeLessThan(high + 6);
+  }
+});
+
+test('nothing of Rome stands on the track, and it stays light', () => {
+  const plants = eur.plant(new Room(colombo, barriersOf(colombo, runoff.width), eur.closed));
+  // Leaves may hang over a wall a little.
+  expect(cornersOf([...eur.meshes.filter(({ name }) => name !== 'Streets'), ...plants.meshes]).filter(([x, , z]) => !walls.free(x, z, -0.8))).toEqual([]);
+  expect(cornersOf([...eur.meshes, ...plants.meshes]).length / 3).toBeLessThan(80_000);
+  expect(eur.meshes.length + plants.meshes.length).toBeLessThan(75);
+});

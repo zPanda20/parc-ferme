@@ -15,6 +15,9 @@ const PER_KM = 620;
 const PER_KM2 = 160;
 const MOST = 9000;
 
+const PINE_BARK = new THREE.Color('#7d5f4c');
+const PINE_GREEN = ['#3e5a33', '#47643a', '#36502e'].map((c) => new THREE.Color(c));
+
 export interface Tree {
   x: number;
   z: number;
@@ -22,6 +25,8 @@ export interface Tree {
   round: boolean;
   /** Deep in the woods: no trunk, which nobody sees, and a wider crown, so that fewer trees fill the wood. */
   bare?: boolean;
+  /** An umbrella pine: a flat crown on a long bare trunk. */
+  umbrella?: boolean;
 }
 
 export function plantTrees(track: Track, room: Room, { woods, round }: Palette): Tree[] {
@@ -65,6 +70,13 @@ function gumTree(): { wood: THREE.BufferGeometry; leaves: THREE.BufferGeometry }
   return { wood: joined(wood), leaves: joined(leaves) };
 }
 
+/** Pines as along the avenues of Rome, which lose their lower branches. */
+function umbrellaPine(): { wood: THREE.BufferGeometry; leaves: THREE.BufferGeometry } {
+  const trunk = new THREE.CylinderGeometry(0.2, 0.42, 10.4, 5, 1, true).translate(0, 4.6, 0).toNonIndexed();
+  const lump = (x: number, y: number, z: number, r: number) => new THREE.IcosahedronGeometry(r, 0).scale(1.2, 0.5, 1.2).translate(x, y, z);
+  return { wood: trunk, leaves: joined([lump(0.3, 11, 0, 4), lump(-2.4, 10.4, 1.1, 2.5), lump(1.6, 10.5, -2.3, 2.6)]) };
+}
+
 function joined(parts: readonly THREE.BufferGeometry[]): THREE.BufferGeometry {
   const all = parts.flatMap((part) => [...part.attributes.position!.array]);
   return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(all, 3));
@@ -82,8 +94,9 @@ export function drawTrees(track: Pick<Track, 'heightAt'>, trees: readonly Tree[]
   const trunk = new THREE.CylinderGeometry(0.26, 0.36, 4.4, 4, 1, true).translate(0, 1.7, 0).toNonIndexed();
   const bark = new THREE.Color(gums ? '#d9cdb8' : '#6b5a45');
   const gum = gums ? gumTree() : null;
+  const pine = trees.some(({ umbrella }) => umbrella) ? umbrellaPine() : null;
   const plots = new Map<string, { positions: number[]; colours: number[] }>();
-  for (const { x, z, size, round, bare } of trees) {
+  for (const { x, z, size, round, bare, umbrella } of trees) {
     const key = `${Math.floor(x / PLOT)},${Math.floor(z / PLOT)}`;
     let plot = plots.get(key);
     if (!plot) plots.set(key, (plot = { positions: [], colours: [] }));
@@ -100,6 +113,11 @@ export function drawTrees(track: Pick<Track, 'heightAt'>, trees: readonly Tree[]
         plot.colours.push(colour.r, colour.g, colour.b);
       }
     };
+    if (pine && umbrella) {
+      add(pine.wood, PINE_BARK);
+      add(pine.leaves, PINE_GREEN[Math.floor(rng() * PINE_GREEN.length)]!);
+      continue;
+    }
     if (gum) {
       add(gum.wood, bark);
       add(gum.leaves, leaves);

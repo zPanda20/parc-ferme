@@ -12,6 +12,7 @@ import longBeach from '../../../../tracks/city/long-beach.json';
 import redHook from '../../../../tracks/city/new-york.json';
 import marrakech from '../../../../tracks/city/marrakesh.json';
 import puntaDelEste from '../../../../tracks/city/punta-del-este.json';
+import eurMap from '../../../../tracks/city/rome.json';
 import surfersParadise from '../../../../tracks/city/surfers-paradise.json';
 import { plainGrass, type GroundShape } from '../ground';
 import { buildSea } from '../sea';
@@ -25,8 +26,9 @@ import { downtown, type Skyline } from './downtown';
 import { FAR_LAND, newYork, type Harbour, type PortOutlines, type PortScene } from './newYork';
 import type { Palette } from './looks';
 import { EARTH, marrakesh, TERRACOTTA, type Oasis } from './marrakesh';
+import { eur, OBELISK_LAWN, PIAZZA, TRAVERTINE, type EurOutlines } from './rome';
 import type { Room } from './room';
-import { drawTrees } from './trees';
+import { drawTrees, type Tree } from './trees';
 
 interface CityMap {
   /** Height of the water (m), as heights of the track are. */
@@ -54,12 +56,14 @@ interface CityMap {
   forts?: number[][];
   pools?: number[][];
   rampart?: number[][];
-  /** Outlines, as x, z of each corner, of what longBeach.ts, downtown.ts and newYork.ts build by hand. */
+  /** Outlines, as x, z of each corner, of what longBeach.ts, downtown.ts, newYork.ts and rome.ts build by hand. */
   landmarks?: object;
   /** Width, then x, z of each point. */
   streets: number[][];
   palms: number[];
   trees: number[];
+  /** Umbrella pines. */
+  pines?: number[];
   umbrellas: number[];
   /** x, z of each point. */
   docks?: number[][];
@@ -67,7 +71,7 @@ interface CityMap {
   boats?: number[][];
 }
 
-const CITIES: Record<string, CityMap> = { cleveland, 'long-beach': longBeach, marrakesh: marrakech, 'new-york': redHook, 'punta-del-este': puntaDelEste, 'surfers-paradise': surfersParadise };
+const CITIES: Record<string, CityMap> = { cleveland, 'long-beach': longBeach, marrakesh: marrakech, 'new-york': redHook, 'punta-del-este': puntaDelEste, rome: eurMap, 'surfers-paradise': surfersParadise };
 
 const COVER = { park: 1, sand: 2, yard: 3 };
 /** Buildings that stand this near each other share a mesh (m). */
@@ -194,23 +198,35 @@ function landAcross({ land }: Pick<Harbour, 'land'>, colour: THREE.ColorRepresen
   return faces.build();
 }
 
+/** What covers the ground of a town without water. */
+const soilOf = (map: CityMap) => (map.forts ? EARTH : PIAZZA);
+
 /** Dry land as far as the eye can see, on the same slope as the track. */
 function inland(track: Track, room: Room, map: CityMap, ground: ReturnType<typeof shapeOf>, palette: Palette): City {
-  const buildings = drawBuildings(map, ground.heightAt, TERRACOTTA);
-  const [forts, water] = marrakesh(map as unknown as Oasis, ground.heightAt);
+  const { plain } = soilOf(map);
+  const buildings = drawBuildings(map, ground.heightAt, map.forts ? TERRACOTTA : TRAVERTINE);
+  const [landmarks, ...rest] = map.forts ? marrakesh(map as unknown as Oasis, ground.heightAt) : eur(map.landmarks as EurOutlines, ground.heightAt);
   const faces = new FlatBuilder();
   const at = (x: number, z: number): V3 => [x, track.heightAt(x, z) - 1, z];
-  faces.quad(at(-HORIZON, -HORIZON), at(-HORIZON, HORIZON), at(HORIZON, HORIZON), at(HORIZON, -HORIZON), EARTH.plain);
+  // Only around the ground that is drawn, which may lie lower than this in places.
+  const [x0, z0, x1, z1] = ground.bounds;
+  for (const [left, top, right, bottom] of [
+    [-HORIZON, -HORIZON, HORIZON, z0],
+    [-HORIZON, z1, HORIZON, HORIZON],
+    [-HORIZON, z0, x0, z1],
+    [x1, z0, HORIZON, z1],
+  ] as const)
+    faces.quad(at(left, top), at(left, bottom), at(right, bottom), at(right, top), plain);
   return {
     ground,
-    meshes: [...buildings, forts, water, drawStreets(map, room, ground.heightAt)],
+    meshes: [...buildings, landmarks, ...rest, drawStreets(map, room, ground.heightAt)],
     boats: [],
-    closed: besideAny([...map.buildings.map((b) => b.slice(3)), ...map.forts!.map((f) => f.slice(1)), ...map.pools!]),
+    closed: besideAny([...map.buildings.map((b) => b.slice(3)), ...(map.forts ?? []).map((f) => f.slice(1)), ...(map.pools ?? []), ...(map.forts ? [] : [OBELISK_LAWN]), ...(Object.values(map.landmarks ?? {}) as number[][])]),
     plant: (left) => plant(map, left, ground.heightAt, palette),
     land: faces.build(),
     landHeight: 0,
-    landColour: EARTH.plain,
-    solids: [...buildings, forts].map(solidOf),
+    landColour: plain,
+    solids: [...buildings, landmarks].map(solidOf),
   };
 }
 
@@ -233,7 +249,8 @@ function seaside(map: CityMap, room: Room, ground: ReturnType<typeof shapeOf>, p
 }
 
 function plant(map: CityMap, room: Room, heightAt: (x: number, z: number) => number, palette: Palette): ReturnType<City['plant']> {
-  if (map.palms.length + map.umbrellas.length + map.trees.length === 0) return { meshes: [], solids: [] };
+  const { pines = [] } = map;
+  if (map.palms.length + map.umbrellas.length + map.trees.length + pines.length === 0) return { meshes: [], solids: [] };
   const small = new FlatBuilder();
   const { palms, umbrellas } = map;
   for (let i = 0; i < palms.length; i += 2) {
@@ -245,10 +262,14 @@ function plant(map: CityMap, room: Room, heightAt: (x: number, z: number) => num
   details.name = 'City';
   details.castShadow = true;
 
-  const parks = [];
+  const parks: Tree[] = [];
   for (let i = 0; i < map.trees.length; i += 2) {
     const [x, z] = [map.trees[i]!, map.trees[i + 1]!];
     if (room.free(x, z, 3)) parks.push({ x, z, size: 0.75 + hash2(i, 3) * 0.5, round: true });
+  }
+  for (let i = 0; i < pines.length; i += 2) {
+    const [x, z] = [pines[i]!, pines[i + 1]!];
+    if (room.free(x, z, 4)) parks.push({ x, z, size: 0.85 + hash2(i, 4) * 0.35, round: true, umbrella: true });
   }
   const trees = drawTrees({ heightAt }, parks, palette);
   return { meshes: [details, ...trees], solids: trees.map(solidOf) };
@@ -367,7 +388,8 @@ function shapeOf(track: Track, room: Room, map: CityMap, palette: Palette): Grou
     },
     colourAt: (x, z, grain, out) => {
       if (map.side === 'none') {
-        const [a, b] = room.free(x, z, 3) ? EARTH.covers[coverAt(x, z)]! : EARTH.covers[0]!;
+        const { covers } = soilOf(map);
+        const [a, b] = room.free(x, z, 3) ? covers[coverAt(x, z)]! : covers[0]!;
         // Drier and redder in patches.
         return out.lerpColors(a, b, (0.5 + 0.5 * Math.sin(x / 61 + Math.cos(z / 47) * 2)) * 0.6 + grain * 0.4);
       }

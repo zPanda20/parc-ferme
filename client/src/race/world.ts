@@ -5,8 +5,9 @@ import { buildTrackModel } from 'race-manager-3d-engine/render';
 import * as THREE from 'three';
 import { trackDef } from '../../../shared/track';
 import { buildGround } from './ground';
-import { buildLand, type Land } from './land';
+import { buildLand, OVER_TOWN, type Land } from './land';
 import { buildScenery } from './scenery';
+import type { Roof } from './trackside/overpass';
 import { paintBoards } from './trackside/boards';
 import { buildHorizon } from './trackside/horizon';
 import { lookOf, type Evening, type Look, type Palette } from './trackside/looks';
@@ -24,6 +25,10 @@ export interface World {
   palette: Palette;
   /** The real land around it, for circuits that have it. */
   land: Land | null;
+  /** What moving cameras keep above, if not simply the ground of the track. */
+  floors: Pick<Land, 'floorAt' | 'floorUnderHelicopter'> | null;
+  /** What the cars have to be seen through from above: the roof of a tunnel, or a road over the lap. */
+  roof: Roof | null;
   /** How near and far the haze starts and ends (m), if not as usual. */
   haze: Look['haze'];
   /** Set if the race is at sunset. */
@@ -60,7 +65,9 @@ function build(id: string): World {
   const horizon = buildHorizon(look);
   horizon.position.y = scenery.group.getObjectByName('Land')!.position.y;
   scene.add(horizon);
-  return { track, scene, spots: buildCameraSpots(track, trackWorld(track, [...scenery.solids, ...(land?.solids ?? [])])), horizon, palette, land, haze: look.haze, evening: look.evening };
+  const heightAt = track.heightAt.bind(track);
+  const floors = land ?? (look.over ? { floorAt: heightAt, floorUnderHelicopter: (x: number, z: number, y: number) => Math.max(heightAt(x, z), y + OVER_TOWN) } : null);
+  return { track, scene, spots: buildCameraSpots(track, trackWorld(track, [...scenery.solids, ...(land?.solids ?? [])])), horizon, palette, land, floors, roof: land ? { over: land.over, covers: land.inTunnel } : scenery.roof, haze: look.haze, evening: look.evening };
 }
 
 /** Gives back what the graphics card holds. The world can be shown again: it is uploaded anew. */
