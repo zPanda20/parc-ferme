@@ -295,6 +295,7 @@ const LOOKS: Record<string, Look> = {
       { what: 'bleachers', at: [4640, 4775], side: 'left', gap: 29, size: 64 },
     ],
   },
+  'enna-pergusa': { ...DEFAULT, palette: { ...mediterranean, relief: 0.35 }, colours: [GREEN, WHITE, RED], plain: true },
   mugello: {
     ...DEFAULT,
     palette: { ...mediterranean, grass: ['#7c8a4c', '#95995a', '#7d9147', '#8a9a50'], verge: '#8f9c5c', woods: 1.4 },
