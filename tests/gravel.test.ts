@@ -2,6 +2,7 @@ import { barriersOf, createRace, createRaceContext, initPhysics, step, Track } f
 import { beforeAll, expect, test } from 'vitest';
 import { openWheel, type OpenWheelCar, type OpenWheelRace } from '../rules/openwheel';
 import { GRAVEL, gravelBeside, inGravel } from '../rules/openwheel/gravel';
+import { roomBeside } from '../rules/openwheel/runoff';
 import { trackDef, TRACKS } from '../shared/track';
 
 const imola = new Track(trackDef('imola'));
@@ -69,4 +70,15 @@ test('gravel slows a car down more than grass, and it gets out again', () => {
   expect(trap.slowest).toBeGreaterThanOrEqual(GRAVEL.crawl - 0.5);
   expect(trap.off).toBe(0);
   expect(trap.state).toBe('drive');
+});
+
+test('Brno has deep traps outside its corners, behind the painted strips and in front of the barriers', () => {
+  const brno = new Track(trackDef('brno'));
+  // Turns 1, 3, 5, 8, 10, 13 and 14.
+  for (const [s, side] of [[560, -1], [1480, 1], [2250, -1], [2980, 1], [3780, -1], [4900, 1], [5130, -1]] as const) {
+    const [from, to] = gravelBeside(brno, s, side)!;
+    expect(from).toBeGreaterThan(1.4);
+    expect(to).toBeGreaterThan(18);
+    expect(roomBeside(brno, s, side)).toBeGreaterThan(18);
+  }
 });

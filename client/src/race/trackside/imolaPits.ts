@@ -43,15 +43,26 @@ const BUILDINGS = {
   tower: { from: place(-199, 455), to: place(-220, 455), deep: 14 },
 };
 
-function frameOf({ from, to }: { from: Point; to: Point }): { frame: Frame; long: number } {
+export function frameOf({ from, to }: { from: Point; to: Point }): { frame: Frame; long: number } {
   const long = Math.hypot(to[0] - from[0], to[1] - from[1]);
   return { frame: { x: from[0], z: from[1], dirX: (to[0] - from[0]) / long, dirZ: (to[1] - from[1]) / long }, long };
 }
 
+export interface OwnPits {
+  /** Ground that nothing else may stand on. */
+  taken: { frame: Frame; long: number; deep: number }[];
+  /** Paving behind the buildings, if country.ts doesn't lay it: the line down its middle, and how wide it is. */
+  line?: Point[];
+  wide?: number;
+  /** Rows for the trucks and tents. */
+  trucks: { frame: Frame; long: number }[];
+  tents: { frame: Frame; long: number }[];
+}
+
 /** Where they stand, and the paddock behind them: the line down its middle, how wide it is, and rows for the trucks. */
-export const PADDOCK = {
+export const PADDOCK: OwnPits = {
   taken: Object.values(BUILDINGS).map((b) => ({ ...frameOf(b), deep: b.deep })),
-  line: [place(-150, 478), place(-20, 467), place(250, 466)] as Point[],
+  line: [place(-150, 478), place(-20, 467), place(250, 466)],
   wide: 44,
   trucks: [[-128, 474], [-84, 466], [-28, 455], [14, 455], [70, 457], [114, 457], [162, 457]].map(([e, n]) => frameOf({ from: place(e! + 38, n!), to: place(e!, n!) })),
   tents: [[-28, 472.5], [14, 472.5], [70, 474], [114, 474], [162, 474]].map(([e, n]) => frameOf({ from: place(e! + 38, n!), to: place(e!, n!) })),
@@ -59,12 +70,7 @@ export const PADDOCK = {
 
 export function imolaPits(track: Track): { group: THREE.Group; solids: Solid[] } {
   const faces = new FlatBuilder();
-  const lane = track.paths.pit!;
-  /** Height of the pit lane beside a place: the garages stand level with it. */
-  const heightAt = (x: number, z: number) => {
-    const { s } = lane.project(x, z);
-    return track.heightOn('pit', s, ...lane.pointAt(s, 0));
-  };
+  const heightAt = besideLane(track);
   const site = (building: { from: Point; to: Point }): { s: Site; long: number } => {
     const { frame, long } = frameOf(building);
     return { s: new Site(frame, faces, heightAt), long };
@@ -81,20 +87,32 @@ export function imolaPits(track: Track): { group: THREE.Group; solids: Solid[] }
   link.s.box(link.long / 2, 3.5, y + GARAGE.floor, [link.long, 7, 3.6], STEEL, ROOF);
   link.s.box(link.long / 2, 3.5, y + GARAGE.floor + 1.1, [link.long - 3, 7.1, 1.5], GLASS);
   tower(faces, heightAt);
+  return finished(track, faces, PAVED, 'ImolaPits');
+}
 
+/** Height of the pit lane beside a place: garages stand level with it. */
+export const besideLane = (track: Track) => (x: number, z: number): number => {
+  const lane = track.paths.pit!;
+  const { s } = lane.project(x, z);
+  return track.heightOn('pit', s, ...lane.pointAt(s, 0));
+};
+
+/** The buildings as a mesh, and paving from the edge of the pit lane to `across` metres from its middle, along a stretch of it. */
+export function finished(track: Track, faces: FlatBuilder, paved: typeof PAVED, name: string): { group: THREE.Group; solids: Solid[] } {
+  const lane = track.paths.pit!;
   const paving = new FlatBuilder();
   const side = Math.sign((track.def.data as { pitBoxes: { side: number } }).pitBoxes.side);
   const at = (s: number, across: number): V3 => {
     const [x, z] = lane.pointAt(s, side * across);
     return [x, track.heightOn('pit', s, x, z) + 0.03, z];
   };
-  for (let s = PAVED.from; s < PAVED.to - 0.1; s += PAVED.step) {
-    const next = Math.min(PAVED.to, s + PAVED.step);
-    paving.quad(at(s, lane.width / 2), at(next, lane.width / 2), at(next, PAVED.across), at(s, PAVED.across), APRON);
+  for (let s = paved.from; s < paved.to - 0.1; s += paved.step) {
+    const next = Math.min(paved.to, s + paved.step);
+    paving.quad(at(s, lane.width / 2), at(next, lane.width / 2), at(next, paved.across), at(s, paved.across), APRON);
   }
 
   const group = new THREE.Group();
-  group.name = 'ImolaPits';
+  group.name = name;
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
   for (const builder of [faces, paving]) {
     const mesh = new THREE.Mesh(builder.build(), material);

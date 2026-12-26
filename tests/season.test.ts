@@ -102,6 +102,9 @@ test('one spectator watches a season from start to finish, across a server resta
 
 test('a speedway championship visits every speedway once and ends at Indianapolis', async () => {
   expect(SPEEDWAYS).toEqual(expect.arrayContaining(['daytona-oval', 'indianapolis-oval', 'michigan-oval', 'milwaukee-oval']));
+  // Six races: the season above has real ones, here only the calendar matters.
+  await server.close();
+  server = await startServer({ ...options, raceWorker: resolve(import.meta.dirname, 'instantRaceWorker.ts') });
   const { client } = await alone();
   client.send({ type: 'startSeason', races: 'speedways', laps: 1 });
   let { room } = await client.next('room', (m) => m.room.season !== null && m.room.trackReady);
@@ -119,8 +122,7 @@ test('a speedway championship visits every speedway once and ends at Indianapoli
   }
   expect(room.season!.over).toBe(true);
   expect(total(room.season!.drivers)).toBe(calendar.length * POINTS.reduce((a, b) => a + b));
-  // A race takes about 3 s, and twice that on a slow machine.
-}, SPEEDWAYS.length * 15_000);
+});
 
 test('a circuit that cannot be prepared makes way for the test circuit', async () => {
   broken = [...REAL_TRACKS];
