@@ -33,6 +33,7 @@ import michiganOval from '../tracks/michigan-oval.json';
 import milwaukeeOval from '../tracks/milwaukee-oval.json';
 import monaco from '../tracks/monaco.json';
 import montreal from '../tracks/montreal.json';
+import montrealStreet from '../tracks/montreal-street.json';
 import monza from '../tracks/monza.json';
 import mosport from '../tracks/mosport.json';
 import mountPanorama from '../tracks/mount-panorama.json';
@@ -90,6 +91,7 @@ const REAL = [
   milwaukeeOval,
   monaco,
   montreal,
+  montrealStreet,
   monza,
   mosport,
   mountPanorama,
