@@ -519,6 +519,7 @@ def merged(pit, lap, into=None, out=None):
 # Heights from somewhere else than the usual two sources.
 LAND = {
     'glen': lambda name, box: geo.geotiff(name, [geo.USGS + 'NY_FingerLakes_2020_A20/TIFF/USGS_1M_18_x34y469_NY_FingerLakes_2020_A20.tif'], box),
+    'chicagoland': lambda name, box: geo.usgs_points(name, box, 'USGS_LPC_IL_5County_WillCo_2014_LAS_2016'),
     'interlagos': geo.sao_paulo,
     'mugello': geo.tuscany,
     'imola': geo.emilia_romagna,

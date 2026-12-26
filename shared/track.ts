@@ -1,7 +1,9 @@
 /** The circuits, in the engine's track format (its docs/API.md, "Tracks"). docs/tracks.md has their sources. */
 import type { TrackDef } from 'race-manager-3d-engine';
+import autoClubOval from '../tracks/auto-club-oval.json';
 import barcelona from '../tracks/barcelona.json';
 import chang from '../tracks/chang.json';
+import chicagolandOval from '../tracks/chicagoland-oval.json';
 import daytona from '../tracks/daytona.json';
 import daytonaOval from '../tracks/daytona-oval.json';
 import fuji from '../tracks/fuji.json';
@@ -37,8 +39,10 @@ import watkinsGlenShort from '../tracks/watkins-glen-short.json';
 import testCircuit from '../tracks/test-circuit.json';
 
 const REAL = [
+  autoClubOval,
   barcelona,
   chang,
+  chicagolandOval,
   daytona,
   daytonaOval,
   fuji,

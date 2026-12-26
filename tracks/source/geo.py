@@ -35,6 +35,7 @@ TILES = 'https://s3.us-west-2.amazonaws.com/us-west-2.opendata.source.coop/'
 USGS = 'https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/'
 TERRAIN = 'https://elevation-tiles-prod.s3.amazonaws.com/terrarium/'
 COPERNICUS = 'https://copernicus-dem-30m.s3.amazonaws.com/'
+USGS_POINTS = 'https://usgs-lidar-public.s3.us-west-2.amazonaws.com/'
 SAO_PAULO = 'https://ept-m3dc-pmsp.s3.sa-east-1.amazonaws.com/'
 TUSCANY = 'https://www502.regione.toscana.it/geoscopio/download/altimetria/lidar/dtm/'
 EMILIA_ROMAGNA = (
@@ -368,16 +369,19 @@ def both_satellites(name, box):
     return lambda lon, lat: (a(lon, lat) + b(lon, lat)) / 2
 
 
-def sao_paulo(name, box):
-    """(lon, lat) -> metres, between the ground points of the city's 2017 laser survey (an Entwine point cloud)."""
-    to = Transformer.from_crs(4326, 31983, always_xy=True)
+def laser_ground(name, box, root, crs, kinds=(2,)):
+    """(lon, lat) -> metres, between the ground points of a laser survey (an Entwine point cloud at `root`, in `crs`).
+
+    `kinds` are the classes of points that are ground.
+    """
+    to = Transformer.from_crs(4326, crs, always_xy=True)
     saved = CACHE / name / 'ground.npy'
     if not saved.exists():
         (x0, x1), (y0, y1) = to.transform([box[0], box[2]], [box[1], box[3]])
-        low = json.loads(fetch(SAO_PAULO + 'ept.json'))['bounds']
+        low = json.loads(fetch(root + 'ept.json'))['bounds']
         size = low[3] - low[0]
         counts, todo, blocks = {}, ['0-0-0-0'], []
-        more = lambda key: counts.update(json.loads(fetch(f'{SAO_PAULO}ept-hierarchy/{key}.json')))
+        more = lambda key: counts.update(json.loads(fetch(f'{root}ept-hierarchy/{key}.json')))
         more('0-0-0-0')
         while todo:
             key = todo.pop()
@@ -391,9 +395,9 @@ def sao_paulo(name, box):
             todo += [f'{d + 1}-{2 * x + i}-{2 * y + j}-{2 * z + k}' for i in (0, 1) for j in (0, 1) for k in (0, 1)]
 
         def ground(key):
-            points = laspy.read(io.BytesIO(fetch(f'{SAO_PAULO}ept-data/{key}.laz')))
+            points = laspy.read(io.BytesIO(fetch(f'{root}ept-data/{key}.laz')))
             x, y = np.array(points.x), np.array(points.y)
-            on = (np.array(points.classification) == 2) & (x > x0) & (x < x1) & (y > y0) & (y < y1)
+            on = np.isin(points.classification, kinds) & (x > x0) & (x < x1) & (y > y0) & (y < y1)
             return np.column_stack([x, y, np.array(points.z)])[on]
 
         with ThreadPoolExecutor(12) as pool:
@@ -404,3 +408,26 @@ def sao_paulo(name, box):
     middle = points[:, :2].mean(0)
     between = LinearNDInterpolator(points[:, :2] - middle, points[:, 2])
     return lambda lon, lat: between(np.stack(to.transform(lon, lat), -1) - middle)
+
+
+def sao_paulo(name, box):
+    """(lon, lat) -> metres, from the city's 2017 laser survey."""
+    return laser_ground(name, box, SAO_PAULO, 31983)
+
+
+def usgs_points(name, box, survey):
+    """(lon, lat) -> metres, from the points of one of the USGS's laser surveys, where no fine grid of it is open. Kept as a grid."""
+    to = Transformer.from_crs(4326, 3857, always_xy=True)
+    (x0, x1), (y0, y1) = to.transform([box[0], box[2]], [box[1], box[3]])
+    saved = CACHE / name / 'grid.npy'
+    if not saved.exists():
+        ground = laser_ground(name, box, f'{USGS_POINTS}{survey}/', 3857, (2, 8))  # 8: ground points picked out as the key ones
+        x, y = np.meshgrid(np.arange(x0, x1), np.arange(y0, y1))
+        np.save(saved, ground(*to.transform(x, y, direction='INVERSE')).astype(np.float32))
+    grid = np.load(saved)
+
+    def at(lon, lat):
+        x, y = to.transform(lon, lat)
+        return _bilinear(grid, x - x0, y - y0)
+
+    return at
