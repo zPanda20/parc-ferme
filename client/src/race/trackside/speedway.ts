@@ -7,10 +7,12 @@ import type { Barriers, Track } from 'race-manager-3d-engine';
 import type { Solid } from 'race-manager-3d-engine/director';
 import * as THREE from 'three';
 import { createRng } from '../../../../shared/rng';
+import { NAMES } from './boardNames';
 import { FlatBuilder, hash2, Site, type V3 } from './build';
 import { Room } from './room';
 import type { Lot, Speedway, Stand, Tower } from './speedways';
 import { GLASS } from './stands';
+import { signs } from './street';
 import type { Tree } from './trees';
 
 type HeightAt = (x: number, z: number) => number;
@@ -68,7 +70,8 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
   /** The lap and the pits alone, without anything that stands beside them. */
   const lap = new Room(track, barriers);
 
-  const seats = new Seats();
+  /** By the colour of the seats. */
+  const seated = new Map<string, Seats>();
   const steel = new FlatBuilder();
   /** The undersides of the stands. Only seen from below: from far above they would show through the seats. */
   const below = new FlatBuilder();
@@ -87,6 +90,8 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
   for (const circle of taken) room.take(...circle);
 
   const ground = new FlatBuilder();
+  const boards = new Boards();
+  plan.landmarks?.({ track, steel, ground, lap, room, heightAt, sign: boards.add });
   const parked = new Map<string, { what: Vehicle; at: THREE.Matrix4[]; colours: THREE.Color[] }>();
   const trees: Tree[] = [];
   // The tarmac under the lots first: the roads lie on top of it.
@@ -108,19 +113,23 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
   /** A stand between two places on the lap, its rows running along the wall. */
   function build(stand: Stand, from: number, to: number): void {
     const count = Math.max(1, Math.round((to - from) / PIECE));
+    const { back = 0, up = 0, builtIn = false } = stand;
+    const colour = stand.seats ?? plan.seats;
+    const seats = seated.get(colour) ?? new Seats();
+    seated.set(colour, seats);
     const slices = Array.from({ length: count + 1 }, (_, i) => {
       const s = from + ((to - from) * i) / count;
       const deep = depthAt(stand, s);
       const at = main.wrap(s);
       const base = wall(s);
-      const front = base + BEHIND_WALL;
+      const front = base + BEHIND_WALL + back;
       const foot = heightAt(...main.pointAt(at, base));
       /** A point `v` metres back, at height y. */
       const p = (v: number, y: number): V3 => {
         const [x, z] = main.pointAt(at, front + v);
         return [x, y, z];
       };
-      const low = foot + FRONT;
+      const low = foot + FRONT + up;
       const g = (v: number) => heightAt(...main.pointAt(at, front + v)) - 0.4;
       for (let v = 4; v < deep; v += 8) room.take(...main.pointAt(at, front + v), 7);
       return { p, g, deep, low, high: low + deep * stand.rake, s };
@@ -141,17 +150,17 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
       // The front, and a rail along the back.
       steel.quad(a.p(-0.1, a.g(0)), b.p(-0.1, b.g(0)), b.p(-0.1, b.low + 0.8), a.p(-0.1, a.low + 0.8), plan.front);
       steel.quad(a.p(a.deep, a.high - under), b.p(b.deep, b.high - under), b.p(b.deep, b.high + 1.3), a.p(a.deep, a.high + 1.3), CONCRETE);
-      if (i % 2 === 0) frame(a);
+      if (i % 2 === 0 && !builtIn) frame(a);
     });
     const ends = [slices[0]!, slices.at(-1)!];
     for (const e of ends) {
-      frame(e);
+      if (!builtIn) frame(e);
       const rim = [e.p(0, e.low - 0.7), e.p(e.deep, e.high - 0.7), e.p(e.deep, e.high + 1.1), e.p(0, e.low + 0.8)] as const;
       steel.quad(...rim, CONCRETE);
     }
     // Lamps along the back of the biggest ones.
     slices.forEach((a, i) => {
-      if (i % 7 === 3 && a.deep > 26) {
+      if (i % 7 === 3 && a.deep > 26 && !builtIn) {
         const foot = a.p(a.deep, a.high);
         steel.wall(foot, [foot[0] + 0.25, foot[1], foot[2]], 9, 0.25, '#c9cdd0');
         const lamp = a.p(a.deep - 0.8, a.high + 8.4);
@@ -409,7 +418,7 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
   );
   floor.name = 'Streets';
   floor.receiveShadow = true;
-  const crowd = seats.mesh(plan.seats);
+  const crowd = [...seated].map(([colour, seats]) => seats.mesh(colour));
   const shapes = { campers: camper(), cars: car(), trucks: truck() };
   const paint = new THREE.MeshLambertMaterial({ vertexColors: true });
   const vehicles = [...parked.values()].map(({ what, at, colours }) => {
@@ -423,8 +432,8 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
     return mesh;
   });
   return {
-    meshes: [floor, crowd, undersides, ...solid, ...vehicles],
-    solids: [crowd, ...solid].map(({ geometry }) => ({ positions: geometry.attributes.position!.array, index: null })),
+    meshes: [floor, ...crowd, undersides, ...solid, ...vehicles, ...boards.meshes()],
+    solids: [...crowd, ...solid].map(({ geometry }) => ({ positions: geometry.attributes.position!.array, index: null })),
     trees,
   };
 }
@@ -474,6 +483,24 @@ class Seats {
     mesh.name = 'Seats';
     mesh.castShadow = true;
     return mesh;
+  }
+}
+
+/** Sponsor boards, painted by boards.ts like those on the walls. */
+class Boards {
+  private readonly positions: number[] = [];
+  private readonly uvs: number[] = [];
+
+  /** @param part which part of the name's width it shows, for a board in pieces */
+  add = ([a, b, c, d]: readonly [V3, V3, V3, V3], name: number, [u0, u1]: readonly [number, number] = [0, 1]): void => {
+    const row = name % NAMES.length;
+    const [v0, v1] = [1 - (row + 1) / NAMES.length, 1 - row / NAMES.length];
+    this.positions.push(...a, ...b, ...c, ...a, ...c, ...d);
+    this.uvs.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
+  };
+
+  meshes(): THREE.Mesh[] {
+    return this.positions.length > 0 ? [signs(this.positions, this.uvs)] : [];
   }
 }
 

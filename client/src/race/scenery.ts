@@ -19,6 +19,7 @@ import { lookOf } from './trackside/looks';
 import { buildOverpass, type Roof } from './trackside/overpass';
 import { OWN_PITS } from './trackside/ownPits';
 import { Room } from './trackside/room';
+import { SPEEDWAYS } from './trackside/speedways';
 import { buildStadiums } from './trackside/seoul';
 import { apronGround, CONCRETE_SLABS } from './trackside/apron';
 import { buildTown } from './trackside/town';
@@ -207,7 +208,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
   };
   const closed = city?.closed ?? town?.closed;
   const left = closed ? new Room(track, barriers, closed) : room;
-  const ground: GroundShape | null = city?.ground ?? (look.woodland ? woodlandGround(track, palette) : null);
+  const ground: GroundShape | null = city?.ground ?? (look.woodland ? woodlandGround(track, palette) : null) ?? SPEEDWAYS[track.def.id]?.ground?.(track, plainGrass(palette.grass)) ?? null;
   if (ground?.plain !== undefined) land.position.y = ground.plain;
   const works = look.woodland && ground ? buildWorks(track, left, ground) : [];
   const overpass = buildOverpass(track, left, plainGrass(palette.grass));
@@ -216,7 +217,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
   const around = buildTrackside(track, left, tyres, ground?.heightAt);
   const plants = (city ?? town)?.plant?.(left) ?? { meshes: [], solids: [] };
   const own = OWN_PITS[track.def.id]?.build(track, ground?.heightAt) ?? null;
-  const pits = buildPitLane(track, look.street || look.pitFloors || own ? look.colours : null, look.pitFloors, !own);
+  const pits = buildPitLane(track, look.street || look.pitFloors || look.garages === false || own ? look.colours : null, look.pitFloors, !own && look.garages !== false);
   const bridge = buildBridge(track);
   group.add(
     land,

@@ -1,7 +1,7 @@
 """Builds tracks/grounds/<id>.json: the real buildings, roads, camping lanes, woods and ponds around a speedway,
 from the same OpenStreetMap tiles as its roads. Run it again after build.py has changed the track.
 
-    python3 grounds.py michigan-oval milwaukee-oval auto-club-oval chicagoland-oval
+    python3 grounds.py michigan-oval milwaukee-oval auto-club-oval chicagoland-oval bristol-oval
 
 Auto Club Speedway is gone from the map, and there are warehouses on its land. Its buildings are found in the
 laser survey of 2013 instead, and its roads are drawn by hand over that survey.
@@ -33,6 +33,28 @@ GROUNDS = {
     'milwaukee-oval': {'reach': 330, 'edge': 0.005, 'trees': 11},
     # laser: the survey that gives the buildings their heights. stand: from, to and how far from the lap the main stand reaches (m).
     'chicagoland-oval': {'reach': 330, 'edge': 0.005, 'trees': 13, 'laser': 'USGS_LPC_IL_5County_WillCo_2014_LAS_2016', 'stand': (-262, 252, 90)},
+    # The bowl goes all the way round. own: cut out of the buildings here, because the game's code has them (the infield's).
+    # The trees along the creek and those on the hill aren't on the map: they follow the aerial photo of 2025.
+    'bristol-oval': {
+        'reach': 330, 'edge': 0.0045, 'trees': 12, 'stand': (0, 844, 95),
+        'own': [[(-190, -110), (0, -110), (50, 200), (-140, 200)]],
+        'rows': [
+            (10, [(-399, -283), (-275, -264), (-195, -240), (-97, -258), (-11, -277), (100, -277), (205, -264), (285, -228), (315, -136), (352, -87), (359, 48), (395, 109), (309, 158), (322, 244), (340, 324)]),
+            (9, [(-269, -252), (-183, -231), (-97, -240), (-11, -264)]),
+            (10, [(75, 269), (162, 281), (254, 330), (420, 361)]),
+            (9, [(100, 281), (174, 299), (254, 345)]),
+            (10, [(38, 287), (-35, 373), (-171, 465), (-300, 483), (-515, 416)]),
+            (11, [(-399, -99), (-411, 11)]),
+            (14, [(175, -447), (218, -367), (267, -282), (311, -239), (354, -153), (391, -85)]),
+            (13, [(189, -452), (232, -372), (281, -286), (324, -244), (367, -158), (404, -90)]),
+            (14, [(202, -457), (245, -377), (295, -291), (338, -248), (381, -163), (418, -95)]),
+            (13, [(216, -462), (259, -382), (308, -296), (351, -253), (394, -168), (431, -100)]),
+            (14, [(229, -467), (272, -387), (322, -301), (365, -258), (408, -172), (445, -105)]),
+            (13, [(243, -471), (286, -392), (335, -306), (378, -263), (421, -177), (458, -110)]),
+            (14, [(256, -476), (299, -397), (349, -311), (392, -268), (435, -182), (472, -115)]),
+            (13, [(270, -481), (313, -402), (362, -316), (405, -273), (448, -187), (485, -120)]),
+        ],
+    },
     # gone: nothing is taken from the map. roads: width, 1 for a service road, places. trees: rows of them, one every so many metres.
     'auto-club-oval': {
         'reach': 230,
@@ -163,6 +185,7 @@ def build(track_id):
         along = points[np.arange(int(first // 2), int(last // 2)) % len(points)]
         stand = LineString(along).buffer(deep, cap_style='flat').difference(lap)
 
+    own = unary_union([Polygon(ring).buffer(0.5) for ring in c.get('own', [])])
     buildings = []
     for (height,), g in [((h,), g) for h, g in found] if gone else joined(mapped):
         if g.area < 40 or not g.intersects(near) or g.intersects(lap.exterior.buffer(9)) or g.intersection(stand).area > g.area / 4:
@@ -170,7 +193,10 @@ def build(track_id):
         height = height or height_of(g)
         if gone and height < 2.4:
             continue
+        g = g.difference(own)
         for p in polygons([shapely.simplify(g.buffer(-0.15, join_style='mitre'), 0.8)]):
+            if p.area < 40:
+                continue
             # A house gets a pitched roof, which needs four corners.
             house = p.area < 260 and not gone
             if house:

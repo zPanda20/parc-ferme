@@ -8,8 +8,8 @@ import { BOARDS, NAMES } from './boardNames';
  * @param banners two colours that all boards take turns in, with white letters
  */
 export function paintBoards(scene: THREE.Object3D, towns?: readonly [string, string], banners?: readonly [string, string]): void {
-  const mesh = scene.getObjectByName(BOARDS) as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> | undefined;
-  if (!mesh) return;
+  const meshes = scene.getObjectsByProperty('name', BOARDS) as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[];
+  if (meshes.length === 0) return;
   const [wide, high] = [1024, 128];
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [wide, high * NAMES.length];
@@ -27,5 +27,5 @@ export function paintBoards(scene: THREE.Object3D, towns?: readonly [string, str
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8;
-  mesh.material.map = map;
+  for (const { material } of meshes) material.map = map;
 }

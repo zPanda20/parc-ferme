@@ -152,7 +152,8 @@ function wire(positions: number[], uvs: number[]): THREE.Mesh {
   return mesh;
 }
 
-function signs(positions: number[], uvs: number[]): THREE.Mesh {
+/** The mesh that boards.ts paints. */
+export function signs(positions: number[], uvs: number[]): THREE.Mesh {
   const mesh = new THREE.Mesh(geometryOf(positions, uvs), new THREE.MeshStandardMaterial({
     roughness: 0.8,
     side: THREE.DoubleSide,

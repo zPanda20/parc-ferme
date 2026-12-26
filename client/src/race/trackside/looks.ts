@@ -219,6 +219,8 @@ export interface Look {
   plain?: boolean;
   /** The colour of the lap's road, if it isn't asphalt. The pit lane and an oval's apron stay as they are. */
   road?: string;
+  /** False where the pit lane has only its wall, with the teams' stands on it. */
+  garages?: boolean;
   /** Floors on top of the garages. */
   pitFloors?: number;
   /** Its real woods, houses and river (country.ts). Its stands have their real places too, in `extras`. */
@@ -474,8 +476,18 @@ const LOOKS: Record<string, Look> = {
   },
   indianapolis,
   'indianapolis-oval': indianapolis,
-  // Only the track so far, without the stands that close it in all round.
-  'bristol-oval': { ...american, palette: { ...forest, relief: 0 }, towns: ['BRISTOL', 'THUNDER VALLEY'], road: '#a8a59c', plain: true },
+  // The bowl and its infield are in bristol.ts.
+  'bristol-oval': {
+    ...american,
+    palette: { ...forest, relief: 0.5, woods: 1.2, verge: '#5a5d60' },
+    colours: [RED, WHITE],
+    wall: ['#e9eaea', '#e1e3e3'],
+    bothWalls: true,
+    banners: ['#1b1d20', '#24272b'],
+    towns: ['BRISTOL', 'THUNDER VALLEY'],
+    road: '#a8a59c',
+    garages: false,
+  },
   // What stands round these four is in speedways.ts.
   'auto-club-oval': {
     ...american,
