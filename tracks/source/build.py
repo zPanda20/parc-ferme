@@ -466,11 +466,15 @@ def guessed(k, most=STEEPEST_GUESS):
     return gaussian_filter1d(np.radians(most) * np.clip(-k * 150, -1, 1), 10, mode='wrap')
 
 
+EVEN = 0.75  # up to this share of the turns' slope, an oval's road is as steep in every lane
+
+
 def bank_rows(line, slope, half_width, edge, lanes=None):
     """The engine's banked corners: arcs of constant slope that ease into each other over EASE metres.
 
-    `lanes` is an oval's progressive banking: how much steeper than the middle of the road it is at some
-    places across it, as (metres to the right, share) pairs. The engine blends evenly from one to the next.
+    `lanes` is an oval's progressive banking: the slope in the middle of its turns, and how much steeper it is at some
+    places across the road, as (metres to the right, m per m) pairs. The engine blends evenly from one to the next.
+    The straights are even across, so it comes in as the road tilts into the turns.
     """
     n, ease = len(line), round(EASE / STEP)
 
@@ -511,7 +515,12 @@ def bank_rows(line, slope, half_width, edge, lanes=None):
         a0, a1 = (angle[0], angle[-1]) if clockwise else (angle[-1], angle[0])
         half = min(half_width, r * 0.6)
         out = -1 if clockwise else 1  # which way is outwards: + to the right
-        across = {'across': sorted([round(out * d, 2), round(float(out * k * more), 4)] for d, more in lanes)} if lanes else {}
+        across = {}
+        if lanes:
+            middle, steeper = lanes
+            share = np.clip((abs(k) / middle - EVEN) / (1 - EVEN), 0, 1)
+            if share > 0:
+                across = {'across': sorted([round(out * d, 2), round(float(out * np.sign(k) * share * more), 4)] for d, more in steeper)}
         rows.append(
             {
                 'x': round(float(centre[0]), 2),
@@ -529,14 +538,14 @@ def bank_rows(line, slope, half_width, edge, lanes=None):
     return rows
 
 
-def lane_shares(c):
-    """How much steeper than its middle an oval's road is in each lane, from the measured degrees in 'lanes' (from the inside to the wall)."""
+def lanes_of(c):
+    """bank_rows's `lanes`, from the measured degrees in 'lanes' (from the inside to the wall)."""
     degrees = c.get('oval', {}).get('lanes') if isinstance(c.get('oval'), dict) else None
     if not degrees:
         return None
     n, width = len(degrees), c['oval']['turns']
     middle = np.interp((n - 1) / 2, range(n), np.tan(np.radians(degrees)))
-    return [((i - (n - 1) / 2) * width / n, float(np.tan(np.radians(a)) / middle - 1)) for i, a in enumerate(degrees)]
+    return middle, [((i - (n - 1) / 2) * width / n, float(np.tan(np.radians(a)) - middle)) for i, a in enumerate(degrees)]
 
 
 def bank_height(rows, p):
@@ -841,7 +850,7 @@ def build(track_id):
         own = gaussian_filter1d((d_ring > 1.2).astype(float), 5, mode='wrap')
         banks = ring_banks + bank_rows(lap, (slope - there) * own, 6.5, 4)
     else:
-        banks = bank_rows(lap, slope, *c.get('bank_width', (6.5, 4)), lanes=lane_shares(c))  # half the road, then the metres over which the tilt ends
+        banks = bank_rows(lap, slope, *c.get('bank_width', (6.5, 4)), lanes=lanes_of(c))  # half the road, then the metres over which the tilt ends
     base = float(road[0])
     road, pit_road = road - base, pit_road - base
     # The pit lane starts and ends as part of the lap's road, so there it takes that road's height.

@@ -202,7 +202,7 @@ The largest gaps are mostly on steep climbs and drops, where a 10 m error in a c
 - *Apron:* flat tarmac inside the white line, measured on the aerial photo of May 2025 (NAIP, 0.55 m to a pixel). It is 7.3 m wide in turns 3 and 4, 8 m at the start line and 13 to 14 m from the end of the front straight through turn 2. In the middle of turn 1 and along the back straight it goes on as concrete for about 47 m, up to the infield's wall. Cars can use the first 15 m of that. The rest is only drawn (`speedways.ts`).
 - *The pit exit takes some of it:* from turn 1 to the back straight a barrier and the pit lane stand on the apron's inner part, so 6 to 7 m is left beside the white line (`pit_gap`). The real one has no barrier there.
 - *The banking is progressive:* 17 degrees at the white line, 18 in the middle and 19 to 20 beside the wall, as published (17 to 20). The front straight has 10 and the back straight 5 to 6, the same all the way across (published: 9 to 11, and 5).
-- *One tilt across the road:* the lap has the 18 degrees of the middle in the turns. The built surface is within 5 cm of the real one over most of the width, and about 10 cm too low beside the wall. What is lost is the extra grip of the top lane.
+- *Lanes:* the game has the same three (`lanes` in `circuits.py`), blended from one to the next.
 - *Length:* 1.52 miles, as IndyCar measured it. NASCAR uses 1.5. The middle of the road is 1% longer.
 - *Pit lane:* comes out along the apron through turns 1 and 2, as at Michigan (`pit_inside`). Where the real one ends is an **estimate**, and so are boxes and speed limits.
 

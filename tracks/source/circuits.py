@@ -1343,7 +1343,7 @@ CIRCUITS = {
         'box': (-94.8395, 39.1085, -94.8215, 39.1225),
         'length': 2446,  # 1.52 miles, as IndyCar measured it
         'width': 13,  # edges.py has it all the way round
-        'oval': {'turns': 13.4, 'apron': 7.3},
+        'oval': {'turns': 13.4, 'apron': 7.3, 'lanes': (17, 18, 19.5)},
         'heights': 'survey',
         'banking': 'survey',
         'start': (-287, 118),
