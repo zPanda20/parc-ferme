@@ -5,6 +5,7 @@ import barcelona from '../tracks/barcelona.json';
 import bern from '../tracks/bern.json';
 import berlin from '../tracks/berlin.json';
 import berlinClockwise from '../tracks/berlin-clockwise.json';
+import bristolOval from '../tracks/bristol-oval.json';
 import brno from '../tracks/brno.json';
 import chang from '../tracks/chang.json';
 import chicagolandOval from '../tracks/chicagoland-oval.json';
@@ -56,6 +57,7 @@ const REAL = [
   bern,
   berlin,
   berlinClockwise,
+  bristolOval,
   brno,
   chang,
   chicagolandOval,

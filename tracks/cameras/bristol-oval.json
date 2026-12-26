@@ -1,0 +1,10 @@
+[
+  {"kind":"pit","path":"main","s":450.2,"lateral":10.87,"height":3.2,"aim":440.2},
+  {"kind":"pit","path":"main","s":424.18,"lateral":10.77,"height":3.2,"aim":414.18},
+  {"kind":"start","path":"main","s":4,"lateral":10.98,"height":1.8,"aim":830.37},
+  {"kind":"corner","path":"main","s":110.02,"lateral":10.31,"height":4.5,"aim":135},
+  {"kind":"corner","path":"main","s":224.99,"lateral":10.18,"height":7,"aim":250},
+  {"kind":"corner","path":"main","s":560.03,"lateral":10.29,"height":4.5,"aim":585},
+  {"kind":"corner","path":"main","s":669.99,"lateral":10.14,"height":4.5,"aim":695},
+  {"kind":"corner","path":"main","s":37.63,"lateral":10.89,"height":2.6,"aim":835}
+]
