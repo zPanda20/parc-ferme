@@ -54,6 +54,30 @@ const WALLS: Record<string, { room?: number; walls?: Wall[]; deep?: Wall[] }> = 
       { from: 4420, to: 4580, side: 'left', room: 20 },
     ],
   },
+  // Wide run-off outside every corner: the barriers stand about where the far ends of the gravel traps are.
+  brno: {
+    // The start straight, from the aerial photo.
+    walls: [{ from: 5395, to: 400, side: 'left', room: 9.5 }],
+    deep: [
+      { from: 470, to: 580, side: 'left', room: 33 },
+      { from: 580, to: 820, side: 'left', room: 24 },
+      { from: 960, to: 1050, side: 'right', room: 34 },
+      { from: 1430, to: 1500, side: 'right', room: 38 },
+      { from: 1500, to: 1560, side: 'right', room: 24 },
+      { from: 1610, to: 1790, side: 'left', room: 22 },
+      { from: 2190, to: 2280, side: 'left', room: 29 },
+      { from: 2280, to: 2500, side: 'left', room: 24 },
+      { from: 2570, to: 2750, side: 'right', room: 20 },
+      { from: 2920, to: 3080, side: 'right', room: 26 },
+      { from: 3050, to: 3210, side: 'left', room: 18 },
+      { from: 3720, to: 3820, side: 'left', room: 34 },
+      { from: 3820, to: 3940, side: 'left', room: 24 },
+      { from: 4120, to: 4240, side: 'right', room: 24 },
+      { from: 4280, to: 4400, side: 'left', room: 23 },
+      { from: 4860, to: 4960, side: 'right', room: 32 },
+      { from: 5060, to: 5330, side: 'left', room: 31 },
+    ],
+  },
   // Public roads: concrete walls beside the road over the mountain, a little more room on the long straights.
   'mount-panorama': {
     walls: [

@@ -200,7 +200,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
   const left = city ? new Room(track, barriers, city.closed) : room;
   const around = buildTrackside(track, left, tyres, city?.ground.heightAt);
   const plants = city?.plant(left) ?? { meshes: [], solids: [] };
-  const own = look.ownPits ? OWN_PITS[track.def.id]!.build(track) : null;
+  const own = OWN_PITS[track.def.id]?.build(track) ?? null;
   const pits = buildPitLane(track, look.street || look.pitFloors || own ? look.colours : null, look.pitFloors, !own);
   const bridge = buildBridge(track);
   group.add(

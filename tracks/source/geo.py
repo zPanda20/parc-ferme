@@ -3,7 +3,7 @@
 - Roads: OpenStreetMap, as Protomaps vector tiles.
 - Heights: Mapterhorn terrain tiles (national laser surveys), USGS 1 m for Watkins Glen and Long Beach, the city of
   São Paulo's laser points for Interlagos, the region of Tuscany's 1 m survey for Mugello,
-  the region of Emilia-Romagna's 0.5 m survey for Imola, Copernicus 30 m
+  the region of Emilia-Romagna's 0.5 m survey for Imola, the Czech survey office's 2 m grid for Brno, Copernicus 30 m
   where nothing better is open.
 """
 import gzip
@@ -42,6 +42,7 @@ EMILIA_ROMAGNA = (
     'https://servizigis.regione.emilia-romagna.it/wcs/dtmrer2022?service=WCS&version=1.0.0&request=GetCoverage'
     '&coverage=1&CRS=EPSG:7791&format=GeoTIFF&interpolation=nearest%20neighbor'
 )
+CZECHIA = 'https://ags.cuzk.gov.cz/arcgis2/rest/services/{}/ImageServer/exportImage?f=image&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation'
 TUSCANY_SHEETS = (
     '21l10_1x1_dtm_001_2006_3003_e595721e9a8b5eca4910078348943635.zip',
     '21l11_1x1_dtm_001_2006_3003_a4589bdc015045b6cf65bb45cd8fa4d7.zip',
@@ -327,6 +328,25 @@ def emilia_romagna(name, box):
     def at(lon, lat):
         x, y = to.transform(lon, lat)
         return _bilinear(grid, (x - x0) * 2 - 0.5, (y - y0) * 2 - 0.5)
+
+    return at
+
+
+def czechia(name, box, layer='dmr5g'):
+    """(lon, lat) -> metres, from the Czech survey office's laser survey of 2009-13, "DMR 5G" (a map service with a 2 m grid; asked for at 1 m in EPSG:32633).
+    Layer "dmp1g" is the same survey with trees and buildings."""
+    to, path = Transformer.from_crs(4326, 32633, always_xy=True), CACHE / name / f'{layer}.tif'
+    if not path.exists():
+        xs, ys = to.transform([box[0], box[2], box[0], box[2]], [box[1], box[1], box[3], box[3]])
+        west, south, east, north = math.floor(min(xs)), math.floor(min(ys)), math.ceil(max(xs)), math.ceil(max(ys))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(fetch(f'{CZECHIA.format(layer)}&bbox={west},{south},{east},{north}&bboxSR=32633&imageSR=32633&size={east - west},{north - south}'))
+    with rasterio.open(path) as src:
+        grid, tr = src.read(1), src.transform
+
+    def at(lon, lat):
+        x, y = to.transform(lon, lat)
+        return _bilinear(grid, (x - tr.c) / tr.a - 0.5, (y - tr.f) / tr.e - 0.5)
 
     return at
 

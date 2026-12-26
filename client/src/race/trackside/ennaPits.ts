@@ -8,6 +8,7 @@ import type { Solid } from 'race-manager-3d-engine/director';
 import * as THREE from 'three';
 import { runoff } from '../../../../rules/openwheel/runoff';
 import { FlatBuilder, hash2, Site, type Frame, type V3 } from './build';
+import type { OwnPits } from './imolaPits';
 
 type Point = [x: number, z: number];
 
@@ -45,16 +46,17 @@ function frameOf({ from, to }: { from: Point; to: Point }): { frame: Frame; long
   return { frame: { x: from[0], z: from[1], dirX: (to[0] - from[0]) / long, dirZ: (to[1] - from[1]) / long }, long };
 }
 
-export const PADDOCK = {
+const BIG_STAND = { ...frameOf({ from: place(-28.7, 846.9), to: place(-163.4, 765.8) }), deep: 34.6 };
+
+export const ENNA: OwnPits = {
   taken: Object.values(BUILDINGS).map((b) => ({ ...frameOf(b), deep: b.deep })),
   // The big car park on the lake side of the straight.
   line: [place(52, 806), place(150, 865), place(262, 932)] as Point[],
   wide: 32,
   trucks: [[62, 806], [100, 829], [138, 852]].map(([e, n]) => frameOf({ from: place(e!, n!), to: place(e! + 32, n! + 19.4) })),
   tents: [[182, 880], [218, 902]].map(([e, n]) => frameOf({ from: place(e!, n!), to: place(e! + 30, n! + 18.2) })),
+  stand: { ...BIG_STAND, build: ennaStand },
 };
-
-export const BIG_STAND = { ...frameOf({ from: place(-28.7, 846.9), to: place(-163.4, 765.8) }), deep: 34.6 };
 
 export function ennaPits(track: Track): { group: THREE.Group; solids: Solid[] } {
   const faces = new FlatBuilder();
@@ -250,7 +252,7 @@ function bridge(track: Track, faces: FlatBuilder, [x, z]: Point, lattice: boolea
 }
 
 /** The big stand on the hillside: concrete rows under a roof that reaches far out and rises to the track, and rooms behind. */
-export function ennaStand(s: Site, people: V3[], rng: () => number): void {
+function ennaStand(s: Site, people: V3[], rng: () => number): void {
   const { long, deep } = BIG_STAND;
   const { lo, hi } = s.ground(0, long, 0, 16);
   const [rows, row, rise] = [17, 0.95, 0.5];
