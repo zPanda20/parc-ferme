@@ -144,7 +144,9 @@ function wire(positions: number[], uvs: number[]): THREE.Mesh {
         vec2 off = abs(fract(cell) - 0.5);
         vec2 line = clamp((off - 0.44) / size + 0.5, 0.0, 1.0);
         float near = 1.0 - smoothstep(0.15, 0.45, max(size.x, size.y));
-        diffuseColor.a = mix(0.17, max(line.x, line.y) * 0.8, near);`,
+        diffuseColor.a = mix(0.17, max(line.x, line.y) * 0.8, near);
+        // A camera right behind the fence looks through it.
+        diffuseColor.a *= smoothstep(2.0, 9.0, 1.0 / gl_FragCoord.w);`,
       );
   };
   const mesh = new THREE.Mesh(geometryOf(positions, uvs), material);

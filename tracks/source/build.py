@@ -672,6 +672,7 @@ LAND = {
     'marrakesh': geo.marrakesh_slope,
     'rome': geo.lazio,
     'punta-del-este': geo.copernicus,
+    'sao-paulo': geo.sao_paulo,
 }
 
 

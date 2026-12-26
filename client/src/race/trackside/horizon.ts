@@ -71,7 +71,8 @@ function hills(faces: FlatBuilder, colours: readonly string[], relief: number, o
     const r = 420 + rng() * 380;
     const [x, z] = [Math.cos(a) * d, Math.sin(a) * d];
     const bearing = ((a / TURN) * 360 + 90) % 360;
-    if (only && (bearing < only.from || bearing > only.to)) continue;
+    // From 290 to 70 goes round by the north.
+    if (only && (only.from < only.to ? bearing < only.from || bearing > only.to : bearing < only.from && bearing > only.to)) continue;
     const [px, pz] = [x + (rng() - 0.5) * 120, z + (rng() - 0.5) * 120];
     // A foot, a rounded shoulder and a top.
     const N = 9;

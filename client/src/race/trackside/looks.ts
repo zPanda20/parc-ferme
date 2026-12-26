@@ -150,7 +150,7 @@ const PALETTES = {
 /** Something that stands at one place beside the lap. */
 export interface Extra {
   what:
-    | 'timbered-house' | 'old-pits' | 'farmhouse' | 'church' | 'ferris-wheel' | 'hill-sign' | 'windmill' | 'vip-hall'
+    | 'timbered-house' | 'old-pits' | 'farmhouse' | 'church' | 'ferris-wheel' | 'hill-sign' | 'windmill' | 'vip-hall' | 'sambadrome'
     | 'cows' | 'floodlights' | 'palms' | 'camps' | 'kangaroos'
     | 'grandstand' | 'covered-stand' | 'bleachers' | 'tents' | 'flags' | 'crowd';
   /** Metres from the start line, or for those on the last two lines a stretch of the lap. */
@@ -617,6 +617,37 @@ const LOOKS: Record<string, Look> = {
       { what: 'flags', at: [1420, 1590], side: 'right', gap: 2, size: 42 },
       { what: 'flags', at: [2470, 2590], side: 'left', gap: 2, size: 42 },
       { what: 'flags', at: [380, 530], side: 'right', gap: 2, size: 42 },
+    ],
+  },
+  // The Sambadrome and Avenida Olavo Fontoura, between white walls. The city, the river and the trees are in city.ts, from
+  // the map and the laser survey, the hall and the paint in saoPaulo.ts, and the stands of the Sambadrome in sambadrome.ts.
+  'sao-paulo': {
+    ...DEFAULT,
+    palette: { ...tropical, sky: '#b4d3e8', bounce: '#a3a596', relief: 0.55, woods: 0 },
+    kerbs: [YELLOW, GREEN],
+    colours: [GREEN, YELLOW, BLUE],
+    // As in Luke's photos of the race.
+    wall: [WHITE, '#e2e4e4'],
+    bothWalls: true,
+    tyres: ['#d8402f', WHITE],
+    over: true,
+    haze: [900, 5200],
+    // The Serra da Cantareira to the north, and the towers of the centre to the south.
+    horizon: { hills: { from: 290, to: 70 }, city: { bearing: 178, spread: 75, towers: 60, height: 130 } },
+    stands: [6, 1],
+    street: true,
+    towns: ['SÃO PAULO', 'ANHEMBI'],
+    bridge: 700,
+    // The Sambadrome's stands are where they really are. The rest are our own places.
+    extras: [
+      { what: 'sambadrome', at: 0, side: 'left', gap: 0, size: 0 },
+      { what: 'bleachers', at: [1230, 1420], side: 'left', gap: 3, size: 40 },
+      { what: 'bleachers', at: [1560, 1740], side: 'left', gap: 3, size: 40 },
+      { what: 'crowd', at: [480, 640], side: 'left', gap: 2.4, size: 4 },
+      { what: 'crowd', at: [1420, 1560], side: 'left', gap: 2.4, size: 4 },
+      { what: 'flags', at: [780, 1000], side: 'left', gap: 2, size: 42 },
+      { what: 'flags', at: [2230, 2340], side: 'left', gap: 2, size: 42 },
+      { what: 'palms', at: [560, 1040], side: 'right', gap: 3, size: 24 },
     ],
   },
   // The harbour, the hills and the city are from the map (land.ts, town.ts, hongKong.ts), the pits and paddock in hongKongRace.ts.

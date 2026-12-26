@@ -39,6 +39,7 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 | `bern` | 2019 Swiss E-Prix, 13 corners | 2,716 m | 2,750 m | 56.6 m | laser survey, 0.5 m grid | laser survey |
 | `hong-kong` | 2016-2019 Hong Kong E-Prix, 10 corners | 1,876 m | 1,860 m | 2.1 m | laser survey, 0.5 m grid, 2020 | laser survey |
 | `rome` | 2018 and 2019 Rome E-Prix, 21 corners | 2,840 m | 2,849 m | 21.6 m | spot heights on the road in the region's 1:5,000 map, 2002-03 | **estimated** from the slopes |
+| `sao-paulo` | São Paulo E-Prix since 2023, 11 corners | 2,916 m | 2,933 m | 2.8 m | laser survey, about 1.5 points per m², 2017 | laser survey |
 | `new-york` | 2021 and 2022 New York City E-Prix, 14 corners | 2,270 m | 2,320 m | 1.2 m | laser survey, 1 m grid or finer | laser survey |
 | `berlin`, `berlin-clockwise` | 2017 to 2023, 10 corners, both ways round | 2,340 m | 2,355 m | flat | flat, as Luke asked | flat, as Luke asked |
 | `marrakesh` | Formula E 2016 to 2022, 12 corners | 2,964 m | 2,971 m | 13.1 m | one even slope from two satellite surveys: **approximate** | as the ground lies, none added |
@@ -134,6 +135,7 @@ The largest gaps are mostly on steep climbs and drops, where a 10 m error in a c
 | Circuit Dijon-Prenois | Villeroy 1.1 and 2.5, Sablières 0.8 and 2.1, La Bretelle 1.7, 6: 1.3, Parabolique 2.2, the double left 1.5 and 1.4, Gorgeolles 1.6, La Combe 1.1, Pouas 1.0 |
 | Bern Street Circuit | 1: -0.4, Aargauerstalden 2.0, 3: 0.4, Bärengraben -1.2, 5: 0.7, the long right before turn 6 1.6, Grosser Muristalden 1.6, 7: -1.1, 8: 0.4, 9: -0.8, 10: 2.2, 11: -0.7, 12: 0.5, 13: 0.7 |
 | Rome Street Circuit (all **estimated**) | 2: 0.4, 3: -0.2, 5: 0.4, 6: 0.9, 7: 1.1, 8: -0.6, 9: -0.8, 10: -0.9, 11: 1.4, 14: -2.2, 15: -2.3, 18: 1.4, 19: 0.7, none at the others |
+| São Paulo Street Circuit | 1: 0.2, 2: -0.6, 3: 0.1, 4: 0.3, 5: 2.0, 6: 0.0, 7: 0.7, 8: 0.1, 9: -0.3, 10: -0.5, 11: 0.0 |
 | New York City Street Circuit | almost flat: 0.2 at the middle one of its corners, between -1.2 and 1.4 |
 | Autodromo Enzo e Dino Ferrari (Imola) | 1: 0.2, Variante Tamburello 0.6, 0.8 and 0.5, Variante Villeneuve 0.3 and 1.0, Tosa 2.3, 8: 0.7, Piratella 3.5, 10: 1.8, Acque Minerali 0.5, 1.2 and 0.6, Variante Alta -1.1 and 0.9, 16: 0.7, Rivazza 1.4 and 0.9, Variante Bassa -0.8 |
 | Autodromo di Pergusa (Enna) | Variante Vivaio -0.7 and 0.7, 3: 0.9, Variante Piscine 1.1 and -0.7, 6: 2.4, Chicane Proserpina 0.8, -0.5, -0.9 and 0.8, Chicane Pineta: estimated, Curvone 3.8, Chicane Zagaria 0.5, -0.7, -0.2 and 1.4, 18: 2.6 |
@@ -229,6 +231,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 | Bern Street Circuit | 582 m | 90 to 256 m | 70 to 392 m | estimate |
 | Hong Kong Central Harbourfront Circuit | 359 m | 114 to 298 m | 128 to 293 m | estimate |
 | Rome Street Circuit | 832 m | 132 to 300 m | 50 to 604 m | estimate |
+| São Paulo Street Circuit | 357 m | 51 to 216 m | 36 to 239 m | estimate |
 | New York City Street Circuit | 564 m | 142 to 424 m | 168 to 333 m | estimate |
 | Marrakesh Street Circuit | 594 m | 148 to 352 m | 104 to 398 m | estimate |
 | Punta del Este Street Circuit | 463 m | 130 to 310 m | 84 to 347 m | estimate |
@@ -250,7 +253,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 - *Mount Panorama banking:* no figures are published. Banking as at Monza, except the way out of Griffins Bend and Forrest's Elbow, which are described as falling away to the outside: about 1 degree there (`camber`).
 - *Suzuka, back straight after Spoon:* from 3,830 to 4,110 m the survey is up to 2.4 m higher than the 2025 F1 cars, probably because it caught the banks beside the road. Heights there are from the cars and banking is estimated. Published height differences are 40.4 m (Formula 1) and 52 m (several Japanese sites); both the survey and the cars say 40.3 m.
 - *Short gaps in the survey:* where a ditch or stream runs under the road or a bridge stands beside it, height and tilt are carried straight across (60 m at Hockenheim, 50 m at Norisring, 66 m at Montreal, 148 m on the highway bridge at Surfers Paradise). At Monaco the same is done for 72 m beside the retaining wall before the Nouvelle Chicane.
-- *Road width* is one number for the whole lap (11 or 12 m; the pit lane 9 m), except on the ovals, at Dijon-Prenois, Bern, Hong Kong and Rome (measured), at Cleveland, at Berlin, at Marrakesh, and at Monaco (10 m, and 8.5 m between the walls above the lower half of the hairpin).
+- *Road width* is one number for the whole lap (11 or 12 m; the pit lane 9 m), except on the ovals, at Dijon-Prenois, Bern, Hong Kong, Rome and São Paulo (measured), at Cleveland, at Berlin, at Marrakesh, and at Monaco (10 m, and 8.5 m between the walls above the lower half of the hairpin).
 - *The land* more than about 15 m from the road follows the real hills to within 1 to 3 m on average. Monaco, Bern and Hong Kong have a model of their own: see The land around a circuit.
 
 **The land around a circuit.** `tracks/land/<id>.json` holds the real land in as few triangles as it can do with; so far Monaco, Bern and Hong Kong have one. `python tracks/source/land.py monaco` makes it, and `client/src/race/land.ts` draws it.
@@ -306,6 +309,15 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 - *Rome on race day:* the blue and white walls and the blue footbridge over the start follow Luke's photos. The bridge's exact place, and where the stands, crowds, screens, flags and sponsor boards are, are **our own** (`rome` in looks.ts). The boards carry the game's made-up sponsors.
 
 ![Rome: the lap, the grid, turn 1, turns 5 to 7 with the way into the pits, the bridge, the climb after turn 15, cars under the bridge from above, and turn 18](screenshots/rome.jpg)
+
+- *São Paulo:* the E-Prix at the Anhembi, clockwise. OpenStreetMap has the race's own lap, as long as the official one, and Luke's map (the FIA's, version 1 of 25 March 2023) has the same corners and numbers. The lap was then moved to between the kerbs in the survey, and its corners rounded, which makes it 0.6% shorter.
+- *São Paulo's start:* the map has the finish line 291 m before the start line. The engine needs the grid behind the finish, so both are where the grid is, in the middle of the Sambadrome. Its place is read off the map, to about 30 m.
+- *São Paulo's heights:* flat in the Sambadrome, then the lap goes down onto Avenida Olavo Fontoura, up a slope into turn 5 and out of it again, and through a dip of about 2 m after turn 8. The survey is six years older than the first race, so work on the venue since then doesn't show.
+- *São Paulo's pit lane* follows the map: out of turn 10, inside turn 11, back onto the lap before the grid. Its boxes stand on the side of the lap because all twelve fit there. Which side the real ones are on isn't known. The walls (15 m apart, opening out where a street goes straight on) and the corner radii are **estimates**.
+
+- *São Paulo's surroundings* are built by `tracks/source/city.py`: outlines, streets and rivers from OpenStreetMap, and the heights of the roofs and the places of the trees from the same laser survey. The stands of the Sambadrome (`trackside/sambadrome.ts`) have their measured places, depth and height; their rows and boxes are by eye. The run-off paint follows Luke's photos, but its words are our own. The other stands, the crowds, flags and palms stand where we chose. Buildings over 520 m away are left out unless they are 60 m high, and streets over 650 m away, because the race cameras hardly show them.
+
+![São Paulo: the Sambadrome, turn 7, the Anhembi from the air, and a race at turns 3, 5 and 7](screenshots/sao-paulo.jpg)
 
 ![Rome's landmarks: La Nuvola and its hotel, a colonnaded palace with the Palazzo dei Congressi at the end of the street, the Marconi obelisk, the Square Colosseum, the Palazzo dei Congressi, the pines on the way down from turn 11](screenshots/rome-landmarks.jpg)
 
@@ -470,7 +482,7 @@ python3 edges.py          # before that, for the walls and widths of Michigan, M
 - Monaco: © Mapterhorn. Which national survey it passes on for Monaco is still to be confirmed.
 - Watkins Glen, Laguna Seca, Daytona, Indianapolis, Michigan, Milwaukee, Auto Club, Chicagoland, Long Beach and Cleveland (width only): U.S. Geological Survey (public domain).
 - New York: U.S. Geological Survey (public domain), by way of Mapterhorn; aerial photo of 2022 from the USDA's NAIP (public domain), by way of Microsoft Planetary Computer; heights of the sheds and cranes from the 2014 laser survey of New York City.
-- Interlagos: Prefeitura Municipal de São Paulo, 2017 laser survey, by way of the Registry of Open Data on AWS (listed there under GPL 3.0).
+- Interlagos and the São Paulo street circuit: Prefeitura Municipal de São Paulo, 2017 laser survey, by way of the Registry of Open Data on AWS (listed there under GPL 3.0).
 - Kyalami, Chang, Mount Panorama and Punta del Este: Copernicus DEM, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA.
 - Road heights at Monza and at Barcelona's turns 10 and 11, and on part of Suzuka's back straight and in Monaco's tunnel: TracingInsights-Archive/2025 (Apache 2.0).
 - Mount Panorama, averaged with the above: NASA SRTM (public domain), by way of the Terrain Tiles on AWS.
