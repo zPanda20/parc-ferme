@@ -12,6 +12,7 @@ const TRACK_CREDITS = [
   'Mount Panorama, averaged with the above: NASA SRTM (public domain), by way of the Terrain Tiles on AWS.',
   'Brno: © ČÚZK, laser surveys "DMR 5G" and "DMP 1G" (CC BY 4.0).',
   'Dijon-Prenois: IGN, LiDAR HD, BD ORTHO and BD TOPO (Licence Ouverte 2.0).',
+  'Paris: IGN, LiDAR HD, BD ORTHO and BD TOPO (Licence Ouverte 2.0).',
   'Imola: Regione Emilia-Romagna, laser survey "DTM RER 2022" (CC BY 4.0).',
   'Rome: Regione Lazio, Carta Tecnica Regionale 1:5,000, 2002-03, and Database Geotopografico (CC BY 4.0).',
   'London: Environment Agency, LIDAR Composite (Open Government Licence v3.0).',

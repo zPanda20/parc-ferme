@@ -149,7 +149,8 @@ export function newYork(track: Track, room: Room, port: Port): PortScene {
 }
 
 /** Concrete from under the water up to a kerb along the edge, dark where the tide reaches. */
-export function quays(faces: FlatBuilder, room: Room, { quays: lines, heightAt, sea }: Pick<Port, 'quays' | 'heightAt' | 'sea'>): void {
+/** @param bollardsTo there are none further from the lap than this (m) */
+export function quays(faces: FlatBuilder, room: Room, { quays: lines, heightAt, sea }: Pick<Port, 'quays' | 'heightAt' | 'sea'>, bollardsTo = Infinity): void {
   const [WIDE, KERB] = [2.6, 0.07];
   for (const flat of lines) {
     const line = ringOf(flat);
@@ -181,7 +182,7 @@ export function quays(faces: FlatBuilder, room: Room, { quays: lines, heightAt, 
       // Bollards.
       for (let d = 9; d < long - 4; d += 22) {
         const b = p.clone().lerp(q, d / long).addScaledVector(m, 0.25);
-        if (room.free(b.x, b.y, 0.6)) faces.box([b.x, top[i]! + ((top[i + 1]! - top[i]!) * d) / long, b.y], 0.6, [0.5, 0.55, 0.5], DARK);
+        if (room.free(b.x, b.y, 0.6) && room.fromRoad(b.x, b.y, Math.min(bollardsTo, 1000)) <= bollardsTo) faces.box([b.x, top[i]! + ((top[i + 1]! - top[i]!) * d) / long, b.y], 0.6, [0.5, 0.55, 0.5], DARK);
       }
     }
   }

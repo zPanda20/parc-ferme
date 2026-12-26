@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { runoff } from '../../../../rules/openwheel/runoff';
 import { FlatBuilder, Site, type V3 } from './build';
 import { hull } from './burke';
-import { drawBuildings } from './city';
+import { beyond, drawBuildings, facingAway } from './city';
 import { CLADDING, HALLS, MASTS, masts, ROOF, TOP, WALKWAY } from './excel';
 import { ringOf, turned, type HeightAt } from './landmarks';
 import { afloat, FAR_LAND, letters, quays, type Harbour, type PortScene } from './newYork';
@@ -56,6 +56,16 @@ const DOME: Point = [-1860, 511];
 const CABLE_CAR: readonly [Point, Point] = [[-846, 5], [-1506, 884]];
 const CANADA_SQUARE: Point = [-3436, 315];
 
+/** The triangles that a camera at the track may see. */
+function withoutBacks(geometry: THREE.BufferGeometry, away: ReturnType<typeof facingAway>): THREE.BufferGeometry {
+  const position = geometry.attributes.position!;
+  const corner = (i: number): V3 => [position.getX(i), position.getY(i), position.getZ(i)];
+  const kept = Array.from({ length: position.count / 3 }, (_, i) => 3 * i).filter((i) => !away(corner(i), corner(i + 1), corner(i + 2)));
+  for (const [name, { array, itemSize }] of Object.entries(geometry.attributes as Record<string, THREE.BufferAttribute>))
+    geometry.setAttribute(name, new THREE.Float32BufferAttribute(kept.flatMap((i) => [...array.slice(i * itemSize, (i + 3) * itemSize)]), itemSize));
+  return geometry;
+}
+
 const rect = (x0: number, z0: number, x1: number, z1: number) => [x0, z0, x1, z0, x1, z1, x0, z1];
 
 /** A box from corner to corner, from one height to another. */
@@ -64,8 +74,11 @@ const slab = (f: FlatBuilder, { west, east, north, south }: { west: number; east
 
 export function docklands(track: Track, room: Room, docks: Docks): PortScene {
   const { outlines, heightAt, sea } = docks;
+  /** What is far off and no race camera sees isn't drawn: walls with their backs to the lap, and high roofs. */
+  const outer = beyond(track);
+  const away = facingAway(track, room);
   const near = new FlatBuilder();
-  quays(near, room, docks);
+  quays(near, room, docks, 200);
   decks(near, track, sea);
   northHalls(near);
   station(near);
@@ -74,19 +87,20 @@ export function docklands(track: Track, room: Room, docks: Docks): PortScene {
   yacht(near, sea);
 
   const skyline = new FlatBuilder();
+  const sign = new FlatBuilder();
   const land = sea + FAR_LAND;
   dome(skyline, land);
   cableCar(skyline, land);
   turned(skyline, ...CANADA_SQUARE, land + 200, [[34, 0], [0, 40]], 4, '#b9c3c9');
-  const north = new Site({ x: 24, z: 261.4, dirX: 1, dirZ: 0 }, skyline, () => 0);
+  const north = new Site({ x: 24, z: 261.4, dirX: 1, dirZ: 0 }, sign, () => 0);
   letters(north, 'MILLENNIUM MILLS', 0, 0, heightAt(20, 270) + 31.5, 4, '#5d5a52');
 
   const lines = railways(docks.rails, heightAt);
-  const old = drawBuildings({ buildings: [[0, 24, 1, ...outlines['warehouse w']], [0, 13, 2, ...outlines['warehouse k']]] }, heightAt, { walls: BRICK, roofs: [SLATE], tiles: [SLATE], houses: 9, shops: ['#86684c'], windows: [4.2, 2.6] });
-  const mills = drawBuildings({ buildings: [[0, 35, 1, ...outlines.mills]] }, heightAt, { walls: ['#d8d2c2'], roofs: ['#aaa698'], tiles: ['#aaa698'], houses: 9, windows: [3.6, 1.6] });
-  const towers = drawBuildings({ buildings: docks.far.towers.map(([high, ...ring]) => [0, high!, 1, ...ring]) }, () => land, { walls: ['#a9b6c0', '#8fa1ae', '#b7bcbd', '#9aa9b5'], roofs: ['#a3a7a9'], tiles: ['#a3a7a9'], houses: 9, windows: [5, 1.4] });
-  const mesh = (faces: FlatBuilder, name: string, shadow: boolean) => {
-    const made = new THREE.Mesh(faces.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide, shadowSide: THREE.BackSide }));
+  const old = drawBuildings({ buildings: [[0, 24, 1, ...outlines['warehouse w']], [0, 13, 2, ...outlines['warehouse k']]] }, heightAt, { walls: BRICK, roofs: [SLATE], tiles: [SLATE], houses: 9, shops: ['#86684c'], windows: [4.2, 2.6] }, [], undefined, outer);
+  const mills = drawBuildings({ buildings: [[0, 35, 1, ...outlines.mills]] }, heightAt, { walls: ['#d8d2c2'], roofs: ['#aaa698'], tiles: ['#aaa698'], houses: 9, windows: [3.6, 1.6] }, [], undefined, outer);
+  const towers = drawBuildings({ buildings: docks.far.towers.map(([high, ...ring]) => [0, high!, 1, ...ring]) }, () => land, { walls: ['#a9b6c0', '#8fa1ae', '#b7bcbd', '#9aa9b5'], roofs: ['#a3a7a9'], tiles: ['#a3a7a9'], houses: 9, windows: [5, 1.4] }, [], undefined, outer);
+  const mesh = (faces: FlatBuilder, name: string, shadow: boolean, flat = false) => {
+    const made = new THREE.Mesh(flat ? faces.build() : withoutBacks(faces.build(), away), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide, shadowSide: THREE.BackSide }));
     made.name = name;
     made.castShadow = shadow;
     made.receiveShadow = true;
@@ -94,7 +108,7 @@ export function docklands(track: Track, room: Room, docks: Docks): PortScene {
   };
   return {
     solid: [mesh(near, 'Landmarks', true), ...old, ...mills],
-    rest: [mesh(skyline, 'Skyline', false), lines, ...towers],
+    rest: [mesh(skyline, 'Skyline', false), mesh(sign, 'Skyline', false, true), lines, ...towers],
     taken: [
       rect(NORTH.west, NORTH.north, NORTH.east, NORTH.south),
       rect(WALKWAY.west, WALKWAY.north, WALKWAY.east, WALKWAY.south),
