@@ -36,6 +36,7 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 | `monaco` | Grand Prix, 19 corners | 3,333 m | 3,337 m | 41.9 m | laser survey, about 0.5 m grid; the tunnel from F1 car data, 2025 | laser survey; the tunnel **estimated** |
 | `surfers-paradise` | the longer layout, 12 corners | 4,526 m | 4,470 m | 5.5 m | laser survey, 5 m grid | **estimated** |
 | `long-beach` | current 11 corners | 3,217 m | 3,167 m | 3.7 m | laser survey, 1 m grid, 2023 | laser survey |
+| `cleveland` | since 1990, 10 corners | 3,379 m | 3,389 m | flat | flat, as Luke asked | flat, as Luke asked |
 | `suzuka` | Grand Prix, 18 corners | 5,810 m | 5,807 m | 40.3 m | laser survey, 1 m grid; 280 m of the back straight from F1 car data, 2025 | laser survey; same 280 m **estimated** |
 | `mount-panorama` | current 23 corners, with The Chase | 6,192 m | 6,213 m | 175.5 m | two satellite surveys, 30 m grids: **approximate** | **estimated** |
 | `imola` | Grand Prix since 2008, without the motorcycle chicane | 4,914 m | 4,909 m | 34.3 m | laser survey, 0.5 m grid, 2022 | laser survey |
@@ -54,6 +55,8 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 ![Surfers Paradise: its pits, stands, beach chicanes and a race](screenshots/surfers-paradise.jpg)
 
 ![Long Beach: the lap, its city and its harbour](screenshots/long-beach.jpg)
+
+![Cleveland: the lap on the airport, turn 1 at the start, turns 3 and 4 and 9 and 10, turn 8](screenshots/cleveland.jpg)
 
 ![Height and banking, Suzuka](screenshots/tracks-6.png)
 
@@ -193,6 +196,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 | Circuit de Monaco | 615 m | 56 to 362 m | 112 to 277 m | F1 cars |
 | Surfers Paradise Street Circuit | 564 m | 100 to 408 m | 170 to 340 m | estimate |
 | Long Beach Street Circuit | 820 m | 106 to 434 m | 160 to 358 m | estimate |
+| Cleveland (Burke Lakefront Airport) | 934 m | 102 to 448 m | 142 to 386 m | estimate |
 | Suzuka Circuit | 855 m | 228 to 657 m | 354 to 590 m | F1 cars |
 | Autodromo Enzo e Dino Ferrari (Imola) | 1015 m | 166 to 763 m | 360 to 568 m | F1 cars |
 | Mount Panorama Circuit | 781 m | 224 to 571 m | 288 to 494 m | estimate |
@@ -210,7 +214,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 - *Mount Panorama banking:* no figures are published. Banking as at Monza, except the way out of Griffins Bend and Forrest's Elbow, which are described as falling away to the outside: about 1 degree there (`camber`).
 - *Suzuka, back straight after Spoon:* from 3,830 to 4,110 m the survey is up to 2.4 m higher than the 2025 F1 cars, probably because it caught the banks beside the road. Heights there are from the cars and banking is estimated. Published height differences are 40.4 m (Formula 1) and 52 m (several Japanese sites); both the survey and the cars say 40.3 m.
 - *Short gaps in the survey:* where a ditch or stream runs under the road or a bridge stands beside it, height and tilt are carried straight across (60 m at Hockenheim, 50 m at Norisring, 66 m at Montreal, 148 m on the highway bridge at Surfers Paradise). At Monaco the same is done for 72 m beside the retaining wall before the Nouvelle Chicane.
-- *Road width* is one number for the whole lap (11 or 12 m; the pit lane 9 m), except on the ovals and at Monaco (10 m, and 8.5 m between the walls above the lower half of the hairpin).
+- *Road width* is one number for the whole lap (11 or 12 m; the pit lane 9 m), except on the ovals, at Cleveland, and at Monaco (10 m, and 8.5 m between the walls above the lower half of the hairpin).
 - *The land* more than about 15 m from the road follows the real hills to within 1 to 3 m on average. Monaco has a much closer model of its own: see The land around a circuit.
 
 **The land around a circuit.** `tracks/land/<id>.json` holds the real land in as few triangles as it can do with; so far only Monaco has one. `python tracks/source/land.py monaco` makes it, and `client/src/race/land.ts` draws it.
@@ -234,6 +238,10 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 - *Long Beach's run-off:* tarmac from wall to wall, built like Surfers Paradise's. At turns 1, 4, 5, 6, 8, 9 and 11 a street carries straight on, so there the barriers open out by up to about 14 m.
 - *Long Beach's landmarks:* built by hand in `client/src/race/trackside/longBeach.ts`: the "Rainbow Riders" dolphin fountain, the Pike's roller-coaster footbridge and big wheel, the promenade's footbridge, the Aquarium of the Pacific, the Hyatt Regency, the convention centre with the Terrace Theater and the arena under Wyland's whales, the Lions Lighthouse, Shoreline Village, the Villa Riviera and the Queen Mary. They stand where OpenStreetMap has them. The heights of the dolphins (3 m), arena (32 m), lighthouses (20 and 19 m), Villa Riviera (84 m), Aquarium (18 m) and Queen Mary's length are real; the bridges, the wheel, the Hyatt, the convention centre and all details are estimates. In reality the lap also runs under the deck of the Terrace Plaza on Seaside Way, which isn't built.
 - *Long Beach's surroundings:* `tracks/city/long-beach.json` has the buildings, streets, land, water, parks and docks from OpenStreetMap, made by `city.py` as for Surfers Paradise. Beyond 600 m from the lap only towers of 40 m or more stand. Buildings without a height on the map get a guess. Palms, park trees and which boats lie where are our own. `plain` in `looks.ts` leaves out the stands and the paddock. Streets on bridges lie on the ground. The heights come from the USGS survey of 2023. Mapterhorn's, from 2016, is 3 m too high under the convention centre on Seaside Way.
+- *Cleveland:* the solid black line on Luke's map, used from 1990; the grey corners are the older ones. It runs along the airport's two runways and its taxiways, all of it flat, as Luke asked. The USGS laser survey of 2019 agrees: the tarmac lies within about 0.6 m of one height.
+- *Cleveland's width* is that of the tarmac itself, measured in the brightness of the laser points: 30 m on the start straight, 44 m on the main runway (turns 2 to 3 and 6 to 7) and 21 to 23 m on the taxiways. The straight edges and the insides of the corners are measured. The outsides are **estimates** (`edges` in `circuits.py`): in the race they were marked out, and the tarmac went on behind them. Turn 1 is about 23 m wide, so 30 m of runway funnel into it.
+- *Cleveland's run-off:* the rest of the airport's tarmac (`tarmac_roads`, `roads` in the file) is drawn, and where it lies beside the lap cars can run off onto it (`data.paved`, at most 30 m). Everywhere else there is grass. The barriers stand 15 m from the road, or behind the tarmac.
+- *Cleveland's pit lane* is taxiway G, straight on at turn 9. It leaves behind turn 1, past where the old turns 1 to 3 were. The boxes stand between turn 10 and the old turn 1: an **estimate**. The real runways were bumpy, which the engine doesn't know.
 - *Montreal:* the map is from 2008. The 2025 F1 cars drove the same lap.
 - *Daytona:* the built lap is 0.4% long, probably because the oval is measured along the middle of the banked road.
 - *Monaco:* OpenStreetMap marks only parts of the lap as a race track, so the rest follows the ordinary streets. The tunnel follows the F1 cars, and the way down to the hairpin the middle of the road in the survey. The garages stand between the pit lane and the start straight, and the pit exit is a strip of the start straight that cuts inside Sainte Dévote, as in 2025. The harbour and the hills are real too: see The land around a circuit. There are no grandstands or crowds yet (`plain` in `client/src/race/trackside/looks.ts`).
@@ -281,6 +289,7 @@ Beyond the engine's own fields, `data` has:
 | `pitStops` | where `pitBoxes` and `pitLimit` come from: `f1` or `estimate` |
 | `chicanes` | `[from, to]` for each chicane marked out with kerbs on a wider street |
 | `walls` | on a street circuit: `{ left, right }`, `[distance, metres]` pairs, how far the walls are from the edges of the road. All of it is tarmac |
+| `paved` | at an airport: `{ left, right }`, `[distance, metres]` pairs, how much tarmac there is past the edges of the road |
 | `oval` | on the ovals and their road courses: `{ outside, apron, runs }`, the side of the wall, the apron's width on the other side, and where the lap is on the oval |
 | `safetyCarLines` | distances along the lap where the pit lane leaves and joins |
 | `gravel` | `{ left, right }`: gravel traps, each a list of `[distance along the lap, from, to]`, the last two in metres from the road's edge |
@@ -310,7 +319,7 @@ python3 edges.py          # before that, for the walls and widths of Michigan, M
 - Track shapes: **© OpenStreetMap contributors**, Open Database License, by way of Protomaps. The shapes in these files stay under that licence.
 - Heights, by way of Mapterhorn: Spa, Service public de Wallonie (CC BY 4.0). Barcelona and Valencia, scne.es / CNIG (CC BY 4.0). Le Mans, IGN (Licence Ouverte 2.0). Land around Monza, Regione Lombardia (CC BY 4.0). Silverstone, © Environment Agency (Open Government Licence). Portimão, Direção-Geral do Território (CC BY 4.0). Nürburgring, © GeoBasis-DE / LVermGeoRP 2025 (dl-de/by-2-0). Hockenheim, LGL, www.lgl-bw.de (dl-de/by-2-0). Red Bull Ring, BEV (CC BY 4.0). Sachsenring, GeoSN (dl-de/by-2-0). Norisring, Bayerische Vermessungsverwaltung (CC BY 4.0). Montreal and Mosport, Natural Resources Canada (Open Government Licence - Canada). Fuji and Suzuka, Geospatial Information Authority of Japan (under GSI's terms for its map data). Surfers Paradise, © Commonwealth of Australia (Geoscience Australia), 5 m DEM from LiDAR (CC BY 4.0).
 - Monaco: © Mapterhorn. Which national survey it passes on for Monaco is still to be confirmed.
-- Watkins Glen, Laguna Seca, Daytona, Indianapolis, Michigan, Milwaukee, Auto Club, Chicagoland and Long Beach: U.S. Geological Survey (public domain).
+- Watkins Glen, Laguna Seca, Daytona, Indianapolis, Michigan, Milwaukee, Auto Club, Chicagoland, Long Beach and Cleveland (width only): U.S. Geological Survey (public domain).
 - Interlagos: Prefeitura Municipal de São Paulo, 2017 laser survey, by way of the Registry of Open Data on AWS (listed there under GPL 3.0).
 - Kyalami, Chang and Mount Panorama: Copernicus DEM, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA.
 - Road heights at Monza and at Barcelona's turns 10 and 11, and on part of Suzuka's back straight and in Monaco's tunnel: TracingInsights-Archive/2025 (Apache 2.0).

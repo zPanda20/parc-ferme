@@ -404,6 +404,8 @@ const LOOKS: Record<string, Look> = {
       { what: 'palms', at: [2500, 4000], side: 'right', gap: 10, size: 50 },
     ],
   },
+  // An airport: grass and runways, nothing in the way. No decoration yet.
+  cleveland: { ...american, palette: { ...flat, relief: 0, woods: 0 }, plain: true },
   // Its streets and harbour are in city.ts, from the map. No decoration yet.
   'long-beach': { ...american, palette: { ...mediterranean, relief: 0, bounce: '#a3a198', woods: 0 }, plain: true },
   // Its town, beach and river are in city.ts, from the map. The hills are inland, behind the river.

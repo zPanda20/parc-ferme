@@ -52,15 +52,19 @@ const WALLS: Record<string, { room?: number; walls?: Wall[] }> = {
   },
 };
 
-/** Street circuits have tarmac from wall to wall. Their files say how far the walls are: `data.walls`, [distance, metres] pairs for each side. */
+/**
+ * Metres beside the road, as [distance, metres] pairs for each side in a track's file. Street circuits have tarmac from wall to
+ * wall, and `data.walls` says how far the walls are. An airport has tarmac here and there (`data.paved`), with grass between.
+ */
 type Pairs = [s: number, room: number][];
-const streets = new WeakMap<Track, { left: Float32Array; right: Float32Array } | null>();
+type Field = 'walls' | 'paved';
+const known: Record<Field, WeakMap<Track, { left: Float32Array; right: Float32Array } | null>> = { walls: new WeakMap(), paved: new WeakMap() };
 
-/** Metres from the road's edge to the wall for every metre of the lap, or null if this isn't a street circuit. */
-function streetOf(track: Track) {
-  let street = streets.get(track);
-  if (street === undefined) {
-    const walls = track.def.data?.walls as { left: Pairs; right: Pairs } | undefined;
+/** The same for every metre of the lap, or null if the track has none. */
+function metresOf(track: Track, field: Field) {
+  let metres = known[field].get(track);
+  if (metres === undefined) {
+    const file = track.def.data?.[field] as { left: Pairs; right: Pairs } | undefined;
     const everyMetre = (pairs: Pairs) => {
       let i = 0;
       return Float32Array.from({ length: Math.ceil(track.paths.main.length) + 1 }, (_, s) => {
@@ -69,17 +73,17 @@ function streetOf(track: Track) {
         return from + (to - from) * Math.min(1, Math.max(0, (s - a) / (b - a)));
       });
     };
-    street = walls ? { left: everyMetre(walls.left), right: everyMetre(walls.right) } : null;
-    streets.set(track, street);
+    metres = file ? { left: everyMetre(file.left), right: everyMetre(file.right) } : null;
+    known[field].set(track, metres);
   }
-  return street;
+  return metres;
 }
 
-/** Null where there are no streets. */
-function streetBeside(track: Track, s: number, side: number): number | null {
-  const street = streetOf(track);
-  if (!street) return null;
-  const at = side > 0 ? street.right : street.left;
+/** Null where the track's file has none. */
+function metresBeside(track: Track, field: Field, s: number, side: number): number | null {
+  const metres = metresOf(track, field);
+  if (!metres) return null;
+  const at = side > 0 ? metres.right : metres.left;
   const i = Math.min(at.length - 2, Math.max(0, Math.floor(s)));
   return at[i]! + (at[i + 1]! - at[i]!) * Math.min(1, Math.max(0, s - i));
 }
@@ -106,7 +110,7 @@ function ovalAt(track: Track, s: number): Oval | null {
 const within = (s: number, from: number, to: number): boolean => (from <= to ? s >= from && s <= to : s >= from || s <= to);
 
 export const roomBeside: RunoffWidth = (track, s, side) => {
-  const street = streetBeside(track, s, side);
+  const street = metresBeside(track, 'walls', s, side);
   if (street !== null) return street;
   const circuit = WALLS[track.def.id];
   const oval = ovalAt(track, s);
@@ -114,13 +118,16 @@ export const roomBeside: RunoffWidth = (track, s, side) => {
   for (const wall of circuit?.walls ?? [])
     if ((wall.side === 'both' || (wall.side === 'right') === side > 0) && within(s, wall.from, wall.to))
       room = Math.min(room, wall.room);
-  return room;
+  // A runway that goes on is run-off as far as it is known.
+  return Math.max(room, metresBeside(track, 'paved', s, side) ?? 0);
 };
 
-/** Metres of tarmac beside the road: an oval's apron, or a street up to its walls. */
+/** Metres of tarmac beside the road: an oval's apron, a street up to its walls, or the rest of an airport. */
 export const apronBeside: RunoffWidth = (track, s, side) => {
-  const street = streetBeside(track, s, side);
+  const street = metresBeside(track, 'walls', s, side);
   if (street !== null) return street;
+  const paved = metresBeside(track, 'paved', s, side);
+  if (paved !== null) return paved;
   const oval = ovalAt(track, s);
   return oval && (oval.outside === 'right') !== side > 0 ? oval.apron : 0;
 };
