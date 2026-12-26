@@ -43,6 +43,7 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 | `bern` | 2019 Swiss E-Prix, 13 corners | 2,716 m | 2,750 m | 56.6 m | laser survey, 0.5 m grid | laser survey |
 | `hong-kong` | 2016-2019 Hong Kong E-Prix, 10 corners | 1,876 m | 1,860 m | 2.1 m | laser survey, 0.5 m grid, 2020 | laser survey |
 | `rome` | 2018 and 2019 Rome E-Prix, 21 corners | 2,840 m | 2,849 m | 21.6 m | spot heights on the road in the region's 1:5,000 map, 2002-03 | **estimated** from the slopes |
+| `paris` | 2016 to 2019 Paris E-Prix, 14 corners | 1,914 m | 1,920 m | 5.5 m | laser survey, 0.5 m grid | laser survey |
 | `sao-paulo` | São Paulo E-Prix since 2023, 11 corners | 2,916 m | 2,933 m | 2.8 m | laser survey, about 1.5 points per m², 2017 | laser survey |
 | `new-york` | 2021 and 2022 New York City E-Prix, 14 corners | 2,270 m | 2,320 m | 1.2 m | laser survey, 1 m grid or finer | laser survey |
 | `montreal-street` | 2017 Montreal E-Prix, 14 corners | 2,712 m | 2,745 m | 9.0 m | laser survey, 1 m grid | laser survey |
@@ -154,6 +155,7 @@ The largest gaps are mostly on steep climbs and drops, where a 10 m error in a c
 | Circuit Dijon-Prenois | Villeroy 1.1 and 2.5, Sablières 0.8 and 2.1, La Bretelle 1.7, 6: 1.3, Parabolique 2.2, the double left 1.5 and 1.4, Gorgeolles 1.6, La Combe 1.1, Pouas 1.0 |
 | Bern Street Circuit | 1: -0.4, Aargauerstalden 2.0, 3: 0.4, Bärengraben -1.2, 5: 0.7, the long right before turn 6 1.6, Grosser Muristalden 1.6, 7: -1.1, 8: 0.4, 9: -0.8, 10: 2.2, 11: -0.7, 12: 0.5, 13: 0.7 |
 | Rome Street Circuit (all **estimated**) | 2: 0.4, 3: -0.2, 5: 0.4, 6: 0.9, 7: 1.1, 8: -0.6, 9: -0.8, 10: -0.9, 11: 1.4, 14: -2.2, 15: -2.3, 18: 1.4, 19: 0.7, none at the others |
+| Paris Street Circuit | 1: 0.6, 2: -0.9, 3: 0.3, 4: -0.1, 5: -0.3, 6: 0.0, 7: 1.3, 8: 0.9, 9: -0.2, 10: 0.5, 11: 0.7, 12: -0.7, 13: -0.1, 14: -1.1 |
 | São Paulo Street Circuit | 1: 0.2, 2: -0.6, 3: 0.1, 4: 0.3, 5: 2.0, 6: 0.0, 7: 0.7, 8: 0.1, 9: -0.3, 10: -0.5, 11: 0.0 |
 | New York City Street Circuit | almost flat: 0.2 at the middle one of its corners, between -1.2 and 1.4 |
 | Montreal Street Circuit | 1: -0.1, 2: 0.7, 3: 0.3, 4: 1.1, 5: 1.6, 6: -0.1, 7: 0.7, 8: 0.6, 9: 0.0, 10: 0.1, 11: 0.0, 12: 0.5, 13: -1.1, 14: 1.4 |
@@ -314,6 +316,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 | Bern Street Circuit | 582 m | 90 to 256 m | 70 to 392 m | estimate |
 | Hong Kong Central Harbourfront Circuit | 359 m | 114 to 298 m | 128 to 293 m | estimate |
 | Rome Street Circuit | 832 m | 132 to 300 m | 50 to 604 m | estimate |
+| Paris Street Circuit | 614 m | 366 to 542 m | 68 to 554 m | estimate |
 | São Paulo Street Circuit | 357 m | 51 to 216 m | 36 to 239 m | estimate |
 | New York City Street Circuit | 564 m | 142 to 424 m | 168 to 333 m | estimate |
 | Montreal Street Circuit | 592 m | 320 to 486 m | 94 to 510 m | estimate |
@@ -340,7 +343,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 - *Mount Panorama banking:* no figures are published. Banking as at Monza, except the way out of Griffins Bend and Forrest's Elbow, which are described as falling away to the outside: about 1 degree there (`camber`).
 - *Suzuka, back straight after Spoon:* from 3,830 to 4,110 m the survey is up to 2.4 m higher than the 2025 F1 cars, probably because it caught the banks beside the road. Heights there are from the cars and banking is estimated. Published height differences are 40.4 m (Formula 1) and 52 m (several Japanese sites); both the survey and the cars say 40.3 m.
 - *Short gaps in the survey:* where a ditch or stream runs under the road or a bridge stands beside it, height and tilt are carried straight across (60 m at Hockenheim, 50 m at Norisring, 66 m at Montreal, 148 m on the highway bridge at Surfers Paradise). At Monaco the same is done for 72 m beside the retaining wall before the Nouvelle Chicane.
-- *Road width* is one number for the whole lap (11 or 12 m; the pit lane 9 m), except on the ovals, at Dijon-Prenois, Bern, Hong Kong, Rome, São Paulo and on Montreal's streets (measured), at Cleveland, at Berlin, at Marrakesh and Santiago, and at Monaco (10 m, and 8.5 m between the walls above the lower half of the hairpin).
+- *Road width* is one number for the whole lap (11 or 12 m; the pit lane 9 m), except on the ovals, at Dijon-Prenois, Bern, Hong Kong, Rome, Paris, São Paulo and on Montreal's streets (measured), at Cleveland, at Berlin, at Marrakesh and Santiago, and at Monaco (10 m, and 8.5 m between the walls above the lower half of the hairpin).
 - *The land* more than about 15 m from the road follows the real hills to within 1 to 3 m on average. Monaco, Bern and Hong Kong have a model of their own: see The land around a circuit.
 
 **The land around a circuit.** `tracks/land/<id>.json` holds the real land in as few triangles as it can do with; so far Monaco, Bern and Hong Kong have one. `python tracks/source/land.py monaco` makes it, and `client/src/race/land.ts` draws it.
@@ -412,6 +415,16 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 ![Rome's landmarks: La Nuvola and its hotel, a colonnaded palace with the Palazzo dei Congressi at the end of the street, the Marconi obelisk, the Square Colosseum, the Palazzo dei Congressi, the pines on the way down from turn 11](screenshots/rome-landmarks.jpg)
 
 ![Rome on race day: the grid, the hairpin, La Nuvola, the street to the Palazzo dei Congressi, the obelisk, turns 5 to 7](screenshots/rome-race-day.jpg)
+
+- *Paris:* the E-Prix of 2016 to 2019 around Les Invalides, clockwise, as numbered on Luke's two maps. The maps say which streets; the lap was then moved to between their kerbs, which show in the survey. It is 0.3% shorter than the official 1,920 m.
+- *Paris's start:* the grid is on Boulevard des Invalides, about 155 m after turn 14, and the finish line is between turns 12 and 13, as on the organisers' map. So the first lap is about 314 m shorter than the others (`grid_gap`).
+- *Paris's heights and banking* are measured in IGN's LiDAR HD: lowest at turn 12 on the Esplanade, highest on Boulevard des Invalides, at most 2.2% up and 1.2% down. The streets are cambered for drainage; the tilt in a corner is never more than 2 degrees.
+- *Paris's width* is what fits between the kerbs, less about a metre on each side: 9 m behind the dome, 11.5 m on Boulevard des Invalides. The walls (14.5 m apart, opening out where a street goes straight on), the radius of the corners, the pit boxes and the speed limit lines are **estimates**. The cobbles of Place Vauban and the asphalt laid over them for the race are not told apart.
+- *Paris's pit lane* goes up Avenue du Maréchal Gallieni and back, as on the maps, with the garages on the eastern side. That it goes up on the west and comes back past the garages is our reading of them. The aerial photo is from the summer of the 2024 Olympics, so it shows none of the race's walls.
+- *Around Paris's lap* (`tracks/source/paris.py`, `city.py paris`, `trackside/paris.ts`): outlines and heights of the houses and of Les Invalides are IGN's BD TOPO, the 880 or so trees near the lap stand where the laser survey has their crowns and are as high, the dry moat is read off the same survey, and lawns and streets are OpenStreetMap's. The dome is 107 m high and the Eiffel Tower 330 m, 1.4 km to the west. A block of houses has one height, the average of its own. Windows, dormers, columns, colours and the ironwork are by eye, and so are the stands, crowds, footbridges and boards.
+- *Paris far off is kept light:* more than 450 m from the lap the blocks have simple outlines, no courtyards and no streets between them. More than 200 m from it, houses that no trackside camera sees are plain blocks (`behind` in `city.py`), trees that none sees are left out, and walls and roofs that face away from the whole lap aren't drawn (`facingAway` in `trackside/city.ts`). That leaves about 31,000 triangles beyond 200 m, 5,600 of them the Eiffel Tower and other landmarks more than 450 m away.
+
+![Paris: Les Invalides from the north and from the south-east, Boulevard des Invalides, turns 12 to 14 with the Eiffel Tower, the golden dome, and the lap from above](screenshots/paris.jpg)
 
 - *Montreal's streets:* the only Montreal E-Prix, of 2017, round the Maison de Radio-Canada, clockwise (`montreal` is Circuit Gilles-Villeneuve). The FIA's map, the same as Luke's, says which streets. The lap was then moved to the middle between the kerbs in the city's laser survey of 2015, where the strength of the echoes shows kerbs and lane lines like a photo. It is 1.2% shorter than the official 2,745 m.
 - *Montreal's heights* are from Canada's 1 m mosaic of laser surveys (`geo.canada`, which works for any circuit in the country that has one: pick the tile). Highest at turn 10, lowest at turn 6: about 6% up over the motorway from turn 3 to turn 4, 6% down the ramp after turn 5, up to 7.5% up Rue Berri from turn 8. The survey leaves out the bridge between turns 3 and 4; the road goes straight across there, within 10 cm of the bridge deck in the city's laser points.
@@ -602,6 +615,7 @@ python3 edges.py          # before that, for the walls and widths of Michigan, M
 - Dijon-Prenois: IGN, LiDAR HD, BD ORTHO and BD TOPO (Licence Ouverte 2.0).
 - Bern: © swisstopo, swissALTI3D, by way of Mapterhorn.
 - Hong Kong: ground around the circuit from the 2020 LiDAR survey of the Civil Engineering and Development Department, Government of the Hong Kong SAR, by way of the Common Spatial Data Infrastructure portal (csdi.gov.hk); hills from the Copernicus DEM (© DLR/Airbus, provided under Copernicus by the EU and ESA), by way of Mapterhorn.
+- Paris: IGN, LiDAR HD, BD ORTHO and BD TOPO (Licence Ouverte 2.0).
 - Rome: Regione Lazio, Carta Tecnica Regionale 1:5,000 with its 5 m heights, 2002-03, and Database Geotopografico (CC BY 4.0).
 - Montreal's streets: Natural Resources Canada, High Resolution Digital Elevation Model mosaic (Open Government Licence - Canada); Ville de Montréal, LiDAR aérien 2015 (CC BY 4.0), for the edges of the road.
 - Seoul: Seoul Metropolitan Government, spot heights of the National Geographic Information Institute's 1:5,000 map, 2023 (data.seoul.go.kr, OA-22241; KOGL Type 1).

@@ -13,6 +13,7 @@ const TRACK_CREDITS = [
   'Santiago: a slope fitted to Copernicus DEM (credit as for Kyalami), NASA SRTM (public domain) and ALOS World 3D 30 m, © JAXA.',
   'Brno: © ČÚZK, laser surveys "DMR 5G" and "DMP 1G" (CC BY 4.0).',
   'Dijon-Prenois: IGN, LiDAR HD, BD ORTHO and BD TOPO (Licence Ouverte 2.0).',
+  'Paris: IGN, LiDAR HD, BD ORTHO and BD TOPO (Licence Ouverte 2.0).',
   'Imola: Regione Emilia-Romagna, laser survey "DTM RER 2022" (CC BY 4.0).',
   'Rome: Regione Lazio, Carta Tecnica Regionale 1:5,000, 2002-03, and Database Geotopografico (CC BY 4.0).',
   'Montreal street circuit: Natural Resources Canada, HRDEM mosaic (Open Government Licence - Canada). Ville de Montréal, LiDAR aérien 2015 (CC BY 4.0).',

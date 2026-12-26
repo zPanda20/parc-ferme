@@ -23,6 +23,7 @@ from shapely.geometry import LineString, MultiPoint, Point, Polygon, box as rect
 from shapely.ops import unary_union
 
 import geo
+import paris
 from build import LAND, NOT_THE_LAP, between, smooth
 from circuits import CIRCUITS
 
@@ -223,6 +224,26 @@ CITIES = {
         'mapped': (330, 11, 750),
         # The way through the parade ground is painted on its asphalt, and the paved forecourt of the arena has no streets either.
         'forecourt': [(-168, -176), (-12, -143), (-1, 119), (-60, 122), (-160, 138), (-260, 60), (-260, -90)],
+    },
+    # Les Invalides and what is around it: everything but the streets is from paris.py.
+    'paris': {
+        'area': (2.2985, 48.8475, 2.3265, 48.8685),
+        'reach': 950,
+        'towers': 999,
+        'margin': 900,
+        'through': True,
+        'sea': 'none',
+        'surroundings': paris.surroundings,
+        # The TV helicopter flies high here (`over` in looks.ts), so that the houses beside the track keep their height.
+        'low': 38,
+        'garages': 21,
+        # Zinc roofs: how far their steep sides reach in (m), and metres up for each metre. Houses this near to the lap have windows (m).
+        'mansards': (3, 1.5),
+        'windows': 230,
+        # Farther than this the blocks are simpler and there are no streets between them (m): from the track only their roofs show.
+        'plain': 450,
+        # What no camera at the track sees behind the houses is only a plain block farther off than this (m), and there are no trees.
+        'behind': 200,
     },
     # The Anhembi, between Campo de Marte's airfield and the Tietê.
     'sao-paulo': {
@@ -527,7 +548,7 @@ def buildings_of(layer, clear, air, lap, c, height_of=None):
         near = away < 45
         for low_, high_, piece in pieces:
             for p in polygons([piece]):
-                p = polygons([shapely.simplify(p.buffer(-0.15, join_style='mitre'), 0.6 if near else 1.2 if away < 200 else c.get('coarse', 2.5))])
+                p = polygons([shapely.simplify(p.buffer(-0.15, join_style='mitre'), 0.6 if near else 1.2 if away < 200 else c.get('coarse', 2.5) if away < c.get('plain', 9999) else 6)])
                 if 'coarse' in c and away > 200:
                     # So far off, only how long, wide and high a building is can be seen.
                     p = [q.minimum_rotated_rectangle if q.area > 0.72 * q.minimum_rotated_rectangle.area else q for q in p]
@@ -535,7 +556,7 @@ def buildings_of(layer, clear, air, lap, c, height_of=None):
                     if q.area < (30 if near else 60) or (high_ > 25 and q.area < 90):
                         continue
                     # How much there is to see on it: 2 beside the track, 1 for towers behind, 0 for the rest.
-                    detail = 2 if near else 1 if high_ >= 30 and away < 350 else 0
+                    detail = 2 if near else 1 if (high_ >= 30 and away < 350) or away < c.get('windows', 0) else 0
                     # Out where the ground is drawn coarsely, a tower goes deeper into it.
                     out.append([round(low_) or (-14 if c.get('sea') == 'river' and away > 800 else 0), round(high_, 1), detail, *ring_of(shapely.geometry.polygon.orient(q))])
     return sorted(out, key=lambda b: (b[3], b[4]))
@@ -821,6 +842,15 @@ def planted(rng, c, map_, to_track, lap, taken):
     return [*single, *scattered(rng, between, apart, most), *scattered(rng, fair, 13, 150)]
 
 
+def roof_over(ring, deep, steep, open_=True):
+    """A mansard roof: how high it is, then the outline of its top and those of the courtyards in it. 0 if there is no room for one. Those far off are not `open_`: they have no courtyards."""
+    wall = Polygon(np.reshape(ring, (-1, 2)))
+    top = polygons([shapely.simplify(wall.buffer(-deep, join_style='mitre', mitre_limit=2), 0.4)])
+    yards = [p for p in polygons([shapely.simplify(wall.buffer(-13, join_style='mitre', mitre_limit=2), 1)]) if open_ and p.area > 60]
+    tops = [[ring_of(q), *(ring_of(p) for p in yards if q.buffer(-1).contains(p))] for q in top if q.area > 4]
+    return [round(deep * steep, 1), *tops] if tops else 0
+
+
 def scattered(rng, inside, apart, most):
     """Places at least `apart` metres from each other in a shape."""
     if inside.is_empty:
@@ -902,6 +932,7 @@ def build(track_id):
     map_ = features(c['area'], to_track)
     if c.get('surveyed'):
         map_['buildings'] = surveyed(track_id, origin)
+    scene, sizes = {}, []
     points, (left, right) = lap_of(track)
     lap = LineString([*points, points[0]])
     x0, z0, x1, z1 = lap.bounds
@@ -914,6 +945,9 @@ def build(track_id):
     along = np.r_[0, np.cumsum(np.hypot(*np.diff(pit, axis=0).T))]
     garages = pit[(along > boxes['from'] - 20) & (along < boxes['from'] + boxes['spacing'] * boxes['count'] + 10)]
     clear = unary_union([*(Point(p).buffer(max(a, b) + 3.5) for p, a, b in zip(points, left, right)), LineString(pit).buffer(9), LineString(garages).buffer(c.get('garages', 26))])
+
+    if 'surroundings' in c:
+        map_['buildings'], scene, real = c['surroundings'](to_track, lap, map_, clear)
 
     water = unary_union([g.buffer(0.2) for t, g in map_['water'] if t['kind'] in ('ocean', 'water', 'river') and 'Polygon' in g.geom_type])
     water = unary_union([g for g in polygons([water]) if g.area > 1500])
@@ -969,7 +1003,7 @@ def build(track_id):
         gone = lap.buffer(6) if c.get('through') else paved
         if 'mapped' in c:
             gone = unary_union([gone, esplanade.buffer(4), Polygon(c['forecourt'])])
-        merged = shapely.line_merge(unary_union(lines)).intersection(frame).difference(gone)
+        merged = shapely.line_merge(unary_union(lines)).intersection(lap.buffer(c['plain']) if 'plain' in c else frame).difference(gone)
         if 'streets within' in c:
             merged = merged.intersection(lap.buffer(c['streets within']))
         if 'cloud' in c:
@@ -1055,6 +1089,10 @@ def build(track_id):
         trees = trees[~shapely.contains_xy(unary_union([clear.buffer(3), on_streets, water.buffer(4)]), *trees.T)]
     elif 'mapped' in c:
         trees = planted(rng, c, map_, to_track, lap, unary_union([clear.buffer(3), solid, by_hand.buffer(4), water.buffer(3), esplanade, on_streets]))
+    elif scene:
+        inside = unary_union([clear.buffer(3), *(LineString(np.reshape(s[1:], (-1, 2))).buffer(s[0] / 2) for s in streets)])
+        real = [p for p in real if not inside.contains(Point(p[:2]))]
+        trees, sizes = [p[:2] for p in real], [round(float(p[2])) for p in real]
     else:
         trees = scattered(rng, lawns, 13, 420)
     if 'avenues' in c:
@@ -1108,8 +1146,17 @@ def build(track_id):
     buildings = buildings_of(layer, clear, flight(points[::3]), lap, c, height_of)
     if 'seen' in c:
         buildings = seen(buildings, points[::10], c['seen'])
+    if 'behind' in c:
+        # Where the game has no room for a tree: beside a house, a landmark or water.
+        rings = [*(b[3:] for b in buildings), *scene['moat'], scene['river'], *(p['walls'][0] for p in scene['palaces']), *scene['landmarks'].values()]
+        houses = shapely.union_all([Polygon(np.reshape(r, (-1, 2))).buffer(0) for r in rings])
+        room = [houses.distance(Point(p)) > 3.45 for p in trees]
+        trees, sizes = [t for t, k in zip(trees, room) if k], [v for v, k in zip(sizes, room) if k]
+        buildings, seen_trees = behind(buildings, scene['palaces'], trees, sizes, points[::10], c['behind'], c['mansards'])
+        # An empty place keeps the turn and the colour of the other trees.
+        sizes = [v if k else 0 for v, k in zip(sizes, seen_trees)]
     out = {
-        'notes': 'Built by tracks/source/city.py from OpenStreetMap. (c) OpenStreetMap contributors, ODbL.' + (' Buildings: Regione Lazio, Database Geotopografico, CC BY 4.0.' if c.get('surveyed') else '') + (' Heights and trees: Prefeitura de São Paulo, laser survey of 2017.' if 'cloud' in c else '') + (' Heights: Natural Resources Canada, HRDEM mosaic, Open Government Licence - Canada.' if c.get('roofs') else ''),
+        'notes': 'Built by tracks/source/city.py from OpenStreetMap. (c) OpenStreetMap contributors, ODbL.' + (' Buildings: Regione Lazio, Database Geotopografico, CC BY 4.0.' if c.get('surveyed') else '') + (' Buildings, trees and the moat: IGN, BD TOPO and LiDAR HD, Licence Ouverte 2.0.' if scene else '') + (' Heights and trees: Prefeitura de São Paulo, laser survey of 2017.' if 'cloud' in c else '') + (' Heights: Natural Resources Canada, HRDEM mosaic, Open Government Licence - Canada.' if c.get('roofs') else ''),
         'sea': round(-level, 2),
         **({'side': 'north', 'rise': c['rise']} if c.get('sea') == 'north' else {}),
         **({'side': 'none', **(grown if 'forts' in c else {})} if c.get('sea') == 'none' else {}),
@@ -1125,11 +1172,16 @@ def build(track_id):
             'relief': base64.b64encode(terrain(circuit, c, net, origin, base, x0, z0, shore.shape[1], shore.shape[0], spacing).tobytes()).decode()} if c.get('sea') == 'river' else {}),
         'coast': [] if not beach else [[round(v) for v in p] for p in coast_of(ocean, z0, z1)],
         'buildings': buildings,
+        # The yards of the houses farther off don't show from the track.
+        **({'roofs': [roof_over(b[3:], *c['mansards'], b[2] > 0 and Polygon(np.reshape(b[3:], (-1, 2))).distance(lap) < c['behind']) if b[2] >= 0 else 0 for b in buildings]} if 'mansards' in c else {}),
         **drawn,
         **({'pools': [ring_of(shapely.simplify(g, 0.8)) for g in polygons([unary_union([g.buffer(0.2) for t, g in map_['water'] if t['kind'] == 'water' and 'Polygon' in g.geom_type])]) if g.area > 300 and g.distance(lap) < c['lakes']], 'cones': c['cones'], 'light': True} if 'lakes' in c else {}),
+        **scene,
         'streets': streets,
         'palms': [round(v, 1) for p in palms for v in p.coords[0]],
         'trees': [round(float(v), 1) for p in trees for v in p],
+        # How high each of them is (m), 0 for one that no camera sees.
+        **({'sizes': sizes} if sizes else {}),
         **({'pines': [round(float(v), 1) for p in pines for v in p]} if 'pines' in c else {}),
         'umbrellas': [round(float(v), 1) for p in umbrellas for v in p],
         **(marina(rng, map_['roads'], water, lap, *c['marina']) if 'marina' in c else {}),
@@ -1225,6 +1277,30 @@ def seen(buildings, points, least):
             b = [*b[:3], *ring_of(shapely.geometry.polygon.orient(simple))]
         out.append(b if k else [])
     return out
+
+
+def behind(buildings, palaces, trees, sizes, points, least, roof):
+    """The buildings, those that no camera at the track sees as plain blocks with detail -1, and for each tree whether one sees it."""
+    # With their roofs on, although only the walls hide what is behind them: seen() takes the ground to be uneven by as much.
+    high = [[b[0], b[1] + roof[0] * roof[1], *b[2:]] for b in buildings]
+    walls = [[0, p['gutter'], 0, *p['walls'][0]] for p in palaces]
+    # Off the ground, so that they hide nothing.
+    crowns = [[1, h + 2, 0, x - 3, z - 3, x + 3, z - 3, x + 3, z + 3, x - 3, z + 3] for (x, z), h in zip(trees, sizes)]
+    shown = seen(high + walls + crowns, points, least)
+    lap = LineString(points)
+    woods = MultiPoint(trees)
+    out = []
+    for b, k in zip(buildings, shown):
+        shape_ = Polygon(np.reshape(b[3:], (-1, 2)))
+        if not k or shape_.distance(lap) > least:
+            # Without the small steps and gaps between houses, which don't show from there either.
+            plain = shapely.simplify(shape_.buffer(4, join_style='mitre').buffer(-4, join_style='mitre'), 4.5 if k else 9)
+            plain = max(polygons([plain]), key=lambda g: g.area)
+            # Not over a tree that had room.
+            ring = b[3:] if plain.distance(woods) < 4 else ring_of(shapely.geometry.polygon.orient(plain), 0)
+            b = [*b[:3], *ring] if k else [0, round(b[1] + roof[0] * roof[1]), -1, *ring]
+        out.append(b)
+    return out, [bool(k) for k in shown[len(high) + len(walls):]]
 
 
 def outside(streets, taken):
