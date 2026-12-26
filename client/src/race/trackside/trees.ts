@@ -30,6 +30,8 @@ export interface Tree {
   far?: 1 | 2;
   /** An umbrella pine: a flat crown on a long bare trunk. */
   umbrella?: boolean;
+  /** Out of sight from every race camera: not drawn, but the others look as they would with it. */
+  unseen?: boolean;
 }
 
 export function plantTrees(track: Track, room: Room, { woods, round }: Palette): Tree[] {
@@ -117,7 +119,7 @@ export function drawTrees(track: Pick<Track, 'heightAt'>, trees: readonly Tree[]
   const gum = gums ? gumTree() : null;
   const pine = trees.some(({ umbrella }) => umbrella) ? umbrellaPine() : null;
   const plots = new Map<string, { positions: number[]; colours: number[] }>();
-  for (const { x, z, size, round, bare, far, umbrella } of trees) {
+  for (const { x, z, size, round, bare, far, umbrella, unseen } of trees) {
     const key = `${Math.floor(x / PLOT)},${Math.floor(z / PLOT)}`;
     let plot = plots.get(key);
     if (!plot) plots.set(key, (plot = { positions: [], colours: [] }));
@@ -126,6 +128,7 @@ export function drawTrees(track: Pick<Track, 'heightAt'>, trees: readonly Tree[]
     const wide = bare ? size * 1.4 : size;
     const [c, s] = [Math.cos(turn) * wide, Math.sin(turn) * wide];
     const leaves = new THREE.Color(greens[Math.floor(rng() * greens.length)]);
+    if (unseen) continue;
     const add = (part: THREE.BufferGeometry, colour: THREE.Color) => {
       const p = part.attributes.position!;
       for (let i = 0; i < p.count; i++) {

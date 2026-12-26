@@ -16,7 +16,7 @@ import mapbox_vector_tile
 import numpy as np
 import shapely
 from pyproj import Transformer
-from scipy.ndimage import distance_transform_edt
+from scipy.ndimage import distance_transform_edt, grey_closing, uniform_filter, zoom
 from scipy.spatial import cKDTree
 from shapely import STRtree
 from shapely.geometry import LineString, MultiPoint, Point, Polygon, box as rectangle, shape
@@ -224,6 +224,40 @@ CITIES = {
         # The way through the parade ground is painted on its asphalt, and the paved forecourt of the arena has no streets either.
         'forecourt': [(-168, -176), (-12, -143), (-1, 119), (-60, 122), (-160, 138), (-260, 60), (-260, -90)],
     },
+    # The Anhembi, between Campo de Marte's airfield and the Tietê.
+    'sao-paulo': {
+        'area': (-46.664, -23.530, -46.622, -23.500),
+        'reach': 520,
+        'towers': 60,
+        # Streets farther from the lap than this (m) are not drawn: the race cameras hardly show them.
+        'streets within': 650,
+        'margin': 900,
+        'highways': True,
+        'through': True,
+        'sea': 'none',
+        # Roofs, and trees this near to the lap (m), at least this high and this far apart (m), are from the city's laser survey of 2017.
+        'cloud': (geo.SAO_PAULO, 31983),
+        'canopy': (220, 5, 10),
+        # The rivers are drawn flat, by client/src/race/trackside/saoPaulo.ts.
+        'riverbeds': True,
+        # The airfield is grass.
+        'airfield': True,
+        'low': 38,
+        # Drawn by hand in client/src/race/trackside/saoPaulo.ts: the exhibition hall,
+        'landmarks': {'pavilion': [(-46.635667, -23.516554)]},
+        # and the stands of the Sambadrome and the round auditorium.
+        'drawn': [
+            (7, [(-46.64869, -23.516175), (-46.648053, -23.516166)]),
+            (7, [(-46.64771, -23.516166), (-46.647201, -23.516157)]),
+            (7, [(-46.646956, -23.516148), (-46.64632, -23.516139)]),
+            (7, [(-46.644362, -23.516098), (-46.643725, -23.516085)]),
+            (7, [(-46.64868, -23.516527), (-46.648053, -23.516518)]),
+            (7, [(-46.64771, -23.516518), (-46.647201, -23.516509)]),
+            (7, [(-46.646947, -23.516509), (-46.64632, -23.5165)]),
+            (7, [(-46.644352, -23.516451), (-46.643725, -23.516437)]),
+            (29, [(-46.64536, -23.516645), (-46.645067, -23.516645)]),
+        ],
+    },
     # The end of the peninsula, with Playa Brava and the ocean on this side and the bay on the other.
     'punta-del-este': {
         'area': (-54.958, -34.976, -54.905, -34.928),
@@ -244,6 +278,43 @@ CITIES = {
         # The coast is drawn as far as this from the map, and lines of surf lie this far off the beach (m).
         'coastline': (-55.06, -35.04, -54.80, -34.86),
         'surf': (7, 26, 48, 74),
+    },
+    # The east end of downtown, above Old Montreal and its port, with the Saint Lawrence and Mount Royal around it.
+    'montreal-street': {
+        'area': (-73.584, 45.494, -73.533, 45.531),
+        'reach': 560,
+        'towers': 45,
+        'margin': 900,
+        'through': True,
+        'sea': 'river',
+        # The river in the laser survey (m above sea level). The quays stand up to 6 m above it.
+        'level': 5.7,
+        'rise': 1,
+        # The ground and every roof are from Canada's laser survey.
+        'roofs': True,
+        'garages': 21,
+        'low': 24,
+        # Drawn by hand in client/src/race/trackside/montreal.ts.
+        'landmarks': {
+            'radio-canada': [(-73.55088, 45.51814)],
+            'saint-pierre': [(-73.55292, 45.51868)],
+            'viger': [(-73.55319, 45.51254)],
+            'bonsecours': [(-73.55153, 45.50895)],
+        },
+        # The clock tower on its quay and the big wheel, and a place for the low part of Radio-Canada's house, which has gone since.
+        'drawn': [(16, [(-73.5458, 45.51224)]), (36, [(-73.54866, 45.50848)]), (60, [(-73.55120, 45.51790)])],
+        # Not there yet in the summer of 2017: a place in each. Radio-Canada's new house was their car park, and the paddock of the race.
+        'later': [(-73.54958, 45.52017)],
+        # The motorway in its cutting between two tunnels, under turn 3: x, z of its middle, half its width, and its height in the
+        # survey (m above sea level). East of it, it is a street like any other.
+        'trench': [(-56, 530, 15.5, 9), (1, 441, 16.5, 9), (69, 345, 14, 9), (131, 267, 10.5, 10), (186, 199, 12.5, 11.5), (223, 126, 14.5, 13.5), (245, 78, 13, 15.2), (272, 26, 11, 17.3)],
+        # Downtown's ground beyond that around the lap, and Mount Royal: west, south, east, north, from a grid with this many points across.
+        'mountain': ((-73.606, 45.494, -73.556, 45.528), 32),
+        # Car parks, as x, z of each corner: asphalt. Around Radio-Canada, and across the motorway.
+        'lots': [[(196, -212), (298, -150), (176, 118), (106, 238), (-22, 196), (-62, 152)]],
+        # Trees stand along the streets this near to the lap (m), this far apart, where there is room for so many of them.
+        'avenues': (330, 13, 0.7),
+        'coastline': (-73.66, 45.43, -73.44, 45.60),
     },
     # The Jamsil sports complex between the Han and the Tancheon, with the apartment blocks east of it.
     'seoul': {
@@ -388,6 +459,40 @@ def measured(c, to_track):
     return roof
 
 
+def surveyed_town(name, c, to_track):
+    """From a city's laser survey: the height of a shape's roof over the ground (m), and the tops of the trees as x, z, height."""
+    root, crs = c['cloud']
+
+    def points(kind, classes, deepest):
+        at = geo.class_points(geo.CACHE / 'cities' / f'{name}-{kind}.npy', c['area'], root, crs, classes, deepest)
+        return np.column_stack([to_track(*Transformer.from_crs(crs, 4326, always_xy=True).transform(at[:, 0], at[:, 1])), at[:, 2]])
+
+    ground, roofs, leaves = points('ground', (2,), 7), points('roofs', (6,), 8), points('leaves', (3, 4, 5), 7)
+    below, above = cKDTree(ground[:, :2]), cKDTree(roofs[:, :2])
+    floor = lambda at: np.median(ground[below.query(at, 9)[1], 2], axis=-1)
+
+    def roof(g):
+        middle = g.centroid.coords[0]
+        near = above.query_ball_point(middle, math.sqrt(g.minimum_rotated_rectangle.area) + 5)
+        on = roofs[near][shapely.contains_xy(g, *roofs[near][:, :2].T), 2] if near else []
+        # Not the masts on it.
+        return float(np.percentile(on, 85) - floor(middle)) if len(on) > 6 else None
+
+    def trees(inside, least, apart):
+        shapely.prepare(inside)
+        at = leaves[shapely.contains_xy(inside, *leaves[:, :2].T)]
+        high = at[:, 2] - floor(at[:, :2])
+        order = np.argsort(-high)
+        tree, gone, kept = cKDTree(at[:, :2]), np.zeros(len(at), bool), []
+        for i in order[(high[order] >= least) & (high[order] < 30)]:
+            if not gone[i]:
+                kept.append(at[i, :2])
+                gone[tree.query_ball_point(at[i, :2], apart)] = True
+        return kept
+
+    return roof, trees
+
+
 def buildings_of(layer, clear, air, lap, c, height_of=None):
     whole = joined([((t.get('height'), t.get('min_height', 0)), g) for t, g in layer if t['kind'] == 'building'])
     parts = joined([((t.get('height'), t.get('min_height', 0)), g) for t, g in layer if t['kind'] == 'building_part' and t.get('height')])
@@ -431,7 +536,8 @@ def buildings_of(layer, clear, air, lap, c, height_of=None):
                         continue
                     # How much there is to see on it: 2 beside the track, 1 for towers behind, 0 for the rest.
                     detail = 2 if near else 1 if high_ >= 30 and away < 350 else 0
-                    out.append([round(low_), round(high_, 1), detail, *ring_of(shapely.geometry.polygon.orient(q))])
+                    # Out where the ground is drawn coarsely, a tower goes deeper into it.
+                    out.append([round(low_) or (-14 if c.get('sea') == 'river' and away > 800 else 0), round(high_, 1), detail, *ring_of(shapely.geometry.polygon.orient(q))])
     return sorted(out, key=lambda b: (b[3], b[4]))
 
 
@@ -454,6 +560,112 @@ def surveyed(track_id, origin):
     rows = [[float(v) for v in line.split(',')] for line in (HERE / f'{track_id}-buildings.csv').read_text().splitlines() if line[0] != '#']
     shapes = [(2 * round(high / 2), Polygon((np.reshape(ring, (-1, 2)) - origin) * [1, -1]).buffer(0)) for high, *ring in rows]
     return [({'kind': 'building', 'height': high}, g) for high, g in joined(shapes)]
+
+
+def roofs_of(layer, circuit, c, net, origin, lap):
+    """The buildings of the map as high as the laser survey has them. Those that touch and are about as high are one.
+
+    Heights are above the highest ground at their corners, as the game stands them. A house and the parts it is made of are cut up into the parts and the rest.
+    """
+    ground, roof = (geo.canada(f"{circuit['data']}-city", c['area'], roofs=k) for k in (False, True))
+    whole = [g for t, g in layer if t['kind'] == 'building']
+    parts = [g for t, g in layer if t['kind'] == 'building_part']
+    tree = STRtree(parts)
+    pieces = []
+    for g in whole:
+        mine = [parts[i] for i in tree.query(g) if parts[i].representative_point().within(g)]
+        pieces += polygons([*mine, g.difference(unary_union(mine)) if mine else g])
+    out = []
+    for g in pieces:
+        away = g.distance(lap)
+        # Far off only towers count.
+        if g.area < 12 or (away > c['reach'] and g.area < 300):
+            continue
+        x0, z0, x1, z1 = g.bounds
+        step = max(1, math.sqrt(g.area) / 25)
+        xs, zs = (a.ravel() for a in np.meshgrid(np.arange(x0 + step / 2, x1, step), np.arange(z0 + step / 2, z1, step)))
+        on = shapely.contains_xy(g.buffer(-0.7), xs, zs)
+        if on.sum() < 4:
+            on = shapely.contains_xy(g, xs, zs)
+        if not on.any():
+            continue
+        lonlat = lambda x, z: net.lonlat(np.column_stack([x + origin[0], origin[1] - z]))
+        top = np.nanpercentile(roof(*lonlat(xs[on], zs[on])), 65)
+        corners = np.array(g.simplify(1).exterior.coords)
+        high = float(top - np.nanpercentile(ground(*lonlat(*corners.T)), 80))
+        # A building site, or one that has been pulled down since.
+        if not high > 2.6:
+            continue
+        step = 1.5 if high < 40 else 4
+        out.append((round(round(high / step) * step, 1), g))
+    return [({'kind': 'building', 'height': high}, g) for high, g in joined(out)]
+
+
+def terrain(circuit, c, net, origin, base, x0, z0, columns, rows, step):
+    """The real ground on a grid, in half metres above the start line, without its cuttings and building pits."""
+    land = geo.canada(f"{circuit['data']}-city", c['area'])
+    fine = 4
+    xs, zs = (np.arange(a - step, a + step * (n + 1), step / fine) for a, n in ((x0, columns), (z0, rows)))
+    at = np.meshgrid(xs, zs)
+    h = land(*net.lonlat(np.column_stack([at[0].ravel() + origin[0], origin[1] - at[1].ravel()]))).reshape(at[0].shape) - base
+    h = np.where(np.isnan(h), c['level'] - base, h)
+    h = uniform_filter(grey_closing(h, 11), fine + 1)[fine :: fine, fine :: fine][:rows, :columns]
+    return np.clip(np.round(h * 2), -127, 127).astype(np.int8)
+
+
+def mountain(circuit, c, net, origin, base):
+    """A hill beyond the ground that is drawn: x, z of its first corner, its steps, points in a row, and heights (m) row by row."""
+    area, across = c['mountain']
+    land = geo.canada(f"{circuit['data']}-mountain", area)
+    west, south, east, north = area
+    corners = net.local.transform(np.array([west, east]), np.array([south, north]))
+    (x0, x1), (z1, z0) = corners[0] - origin[0], origin[1] - corners[1]
+    step = (x1 - x0) / (across - 1)
+    xs, zs = np.meshgrid(np.arange(across) * step + x0, np.arange(z0, z1, step))
+    h = land(*net.lonlat(np.column_stack([xs.ravel() + origin[0], origin[1] - zs.ravel()]))) - base
+    return {'x': round(float(x0)), 'z': round(float(z0)), 'step': round(float(step), 2), 'columns': across, 'heights': [round(float(v)) if v == v else 0 for v in h]}
+
+
+def unseen(town, lap):
+    """Which buildings and trees no race camera can see, as places in their lists: what stands nearer hides all of them. The
+    cameras beside the lap are at most 7 m above it, and the helicopters look down on no more than AIR metres around the lap."""
+    AIR, CELL, HIGH, TREE = 200, 4, 7, 7
+    grid = town['grid']
+    relief = np.frombuffer(base64.b64decode(town['relief']), np.int8).reshape(grid['rows'], grid['columns']) / 2
+    ground = zoom(relief, grid['step'] / CELL, order=1, grid_mode=True, mode='nearest')
+    at = lambda v, axis: np.clip(((v - grid['xz'[axis]]) / CELL).astype(int), 0, ground.shape[1 - axis] - 1)
+    level = lambda x, z: ground[at(z, 1), at(x, 0)]
+    tops = ground.copy()
+    xs, zs = (grid[a] + (np.arange(n) + 0.5) * CELL for a, n in (('x', ground.shape[1]), ('z', ground.shape[0])))
+    edges, targets = LineString([*lap, lap[0]]), []
+    for k, (_, high, _, *ring) in enumerate(town['buildings']):
+        ring = np.reshape(ring, (-1, 2))
+        top = level(*ring.T).max() + high
+        (i0, j0), (i1, j1) = ((at(v[0], 0), at(v[1], 1)) for v in (ring.min(0), ring.max(0)))
+        # Only squares that are well inside, so that nothing hides what can be seen past its corner.
+        inside = shapely.contains_xy(Polygon(ring).buffer(-CELL / 2), *np.meshgrid(xs[i0 : i1 + 1], zs[j0 : j1 + 1]))
+        square = tops[j0 : j1 + 1, i0 : i1 + 1]
+        square[inside] = np.maximum(square[inside], top)
+        if Polygon(ring).distance(edges) > AIR and shapely.contains_xy(rectangle(xs[0], zs[0], xs[-1], zs[-1]), *ring.T).all():
+            out = ring - ring.mean(0)
+            targets += [(0, k, x, z, top) for x, z in ring + out / np.hypot(*out.T)[:, None] * 2 * CELL]
+    for k, (x, z) in enumerate(np.reshape(town['trees'], (-1, 2))):
+        if edges.distance(Point(x, z)) > AIR:
+            targets.append((1, k, x, z, level(np.array([x]), np.array([z]))[0] + TREE))
+    targets = np.array(targets)
+    way = np.roll(lap, -1, 0) - np.roll(lap, 1, 0)
+    way /= np.hypot(*way.T)[:, None]
+    eyes = np.concatenate([lap[::5] + side * (way @ [[0, 1], [-1, 0]])[::5] for side in (-11, 0, 11)])
+    seen = np.zeros(len(targets), bool)
+    for eye in eyes:
+        rest = np.nonzero(~seen)[0]
+        x, z, top = targets[rest, 2:].T
+        far = np.hypot(x - eye[0], z - eye[1])
+        t = np.arange(CELL, far.max(), CELL)[None] / far[:, None]
+        here = level(eye[:1], eye[1:])[0] + HIGH
+        hidden = tops[at(eye[1] + (z - eye[1])[:, None] * np.minimum(t, 1), 1), at(eye[0] + (x - eye[0])[:, None] * np.minimum(t, 1), 0)] > here + (top - here)[:, None] * t
+        seen[rest] = ~(hidden & (t < 1)).any(1)
+    return {name: sorted({int(k) for k in targets[targets[:, 0] == kind, 1]} - {int(k) for k in targets[(targets[:, 0] == kind) & seen, 1]}) for kind, name in enumerate(('buildings', 'trees'))}
 
 
 def pines_of(c, lawns, to_track, taken, lap):
@@ -678,10 +890,10 @@ def build(track_id):
     origin = line[np.hypot(*(line - circuit['start']).T).argmin()]
     if c.get('sea') == 'none':
         level = 999
-    elif 'level' in c:
+    elif 'level' in c and 'altitude' in circuit:
         level = circuit['altitude'] - c['level']
     else:
-        level = float(LAND.get(circuit['data'], geo.survey)(circuit['data'], circuit['box'])(*net.lonlat(origin[None]))[0])
+        level = float(LAND.get(circuit['data'], geo.survey)(circuit['data'], circuit['box'])(*net.lonlat(origin[None]))[0]) - c.get('level', 0)
 
     def to_track(lon, lat):
         x, y = net.local.transform(lon, lat)
@@ -716,8 +928,9 @@ def build(track_id):
         sand = unary_union([sand, *(g.buffer(0.5) for t, g in map_['landuse'] if t['kind'] == 'scrub')])
         # Down to the water: the two don't quite meet on the map.
         sand = sand.union(sand.buffer(14).intersection(ocean.buffer(18)))
-    green = unary_union([g.buffer(0.2) for t, g in map_['landuse'] if t['kind'] in PARKS or ('open' in c and t['kind'] == 'aerodrome')])
+    green = unary_union([g.buffer(0.2) for t, g in map_['landuse'] if t['kind'] in PARKS or (('open' in c or 'airfield' in c) and t['kind'] == 'aerodrome')])
 
+    base = level + c.get('level', 0)
     # Metres to the shore, more than 0 on land, and what covers the ground: 0 city, 1 park, 2 sand.
     xs, zs = np.arange(x0, x1 + spacing, spacing / 3), np.arange(z0, z1 + spacing, spacing / 3)
     fine = np.meshgrid(xs, zs)
@@ -739,7 +952,17 @@ def build(track_id):
         yard = shapely.contains_xy(unary_union([lap.buffer(c['yard']), piers.buffer(1), *(g for t, g in map_['landuse'] if t['kind'] == 'industrial')]), *fine)
         cover = np.where(yard & (cover == 0), 3, cover)
 
+    if 'lots' in c:
+        cover = np.where(shapely.contains_xy(unary_union([Polygon(p) for p in c['lots']]), *fine) & (cover == 0), 3, cover)
+
     streets = []
+    trench = Polygon()
+    if 'trench' in c:
+        trench = unary_union([MultiPoint([(x, z), (x1_, z1_)]).buffer(1).union(LineString([(x, z), (x1_, z1_)]).buffer(max(half, half_))) for (x, z, half, _), (x1_, z1_, half_, _) in zip(c['trench'], c['trench'][1:])])
+        # The motorway is drawn by hand there, and its tunnels not at all.
+        map_['roads'] = [(t, g.difference(trench.buffer(2)) if t.get('kind_detail') in ('trunk', 'trunk_link') else g) for t, g in map_['roads'] if not t.get('is_tunnel')]
+        # Nor what is on a high bridge.
+        map_['roads'] = [(t, g) for t, g in map_['roads'] if not (t.get('is_bridge') and 'Jacques-Cartier' in t.get('name', ''))]
     paved = unary_union([lap.buffer(14), LineString(pit).buffer(10)]).union(clear)
     for kind, width in {**c.get('streets', STREETS), **({'highway': HIGHWAY} if c.get('highways') else {})}.items():
         lines = [g for t, g in map_['roads'] if t['kind'] == kind and t.get('kind_detail') != 'service' and 'Line' in g.geom_type]
@@ -747,9 +970,20 @@ def build(track_id):
         if 'mapped' in c:
             gone = unary_union([gone, esplanade.buffer(4), Polygon(c['forecourt'])])
         merged = shapely.line_merge(unary_union(lines)).intersection(frame).difference(gone)
+        if 'streets within' in c:
+            merged = merged.intersection(lap.buffer(c['streets within']))
+        if 'cloud' in c:
+            # The other half of the avenue that the track runs on: its walls would leave only slivers of it.
+            along = merged.intersection(lap.buffer(24))
+            merged = shapely.line_merge(merged.difference(unary_union([g.buffer(0.5) for g in getattr(along, 'geoms', [along]) if g.length > 60])))
         for g in getattr(merged, 'geoms', [merged]):
             if 'Line' in g.geom_type and g.length > 25 and (kind != 'minor_road' or g.distance(lap) < c['reach']):
                 streets.append([width, *[round(v, 1) for p in shapely.simplify(g, 1.5).coords for v in p]])
+
+    if 'airfield' in c:
+        lines = [g for t, g in map_['roads'] if t['kind'] == 'aeroway' and 'Line' in g.geom_type]
+        merged = shapely.line_merge(unary_union(lines)).intersection(frame).difference(lap.buffer(6))
+        streets += [[14, *[round(v, 1) for p in shapely.simplify(g, 1.5).coords for v in p]] for g in getattr(merged, 'geoms', [merged]) if 'Line' in g.geom_type and g.length > 60]
 
     if 'service' in c:
         lines = [g for t, g in map_['roads'] if t.get('kind_detail') == 'service' and 'Line' in g.geom_type and g.distance(lap) < c['service']]
@@ -782,10 +1016,16 @@ def build(track_id):
         grown, dates, olives, gardens, groves, walls = oasis(np.random.default_rng(3), c, map_, to_track, lap, clear, unary_union([g for _, g in map_['buildings']]).buffer(3), streets)
         by_hand.append(walls.buffer(2))
         cover = np.where(shapely.contains_xy(groves, *fine), 2, np.where(shapely.contains_xy(unary_union([gardens, green.difference(groves)]), *fine), 1, 0))
+    if 'later' in c:
+        by_hand += [g.buffer(1) for t, g in map_['buildings'] if any(g.contains(Point(p)) for p in to_track(*np.array(c['later']).T))]
+    by_hand.append(trench)
     by_hand = unary_union(by_hand)
     if c.get('lawns'):
         green = Polygon()
     layer = map_['buildings'] if by_hand.is_empty else [(t, g.difference(by_hand.buffer(1))) for t, g in map_['buildings'] if g.area == 0 or g.intersection(by_hand).area < 0.25 * g.area]
+
+    if c.get('roofs'):
+        layer = roofs_of(layer, circuit, c, net, origin, lap)
 
     if c.get('sea') == 'around':
         # Ships that are always there are buildings on the map.
@@ -805,7 +1045,7 @@ def build(track_id):
             p = Point(max(edges) - 6 + rng.uniform(-4, 4), z + rng.uniform(-4, 4))
             if rng.random() < 0.8 and not clear.buffer(2).contains(p) and not solid.contains(p):
                 palms.append(p)
-    on_streets = unary_union([*(LineString(to_track(*np.array(line).T)).buffer(7) for line in c.get('footbridges', [])), *(LineString(np.reshape(s[1:], (-1, 2))).buffer(s[0] / 2 + 2) for s in streets)])
+    on_streets = unary_union([*(LineString(to_track(*np.array(line).T)).buffer(7) for line in c.get('footbridges', [])), *(LineString(np.reshape(s[1:], (-1, 2))).buffer(s[0] / 2 + 2) for s in streets), trench.buffer(8)])
     if southern:
         palms = harbour_palms(rng, points, (left, right), water, unary_union([clear.buffer(1.5), solid, by_hand.buffer(3), on_streets, water.buffer(2)]), lap)
     lawns = green.intersection(lap.buffer(260)).difference(unary_union([clear.buffer(5), solid, water.buffer(5), sand, by_hand.buffer(4), on_streets, *(p.buffer(4) for p in palms)]))
@@ -817,6 +1057,18 @@ def build(track_id):
         trees = planted(rng, c, map_, to_track, lap, unary_union([clear.buffer(3), solid, by_hand.buffer(4), water.buffer(3), esplanade, on_streets]))
     else:
         trees = scattered(rng, lawns, 13, 420)
+    if 'avenues' in c:
+        near, apart, share = c['avenues']
+        rows = []
+        free = unary_union([clear.buffer(2.5), solid, by_hand.buffer(2), water.buffer(5), trench.buffer(8), *(LineString(np.reshape(s[1:], (-1, 2))).buffer(s[0] / 2 + 1.5) for s in streets)])
+        shapely.prepare(free)
+        for width, *line in streets:
+            line = LineString(np.reshape(line, (-1, 2)))
+            for side in (-1, 1):
+                beside = line.offset_curve(side * (width / 2 + 2.6))
+                rows += [beside.interpolate(s).coords[0] for s in np.arange(5, beside.length, apart)]
+        rows = [p for p in rows if rng.random() < share and Point(p).distance(lap) < near and not free.contains(Point(p))]
+        trees = [*trees, *rows]
     if c.get('avenue'):
         rows = harbour_palms(rng, points, (left, right), Polygon(), unary_union([clear.buffer(2), solid, by_hand.buffer(3), on_streets]), lap)
         trees = [*trees, *(p.coords[0] for p in rows)]
@@ -825,6 +1077,10 @@ def build(track_id):
         pines = pines_of(c, green, to_track, unary_union([clear.buffer(3), solid, by_hand.buffer(4), *(LineString(np.reshape(s[1:], (-1, 2))).buffer(4) for s in streets)]), lap)
         near = MultiPoint(pines).buffer(9)
         trees = [p for p in trees if not near.contains(Point(p))]
+    if 'cloud' in c:
+        roof, tops = surveyed_town(track_id, c, to_track)
+        reach, least, apart = c['canopy']
+        trees = tops(lap.buffer(reach).difference(unary_union([clear.buffer(3), solid.buffer(-2), water, by_hand.buffer(2), *(LineString(np.reshape(s[1:], (-1, 2))).buffer(s[0] / 2) for s in streets)])), least, apart)
     if 'forts' in c:
         palms, trees = [Point(p) for p in dates], [*olives, *trees]
     umbrellas = [] if c.get('lawns') or 'rivers' in c else scattered(rng, sand.intersection(lap.buffer(230)).difference(ocean.buffer(16)).buffer(-14), 11, 110)
@@ -842,11 +1098,18 @@ def build(track_id):
             return max(3.5, floor + height if height else top - circuit['altitude'] if top else floor + guess(g.area, x, z))
 
         height_of = above
+    if 'cloud' in c:
+        def height_of(g, height):
+            return max(3, roof(g) or height or guess(g.area, *g.centroid.coords[0]))
+
+        # Those that touch are one only if they are about as high.
+        near = lap.buffer(c['reach'])
+        layer = [({**t, 'height': 2 * round(height_of(g, t.get('height')) / 2)} if t['kind'] == 'building' and g.intersects(near) else t, g) for t, g in layer if not g.is_empty]
     buildings = buildings_of(layer, clear, flight(points[::3]), lap, c, height_of)
     if 'seen' in c:
         buildings = seen(buildings, points[::10], c['seen'])
     out = {
-        'notes': 'Built by tracks/source/city.py from OpenStreetMap. (c) OpenStreetMap contributors, ODbL.' + (' Buildings: Regione Lazio, Database Geotopografico, CC BY 4.0.' if c.get('surveyed') else ''),
+        'notes': 'Built by tracks/source/city.py from OpenStreetMap. (c) OpenStreetMap contributors, ODbL.' + (' Buildings: Regione Lazio, Database Geotopografico, CC BY 4.0.' if c.get('surveyed') else '') + (' Heights and trees: Prefeitura de São Paulo, laser survey of 2017.' if 'cloud' in c else '') + (' Heights: Natural Resources Canada, HRDEM mosaic, Open Government Licence - Canada.' if c.get('roofs') else ''),
         'sea': round(-level, 2),
         **({'side': 'north', 'rise': c['rise']} if c.get('sea') == 'north' else {}),
         **({'side': 'none', **(grown if 'forts' in c else {})} if c.get('sea') == 'none' else {}),
@@ -854,9 +1117,12 @@ def build(track_id):
         'grid': {'x': x0, 'z': z0, 'step': spacing, 'columns': shore.shape[1], 'rows': shore.shape[0], 'reach': SHORE},
         # Far from any water there is no shore.
         'shore': '' if c.get('sea') == 'none' else base64.b64encode(shore.tobytes()).decode(),
+        **({'riverbeds': [ring_of(g) for g in polygons([shapely.simplify(water.buffer(2).intersection(frame), 1.5)]) if g.area > 1500]} if 'riverbeds' in c else {}),
         'cover': {'step': COVER, 'columns': cover.shape[1], 'rows': cover.shape[0], 'runs': runs(cover)},
         **({'side': 'around', 'rise': c['rise'], 'quays': quays_of(water, frame, lap), 'far': skyline(c, to_track, frame.buffer(-1), lap)} if c.get('sea') == 'around' else {}),
         **({'side': 'beach', 'surf': surf_of(ocean, lap, c['surf']), 'mainland': coastline(c['coastline'], to_track, frame.buffer(-1))} if c.get('sea') == 'beach' else {}),
+        **({'side': 'river', 'rise': c['rise'], 'mainland': coastline(c['coastline'], to_track, frame.buffer(-1), True), 'trench': [[x, z, half, round(y - base, 1)] for x, z, half, y in c['trench']], 'mountain': mountain(circuit, c, net, origin, base),
+            'relief': base64.b64encode(terrain(circuit, c, net, origin, base, x0, z0, shore.shape[1], shore.shape[0], spacing).tobytes()).decode()} if c.get('sea') == 'river' else {}),
         'coast': [] if not beach else [[round(v) for v in p] for p in coast_of(ocean, z0, z1)],
         'buildings': buildings,
         **drawn,
@@ -869,6 +1135,8 @@ def build(track_id):
         **(marina(rng, map_['roads'], water, lap, *c['marina']) if 'marina' in c else {}),
         **({'boats': afloat(rng, water, lap, *c['afloat'])} if 'afloat' in c else {}),
     }
+    if 'relief' in out:
+        out['hidden'] = unseen(out, points)
     folder = HERE.parent / 'city'
     folder.mkdir(exist_ok=True)
     text = json.dumps(out, ensure_ascii=False, separators=(',', ':'))
@@ -899,10 +1167,12 @@ def surf_of(ocean, lap, offs):
     return out
 
 
-def coastline(area, to_track, near):
-    """The land beyond the ground that is drawn: each piece as rings of x, z."""
-    earth = features(area, to_track, 12, ('earth',))['earth']
-    earth = unary_union([g.buffer(1) for _, g in earth if 'Polygon' in g.geom_type])
+def coastline(area, to_track, near, river=False):
+    """The land beyond the ground that is drawn: each piece as rings of x, z. The map counts rivers as land."""
+    map_ = features(area, to_track, 12, ('earth', 'water'))
+    earth = unary_union([g.buffer(1) for _, g in map_['earth'] if 'Polygon' in g.geom_type])
+    if river:
+        earth = earth.difference(unary_union([g.buffer(1) for t, g in map_['water'] if 'Polygon' in g.geom_type and g.area > 20000]))
     west, south, east, north = area
     earth = earth.intersection(MultiPoint(to_track(np.array([west, east, east, west]), np.array([south, south, north, north]))).envelope)
     land = [g for g in polygons([shapely.simplify(earth.difference(near), 9)]) if g.area > 4000]
