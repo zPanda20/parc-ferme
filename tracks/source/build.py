@@ -543,6 +543,7 @@ LAND = {
     'interlagos': geo.sao_paulo,
     'mugello': geo.tuscany,
     'imola': geo.emilia_romagna,
+    'brno': geo.czechia,
     'mount-panorama': geo.both_satellites,
     'long-beach': geo.long_beach,
 }
