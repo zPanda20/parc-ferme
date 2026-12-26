@@ -52,7 +52,7 @@ interface CityMap {
   surf?: number[][];
   /** Along the western edge of the sea, from north to south. Empty where there is no beach. */
   coast: number[][];
-  /** Bottom and top (m above the ground), detail (0 to 2), then x, z of each corner. */
+  /** Bottom and top (m above the ground), detail (0 to 2), then x, z of each corner. Empty for one that is left out because no camera sees it. */
   buildings: number[][];
   /** Where there is no water: hotels with battlements (height, then x, z of each corner), their pools, and the wall of the gardens. */
   forts?: number[][];
@@ -92,6 +92,8 @@ const BRIDGE = 2.2;
 /** A tower at least this high has machinery on its roof (m). */
 const TOWER = 25;
 const SHOP = 4;
+/** Further from the road than this (m), what Seoul has around it is drawn in bigger pieces. */
+const FAR = 200;
 
 const PAINTS = ['#f1ede4', '#e6e3dc', '#efe4d0', '#dde4e6', '#e8d5c2'];
 const ROOFS = ['#bdbab2', '#c8c4ba', '#b3a99c'];
@@ -380,6 +382,7 @@ function shapeOf(track: Track, room: Room, map: CityMap, palette: Palette): Grou
     heightAt,
     toShore,
     coverAt,
+    ...(map.rivers ? { farAt: (x: number, z: number) => room.fromRoad(x, z, FAR) > FAR, kindAt: coverAt } : {}),
     // The edges of the beach or the harbour by the track, so that they aren't jagged.
     fineAt: (x, z) => {
       if (map.side === 'none') return false;
@@ -495,6 +498,7 @@ export function drawBuildings(map: Pick<CityMap, 'buildings'>, heightAt: (x: num
   const blocks = new Map<string, Facades>();
   const shopfronts = paints.shops ?? SHOPS;
   map.buildings.forEach(([bottom, top, detail, ...ring], k) => {
+    if (ring.length === 0) return;
     const corners = Array.from({ length: ring.length / 2 }, (_, i) => new THREE.Vector2(ring[2 * i], ring[2 * i + 1]));
     const middle = corners.reduce((sum, p) => sum.add(p), new THREE.Vector2()).divideScalar(corners.length);
     // Only low buildings beside the track cast shadows. A tower's would darken long stretches of the road, and the
@@ -607,7 +611,7 @@ export function facadeMaterial([every, wall]: readonly [every: number, wall: num
 
 function drawStreets(map: CityMap, room: Room, heightAt: (x: number, z: number) => number): THREE.Mesh {
   const faces = new FlatBuilder();
-  const STEP = 12;
+  const [STEP, LONG] = [12, 60];
   for (const [width, ...line] of map.streets) {
     const points = Array.from({ length: line.length / 2 }, (_, i) => new THREE.Vector2(line[2 * i], line[2 * i + 1]));
     /** The two sides of the street at a point, square to the way it runs there. */
@@ -633,7 +637,8 @@ function drawStreets(map: CityMap, room: Room, heightAt: (x: number, z: number) 
       const next = points[i + 1];
       const before = points[i - 1];
       const way = (next ?? p).clone().sub(before ?? p).normalize();
-      const steps = next ? Math.ceil(p.distanceTo(next) / STEP) : 1;
+      const far = map.rivers !== undefined && next !== undefined && [p, p.clone().lerp(next, 0.5), next].every((at) => room.fromRoad(at.x, at.y, FAR) > FAR);
+      const steps = next ? Math.ceil(p.distanceTo(next) / (far ? LONG : STEP)) : 1;
       for (let k = 0; k < steps; k++) {
         const at = next ? p.clone().lerp(next, k / steps) : p;
         const here = k === 0 ? way : next!.clone().sub(p).normalize();

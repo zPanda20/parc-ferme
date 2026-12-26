@@ -238,6 +238,8 @@ CITIES = {
         # Trees in a row along the walls on both sides of the lap.
         'avenue': True,
         # The rivers are drawn as far as this from the map.
+        # Buildings that no camera at the track can see are left out, if they are further from the lap than this (m).
+        'seen': 200,
         'rivers': (127.020, 37.480, 127.130, 37.560),
     },
 }
@@ -775,6 +777,8 @@ def build(track_id):
 
         height_of = above
     buildings = buildings_of(layer, clear, flight(points[::3]), lap, c, height_of)
+    if 'seen' in c:
+        buildings = seen(buildings, points[::10], c['seen'])
     out = {
         'notes': 'Built by tracks/source/city.py from OpenStreetMap. (c) OpenStreetMap contributors, ODbL.' + (' Buildings: Regione Lazio, Database Geotopografico, CC BY 4.0.' if c.get('surveyed') else ''),
         'sea': round(-level, 2),
@@ -804,6 +808,7 @@ def build(track_id):
     for key in list(out)[1:]:
         text = text.replace(f',"{key}":', f',\n"{key}":', 1)
     (folder / f'{track_id}.json').write_text(text.replace('],[', '],\n[') + '\n')
+    buildings = [b for b in buildings if b]
     corners = [len(b[3:]) // 2 for b in buildings]
     print(
         f'{track_id}: {len(out.get("boats", []))} boats, {len(out.get("docks", []))} docks, sea at {-level:.2f} m, {len(buildings)} blocks ({sum(b[2] == 2 for b in buildings)} beside the track, {sum(b[1] >= 40 for b in buildings)} of 40 m or more),'
@@ -835,6 +840,54 @@ def coastline(area, to_track, near):
     earth = earth.intersection(MultiPoint(to_track(np.array([west, east, east, west]), np.array([south, south, north, north]))).envelope)
     land = [g for g in polygons([shapely.simplify(earth.difference(near), 9)]) if g.area > 4000]
     return [[[round(v) for p in ring.coords[:-1] for v in p] for ring in (g.exterior, *g.interiors)] for g in land]
+
+
+# Further from the lap than this (m), a building that is seen has only its main corners.
+PLAIN = 500
+
+
+def seen(buildings, points, least):
+    """Those that show from the track over the ones in front of them, and all that are near to it.
+
+    The TV helicopter doesn't count: it looks down at the cars, and never sees further than the nearest buildings.
+    """
+    # Steps all round, how much has to show (degrees), and metres that the ground may be higher or lower there.
+    STEPS, SHOWS, GROUND = 3600, 0.05, 1.5
+    corners = [np.reshape(b[3:], (-1, 2)) for b in buildings]
+    keep = np.array([min(np.hypot(*(points - p).T).min() for p in ring) < least for ring in corners])
+    for x, z in points:
+        # Where each is from here: from which direction to which, and how near and far.
+        places = []
+        for ring in corners:
+            d = ring - (x, z)
+            way = np.degrees(np.arctan2(d[:, 1], d[:, 0]))
+            way = way[0] + (way - way[0] + 180) % 360 - 180
+            far = np.hypot(*d.T)
+            places.append((far.min(), far.max(), way.min(), way.max()))
+        order = np.argsort([p[0] for p in places])
+        # From a car, and from a camera on a stand.
+        for eye in (2, 9):
+            skyline = np.full(STEPS, -90.0)
+            for i in order:
+                near, far, a, b = places[i]
+                if near < 1:
+                    continue
+                at = np.arange(math.floor(a / 360 * STEPS), math.ceil(b / 360 * STEPS) + 1) % STEPS
+                top = buildings[i][1]
+                if not keep[i] and (np.degrees(math.atan2(top + GROUND - eye, near)) > skyline[at] + SHOWS).any():
+                    keep[i] = True
+                # Its ends may not fill their steps.
+                if buildings[i][0] == 0:
+                    skyline[at[1:-1]] = np.maximum(skyline[at[1:-1]], np.degrees(math.atan2(top - GROUND - eye, far)))
+    # The others leave an empty place, because a building's place in the list decides its colour.
+    out = []
+    for b, ring, k in zip(buildings, corners, keep):
+        # Small steps in a wall don't show from afar.
+        if k and min(np.hypot(*(points - p).T).min() for p in ring) > PLAIN:
+            simple = shapely.simplify(Polygon(ring), 5)
+            b = [*b[:3], *ring_of(shapely.geometry.polygon.orient(simple))]
+        out.append(b if k else [])
+    return out
 
 
 def outside(streets, taken):
