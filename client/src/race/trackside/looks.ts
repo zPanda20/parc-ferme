@@ -677,6 +677,46 @@ const LOOKS: Record<string, Look> = {
       { what: 'palms', at: [330, 560], side: 'right', gap: 5, size: 18 },
     ],
   },
+  // The city around it is in city.ts and montreal.ts, from the map and Canada's laser survey.
+  'montreal-street': {
+    ...DEFAULT,
+    palette: { ...lowland, sky: '#a9cbea', relief: 0, bounce: '#a3a198', woods: 0 },
+    kerbs: [RED, WHITE],
+    colours: ['#4b2a7b', WHITE, '#1f5fc4', RED],
+    // Purple and white, as in Luke's photos of the race.
+    wall: ['#4b2a7b', '#eceeee'],
+    bothWalls: true,
+    tyres: ['#4b2a7b', WHITE],
+    over: true,
+    haze: [1300, 6500],
+    stands: [7, 3],
+    street: true,
+    towns: ['MONTREAL', 'QUEBEC'],
+    // Over the start straight, as in the photo. Its exact place, and all below, are our own.
+    bridge: 2650,
+    // High fences along the houses of Boulevard René-Lévesque, as in the photo. Where people sit or stand there are fences anyway.
+    fences: [
+      { from: 2520, to: 2711, side: 'left' },
+      { from: 0, to: 280, side: 'left' },
+    ],
+    extras: [
+      // Beside the car parks inside turns 2 and 3, and on both sides of the ramp down from the bridge.
+      { what: 'grandstand', at: [530, 650], side: 'right', gap: 4, size: 56 },
+      { what: 'bleachers', at: [670, 790], side: 'right', gap: 4, size: 36 },
+      { what: 'bleachers', at: [900, 1020], side: 'left', gap: 3, size: 26 },
+      { what: 'bleachers', at: [1330, 1540], side: 'left', gap: 3, size: 32 },
+      { what: 'bleachers', at: [1640, 1700], side: 'left', gap: 3, size: 28 },
+      { what: 'bleachers', at: [2380, 2560], side: 'right', gap: 3, size: 34 },
+      // On the pavements of Rue Berri and Boulevard René-Lévesque.
+      { what: 'crowd', at: [1080, 1300], side: 'left', gap: 2.4, size: 4 },
+      { what: 'crowd', at: [1730, 1880], side: 'left', gap: 2.4, size: 4 },
+      { what: 'crowd', at: [1990, 2280], side: 'right', gap: 2.4, size: 4 },
+      { what: 'crowd', at: [2480, 2690], side: 'left', gap: 2.4, size: 4 },
+      { what: 'crowd', at: [60, 270], side: 'left', gap: 2.4, size: 3 },
+      { what: 'flags', at: [1990, 2280], side: 'left', gap: 2, size: 42 },
+      { what: 'flags', at: [700, 800], side: 'left', gap: 2, size: 42 },
+    ],
+  },
   // The Rambla between walls, with the beach and the ocean beside it: city.ts, from the map. No decoration yet.
   'punta-del-este': {
     ...DEFAULT,

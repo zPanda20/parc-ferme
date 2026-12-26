@@ -671,6 +671,7 @@ LAND = {
     'hong-kong': geo.hong_kong,
     'marrakesh': geo.marrakesh_slope,
     'rome': geo.lazio,
+    'montreal-street': geo.canada,
     'punta-del-este': geo.copernicus,
 }
 
@@ -958,7 +959,7 @@ def build(track_id):
 
 
 # Too little straight behind the start line for a normal grid.
-SHORT_GRID = {'le-mans', 'silverstone', 'chang', 'cleveland', 'bern', 'berlin', 'berlin-clockwise', 'marrakesh', 'new-york', 'hong-kong', 'rome', 'punta-del-este'}
+SHORT_GRID = {'le-mans', 'silverstone', 'chang', 'cleveland', 'bern', 'berlin', 'berlin-clockwise', 'marrakesh', 'new-york', 'hong-kong', 'rome', 'punta-del-este', 'montreal-street'}
 
 if __name__ == '__main__':
     for track in sys.argv[1:] or CIRCUITS:

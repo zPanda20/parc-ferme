@@ -11,6 +11,7 @@ import cleveland from '../../../../tracks/city/cleveland.json';
 import longBeach from '../../../../tracks/city/long-beach.json';
 import redHook from '../../../../tracks/city/new-york.json';
 import marrakech from '../../../../tracks/city/marrakesh.json';
+import montrealStreets from '../../../../tracks/city/montreal-street.json';
 import puntaDelEste from '../../../../tracks/city/punta-del-este.json';
 import eurMap from '../../../../tracks/city/rome.json';
 import surfersParadise from '../../../../tracks/city/surfers-paradise.json';
@@ -25,6 +26,7 @@ import { besideLandmark, longBeach as drawLongBeach, type Outlines } from './lon
 import { downtown, type Skyline } from './downtown';
 import { FAR_LAND, newYork, type Harbour, type PortOutlines, type PortScene } from './newYork';
 import type { Palette } from './looks';
+import { carParks, Cutting, FAUBOURG, montreal, mountRoyal, type Beyond, type MontrealOutlines } from './montreal';
 import { EARTH, marrakesh, TERRACOTTA, type Oasis } from './marrakesh';
 import { eur, OBELISK_LAWN, PIAZZA, TRAVERTINE, type EurOutlines } from './rome';
 import type { Room } from './room';
@@ -33,7 +35,7 @@ import { drawTrees, type Tree } from './trees';
 interface CityMap {
   /** Height of the water (m), as heights of the track are. */
   sea: number;
-  /** Where the water is, if there is no beach: to the south, unless it says north, around, none, or beach: as `mainland` has it. */
+  /** Where the water is, if there is no beach: to the south, unless it says north, around, none, or beach or river: as `mainland` has it. */
   side?: string;
   /** How steep the ground beside the water is at most: metres up for each metre. */
   rise?: number;
@@ -48,9 +50,15 @@ interface CityMap {
   /** With a beach that runs any way: the land beyond the ground that is drawn, as rings of x, z, and the surf: how far off the beach (m), then x, z of each point. */
   mainland?: number[][][];
   surf?: number[][];
+  /** Beside a river: the real ground at each point of the grid (signed bytes, half metres above the start line), what lies beyond it, and a motorway in a cutting: x, z of its middle, half its width, and its height. */
+  relief?: string;
+  mountain?: Beyond;
+  trench?: number[][];
+  /** Places in the lists of buildings and trees that no race camera can see: see unseen() in city.py. Not drawn. */
+  hidden?: { buildings: number[]; trees: number[] };
   /** Along the western edge of the sea, from north to south. Empty where there is no beach. */
   coast: number[][];
-  /** Bottom and top (m above the ground), detail (0 to 2), then x, z of each corner. */
+  /** Bottom (less than 0: that deep into the ground) and top (m above the ground), detail (0 to 2), then x, z of each corner. */
   buildings: number[][];
   /** Where there is no water: hotels with battlements (height, then x, z of each corner), their pools, and the wall of the gardens. */
   forts?: number[][];
@@ -71,7 +79,7 @@ interface CityMap {
   boats?: number[][];
 }
 
-const CITIES: Record<string, CityMap> = { cleveland, 'long-beach': longBeach, marrakesh: marrakech, 'new-york': redHook, 'punta-del-este': puntaDelEste, rome: eurMap, 'surfers-paradise': surfersParadise };
+const CITIES: Record<string, CityMap> = { cleveland, 'long-beach': longBeach, marrakesh: marrakech, 'montreal-street': montrealStreets, 'new-york': redHook, 'punta-del-este': puntaDelEste, rome: eurMap, 'surfers-paradise': surfersParadise };
 
 const COVER = { park: 1, sand: 2, yard: 3 };
 /** Buildings that stand this near each other share a mesh (m). */
@@ -82,6 +90,17 @@ const RISE = 0.16;
 /** Water is drawn in squares of this size (m), and reaches this far. */
 const WAVES = 48;
 const HORIZON = 9000;
+/** Beside a river: no helicopter sees further than this from the lap (m), and the cameras beside the lap are at most so high above it. */
+const FROM_AIR = 200;
+const EYE = 8;
+/** There, small streets are drawn only as far as this from the lap, and those beyond FROM_AIR in pieces this many times as long. */
+const LANES = 350;
+const LONGER = 2;
+/** The ground there may be this far off (m). */
+const ROUGH = 0.8;
+const MAIN_STREET = 10;
+/** Where there is a survey of the ground: metres from the road where it starts to count, and where nothing else does. */
+const OWN_LAND = { from: 14, to: 55 };
 /** Streets lie this far above the ground (m), and no lower than this above the water: bridges. */
 const STREET = 0.12;
 const BRIDGE = 2.2;
@@ -108,6 +127,8 @@ const RIVER = new THREE.Color('#4a93a3');
 const FOAM = '#eef6f5';
 /** Beyond the port: the roofs and streets of a big city. */
 const BOROUGHS = '#8f8f86';
+/** Beyond Montreal's east end: streets and roofs with trees between them. */
+const ROOFTOPS = '#94998a';
 const UMBRELLAS = ['#e25b4a', '#f3c64b', '#f4f1e8', '#3f9fb5'];
 
 export interface City {
@@ -134,6 +155,7 @@ export function buildCity(track: Track, room: Room, palette: Palette): City | nu
   const ground = shapeOf(track, room, map, palette);
   if (map.side === 'none') return inland(track, room, map, ground, palette);
   if (map.side === 'beach') return seaside(map, room, ground, palette);
+  if (map.side === 'river') return riverside(track, map, room, ground, palette);
   const north = map.side === 'north';
   const port = map.far ? portOf(track, room, map as CityMap & { far: Harbour }, ground) : null;
   const landmarks = port
@@ -248,6 +270,56 @@ function seaside(map: CityMap, room: Room, ground: ReturnType<typeof shapeOf>, p
   };
 }
 
+/** Montreal: streets above a river, a motorway in a cutting, and a mountain behind downtown. */
+function riverside(track: Track, map: CityMap, room: Room, ground: ReturnType<typeof shapeOf>, palette: Palette): City {
+  const { heightAt, whole, cutting } = ground;
+  const outer = beyond(track);
+  const buildings = drawBuildings(map, whole, FAUBOURG, [], outer);
+  const landmarks = montreal(map.landmarks as MontrealOutlines, whole, map.sea);
+  const closed = closedBy(map, ground.toShore, cutting!.rings());
+  return {
+    ground,
+    // Streets cross the motorway at their own height.
+    meshes: [...buildings, ...landmarks, cutting!.build(whole), mountRoyal(map.mountain!, ground.bounds), drawStreets(map, room, whole, outer), lake(map.sea, palette.sky)],
+    boats: [],
+    closed,
+    plant: (left) => {
+      const { meshes, solids } = plant(map, left, heightAt, palette);
+      return { meshes: [...meshes, carParks(left, heightAt)], solids };
+    },
+    land: landAcross({ land: map.mainland! }, ROOFTOPS),
+    landHeight: map.sea + FAR_LAND,
+    landColour: ROOFTOPS,
+    solids: [...buildings, ...landmarks].map(solidOf),
+  };
+}
+
+/** Knows what is so far off that only the cameras beside the lap see it, from below. */
+interface Outer {
+  /** Metres from there to the lap. */
+  away: (x: number, z: number) => number;
+  /** Does a wall from p to q, with its front to the left of that, turn its back on all of the lap? */
+  turned: (p: THREE.Vector2, q: THREE.Vector2) => boolean;
+  /** No camera beside the lap is higher than this. */
+  eye: number;
+}
+
+function beyond(track: Track): Outer {
+  const { main } = track.paths;
+  const lap = Array.from({ length: Math.ceil(main.length / 10) }, (_, i) => main.pointAt(i * 10, 0));
+  /** The cameras stand this far from the middle of the road at most (m). */
+  const BESIDE = 15;
+  return {
+    away: (x, z) => lap.reduce((least, [px, pz]) => Math.min(least, Math.hypot(px - x, pz - z)), Infinity),
+    turned: (p, q) => {
+      const long = p.distanceTo(q) || 1;
+      const [nx, nz] = [(q.y - p.y) / long, (p.x - q.x) / long];
+      return lap.every(([x, z]) => (x - p.x) * nx + (z - p.y) * nz < -BESIDE);
+    },
+    eye: Math.max(...lap.map(([x, z]) => track.heightAt(x, z))) + EYE,
+  };
+}
+
 function plant(map: CityMap, room: Room, heightAt: (x: number, z: number) => number, palette: Palette): ReturnType<City['plant']> {
   const { pines = [] } = map;
   if (map.palms.length + map.umbrellas.length + map.trees.length + pines.length === 0) return { meshes: [], solids: [] };
@@ -263,9 +335,10 @@ function plant(map: CityMap, room: Room, heightAt: (x: number, z: number) => num
   details.castShadow = true;
 
   const parks: Tree[] = [];
+  const hidden = new Set(map.hidden?.trees);
   for (let i = 0; i < map.trees.length; i += 2) {
     const [x, z] = [map.trees[i]!, map.trees[i + 1]!];
-    if (room.free(x, z, 3)) parks.push({ x, z, size: 0.75 + hash2(i, 3) * 0.5, round: true });
+    if (room.free(x, z, 3)) parks.push({ x, z, size: 0.75 + hash2(i, 3) * 0.5, round: true, unseen: hidden.has(i / 2) });
   }
   for (let i = 0; i < pines.length; i += 2) {
     const [x, z] = [pines[i]!, pines[i + 1]!];
@@ -325,7 +398,7 @@ export function besideAny(rings: readonly number[][]): City['closed'] {
 }
 
 /** The real land, but with a clean shore, and never in the way of the track. */
-function shapeOf(track: Track, room: Room, map: CityMap, palette: Palette): GroundShape & { toShore: (x: number, z: number) => number; coverAt: (x: number, z: number) => number } {
+function shapeOf(track: Track, room: Room, map: CityMap, palette: Palette): GroundShape & { toShore: (x: number, z: number) => number; coverAt: (x: number, z: number) => number; whole: (x: number, z: number) => number; cutting: Cutting | null } {
   const { grid, sea } = map;
   const shore = Int8Array.from(atob(map.shore), (c) => c.charCodeAt(0));
   const { step, columns, rows, runs } = map.cover;
@@ -335,19 +408,30 @@ function shapeOf(track: Track, room: Room, map: CityMap, palette: Palette): Grou
   const place = (v: number, from: number, count: number) =>
     THREE.MathUtils.clamp((v - from) / grid.step, 0, count - 1.001);
   /** Metres to the shore: more than 0 on land. */
-  const toShore = (x: number, z: number): number => {
-    if (map.side === 'none') return Infinity;
+  const toShore = (x: number, z: number): number => (map.side === 'none' ? Infinity : (onGrid(shore, x, z) / 127) * grid.reach);
+  /** Between the points of the grid. */
+  function onGrid(values: Int8Array, x: number, z: number): number {
     const [u, v] = [place(x, grid.x, grid.columns), place(z, grid.z, grid.rows)];
     const [i, j] = [Math.floor(u), Math.floor(v)];
     const row = (k: number) =>
-      THREE.MathUtils.lerp(shore[k * grid.columns + i]!, shore[k * grid.columns + i + 1]!, u - i);
-    return (THREE.MathUtils.lerp(row(j), row(j + 1), v - j) / 127) * grid.reach;
-  };
+      THREE.MathUtils.lerp(values[k * grid.columns + i]!, values[k * grid.columns + i + 1]!, u - i);
+    return THREE.MathUtils.lerp(row(j), row(j + 1), v - j);
+  }
   const nearest = (v: number, count: number) => THREE.MathUtils.clamp(Math.round(v / step), 0, count - 1);
   const coverAt = (x: number, z: number) => cover[nearest(z - grid.z, rows) * columns + nearest(x - grid.x, columns)]!;
 
-  const heightAt = (x: number, z: number): number => {
-    const real = track.heightAt(x, z);
+  const relief = map.relief ? Int8Array.from(atob(map.relief), (c) => c.charCodeAt(0)) : null;
+  /** The track's own land, which is only right beside the road, or the survey's from there on. */
+  const land = (x: number, z: number): number => {
+    const own = track.heightAt(x, z);
+    if (!relief) return own;
+    const share = THREE.MathUtils.smoothstep(Math.min(OWN_LAND.to, room.fromRoad(x, z, OWN_LAND.to)), OWN_LAND.from, OWN_LAND.to);
+    return share === 0 ? own : THREE.MathUtils.lerp(own, onGrid(relief, x, z) / 2, share);
+  };
+  const cutting = map.trench ? new Cutting(map.trench, room) : null;
+
+  const whole = (x: number, z: number): number => {
+    const real = land(x, z);
     const from = toShore(x, z);
     const slope = Math.min(1, Math.abs(from) / BANK);
     const shaped =
@@ -360,6 +444,8 @@ function shapeOf(track: Track, room: Room, map: CityMap, palette: Palette): Grou
     return THREE.MathUtils.lerp(real, shaped, steps.filter((margin) => room.free(x, z, margin)).length / steps.length);
   };
 
+  const heightAt = cutting ? (x: number, z: number) => cutting.dig(x, z, whole(x, z)) : whole;
+
   const [first, last] = [map.coast[0], map.coast.at(-1)];
   const [left, top, right, bottom] = track.bounds();
   const north = map.side === 'north';
@@ -368,11 +454,16 @@ function shapeOf(track: Track, room: Room, map: CityMap, palette: Palette): Grou
   return {
     bounds: [grid.x, grid.z, grid.x + (grid.columns - 1) * grid.step, grid.z + (grid.rows - 1) * grid.step],
     heightAt,
+    whole,
+    cutting,
     toShore,
     coverAt,
+    // Hills hide more of a big square's faults than a plain would. Under water there are no parks.
+    ...(map.relief ? { farAt: (x: number, z: number) => room.fromRoad(x, z, FROM_AIR) > FROM_AIR, kindAt: (x: number, z: number) => (toShore(x, z) < -BANK ? -1 : coverAt(x, z)), offAt: ROUGH } : {}),
     // The edges of the beach or the harbour by the track, so that they aren't jagged.
     fineAt: (x, z) => {
       if (map.side === 'none') return false;
+      if (cutting) return cutting.beside(x, z);
       if (around) return room.fromRoad(x, z, 190) < 190 && Math.abs(toShore(x, z)) < 20;
       if (map.side === 'beach') {
         if (room.fromRoad(x, z, 200) >= 200) return false;
@@ -413,6 +504,7 @@ function shapeOf(track: Track, room: Room, map: CityMap, palette: Palette): Grou
       const kind = room.free(x, z, 3) ? coverAt(x, z) : 0;
       if (kind === COVER.sand) return toShore(x, z) < 7 ? out.copy(WET_SAND) : out.lerpColors(SAND[0]!, SAND[1]!, grain);
       if (kind === COVER.yard || (around && toShore(x, z) < 0)) return out.lerpColors(YARD[0]!, YARD[1]!, grain);
+      if (map.side === 'river' && toShore(x, z) < 5) return out.lerpColors(STONES[0]!, STONES[1]!, grain);
       if (toShore(x, z) < 0) return out.copy(WET_SAND);
       if (kind === COVER.park) return out.lerpColors(grass[2]!, grass[3]!, grain);
       return out.lerpColors(PAVEMENT[0]!, PAVEMENT[1]!, grain);
@@ -477,11 +569,16 @@ const BRICK: Paints = {
 /** How high a pitched roof is, and for each part of its top the outline and those of the yards inside it. 0 for a flat roof. */
 export type Roof = readonly [high: number, ...tops: number[][][]] | 0;
 
-/** @param roofs pitched ones, for each building in turn, if they have any */
-export function drawBuildings(map: Pick<CityMap, 'buildings'>, heightAt: (x: number, z: number) => number, paints = PALE, roofs: readonly Roof[] = []): THREE.Mesh[] {
+/**
+ * @param roofs pitched ones, for each building in turn, if they have any
+ * @param outer if given, what is far off has no walls and roofs that nobody sees
+ */
+export function drawBuildings(map: Pick<CityMap, 'buildings' | 'hidden'>, heightAt: (x: number, z: number) => number, paints = PALE, roofs: readonly Roof[] = [], outer: Outer | null = null): THREE.Mesh[] {
   const blocks = new Map<string, Facades>();
   const shopfronts = paints.shops ?? SHOPS;
+  const hidden = new Set(map.hidden?.buildings);
   map.buildings.forEach(([bottom, top, detail, ...ring], k) => {
+    if (hidden.has(k)) return;
     const corners = Array.from({ length: ring.length / 2 }, (_, i) => new THREE.Vector2(ring[2 * i], ring[2 * i + 1]));
     const middle = corners.reduce((sum, p) => sum.add(p), new THREE.Vector2()).divideScalar(corners.length);
     // Only low buildings beside the track cast shadows. A tower's would darken long stretches of the road, and the
@@ -492,8 +589,9 @@ export function drawBuildings(map: Pick<CityMap, 'buildings'>, heightAt: (x: num
     if (!faces) blocks.set(key, (faces = new Facades()));
     const heights = corners.map((p) => heightAt(p.x, p.y));
     const base = Math.max(...heights);
-    const foot = bottom! > 0 ? base + bottom! : Math.min(...heights) - 0.5;
+    const foot = bottom! !== 0 ? base + bottom! : Math.min(...heights) - 0.5;
     const roof = base + top!;
+    const far = outer && Math.min(...corners.map((p) => outer.away(p.x, p.y))) > FROM_AIR ? outer : null;
     const wallPaints = (top! >= TOWER && paints.tall) || paints.walls;
     const paint = wallPaints[Math.floor(hash2(k, 1) * wallPaints.length)]!;
     const tint = (hex: string) => new THREE.Color(hex).offsetHSL(0, 0, (hash2(k, 2) - 0.5) * 0.04);
@@ -503,6 +601,7 @@ export function drawBuildings(map: Pick<CityMap, 'buildings'>, heightAt: (x: num
       ring.forEach((p, i) => {
         const q = ring[(i + 1) % ring.length]!;
         const long = p.distanceTo(q);
+        if (far?.turned(p, q)) return;
         const [a, b, c, d]: [V3, V3, V3, V3] = [[p.x, from, p.y], [q.x, from, q.y], [q.x, to, q.y], [p.x, to, p.y]];
         const [ua, ub] = [along, along + long];
         const [low, high] = [from - base, to - base];
@@ -513,6 +612,7 @@ export function drawBuildings(map: Pick<CityMap, 'buildings'>, heightAt: (x: num
     };
     /** @param holes what it slopes to, at the height `inner` */
     const lid = (ring: readonly THREE.Vector2[], y: number, colour: THREE.Color, holes: THREE.Vector2[][] = [], inner = y) => {
+      if (far && y > far.eye) return;
       const all = [...ring, ...holes.flat()];
       for (const [i, j, l] of THREE.ShapeUtils.triangulateShape([...ring], holes)) {
         const at = (n: number): V3 => [all[n]!.x, n < ring.length ? y : inner, all[n]!.y];
@@ -592,7 +692,7 @@ export function facadeMaterial([every, wall]: readonly [every: number, wall: num
   return material;
 }
 
-function drawStreets(map: CityMap, room: Room, heightAt: (x: number, z: number) => number): THREE.Mesh {
+function drawStreets(map: CityMap, room: Room, heightAt: (x: number, z: number) => number, outer: Outer | null = null): THREE.Mesh {
   const faces = new FlatBuilder();
   const STEP = 12;
   for (const [width, ...line] of map.streets) {
@@ -620,7 +720,12 @@ function drawStreets(map: CityMap, room: Room, heightAt: (x: number, z: number) 
       const next = points[i + 1];
       const before = points[i - 1];
       const way = (next ?? p).clone().sub(before ?? p).normalize();
-      const steps = next ? Math.ceil(p.distanceTo(next) / STEP) : 1;
+      const away = next && outer ? outer.away((p.x + next.x) / 2, (p.y + next.y) / 2) - p.distanceTo(next) / 2 : 0;
+      if (away > LANES && width! < MAIN_STREET) {
+        last = left = null;
+        return;
+      }
+      const steps = next ? Math.ceil(p.distanceTo(next) / (away > FROM_AIR ? STEP * LONGER : STEP)) : 1;
       for (let k = 0; k < steps; k++) {
         const at = next ? p.clone().lerp(next, k / steps) : p;
         const here = k === 0 ? way : next!.clone().sub(p).normalize();
