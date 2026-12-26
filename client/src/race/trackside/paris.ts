@@ -568,7 +568,7 @@ function balconies(faces: FlatBuilder, { buildings }: Pick<CityMap, 'buildings'>
 }
 
 /** All of it. The first is what cameras can't see through. */
-export function paris(map: CityMap & ParisMap, heightAt: HeightAt): THREE.Mesh[] {
+export function paris(map: CityMap & ParisMap, heightAt: HeightAt): [solid: THREE.Mesh, gold: THREE.Mesh, water: THREE.Mesh, lawns: THREE.Mesh] {
   const [faces, gold, water] = [new FlatBuilder(), new FlatBuilder(), new FlatBuilder()];
   const at = (name: keyof ParisMap['landmarks']) => ringOf(map.landmarks[name]);
   for (const wing of map.palaces) wings(faces, wing, heightAt);

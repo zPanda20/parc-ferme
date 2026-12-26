@@ -14,6 +14,7 @@ import marrakech from '../../../../tracks/city/marrakesh.json';
 import puntaDelEste from '../../../../tracks/city/punta-del-este.json';
 import invalides from '../../../../tracks/city/paris.json';
 import eurMap from '../../../../tracks/city/rome.json';
+import seoul from '../../../../tracks/city/seoul.json';
 import surfersParadise from '../../../../tracks/city/surfers-paradise.json';
 import { plainGrass, type GroundShape } from '../ground';
 import { buildSea } from '../sea';
@@ -22,6 +23,7 @@ import { boats } from './boats';
 import { FlatBuilder, hash2, type V3 } from './build';
 import { ringOf } from './landmarks';
 import { besideBurke, burke } from './burke';
+import { APARTMENTS, jamsil, PLAZA, riversOf, type JamsilOutlines } from './jamsil';
 import { besideLandmark, longBeach as drawLongBeach, type Outlines } from './longBeach';
 import { downtown, type Skyline } from './downtown';
 import { FAR_LAND, newYork, type Harbour, type PortOutlines, type PortScene } from './newYork';
@@ -52,7 +54,7 @@ export interface CityMap {
   surf?: number[][];
   /** Along the western edge of the sea, from north to south. Empty where there is no beach. */
   coast: number[][];
-  /** Bottom and top (m above the ground), detail (0 to 2), then x, z of each corner. */
+  /** Bottom and top (m above the ground), detail (0 to 2), then x, z of each corner. Empty for one that is left out because no camera sees it. */
   buildings: number[][];
   /** Pitched ones, for each building in turn. */
   roofs?: Roof[];
@@ -60,7 +62,9 @@ export interface CityMap {
   forts?: number[][];
   pools?: number[][];
   rampart?: number[][];
-  /** Outlines, as x, z of each corner, of what longBeach.ts, downtown.ts, newYork.ts and rome.ts build by hand. */
+  /** Wide rivers on dry land: each piece as rings of x, z. */
+  rivers?: number[][][];
+  /** Outlines, as x, z of each corner, of what longBeach.ts, downtown.ts, newYork.ts, rome.ts and jamsil.ts build by hand. */
   landmarks?: object;
   /** Width, then x, z of each point. */
   streets: number[][];
@@ -77,7 +81,7 @@ export interface CityMap {
   boats?: number[][];
 }
 
-const CITIES: Record<string, CityMap> = { cleveland, 'long-beach': longBeach, marrakesh: marrakech, 'new-york': redHook, paris: invalides as unknown as CityMap, 'punta-del-este': puntaDelEste, rome: eurMap, 'surfers-paradise': surfersParadise };
+const CITIES: Record<string, CityMap> = { cleveland, 'long-beach': longBeach, marrakesh: marrakech, 'new-york': redHook, paris: invalides as unknown as CityMap, 'punta-del-este': puntaDelEste, rome: eurMap, seoul, 'surfers-paradise': surfersParadise };
 
 const COVER = { park: 1, sand: 2, yard: 3 };
 /** Buildings that stand this near each other share a mesh (m). */
@@ -94,6 +98,8 @@ const BRIDGE = 2.2;
 /** A tower at least this high has machinery on its roof (m). */
 const TOWER = 25;
 const SHOP = 4;
+/** Further from the road than this (m), what Seoul and Paris have around them is drawn in bigger pieces. */
+const FAR = 200;
 
 const PAINTS = ['#f1ede4', '#e6e3dc', '#efe4d0', '#dde4e6', '#e8d5c2'];
 const ROOFS = ['#bdbab2', '#c8c4ba', '#b3a99c'];
@@ -205,16 +211,24 @@ function landAcross({ land }: Pick<Harbour, 'land'>, colour: THREE.ColorRepresen
 }
 
 /** What covers the ground of a town without water. */
-const soilOf = (map: CityMap) => (map.forts ? EARTH : isParis(map) ? PAVING : PIAZZA);
+const soilOf = (map: CityMap) => (map.forts ? EARTH : map.rivers ? PLAZA : isParis(map) ? PAVING : PIAZZA);
 const isParis = (map: CityMap): map is CityMap & ParisMap => 'palaces' in map;
 
 /** Dry land as far as the eye can see, on the same slope as the track. */
 function inland(track: Track, room: Room, map: CityMap, ground: ReturnType<typeof shapeOf>, palette: Palette): City {
   const { plain } = soilOf(map);
-  const streetAt = track.heightAt.bind(track);
-  const buildings = drawBuildings(map, streetAt, map.forts ? TERRACOTTA : isParis(map) ? LIMESTONE : TRAVERTINE, map.roofs);
-  const [landmarks, ...rest] = (map.forts ? marrakesh(map as unknown as Oasis, streetAt) : isParis(map) ? paris(map, streetAt) : eur(map.landmarks as EurOutlines, streetAt)) as [THREE.Mesh, ...THREE.Mesh[]];
-  const yards = isParis(map) ? [...map.moat, map.river, ...map.palaces.map(({ walls }) => walls[0]!)] : map.forts ? [] : [OBELISK_LAWN];
+  // The streets, not the bottom of the moat.
+  const heightAt = isParis(map) ? track.heightAt.bind(track) : ground.heightAt;
+  // Seoul's towers go on for kilometres: in bigger pieces.
+  const buildings = drawBuildings(map, heightAt, map.forts ? TERRACOTTA : map.rivers ? APARTMENTS : isParis(map) ? LIMESTONE : TRAVERTINE, map.roofs, map.rivers ? 3 * BLOCK : BLOCK);
+  const [landmarks, ...rest]: readonly [THREE.Mesh, ...THREE.Mesh[]] = map.forts
+    ? marrakesh(map as unknown as Oasis, heightAt)
+    : map.rivers
+    ? [jamsil(map.landmarks as JamsilOutlines, heightAt), riversOf(map.rivers, heightAt)]
+    : isParis(map)
+    ? paris(map, heightAt)
+    : eur(map.landmarks as EurOutlines, heightAt);
+  const kept = isParis(map) ? [...map.moat, map.river, ...map.palaces.map(({ walls }) => walls[0]!)] : map.forts || map.rivers ? [] : [OBELISK_LAWN];
   const faces = new FlatBuilder();
   const at = (x: number, z: number): V3 => [x, track.heightAt(x, z) - 1, z];
   // Only around the ground that is drawn, which may lie lower than this in places.
@@ -228,9 +242,9 @@ function inland(track: Track, room: Room, map: CityMap, ground: ReturnType<typeo
     faces.quad(at(left, top), at(left, bottom), at(right, bottom), at(right, top), plain);
   return {
     ground,
-    meshes: [...buildings, landmarks, ...rest, drawStreets(map, room, streetAt)],
+    meshes: [...buildings, landmarks, ...rest, drawStreets(map, room, heightAt)],
     boats: [],
-    closed: besideAny([...map.buildings.map((b) => b.slice(3)), ...(map.forts ?? []).map((f) => f.slice(1)), ...(map.pools ?? []), ...yards, ...(Object.values(map.landmarks ?? {}) as number[][])]),
+    closed: besideAny([...map.buildings.map((b) => b.slice(3)), ...(map.forts ?? []).map((f) => f.slice(1)), ...(map.pools ?? []), ...kept, ...(Object.values(map.landmarks ?? {}) as number[][])]),
     plant: (left) => plant(map, left, ground.heightAt, palette),
     land: faces.build(),
     landHeight: 0,
@@ -381,6 +395,7 @@ function shapeOf(track: Track, room: Room, map: CityMap, palette: Palette): Grou
     heightAt,
     toShore,
     coverAt,
+    ...(map.rivers || dug ? { farAt: (x: number, z: number) => room.fromRoad(x, z, FAR) > FAR, kindAt: dug ? (x: number, z: number) => coverAt(x, z) + 10 * dug.down(x, z) : coverAt } : {}),
     // The edges of the beach or the harbour by the track, so that they aren't jagged.
     fineAt: (x, z) => {
       if (map.side === 'none') return dug?.beside(x, z, 12) ?? false;
@@ -491,17 +506,21 @@ const BRICK: Paints = {
 /** How high a pitched roof is, and for each part of its top the outline and those of the yards inside it. 0 for a flat roof. */
 export type Roof = readonly [high: number, ...tops: number[][][]] | 0;
 
-/** @param roofs pitched ones, for each building in turn, if they have any */
-export function drawBuildings(map: Pick<CityMap, 'buildings'>, heightAt: (x: number, z: number) => number, paints = PALE, roofs: readonly Roof[] = []): THREE.Mesh[] {
+/**
+ * @param roofs pitched ones, for each building in turn, if they have any
+ * @param block buildings that stand this near each other share a mesh (m)
+ */
+export function drawBuildings(map: Pick<CityMap, 'buildings'>, heightAt: (x: number, z: number) => number, paints = PALE, roofs: readonly Roof[] = [], block = BLOCK): THREE.Mesh[] {
   const blocks = new Map<string, Facades>();
   const shopfronts = paints.shops ?? SHOPS;
   map.buildings.forEach(([bottom, top, detail, ...ring], k) => {
+    if (ring.length === 0) return;
     const corners = Array.from({ length: ring.length / 2 }, (_, i) => new THREE.Vector2(ring[2 * i], ring[2 * i + 1]));
     const middle = corners.reduce((sum, p) => sum.add(p), new THREE.Vector2()).divideScalar(corners.length);
     // Only low buildings beside the track cast shadows. A tower's would darken long stretches of the road, and the
     // sun's shadows reach only 90 m from the picture's subject: it would come and go.
     const shade = detail === 2 && top! < TOWER;
-    const key = `${Math.floor(middle.x / BLOCK)},${Math.floor(middle.y / BLOCK)},${shade}`;
+    const key = `${Math.floor(middle.x / block)},${Math.floor(middle.y / block)},${shade}`;
     let faces = blocks.get(key);
     if (!faces) blocks.set(key, (faces = new Facades()));
     const heights = corners.map((p) => heightAt(p.x, p.y));
@@ -615,7 +634,7 @@ export function facadeMaterial([every, wall]: readonly [every: number, wall: num
 
 function drawStreets(map: CityMap, room: Room, heightAt: (x: number, z: number) => number): THREE.Mesh {
   const faces = new FlatBuilder();
-  const STEP = 12;
+  const [STEP, LONG] = [12, 60];
   for (const [width, ...line] of map.streets) {
     const points = Array.from({ length: line.length / 2 }, (_, i) => new THREE.Vector2(line[2 * i], line[2 * i + 1]));
     /** The two sides of the street at a point, square to the way it runs there. */
@@ -641,7 +660,8 @@ function drawStreets(map: CityMap, room: Room, heightAt: (x: number, z: number) 
       const next = points[i + 1];
       const before = points[i - 1];
       const way = (next ?? p).clone().sub(before ?? p).normalize();
-      const steps = next ? Math.ceil(p.distanceTo(next) / STEP) : 1;
+      const far = (map.rivers !== undefined || isParis(map)) && next !== undefined && [p, p.clone().lerp(next, 0.5), next].every((at) => room.fromRoad(at.x, at.y, FAR) > FAR);
+      const steps = next ? Math.ceil(p.distanceTo(next) / (far ? LONG : STEP)) : 1;
       for (let k = 0; k < steps; k++) {
         const at = next ? p.clone().lerp(next, k / steps) : p;
         const here = k === 0 ? way : next!.clone().sub(p).normalize();
