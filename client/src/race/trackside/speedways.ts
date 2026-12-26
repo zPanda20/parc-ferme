@@ -8,6 +8,7 @@ import michigan from '../../../../tracks/grounds/michigan-oval.json';
 import milwaukee from '../../../../tracks/grounds/milwaukee-oval.json';
 import type { FlatBuilder } from './build';
 import { DOVER } from './dover';
+import { HOMESTEAD } from './homestead';
 import type { Room } from './room';
 
 /** What tracks/source/grounds.py found on the map, or in the laser survey. */
@@ -30,6 +31,8 @@ export interface Stand {
   rake: number;
   /** How far behind the wall it starts, and how high its front row is above the foot of the wall (m). Without it, it starts at the wall. */
   back?: readonly [behind: number, up: number];
+  /** The colour of its seats, if it isn't that of the others. */
+  seats?: string;
   /** In blocks about this long with gaps between them (m). Without it, it is one long stand. */
   block?: number;
 }
@@ -81,6 +84,8 @@ export interface Lawn {
   from: number;
   to: number;
   shades: readonly [string, string];
+  /** Stretches in other colours, in turn every so many metres. */
+  painted?: readonly { from: number; to: number; shades: readonly [string, string]; every: number }[];
   /** Painted on it: a word, or an oval with a ring round it. How long it is (m), and what it is painted in. */
   signs: readonly { at: number; word?: string; size: number; colours: readonly [string, string] }[];
 }
@@ -331,4 +336,5 @@ export const SPEEDWAYS: Record<string, Speedway> = {
   'kansas-oval': KANSAS,
   'dover-oval': DOVER,
   'las-vegas-oval': LAS_VEGAS,
+  'homestead-oval': HOMESTEAD,
 };

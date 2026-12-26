@@ -241,7 +241,9 @@ The largest gaps are mostly on steep climbs and drops, where a 10 m error in a c
 - *The start line, the pit boxes and the speed limit lines* are the real ones: the line shows in the laser survey, the boxes' concrete and the yellow lines on the aerial photo of 11 June 2022.
 - *The pit lane* comes out along the apron through turns 1 and 2, as at Michigan. Where it ends is an **estimate**.
 
-**Homestead-Miami.** Only the oval, raced anticlockwise, without stands or surroundings so far.
+**Homestead-Miami.** Only the oval, raced anticlockwise.
+
+![Homestead decorated: from above, the end of the pit wall with the painted strip, cars leaving the front straight, the palms behind the back straight](screenshots/homestead-race.jpg)
 
 ![Homestead: the back straight, turns 1 and 2 with the pit lane inside them, turn 3 from above, the whole circuit](screenshots/homestead.jpg)
 
@@ -254,6 +256,7 @@ The largest gaps are mostly on steep climbs and drops, where a 10 m error in a c
 - *Heights:* the back straight is 4.4 m higher than the front straight.
 - *Pit lane:* the real one is a lane of its own inside the apron. It leaves the back straight before turn 3, where the survey shows the painted line, and goes on round turns 1 and 2 to the back straight. The row of boxes (40.5 m between ours) and the speed limit lines are from the paint on the lane; which of the lines across it are the limit's, and where exactly the lane joins the back straight, are **estimates**.
 - *Barriers inside the turns* are an **estimate** too: in reality there is only grass between the oval and the pit lane.
+- *Around it* (`trackside/homestead.ts` and `tracks/grounds/homestead-oval.json`): the stand, its suites and towers, the garages, the tall building at turn 1 and the scoring tower have their places and heights from the laser survey of 2021. The road course, walls, palms, sand and fountain are placed on the aerial photo of November 2025; roads and lakes are OpenStreetMap's. The blue and sand seats, the garage doors and the pink and teal strip are from Luke's picture: in the photo that strip is pale concrete. What is parked is our own.
 - *Lap length:* 1.5 miles is NASCAR's figure. The middle of the road is 0.4% shorter.
 
 **Pit lanes.** Every lane follows the real one: the route, the side of the lap and the places where it leaves and joins come from OpenStreetMap, and match the lanes drawn on Luke's maps (Norisring's is drawn by hand). The last metres at each end are smoothed, because the map joins the roads with a kink. Nine lanes differ from the map: Monza has the longer exit used since 2024, Indianapolis runs through the Speedway's own pit lane, and Milwaukee's, Michigan's, Auto Club's, Chicagoland's, Kansas's, Dover's and Las Vegas's are longer (see Ovals).
@@ -591,7 +594,7 @@ python3 edges.py          # before that, for the walls and widths of Michigan, M
 - Monaco: © Mapterhorn. Which national survey it passes on for Monaco is still to be confirmed.
 - Watkins Glen, Laguna Seca, Daytona, Indianapolis, Michigan, Milwaukee, Auto Club, Chicagoland, Kansas, Dover, Las Vegas, Homestead (heights), Long Beach and Cleveland (width only): U.S. Geological Survey (public domain).
 - Kansas's apron and surroundings: aerial photo of 2025 from the USDA's NAIP (public domain), by way of Microsoft Planetary Computer.
-- Homestead, edges and paint: 2021 Miami-Dade ITD Lidar, Miami-Dade County, by way of NOAA's Digital Coast (no use restrictions).
+- Homestead, edges, paint and buildings: 2021 Miami-Dade ITD Lidar, Miami-Dade County, by way of NOAA's Digital Coast (no use restrictions). Its surroundings: aerial photo of 2025 from the USDA's NAIP (public domain), by way of Microsoft Planetary Computer.
 - New York: U.S. Geological Survey (public domain), by way of Mapterhorn; aerial photo of 2022 from the USDA's NAIP (public domain), by way of Microsoft Planetary Computer (Las Vegas's pit lane is from one too); heights of the sheds and cranes from the 2014 laser survey of New York City.
 - Interlagos and the São Paulo street circuit: Prefeitura Municipal de São Paulo, 2017 laser survey, by way of the Registry of Open Data on AWS (listed there under GPL 3.0).
 - Kyalami, Chang, Mount Panorama and Punta del Este: Copernicus DEM, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA.
