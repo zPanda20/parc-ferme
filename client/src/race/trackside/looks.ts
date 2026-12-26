@@ -217,6 +217,8 @@ export interface Look {
   banners?: readonly [string, string];
   /** Only the track itself, the pits and the barriers: no stands, crowds, paddock, flags or trees. */
   plain?: boolean;
+  /** The colour of the lap's road, if it isn't asphalt. The pit lane and an oval's apron stay as they are. */
+  road?: string;
   /** Floors on top of the garages. */
   pitFloors?: number;
   /** Its real woods, houses and river (country.ts). Its stands have their real places too, in `extras`. */
@@ -472,6 +474,8 @@ const LOOKS: Record<string, Look> = {
   },
   indianapolis,
   'indianapolis-oval': indianapolis,
+  // Only the track so far, without the stands that close it in all round.
+  'bristol-oval': { ...american, palette: { ...forest, relief: 0 }, towns: ['BRISTOL', 'THUNDER VALLEY'], road: '#a8a59c', plain: true },
   // What stands round these four is in speedways.ts.
   'auto-club-oval': {
     ...american,

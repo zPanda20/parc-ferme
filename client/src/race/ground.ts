@@ -24,6 +24,8 @@ const UNDER_REST = 0.05;
 /** Right beside a road (m), the ground rises no steeper than this, or its triangles would cut into the road. */
 const FOOT = FINE * Math.SQRT2;
 const FOOT_SLOPE = 0.35;
+/** Half a fine square to each side. */
+const AROUND = [[FINE / 2, 0], [-FINE / 2, 0], [0, FINE / 2], [0, -FINE / 2]] as const;
 
 /** Ground that isn't simply the track's own: a shore, or a town. */
 export interface GroundShape {
@@ -214,6 +216,10 @@ function patches(positions: readonly number[], grass: readonly string[], plain: 
 /** The height of the mesh at (x, z). */
 function under(heightAt: GroundShape['heightAt'], roads: RoadPoint[] | undefined, x: number, z: number): number {
   let y = heightAt(x, z) - dip(roads, x, z);
+  // Under a road, nobody sees the ground: it takes the lowest height around, so that its triangles don't cut across a
+  // crease in the road, such as the foot of a steep bank.
+  if (roads?.some(([rx, rz, half]) => Math.hypot(x - rx, z - rz) < half))
+    for (const [dx, dz] of AROUND) y = Math.min(y, heightAt(x + dx, z + dz) - UNDER_ROAD);
   // Below a cliff, such as between the two halves of a hairpin on a hillside.
   for (const [rx, rz, half] of roads ?? []) {
     const away = Math.hypot(x - rx, z - rz);
