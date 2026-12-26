@@ -119,7 +119,8 @@ test('a speedway championship visits every speedway once and ends at Indianapoli
   }
   expect(room.season!.over).toBe(true);
   expect(total(room.season!.drivers)).toBe(calendar.length * POINTS.reduce((a, b) => a + b));
-}, 30_000);
+  // A race takes about 3 s, and twice that on a slow machine.
+}, SPEEDWAYS.length * 15_000);
 
 test('a circuit that cannot be prepared makes way for the test circuit', async () => {
   broken = [...REAL_TRACKS];
