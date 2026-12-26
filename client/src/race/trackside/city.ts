@@ -8,6 +8,7 @@ import type { Track } from 'race-manager-3d-engine';
 import type { Solid } from 'race-manager-3d-engine/director';
 import * as THREE from 'three';
 import cleveland from '../../../../tracks/city/cleveland.json';
+import docklandsMap from '../../../../tracks/city/london.json';
 import longBeach from '../../../../tracks/city/long-beach.json';
 import redHook from '../../../../tracks/city/new-york.json';
 import marrakech from '../../../../tracks/city/marrakesh.json';
@@ -28,6 +29,7 @@ import { ringOf } from './landmarks';
 import { besideBurke, burke } from './burke';
 import { APARTMENTS, jamsil, PLAZA, riversOf, type JamsilOutlines } from './jamsil';
 import { besideLandmark, longBeach as drawLongBeach, type Outlines } from './longBeach';
+import { docklands, type DockOutlines } from './docklands';
 import { downtown, type Skyline } from './downtown';
 import { FAR_LAND, newYork, type Harbour, type PortOutlines, type PortScene } from './newYork';
 import type { Palette } from './looks';
@@ -78,6 +80,8 @@ export interface CityMap {
   riverbeds?: number[][];
   /** Wide rivers on dry land: each piece as rings of x, z. */
   rivers?: number[][][];
+  /** Railway lines, as x, z of each point. With these the water around is London's docks (docklands.ts). */
+  rails?: number[][];
   /** Outlines, as x, z of each corner, of what longBeach.ts, downtown.ts, newYork.ts, rome.ts, saoPaulo.ts and jamsil.ts build by hand. */
   landmarks?: object;
   /** Width, then x, z of each point. */
@@ -99,7 +103,7 @@ export interface CityMap {
   boats?: number[][];
 }
 
-const CITIES: Record<string, CityMap> = { cleveland, 'long-beach': longBeach, marrakesh: marrakech, 'montreal-street': montrealStreets, 'new-york': redHook, paris: invalides as unknown as CityMap, 'punta-del-este': puntaDelEste, rome: eurMap, santiago: parqueOHiggins, 'sao-paulo': saoPauloMap, seoul, 'surfers-paradise': surfersParadise };
+const CITIES: Record<string, CityMap> = { cleveland, london: docklandsMap, 'long-beach': longBeach, marrakesh: marrakech, 'montreal-street': montrealStreets, 'new-york': redHook, paris: invalides as unknown as CityMap, 'punta-del-este': puntaDelEste, rome: eurMap, santiago: parqueOHiggins, 'sao-paulo': saoPauloMap, seoul, 'surfers-paradise': surfersParadise };
 
 const COVER = { park: 1, sand: 2, yard: 3 };
 /** Buildings that stand this near each other share a mesh (m). */
@@ -149,6 +153,8 @@ const SHALLOWS = new THREE.Color('#5fbcbd');
 const DEEP = new THREE.Color('#2a7fa6');
 const RIVER = new THREE.Color('#4a93a3');
 const FOAM = '#eef6f5';
+/** London's road north of the halls lies up to 1.4 m lower than the water in the dock, which ends south of this line. */
+const DOCK_EDGE = -14;
 /** Beyond the port: the roofs and streets of a big city. */
 const BOROUGHS = '#8f8f86';
 /** Beyond Montreal's east end: streets and roofs with trees between them. */
@@ -157,7 +163,7 @@ const UMBRELLAS = ['#e25b4a', '#f3c64b', '#f4f1e8', '#3f9fb5'];
 
 export interface City {
   /** What to build the ground from. */
-  ground: GroundShape;
+  ground: GroundShape & { /** Metres to the water, more than 0 on land. */ toShore?: (x: number, z: number) => number };
   /** All but the boats. */
   meshes: THREE.Mesh[];
   boats: THREE.InstancedMesh[];
@@ -187,10 +193,11 @@ export function buildCity(track: Track, room: Room, palette: Palette): City | nu
     : north
     ? [...burke(track, room, map.sea), downtown(map.landmarks as Skyline, map.sea)]
     : map.landmarks ? drawLongBeach(map.landmarks as Outlines, room, ground.heightAt, map.sea) : [];
-  const buildings = drawBuildings(map, ground.heightAt, port ? BRICK : PALE);
+  const outer = map.rails ? beyond(track) : null;
+  const buildings = drawBuildings(map, ground.heightAt, map.rails ? STOCK : port ? BRICK : PALE, [], map.rails ? 2 * BLOCK : BLOCK, outer);
   return {
     ground,
-    meshes: [...buildings, ...landmarks, ...(port?.solid ?? []), drawStreets(map, room, ground.heightAt), north || port ? lake(map.sea, palette.sky) : drawWater(map), ...(map.coast.length > 0 ? [drawFoam(map)] : []), ...(map.docks ? [drawDocks(map.docks, map.sea)] : [])],
+    meshes: [...buildings, ...landmarks, ...(port?.solid ?? []), drawStreets(map, room, ground.heightAt, outer), north || port ? lake(map.sea, palette.sky, map.rails && DOCK_EDGE) : drawWater(map), ...(map.coast.length > 0 ? [drawFoam(map)] : []), ...(map.docks ? [drawDocks(map.docks, map.sea)] : [])],
     boats: map.boats ? boats(map.boats, map.sea).filter(({ count }) => count > 0) : [],
     closed: closedBy(map, ground.toShore, port?.taken),
     plant: (left) => plant(map, left, ground.heightAt, palette),
@@ -217,6 +224,7 @@ function solidOf(mesh: THREE.Mesh): Solid {
 }
 
 function portOf(track: Track, room: Room, map: CityMap & { far: Harbour }, { heightAt, toShore, coverAt }: ReturnType<typeof shapeOf>): PortScene {
+  if (map.rails) return docklands(track, room, { outlines: map.landmarks as DockOutlines, quays: map.quays!, far: map.far, rails: map.rails, heightAt, sea: map.sea });
   const outlines = map.landmarks as PortOutlines;
   const built = besideAny([...map.buildings.map((b) => b.slice(3)), ...Object.values(outlines)]);
   return newYork(track, room, {
@@ -250,7 +258,7 @@ const isPark = ({ landmarks }: CityMap) => landmarks !== undefined && 'elipse' i
 const isParis = (map: CityMap): map is CityMap & ParisMap => 'palaces' in map;
 
 /** Is a triangle far from the track, with its back to every camera there? */
-function facingAway(track: Track, room: Room): (a: V3, b: V3, c: V3) => boolean {
+export function facingAway(track: Track, room: Room): (a: V3, b: V3, c: V3) => boolean {
   /** Higher over the road than the television helicopter flies, and how far beside it a camera may be (m). */
   const [HIGH, WIDE] = [60, 30];
   const main = track.paths.main!;
@@ -349,7 +357,7 @@ function riverside(track: Track, map: CityMap, room: Room, ground: ReturnType<ty
 }
 
 /** Knows what is so far off that only the cameras beside the lap see it, from below. */
-interface Outer {
+export interface Outer {
   /** Metres from there to the lap. */
   away: (x: number, z: number) => number;
   /** Does a wall from p to q, with its front to the left of that, turn its back on all of the lap? */
@@ -358,7 +366,7 @@ interface Outer {
   eye: number;
 }
 
-function beyond(track: Track): Outer {
+export function beyond(track: Track): Outer {
   const { main } = track.paths;
   const lap = Array.from({ length: Math.ceil(main.length / 10) }, (_, i) => main.pointAt(i * 10, 0));
   /** The cameras stand this far from the middle of the road at most (m). */
@@ -520,6 +528,7 @@ function shapeOf(track: Track, room: Room, map: CityMap, palette: Palette): Grou
     coverAt,
     // Hills hide more of a big square's faults than a plain would. Under water there are no parks.
     ...(map.relief ? { farAt: (x: number, z: number) => room.fromRoad(x, z, FROM_AIR) > FROM_AIR, kindAt: (x: number, z: number) => (toShore(x, z) < -BANK ? -1 : coverAt(x, z)), offAt: ROUGH } : {}),
+    ...(map.rails ? { farAt: (x: number, z: number) => room.fromRoad(x, z, FAR) > FAR, kindAt: (x: number, z: number) => (toShore(x, z) < -BANK ? -1 : room.fromRoad(x, z, 2 * FAR) < 2 * FAR ? coverAt(x, z) : 0), offAt: ROUGH } : {}),
     ...(map.rivers || dug ? { farAt: (x: number, z: number) => room.fromRoad(x, z, FAR) > FAR, kindAt: dug ? (x: number, z: number) => (room.fromRoad(x, z, 2 * FAR) < 2 * FAR ? coverAt(x, z) : 0) + 10 * dug.down(x, z) : coverAt } : {}),
     // The edges of the beach or the harbour by the track, so that they aren't jagged.
     fineAt: (x, z) => {
@@ -628,6 +637,16 @@ const BRICK: Paints = {
   houses: 14,
   shops: ['#5d6a70', '#6d5148', '#77797a'],
   windows: [3.4, 1.9],
+};
+
+/** London: terraces of yellow stock brick under slate, and newer blocks in white, grey and brick. */
+const STOCK: Paints = {
+  walls: ['#b59a74', '#a98a66', '#c2ab88', '#9f7a5c', '#d8d3c6', '#b0a08a'],
+  tall: ['#d9dad6', '#b9c0c4', '#c7b69c', '#a8b0b6', '#e4e2da'],
+  roofs: ['#a4a29c', '#b3b0a8', '#8f9091'],
+  tiles: ['#6f6a68', '#7d7672', '#8a6a58', '#77777a'],
+  houses: 10,
+  windows: [3.6, 1.9],
 };
 
 /** How high a pitched roof is, and for each part of its top the outline and those of the yards inside it. 0 for a flat roof. */
@@ -890,8 +909,15 @@ function drawWater({ grid, shore, sea, coast }: CityMap): THREE.Mesh {
 }
 
 /** A lake as far as the eye can see. The ground covers it wherever it is higher. */
-function lake(sea: number, sky: string): THREE.Mesh {
+/** @param north where it ends, if land north of there is lower than the water */
+function lake(sea: number, sky: string, north?: number): THREE.Mesh {
   const mesh = buildSea(sea, sky);
+  if (north !== undefined) {
+    // Small pieces, as far as the river: one huge sheet this little below the ground shows through it near its edge.
+    const [wide, deep] = [9000, 4500];
+    mesh.geometry.dispose();
+    mesh.geometry = new THREE.PlaneGeometry(wide, deep, 12, 6).rotateX(-Math.PI / 2).translate(0, 0, north + deep / 2);
+  }
   mesh.name = 'Water';
   // Before the land and the ground, which cover it in the view of the whole circuit too: there they leave no depth behind.
   mesh.renderOrder = -2.5;

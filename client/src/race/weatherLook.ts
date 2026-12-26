@@ -190,8 +190,9 @@ export class WeatherLook {
    * Call once the camera is in place.
    * @param passed race time since the last picture
    * @param plain leave out the haze, the clouds and the drops: for the view of the whole circuit
+   * @param indoors is the camera under a roof? No drops fall there
    */
-  update(rain: number, water: number, passed: number, seconds: number, plain: boolean): void {
+  update(rain: number, water: number, passed: number, seconds: number, plain: boolean, indoors = false): void {
     const share = Number.isNaN(this.rain) ? 1 : 1 - Math.exp(-seconds / FOLLOW);
     this.rain = settle(lerp(this.rain || 0, rain, share), rain);
     this.water = settle(lerp(this.water || 0, water, share), water);
@@ -222,7 +223,7 @@ export class WeatherLook {
     this.dome.position.copy(camera.position);
     this.dome.material.uniforms.cover!.value = cover;
     const low = camera.position.y - this.stage.groundAt(camera.position.x, camera.position.z) < RAIN_BELOW;
-    this.drops.update(low && !plain ? this.rain : 0, Math.max(0, Math.min(passed, 0.1)), camera);
+    this.drops.update(low && !plain && !indoors ? this.rain : 0, Math.max(0, Math.min(passed, 0.1)), camera);
   }
 
   /** Keeps what stands on the horizon as far from the camera as ever, and hides it behind the rain. */

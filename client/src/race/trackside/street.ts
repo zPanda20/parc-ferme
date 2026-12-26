@@ -5,6 +5,7 @@ import { inChicane } from '../../../../rules/openwheel/runoff';
 import { BOARDS, NAMES } from './boardNames';
 import { FlatBuilder, type V3 } from './build';
 import { Room } from './room';
+import { stretchAt, type Look } from './looks';
 import type { TyreWalls } from './trackside';
 
 /** A stretch of the lap with people behind the wall. */
@@ -16,12 +17,12 @@ export interface Watched {
 
 const FENCE = { post: 6, height: 3.6, lean: 0.4, behind: 0.45, behindTyres: 1.8 };
 /** Boards lie on the side of the wall that faces the road, in runs with bare wall between them (m). */
-const BOARD = { length: 6, low: 0.14, high: 0.84, run: 72, gap: 84 };
+const BOARD = { length: 6, low: 0.14, high: 0.84, run: 72, gap: 84, close: 6 };
 /** Boards need this much straight wall: the radius it bends with, at least (m). */
 const STRAIGHT = 90;
 
 /** Heights are the race's: the walls stand on the land that the cars drive on. */
-export function buildStreet(track: Track, barriers: Barriers, tyres: TyreWalls, watched: readonly Watched[]): THREE.Mesh[] {
+export function buildStreet(track: Track, barriers: Barriers, tyres: TyreWalls, watched: readonly Watched[], look: Look): THREE.Mesh[] {
   const { main } = track.paths;
   const lap = new Room(track, barriers);
   const others = track.routes.filter((id) => id !== 'main').map((id) => track.paths[id]!);
@@ -83,7 +84,7 @@ export function buildStreet(track: Track, barriers: Barriers, tyres: TyreWalls, 
   const uvs: number[] = [];
   let run = 0;
   for (const side of [-1, 1] as const)
-    for (let start = side > 0 ? 40 : 110; start + BOARD.run < main.length; start += BOARD.run + BOARD.gap, run++)
+    for (let start = side > 0 ? 40 : 110; start + BOARD.run < main.length; start += BOARD.run + (look.stretches ? BOARD.close : BOARD.gap), run++)
       for (let k = 0; k * BOARD.length < BOARD.run; k++) {
         const [a, b] = [start + k * BOARD.length, start + (k + 1) * BOARD.length - 0.15];
         const middle = (a + b) / 2;
@@ -98,7 +99,8 @@ export function buildStreet(track: Track, barriers: Barriers, tyres: TyreWalls, 
         );
         // Where the wall itself moves away from the road, a flat board would stick out of it.
         if (!clear || [a - 4, a, b, b + 4].some((s) => Math.abs(wallAt(s, side) - wallAt(middle, side)) > 0.03)) continue;
-        const name = (run * 2 + (Math.floor(k / 2) % 2)) % NAMES.length;
+        const turn = Math.floor(k / 2) % 2;
+        const name = stretchAt(look, main.wrap(middle))?.names[turn] ?? (run * 2 + turn) % NAMES.length;
         const [v0, v1] = [1 - (name + 1) / NAMES.length, 1 - name / NAMES.length];
         // Read from the road, the text runs with the lap on the left, and against it on the right.
         const [u0, u1] = side > 0 ? [1, 0] : [0, 1];

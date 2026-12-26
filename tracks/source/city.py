@@ -360,6 +360,39 @@ CITIES = {
         'seen': 200,
         'rivers': (127.020, 37.480, 127.130, 37.560),
     },
+    # The ExCeL on the Royal Victoria Dock, with Silvertown across the water and Canary Wharf behind.
+    'london': {
+        'area': (0.013, 51.497, 0.050, 51.514),
+        'reach': 420,
+        'towers': 30,
+        'margin': 660,
+        'through': True,
+        'grid': 6,
+        'sea': 'around',
+        'rise': 1,
+        # The water of the dock in the laser survey (m above sea level).
+        'level': 4.1,
+        'yard': 110,
+        'garages': 17,
+        'seen': 200,
+        # Beyond that the houses have no small steps and corners.
+        'plainer': True,
+        # Railways are drawn this near to the lap (m).
+        'rails': 330,
+        # Drawn by hand in client/src/race/trackside/docklands.ts and excel.ts. As x and z of two corners (m): the ExCeL with
+        # its station and the ways to it, its newest halls, and the yacht.
+        'gone': [(-346, -256, 322, 84), (322, -46, 532, 60), (-425, 48, -300, 73)],
+        'landmarks': {
+            'warehouse w': [(0.02293, 51.50775)],
+            'warehouse k': [(0.02293, 51.50891), (0.02423, 51.50891), (0.02538, 51.50891), (0.02365, 51.50891)],
+            'mills': [(0.02999, 51.50528)],
+        },
+        # Canary Wharf, from the map: west, south, east, north, and how high a building there has to be (m).
+        'skyline': [((-0.030, 51.4955, -0.006, 51.510), 75)],
+        # The land around the docks, as far as it can be seen. It ends at the water.
+        'harbour': (-0.045, 51.480, 0.085, 51.535),
+        'wet': True,
+    },
 }
 # How far from the shore the grid of water looks (m). It has a point every 12 m, if a city has no `grid` of its own.
 SHORE = 40
@@ -882,8 +915,15 @@ def skyline(c, to_track, near, lap):
     def flat(high, p, scale=1):
         return [round(high * scale), *(round(v * scale) for v in ring_of(shapely.geometry.polygon.orient(p)))]
 
-    own = Point(to_track(*np.array([c['one world trade center']]).T)[0])
-    towers = [flat(high, p) for area, least in c['skyline'] for high, p in blocks(area, least) if p.distance(own) > 25]
+    own = Point(to_track(*np.array([c['one world trade center']]).T)[0]) if 'one world trade center' in c else Point()
+    towers = [flat(high, p) for area, least in c['skyline'] for high, p in blocks(area, least) if own.is_empty or p.distance(own) > 25]
+    if c.get('wet'):
+        # Land that isn't an island: all that isn't water.
+        west, south, east, north = c['harbour']
+        frame = MultiPoint(to_track(np.array([west, east, east, west]), np.array([south, south, north, north]))).convex_hull
+        water = unary_union([g.buffer(1) for t, g in features(c['harbour'], to_track, 13, ('water',))['water'] if 'Polygon' in g.geom_type and g.area > 3000])
+        land = [g for g in polygons([shapely.simplify(frame.difference(water).difference(near), 20)]) if g.area > 30000]
+        return {'land': [[[round(v) for p in ring.coords[:-1] for v in p] for ring in (g.exterior, *(r for r in g.interiors if Polygon(r).area > 30000))] for g in land], 'towers': towers, 'island': [], 'trees': []}
     area, least, away = c['behind']
     towers += [flat(high, p, away / math.hypot(*p.centroid.coords[0])) for high, p in blocks(area, least)]
     earth = features(c['harbour'], to_track, 13, ('earth',))['earth']
@@ -949,7 +989,7 @@ def build(track_id):
     if 'surroundings' in c:
         map_['buildings'], scene, real = c['surroundings'](to_track, lap, map_, clear)
 
-    water = unary_union([g.buffer(0.2) for t, g in map_['water'] if t['kind'] in ('ocean', 'water', 'river') and 'Polygon' in g.geom_type])
+    water = unary_union([g.buffer(0.2) for t, g in map_['water'] if t['kind'] in ('ocean', 'water', 'river', *(('dock',) if c.get('wet') else ())) and 'Polygon' in g.geom_type])
     water = unary_union([g for g in polygons([water]) if g.area > 1500])
     piers = unary_union([g for t, g in map_['landuse'] if t['kind'] == 'pier' and 'Polygon' in g.geom_type])
     if c.get('sea') == 'around':
@@ -1043,9 +1083,12 @@ def build(track_id):
     for reach, line in c.get('drawn', []):
         at = to_track(*np.array(line).T)
         by_hand.append((LineString(at) if len(at) > 1 else Point(at[0])).buffer(reach))
+    by_hand += [rectangle(*corners) for corners in c.get('gone', ())]
     if 'rivers' in c:
         # Today's map has roads and building sites where the stadiums were in the race of 2022.
         streets = outside(streets, unary_union(by_hand).buffer(4))
+    if 'gone' in c:
+        streets = outside(streets, unary_union([rectangle(*corners) for corners in c['gone']]))
     if 'forts' in c:
         grown, dates, olives, gardens, groves, walls = oasis(np.random.default_rng(3), c, map_, to_track, lap, clear, unary_union([g for _, g in map_['buildings']]).buffer(3), streets)
         by_hand.append(walls.buffer(2))
@@ -1146,6 +1189,8 @@ def build(track_id):
     buildings = buildings_of(layer, clear, flight(points[::3]), lap, c, height_of)
     if 'seen' in c:
         buildings = seen(buildings, points[::10], c['seen'])
+        if c.get('plainer'):
+            buildings = [b if Polygon(np.reshape(b[3:], (-1, 2))).distance(lap) < c['seen'] else plainer(b) for b in buildings]
     if 'behind' in c:
         # Where the game has no room for a tree: beside a house, a landmark or water.
         rings = [*(b[3:] for b in buildings), *scene['moat'], scene['river'], *(p['walls'][0] for p in scene['palaces']), *scene['landmarks'].values()]
@@ -1175,6 +1220,7 @@ def build(track_id):
         # The yards of the houses farther off don't show from the track.
         **({'roofs': [roof_over(b[3:], *c['mansards'], b[2] > 0 and Polygon(np.reshape(b[3:], (-1, 2))).distance(lap) < c['behind']) if b[2] >= 0 else 0 for b in buildings]} if 'mansards' in c else {}),
         **drawn,
+        **({'rails': rails(map_['roads'], frame, lap, c['rails'])} if 'rails' in c else {}),
         **({'pools': [ring_of(shapely.simplify(g, 0.8)) for g in polygons([unary_union([g.buffer(0.2) for t, g in map_['water'] if t['kind'] == 'water' and 'Polygon' in g.geom_type])]) if g.area > 300 and g.distance(lap) < c['lakes']], 'cones': c['cones'], 'light': True} if 'lakes' in c else {}),
         **scene,
         'streets': streets,
@@ -1235,6 +1281,13 @@ def coastline(area, to_track, near, river=False):
 PLAIN = 500
 
 
+def plainer(building):
+    """A building far away without its small steps and corners."""
+    shape_ = Polygon(np.reshape(building[3:], (-1, 2)))
+    plain = max(polygons([shapely.simplify(shape_.buffer(3, join_style='mitre').buffer(-3, join_style='mitre'), 3)]), key=lambda g: g.area, default=shape_)
+    return [*building[:3], *ring_of(shapely.geometry.polygon.orient(plain), 1)] if len(plain.exterior.coords) < len(shape_.exterior.coords) else building
+
+
 def seen(buildings, points, least):
     """Those that show from the track over the ones in front of them, and all that are near to it.
 
@@ -1277,6 +1330,13 @@ def seen(buildings, points, least):
             b = [*b[:3], *ring_of(shapely.geometry.polygon.orient(simple))]
         out.append(b if k else [])
     return out
+
+
+def rails(roads, frame, lap, reach):
+    """Railway lines on the ground, as x, z of each point."""
+    lines = [g for t, g in roads if t['kind'] == 'rail' and t.get('kind_detail') in ('rail', 'light_rail') and 'Line' in g.geom_type]
+    merged = shapely.line_merge(unary_union(lines)).intersection(frame).intersection(lap.buffer(reach))
+    return [[round(v, 1) for p in shapely.simplify(g, 0.4).coords for v in p] for g in getattr(merged, 'geoms', [merged]) if 'Line' in g.geom_type and g.length > 60]
 
 
 def behind(buildings, palaces, trees, sizes, points, least, roof):

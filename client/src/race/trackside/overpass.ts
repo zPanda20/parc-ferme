@@ -55,6 +55,8 @@ const LINE = '#dcdcd6';
 export interface Roof {
   over: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[];
   covers(x: number, z: number): boolean;
+  /** For a building: is this place inside it? No rain falls there, and a camera in it doesn't look through the roof. */
+  indoors?(x: number, y: number, z: number): boolean;
 }
 
 export interface Overpass extends Roof {

@@ -29,7 +29,7 @@ export interface Harbour {
   trees: number[];
 }
 
-interface Port {
+export interface Port {
   outlines: PortOutlines;
   /** The edges of the water, with the land on the right of whoever looks from corner to corner. */
   quays: readonly number[][];
@@ -149,7 +149,8 @@ export function newYork(track: Track, room: Room, port: Port): PortScene {
 }
 
 /** Concrete from under the water up to a kerb along the edge, dark where the tide reaches. */
-function quays(faces: FlatBuilder, room: Room, { quays: lines, heightAt, sea }: Port): void {
+/** @param bollardsTo there are none further from the lap than this (m) */
+export function quays(faces: FlatBuilder, room: Room, { quays: lines, heightAt, sea }: Pick<Port, 'quays' | 'heightAt' | 'sea'>, bollardsTo = Infinity): void {
   const [WIDE, KERB] = [2.6, 0.07];
   for (const flat of lines) {
     const line = ringOf(flat);
@@ -181,14 +182,14 @@ function quays(faces: FlatBuilder, room: Room, { quays: lines, heightAt, sea }: 
       // Bollards.
       for (let d = 9; d < long - 4; d += 22) {
         const b = p.clone().lerp(q, d / long).addScaledVector(m, 0.25);
-        if (room.free(b.x, b.y, 0.6)) faces.box([b.x, top[i]! + ((top[i + 1]! - top[i]!) * d) / long, b.y], 0.6, [0.5, 0.55, 0.5], DARK);
+        if (room.free(b.x, b.y, 0.6) && room.fromRoad(b.x, b.y, Math.min(bollardsTo, 1000)) <= bollardsTo) faces.box([b.x, top[i]! + ((top[i + 1]! - top[i]!) * d) / long, b.y], 0.6, [0.5, 0.55, 0.5], DARK);
       }
     }
   }
 }
 
 /** A word on something upright, about (u, y). It reads from the front of the site, or from its back. */
-function letters(s: Site, word: string, u: number, v: number, y: number, high: number, colour: string, behind = false): void {
+export function letters(s: Site, word: string, u: number, v: number, y: number, high: number, colour: string, behind = false): void {
   const way = behind ? -1 : 1;
   strokes(word, high, (a, b) => {
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -349,7 +350,7 @@ function carPark(faces: FlatBuilder, paint: FlatBuilder, room: Room, { heightAt,
 }
 
 /** Moves something built about the origin, its bow at +z, to its place on the water. */
-function afloat(target: FlatBuilder, own: FlatBuilder, x: number, z: number, heading: number, sea: number): void {
+export function afloat(target: FlatBuilder, own: FlatBuilder, x: number, z: number, heading: number, sea: number): void {
   const geometry = own.build().rotateY(heading).translate(x, sea, z);
   const { position, color } = geometry.attributes as Record<string, THREE.BufferAttribute>;
   const c = new THREE.Color();

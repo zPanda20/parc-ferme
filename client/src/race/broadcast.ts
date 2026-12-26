@@ -192,7 +192,8 @@ export class Broadcast {
       rig.update(race, time, car, seconds);
     }
     this.seeThroughRoof(race, time, car, seconds);
-    this.weather.update(this.sky.rain, this.sky.water, passed, seconds, view === 'circuit');
+    const { x, y, z } = stage.camera.position;
+    this.weather.update(this.sky.rain, this.sky.water, passed, seconds, view === 'circuit', this.world.roof?.indoors?.(x, y, z));
     this.weather.fade(this.world.horizon);
     const { water } = this.weather.now;
     this.effects.water = water;
@@ -206,7 +207,8 @@ export class Broadcast {
     const { roof } = this.world;
     if (!roof) return;
     const { x, y, z } = sampleCar(race, time, car);
-    const hidden = this.stage.camera.position.y > y + 5 && roof.covers(x, z);
+    const { position } = this.stage.camera;
+    const hidden = position.y > y + 5 && roof.covers(x, z) && !roof.indoors?.(position.x, position.y, position.z);
     const cut = this.lastRoofView !== (this.lastRoofView = this.view === 'tv' ? this.shot : this.view);
     const share = cut ? 1 : 1 - Math.exp(-seconds / ROOF_FADE);
     for (const { material } of roof.over) {

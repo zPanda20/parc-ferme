@@ -47,6 +47,7 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 | `bern` | 2019 Swiss E-Prix, 13 corners | 2,716 m | 2,750 m | 56.6 m | laser survey, 0.5 m grid | laser survey |
 | `hong-kong` | 2016-2019 Hong Kong E-Prix, 10 corners | 1,876 m | 1,860 m | 2.1 m | laser survey, 0.5 m grid, 2020 | laser survey |
 | `rome` | 2018 and 2019 Rome E-Prix, 21 corners | 2,840 m | 2,849 m | 21.6 m | spot heights on the road in the region's 1:5,000 map, 2002-03 | **estimated** from the slopes |
+| `london` | 2023 onward London E-Prix at the ExCeL, 20 corners | 2,077 m | 2,090 m | 7.7 m | laser survey, 1 m grid; the halls and both ramps (turns 18 to 8) **estimated** | laser survey; flat from turns 18 to 8 |
 | `paris` | 2016 to 2019 Paris E-Prix, 14 corners | 1,914 m | 1,920 m | 5.5 m | laser survey, 0.5 m grid | laser survey |
 | `sao-paulo` | São Paulo E-Prix since 2023, 11 corners | 2,916 m | 2,933 m | 2.8 m | laser survey, about 1.5 points per m², 2017 | laser survey |
 | `new-york` | 2021 and 2022 New York City E-Prix, 14 corners | 2,270 m | 2,320 m | 1.2 m | laser survey, 1 m grid or finer | laser survey |
@@ -159,6 +160,7 @@ The largest gaps are mostly on steep climbs and drops, where a 10 m error in a c
 | Circuit Dijon-Prenois | Villeroy 1.1 and 2.5, Sablières 0.8 and 2.1, La Bretelle 1.7, 6: 1.3, Parabolique 2.2, the double left 1.5 and 1.4, Gorgeolles 1.6, La Combe 1.1, Pouas 1.0 |
 | Bern Street Circuit | 1: -0.4, Aargauerstalden 2.0, 3: 0.4, Bärengraben -1.2, 5: 0.7, the long right before turn 6 1.6, Grosser Muristalden 1.6, 7: -1.1, 8: 0.4, 9: -0.8, 10: 2.2, 11: -0.7, 12: 0.5, 13: 0.7 |
 | Rome Street Circuit (all **estimated**) | 2: 0.4, 3: -0.2, 5: 0.4, 6: 0.9, 7: 1.1, 8: -0.6, 9: -0.8, 10: -0.9, 11: 1.4, 14: -2.2, 15: -2.3, 18: 1.4, 19: 0.7, none at the others |
+| London ExCeL Circuit | 9: -1.5, 11: 0.6, 12: 0.9, 13: -0.2, 14: -2.4, 15: -0.6, 16: -0.2, 17: 0.1, 18: 0.2, flat at the others (**estimated**) |
 | Paris Street Circuit | 1: 0.6, 2: -0.9, 3: 0.3, 4: -0.1, 5: -0.3, 6: 0.0, 7: 1.3, 8: 0.9, 9: -0.2, 10: 0.5, 11: 0.7, 12: -0.7, 13: -0.1, 14: -1.1 |
 | São Paulo Street Circuit | 1: 0.2, 2: -0.6, 3: 0.1, 4: 0.3, 5: 2.0, 6: 0.0, 7: 0.7, 8: 0.1, 9: -0.3, 10: -0.5, 11: 0.0 |
 | New York City Street Circuit | almost flat: 0.2 at the middle one of its corners, between -1.2 and 1.4 |
@@ -374,6 +376,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 | Bern Street Circuit | 582 m | 90 to 256 m | 70 to 392 m | estimate |
 | Hong Kong Central Harbourfront Circuit | 359 m | 114 to 298 m | 128 to 293 m | estimate |
 | Rome Street Circuit | 832 m | 132 to 300 m | 50 to 604 m | estimate |
+| London ExCeL Circuit | 453 m | 122 to 296 m | 98 to 337 m | estimate |
 | Paris Street Circuit | 614 m | 366 to 542 m | 68 to 554 m | estimate |
 | São Paulo Street Circuit | 357 m | 51 to 216 m | 36 to 239 m | estimate |
 | New York City Street Circuit | 564 m | 142 to 424 m | 168 to 333 m | estimate |
@@ -477,6 +480,18 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 ![Rome's landmarks: La Nuvola and its hotel, a colonnaded palace with the Palazzo dei Congressi at the end of the street, the Marconi obelisk, the Square Colosseum, the Palazzo dei Congressi, the pines on the way down from turn 11](screenshots/rome-landmarks.jpg)
 
 ![Rome on race day: the grid, the hairpin, La Nuvola, the street to the Palazzo dei Congressi, the obelisk, turns 5 to 7](screenshots/rome-race-day.jpg)
+
+- *London:* the 20 turns raced since 2023, from Luke's map laid over OpenStreetMap's roads and halls, which it fits to about a metre. The laps of 2021 (2,252 m) and 2022 (2,141 m) were different. The lap is 0.6% shorter than the official 2,090 m.
+- *London's heights* between turns 8 and 18 are the laser survey's: 2.7 to 6.1 m above the sea, lowest by turn 9. The survey can't see indoors and leaves out raised roads, so the halls' floor and the two raised roads beside them (10.4 m), the ramp down after turn 5 (about 8%) and the ramp up from turn 18 to turn 19 (about 3.5%) are **estimates**, in `EXCEL_FLOOR` and `tracks/source/london-decks.csv`. The Environment Agency's surface survey (LIDAR Composite, last return DSM) should show the raised roads, but its server turned every download away on 26 December 2026.
+- *London's halls* (`client/src/race/trackside/excel.ts`): the start, the pits and turns 1 to 3 and 20 are indoors, and turns 6 to 8 run under the main entrance's floor. Outlines are OpenStreetMap's; the 10 m ceiling and the 23.4 m from truss to truss are ExCeL's own figures. Doorways, lights, columns and colours are our own. From above, the roof fades so the cars show through it. Rain doesn't fall indoors, but the road there gets as wet as the rest: wetness is one number for the whole lap.
+- *London's width* (12 m on the start straight, 10 m elsewhere), walls, corner radii and pit boxes are **estimates**. The halls' extension of 2024, which now stands over turns 16 to 18, is left out: those turns are in the open, as in Luke's photos.
+- *London's docks* (`client/src/race/trackside/docklands.ts`, `tracks/city/london.json`): quays, buildings, streets, railways and trees are OpenStreetMap's, and so are the outlines of the yacht hotel, the two brick warehouses, Millennium Mills, the O2 and Canary Wharf. The 14 cranes stand where Historic England's list (entry 1393528) has them. The footbridge has its published size: 127.5 m long and 15 m above the water, with six masts. The water is at 4.1 m above the sea, so the road north of the halls is up to 1.4 m lower than the dock. **Estimates**: the masts on the roofs, the northern halls (drawn 24 m shorter and 3 m narrower than on the map, to keep clear of the lap), the station, the look and height of the cranes and the yacht, and the outsides of the raised roads.
+- *London far off is kept light:* helicopter pictures reach no further than 200 m from the lap. Beyond that, walls that face away from the lap, roofs above the trackside cameras, bollards and small steps in the houses are left out, and the ground is drawn in bigger squares (`plainer` in `city.py`, `withoutBacks` in `docklands.ts`). That took the triangles beyond 200 m from 23,500 to 12,400. In 528 pictures from where race cameras stand, at most 0.4% of the pixels changed.
+- *London's race day*: the yellow walls at turns 4 to 7 and the white, black and orange ones from turn 17 to turn 20 follow Luke's photos, with our made-up sponsors on them (`stretches` in `looks.ts`). The banner and the coloured lights indoors are after the photos too. The places of stands, crowds, tents, screens and flags are our own.
+
+![London: from above with the roof faded, the grid, the way out before turn 4, the ramp down, the chicane under the entrance, the halls, the ramp up, and the way back in](screenshots/london.jpg)
+
+![London's docks: the dock with the footbridge, the yacht hotel and the cranes, turn 5, the grid, the raised road by the water, the ExCeL from the air, and turns 9 to 18](screenshots/london-docks.jpg)
 
 - *Paris:* the E-Prix of 2016 to 2019 around Les Invalides, clockwise, as numbered on Luke's two maps. The maps say which streets; the lap was then moved to between their kerbs, which show in the survey. It is 0.3% shorter than the official 1,920 m.
 - *Paris's start:* the grid is on Boulevard des Invalides, about 155 m after turn 14, and the finish line is between turns 12 and 13, as on the organisers' map. So the first lap is about 314 m shorter than the others (`grid_gap`).
@@ -682,6 +697,7 @@ python3 roval.py charlotte-roval   # before that, and after edges.py, for the Ro
 - Hong Kong: ground around the circuit from the 2020 LiDAR survey of the Civil Engineering and Development Department, Government of the Hong Kong SAR, by way of the Common Spatial Data Infrastructure portal (csdi.gov.hk); hills from the Copernicus DEM (© DLR/Airbus, provided under Copernicus by the EU and ESA), by way of Mapterhorn.
 - Paris: IGN, LiDAR HD, BD ORTHO and BD TOPO (Licence Ouverte 2.0).
 - Rome: Regione Lazio, Carta Tecnica Regionale 1:5,000 with its 5 m heights, 2002-03, and Database Geotopografico (CC BY 4.0).
+- London: Environment Agency, LIDAR Composite, 1 m (Open Government Licence v3.0), by way of Mapterhorn. The surroundings are from OpenStreetMap.
 - Montreal's streets: Natural Resources Canada, High Resolution Digital Elevation Model mosaic (Open Government Licence - Canada); Ville de Montréal, LiDAR aérien 2015 (CC BY 4.0), for the edges of the road.
 - Seoul: Seoul Metropolitan Government, spot heights of the National Geographic Information Institute's 1:5,000 map, 2023 (data.seoul.go.kr, OA-22241; KOGL Type 1).
 - Mugello: Regione Toscana, laser survey "Mugello - Sieve", 2006-07 (CC BY 4.0).
