@@ -59,6 +59,7 @@ import suzuka from '../tracks/suzuka.json';
 import valencia from '../tracks/valencia.json';
 import watkinsGlenLong from '../tracks/watkins-glen-long.json';
 import watkinsGlenShort from '../tracks/watkins-glen-short.json';
+import talladegaOval from '../tracks/talladega-oval.json';
 import testCircuit from '../tracks/test-circuit.json';
 
 const REAL = [
@@ -118,6 +119,7 @@ const REAL = [
   spa,
   surfersParadise,
   suzuka,
+  talladegaOval,
   valencia,
   watkinsGlenLong,
   watkinsGlenShort,

@@ -473,7 +473,7 @@ EVEN = 0.75  # up to this share of the turns' slope, an oval's road is as steep 
 def bank_rows(line, slope, half_width, edge, lanes=None):
     """The engine's banked corners: arcs of constant slope that ease into each other over EASE metres.
 
-    `lanes` is an oval's progressive banking: the slope in the middle of its turns, and how much steeper it is at some
+    `half_width` may differ for each point. `lanes` is an oval's progressive banking: the slope in the middle of its turns, and how much steeper it is at some
     places across the road, as (metres to the right, m per m) pairs. The engine blends evenly from one to the next.
     The straights are even across, so it comes in as the road tilts into the turns.
     """
@@ -514,7 +514,7 @@ def bank_rows(line, slope, half_width, edge, lanes=None):
         angle = np.unwrap(np.arctan2(d[:, 1], d[:, 0]))
         clockwise = angle[-1] > angle[0]  # on a map with z down, that is a right turn
         a0, a1 = (angle[0], angle[-1]) if clockwise else (angle[-1], angle[0])
-        half = min(half_width, r * 0.6)
+        half = min(np.broadcast_to(half_width, n)[np.arange(a, b) % n].mean(), r * 0.6)
         out = -1 if clockwise else 1  # which way is outwards: + to the right
         across = {}
         if lanes:
@@ -860,7 +860,8 @@ def build(track_id):
         own = gaussian_filter1d((d_ring > 1.2).astype(float), 5, mode='wrap')
         banks = ring_banks + bank_rows(lap, (slope - there) * own, 6.5, 4)
     else:
-        banks = bank_rows(lap, slope, *c.get('bank_width', (6.5, 4)), lanes=lanes_of(c))  # half the road, then the metres over which the tilt ends
+        half, edge = c.get('bank_width', (6.5, 4))  # half the road, then the metres over which the tilt ends
+        banks = bank_rows(lap, slope, widths / 2 + 0.5 if half == 'road' else half, edge, lanes_of(c))
     base = float(road[0])
     road, pit_road = road - base, pit_road - base
     # The pit lane starts and ends as part of the lap's road, so there it takes that road's height.
