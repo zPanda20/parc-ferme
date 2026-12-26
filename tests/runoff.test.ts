@@ -44,7 +44,7 @@ test('an oval has its wall on the outside and its apron on the inside, whichever
   expect(apronBeside(new Track(trackDef('daytona')), 1500, -1)).toBe(0);
 });
 
-test.each(['test-circuit', 'daytona', 'indianapolis-oval', 'michigan-oval', 'milwaukee-oval', 'auto-club-oval', 'chicagoland-oval', 'barcelona', 'monza', 'spa', 'norisring', 'suzuka', 'surfers-paradise', 'mount-panorama', 'imola'])('the barriers people see stand where cars are stopped at %s', (id) => {
+test.each(['test-circuit', 'daytona', 'indianapolis-oval', 'michigan-oval', 'milwaukee-oval', 'auto-club-oval', 'chicagoland-oval', 'barcelona', 'monza', 'spa', 'norisring', 'suzuka', 'surfers-paradise', 'mount-panorama', 'imola', 'long-beach'])('the barriers people see stand where cars are stopped at %s', (id) => {
   const track = new Track(trackDef(id));
   const { group } = buildScenery(track);
   group.updateMatrixWorld(true);

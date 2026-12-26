@@ -1,7 +1,7 @@
 """Open map and height data for a circuit, downloaded once into cache/.
 
 - Roads: OpenStreetMap, as Protomaps vector tiles.
-- Heights: Mapterhorn terrain tiles (national laser surveys), USGS 1 m for Watkins Glen, the city of
+- Heights: Mapterhorn terrain tiles (national laser surveys), USGS 1 m for Watkins Glen and Long Beach, the city of
   São Paulo's laser points for Interlagos, the region of Tuscany's 1 m survey for Mugello,
   the region of Emilia-Romagna's 0.5 m survey for Imola, Copernicus 30 m
   where nothing better is open.
@@ -261,6 +261,19 @@ def geotiff(name, urls, box):
             h = _bilinear(grid, (x - tr.c) / tr.a - 0.5, (y - tr.f) / tr.e - 0.5)
             out = np.where(np.isnan(out), h, out)
         return out
+
+    return at
+
+
+def long_beach(name, box):
+    """(lon, lat) -> metres, from USGS's 1 m survey of 2023. Mapterhorn has the one of 2016, which misses the road under the
+    convention centre by 3 m; it only fills in the harbour, which the newer one leaves out."""
+    files = [f'{USGS}CA_LosAngeles_B23/TIFF/USGS_1M_11_{tile}_CA_LosAngeles_B23.tif' for tile in ('x38y374', 'x39y374')]
+    new, old = geotiff(name, files, box), survey(name, box)
+
+    def at(lon, lat):
+        h = new(lon, lat)
+        return np.where(h > -50, h, old(lon, lat))
 
     return at
 
