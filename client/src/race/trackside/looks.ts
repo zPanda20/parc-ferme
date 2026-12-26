@@ -677,6 +677,37 @@ const LOOKS: Record<string, Look> = {
       { what: 'palms', at: [330, 560], side: 'right', gap: 5, size: 18 },
     ],
   },
+  // Public roads, and the running track of the Olympic Stadium, between blue walls.
+  seoul: {
+    ...DEFAULT,
+    palette: { ...lowland, relief: 0, woods: 0, bounce: '#a3a29c' },
+    colours: ['#3fa9dc', WHITE, BLUE],
+    wall: ['#3fa9dc', '#3a9fd0'],
+    bothWalls: true,
+    tyres: ['#3a9fd0', WHITE],
+    // Its two stadiums are in seoul.ts, its halls, river and tower in jamsil.ts, and the apartments, streets and trees in city.ts, all from the map.
+    over: true,
+    haze: [900, 5200],
+    stands: [5, 1],
+    street: true,
+    towns: ['SEOUL', 'JAMSIL'],
+    // On Olympic-ro, before the grid. All places below are our own.
+    bridge: 2120,
+    // Behind both walls in the Olympic Stadium, as in Luke's photo.
+    fences: [
+      { from: 425, to: 850, side: 'left' },
+      { from: 425, to: 850, side: 'right' },
+    ],
+    extras: [
+      { what: 'grandstand', at: [2170, 2330], side: 'left', gap: 3, size: 48 },
+      { what: 'bleachers', at: [1020, 1130], side: 'left', gap: 3, size: 34 },
+      { what: 'bleachers', at: [1240, 1400], side: 'right', gap: 3, size: 36 },
+      { what: 'crowd', at: [1150, 1230], side: 'right', gap: 2.4, size: 4 },
+      { what: 'crowd', at: [1620, 1800], side: 'right', gap: 2.4, size: 4 },
+      { what: 'flags', at: [150, 200], side: 'left', gap: 2, size: 42 },
+      { what: 'flags', at: [1520, 1610], side: 'right', gap: 2, size: 42 },
+    ],
+  },
   // The Rambla between walls, with the beach and the ocean beside it: city.ts, from the map. No decoration yet.
   'punta-del-este': {
     ...DEFAULT,
