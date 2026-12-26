@@ -309,6 +309,41 @@ test('nothing of Rome stands on the track, and it stays light', () => {
   expect(eur.meshes.length + plants.meshes.length).toBeLessThan(75);
 });
 
+const anhembi = new Track(trackDef('sao-paulo'));
+const avenue = new Room(anhembi, barriersOf(anhembi, runoff.width));
+const sampa = buildCity(anhembi, avenue, lookOf('sao-paulo').palette)!;
+
+test('São Paulo has its streets, its exhibition hall and its rivers in their beds, on the ground of the track', () => {
+  expect(new Set(sampa.meshes.map(({ name }) => name))).toEqual(new Set(['City', 'Landmarks', 'Markings', 'Paint', 'River', 'Streets']));
+  for (const [x, z] of [[0, 0], [300, 190], [800, -100]] as const) expect(sampa.ground.heightAt(x, z)).toBe(anhembi.heightAt(x, z));
+  const hall = cornersOf(sampa.meshes.filter(({ name }) => name === 'Landmarks')).filter(([x]) => x > 700);
+  expect(Math.max(...hall.map(([, y]) => y))).toBeGreaterThan(18);
+  // The water lies under the banks and under every street that crosses it.
+  const water = Math.max(...cornersOf(sampa.meshes.filter(({ name }) => name === 'River')).map(([, y]) => y));
+  expect(Math.min(...cornersOf(sampa.meshes.filter(({ name }) => name === 'Streets')).map(([, y]) => y))).toBeGreaterThan(water + 2);
+  expect(anhembi.heightAt(300, 190)).toBeLessThan(water);
+});
+
+test('nothing of São Paulo stands on the track, and it stays light', () => {
+  const plants = sampa.plant(new Room(anhembi, barriersOf(anhembi, runoff.width), sampa.closed));
+  const flat = ['Streets', 'Paint', 'Markings'];
+  expect(cornersOf([...sampa.meshes.filter(({ name }) => !flat.includes(name)), ...plants.meshes]).filter(([x, , z]) => !avenue.free(x, z, -0.8))).toEqual([]);
+  expect(cornersOf([...sampa.meshes, ...plants.meshes]).length / 3).toBeLessThan(55_000);
+  expect(sampa.meshes.length + plants.meshes.length).toBeLessThan(60);
+});
+
+test("Montreal leaves out only what stands far from the lap", async () => {
+  const { default: map } = await import('../tracks/city/montreal-street.json');
+  const lap = new Track(trackDef('montreal-street')).paths.main;
+  const away = (x: number, z: number) => Math.hypot(...([0, 1] as const).map((k) => lap.pointAt(lap.project(x, z).s, 0)[k] - [x, z][k]!));
+  expect(map.hidden.buildings.length).toBeGreaterThan(200);
+  for (const k of map.hidden.buildings) {
+    const ring = map.buildings[k]!.slice(3);
+    for (let i = 0; i < ring.length; i += 2) expect(away(ring[i]!, ring[i + 1]!)).toBeGreaterThan(195);
+  }
+  for (const k of map.hidden.trees) expect(away(map.trees[2 * k]!, map.trees[2 * k + 1]!)).toBeGreaterThan(195);
+});
+
 const complex = new Track(trackDef('seoul'));
 const jamsilWalls = new Room(complex, barriersOf(complex, runoff.width));
 const jamsil = buildCity(complex, jamsilWalls, lookOf('seoul').palette)!;

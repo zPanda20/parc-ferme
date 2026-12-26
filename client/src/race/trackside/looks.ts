@@ -150,7 +150,7 @@ const PALETTES = {
 /** Something that stands at one place beside the lap. */
 export interface Extra {
   what:
-    | 'timbered-house' | 'old-pits' | 'farmhouse' | 'church' | 'ferris-wheel' | 'hill-sign' | 'windmill' | 'vip-hall'
+    | 'timbered-house' | 'old-pits' | 'farmhouse' | 'church' | 'ferris-wheel' | 'hill-sign' | 'windmill' | 'vip-hall' | 'sambadrome'
     | 'cows' | 'floodlights' | 'palms' | 'camps' | 'kangaroos'
     | 'grandstand' | 'covered-stand' | 'bleachers' | 'tents' | 'flags' | 'crowd';
   /** Metres from the start line, or for those on the last two lines a stretch of the lap. */
@@ -217,6 +217,10 @@ export interface Look {
   banners?: readonly [string, string];
   /** Only the track itself, the pits and the barriers: no stands, crowds, paddock, flags or trees. */
   plain?: boolean;
+  /** The colour of the lap's road, if it isn't asphalt. The pit lane and an oval's apron stay as they are. */
+  road?: string;
+  /** False where the pit lane has only its wall, with the teams' stands on it. */
+  garages?: boolean;
   /** Floors on top of the garages. */
   pitFloors?: number;
   /** Its real woods, houses and river (country.ts). Its stands have their real places too, in `extras`. */
@@ -472,7 +476,7 @@ const LOOKS: Record<string, Look> = {
   },
   indianapolis,
   'indianapolis-oval': indianapolis,
-  // What stands round these five is in speedways.ts.
+  // What stands round these is in speedways.ts.
   'auto-club-oval': {
     ...american,
     palette: { ...golden, relief: 0, woods: 0 },
@@ -487,12 +491,38 @@ const LOOKS: Record<string, Look> = {
     towns: ['CHICAGOLAND', 'JOLIET'],
     extras: [{ what: 'floodlights', at: [300, 2180], side: 'right', gap: 14, size: 32 }],
   },
+  'kansas-oval': {
+    ...american,
+    palette: { ...flat, woods: 0.3 },
+    towns: ['KANSAS CITY', 'WYANDOTTE'],
+    extras: [{ what: 'floodlights', at: [390, 2130], side: 'right', gap: 14, size: 32 }],
+  },
+  // Its stands and landmarks are in dover.ts.
+  'dover-oval': { ...american, palette: { ...flat, woods: 0.35 }, road: '#a8a59c', towns: ['DOVER', 'MONSTER MILE'], garages: false },
+  // The Mojave Desert, with bare mountains all around.
+  'las-vegas-oval': {
+    ...american,
+    palette: {
+      ...golden,
+      grass: ['#b5a487', '#bfae91', '#ad9c80', '#b9a88b'],
+      verge: '#b3a184',
+      bounce: '#a3937a',
+      trees: ['#6f7a4e', '#7d8757', '#646f46'],
+      hills: ['#7f6f6b', '#8b7a72', '#74686b'],
+      relief: 0.5,
+      woods: 0,
+    },
+    towns: ['LAS VEGAS', 'NEVADA'],
+    extras: [{ what: 'floodlights', at: [420, 2000], side: 'right', gap: 14, size: 32 }],
+  },
+  'homestead-oval': { ...american, palette: { ...flat, relief: 0, woods: 0.3 }, plain: true }, // only the track so far, without stands and trees round it
   'michigan-oval': { ...american, palette: { ...forest, relief: 0.1, woods: 0.9 }, towns: ['MICHIGAN', 'IRISH HILLS'] },
   'milwaukee-oval': { ...american, palette: { ...flat, woods: 0.35 }, colours: [BLUE, WHITE, RED], wall: [BLUE, WHITE], towns: ['MILWAUKEE', 'WEST ALLIS'] },
   'charlotte-oval': {
     ...american,
     palette: { ...flat, woods: 0.7 },
     towns: ['CHARLOTTE', 'CONCORD'],
+    garages: false,
     extras: [{ what: 'floodlights', at: [1220, 1700], side: 'right', gap: 14, size: 32 }],
   },
   interlagos: {
@@ -625,6 +655,37 @@ const LOOKS: Record<string, Look> = {
       { what: 'flags', at: [380, 530], side: 'right', gap: 2, size: 42 },
     ],
   },
+  // The Sambadrome and Avenida Olavo Fontoura, between white walls. The city, the river and the trees are in city.ts, from
+  // the map and the laser survey, the hall and the paint in saoPaulo.ts, and the stands of the Sambadrome in sambadrome.ts.
+  'sao-paulo': {
+    ...DEFAULT,
+    palette: { ...tropical, sky: '#b4d3e8', bounce: '#a3a596', relief: 0.55, woods: 0 },
+    kerbs: [YELLOW, GREEN],
+    colours: [GREEN, YELLOW, BLUE],
+    // As in Luke's photos of the race.
+    wall: [WHITE, '#e2e4e4'],
+    bothWalls: true,
+    tyres: ['#d8402f', WHITE],
+    over: true,
+    haze: [900, 5200],
+    // The Serra da Cantareira to the north, and the towers of the centre to the south.
+    horizon: { hills: { from: 290, to: 70 }, city: { bearing: 178, spread: 75, towers: 60, height: 130 } },
+    stands: [6, 1],
+    street: true,
+    towns: ['SÃO PAULO', 'ANHEMBI'],
+    bridge: 700,
+    // The Sambadrome's stands are where they really are. The rest are our own places.
+    extras: [
+      { what: 'sambadrome', at: 0, side: 'left', gap: 0, size: 0 },
+      { what: 'bleachers', at: [1230, 1420], side: 'left', gap: 3, size: 40 },
+      { what: 'bleachers', at: [1560, 1740], side: 'left', gap: 3, size: 40 },
+      { what: 'crowd', at: [480, 640], side: 'left', gap: 2.4, size: 4 },
+      { what: 'crowd', at: [1420, 1560], side: 'left', gap: 2.4, size: 4 },
+      { what: 'flags', at: [780, 1000], side: 'left', gap: 2, size: 42 },
+      { what: 'flags', at: [2230, 2340], side: 'left', gap: 2, size: 42 },
+      { what: 'palms', at: [560, 1040], side: 'right', gap: 3, size: 24 },
+    ],
+  },
   // The harbour, the hills and the city are from the map (land.ts, town.ts, hongKong.ts), the pits and paddock in hongKongRace.ts.
   'hong-kong': {
     ...DEFAULT,
@@ -681,6 +742,46 @@ const LOOKS: Record<string, Look> = {
       { what: 'palms', at: [2630, 2760], side: 'left', gap: 4, size: 14 },
       { what: 'palms', at: [1900, 2080], side: 'right', gap: 4, size: 13 },
       { what: 'palms', at: [330, 560], side: 'right', gap: 5, size: 18 },
+    ],
+  },
+  // The city around it is in city.ts and montreal.ts, from the map and Canada's laser survey.
+  'montreal-street': {
+    ...DEFAULT,
+    palette: { ...lowland, sky: '#a9cbea', relief: 0, bounce: '#a3a198', woods: 0 },
+    kerbs: [RED, WHITE],
+    colours: ['#4b2a7b', WHITE, '#1f5fc4', RED],
+    // Purple and white, as in Luke's photos of the race.
+    wall: ['#4b2a7b', '#eceeee'],
+    bothWalls: true,
+    tyres: ['#4b2a7b', WHITE],
+    over: true,
+    haze: [1300, 6500],
+    stands: [7, 3],
+    street: true,
+    towns: ['MONTREAL', 'QUEBEC'],
+    // Over the start straight, as in the photo. Its exact place, and all below, are our own.
+    bridge: 2650,
+    // High fences along the houses of Boulevard René-Lévesque, as in the photo. Where people sit or stand there are fences anyway.
+    fences: [
+      { from: 2520, to: 2711, side: 'left' },
+      { from: 0, to: 280, side: 'left' },
+    ],
+    extras: [
+      // Beside the car parks inside turns 2 and 3, and on both sides of the ramp down from the bridge.
+      { what: 'grandstand', at: [530, 650], side: 'right', gap: 4, size: 56 },
+      { what: 'bleachers', at: [670, 790], side: 'right', gap: 4, size: 36 },
+      { what: 'bleachers', at: [900, 1020], side: 'left', gap: 3, size: 26 },
+      { what: 'bleachers', at: [1330, 1540], side: 'left', gap: 3, size: 32 },
+      { what: 'bleachers', at: [1640, 1700], side: 'left', gap: 3, size: 28 },
+      { what: 'bleachers', at: [2380, 2560], side: 'right', gap: 3, size: 34 },
+      // On the pavements of Rue Berri and Boulevard René-Lévesque.
+      { what: 'crowd', at: [1080, 1300], side: 'left', gap: 2.4, size: 4 },
+      { what: 'crowd', at: [1730, 1880], side: 'left', gap: 2.4, size: 4 },
+      { what: 'crowd', at: [1990, 2280], side: 'right', gap: 2.4, size: 4 },
+      { what: 'crowd', at: [2480, 2690], side: 'left', gap: 2.4, size: 4 },
+      { what: 'crowd', at: [60, 270], side: 'left', gap: 2.4, size: 3 },
+      { what: 'flags', at: [1990, 2280], side: 'left', gap: 2, size: 42 },
+      { what: 'flags', at: [700, 800], side: 'left', gap: 2, size: 42 },
     ],
   },
   // Public roads, and the running track of the Olympic Stadium, between blue walls.

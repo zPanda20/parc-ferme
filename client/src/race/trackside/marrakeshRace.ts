@@ -4,16 +4,17 @@
  * painted run-off. Outlines of the buildings are the map's; the rest is placed by photos of race weekends, and heights
  * are by eye. No sponsors, only names of places.
  */
-import { barriersOf, roadLift, type Side, type Track } from 'race-manager-3d-engine';
+import { barriersOf, type Track } from 'race-manager-3d-engine';
 import type { Solid } from 'race-manager-3d-engine/director';
 import * as THREE from 'three';
-import { apronBeside, runoff } from '../../../../rules/openwheel/runoff';
+import { runoff } from '../../../../rules/openwheel/runoff';
 import { layer } from './airfield';
 import { FlatBuilder, hash2, Site, type Frame, type V3 } from './build';
 import { strokes } from './burke';
 import { finished, frameOf, type OwnPits } from './imolaPits';
 import { turned } from './landmarks';
 import { Room } from './room';
+import { runOffPaint, stroke } from './runOffPaint';
 
 type Point = [x: number, z: number];
 type Lot = { frame: Frame; long: number; deep: number };
@@ -234,13 +235,6 @@ function strip(track: Track, faces: FlatBuilder, paint: FlatBuilder): void {
   }
 }
 
-/** A line painted between two places that `at` finds. */
-function stroke(faces: FlatBuilder, [a0, b0]: readonly [number, number], [a1, b1]: readonly [number, number], half: number, at: (a: number, b: number) => V3, colour: string): void {
-  const l = Math.hypot(a1 - a0, b1 - b0) || 1;
-  const [na, nb] = [(-(b1 - b0) / l) * half, ((a1 - a0) / l) * half];
-  faces.quad(at(a0 + na, b0 + nb), at(a1 + na, b1 + nb), at(a1 - na, b1 - nb), at(a0 - na, b0 - nb), colour);
-}
-
 /** Letters standing at (u, v) on a site, to be read from in front of it, or from behind. */
 export function letters(s: Site, word: string, u: number, v: number, y: number, high: number, colour: string, upright = false): void {
   const way = v < 0 ? -1 : 1;
@@ -308,50 +302,14 @@ function besideStraight(track: Track, faces: FlatBuilder): void {
 
 /** Paint on the tarmac beside the corners: a white band with red words at turn 1, blue with a green edge at the slow corners. */
 function runOff(track: Track, paint: FlatBuilder, words: FlatBuilder): void {
-  const { main } = track.paths;
-  const barriers = barriersOf(track, runoff.width);
-  const pit = track.paths.pit!;
-  const lift = roadLift('main') + 0.015;
-  const at = (s: number, lateral: number, up = 0): V3 => {
-    const along = main.wrap(s);
-    const [x, z] = main.pointAt(along, lateral);
-    return [x, track.heightOn('main', along, x, z) + lift + up, z];
-  };
-  const depth = (s: number, side: Side) => {
-    const along = main.wrap(s);
-    const half = main.halfAt(along);
-    return Math.min(apronBeside(track, along, side), (side > 0 ? barriers.right : barriers.left)[main.indexAt(along)]! - half);
-  };
-  /** Between two distances from the edge of the road, wherever there is that much tarmac and no pit lane. */
-  const band = (from: number, to: number, side: Side, inner: number, outer: (s: number) => number, colour: string) => {
-    for (let s = from; s < to; s += 3) {
-      const [a, b] = [outer(s), outer(s + 3)];
-      if (Math.min(a, b) <= inner + 0.2) continue;
-      const [h0, h1] = [main.halfAt(main.wrap(s)), main.halfAt(main.wrap(s + 3))];
-      const corners = [at(s, side * (h0 + inner)), at(s + 3, side * (h1 + inner)), at(s + 3, side * (h1 + b)), at(s, side * (h0 + a))] as const;
-      if (corners.some(([x, , z]) => pit.project(x, z).dist < pit.width / 2 + 0.6)) continue;
-      paint.quad(...corners, colour);
-    }
-  };
-  const turns = (track.def.data as { turns: { number: number; s: number }[] }).turns;
-  const where = (n: number) => turns.find(({ number }) => number === n)!.s;
-  /** The outside of a corner. */
-  const outside = (s: number): Side => {
-    let bend = 0;
-    for (let d = -20; d <= 20; d += 4) bend += main.ks[main.indexAt(main.wrap(s + d))]!;
-    return bend > 0 ? -1 : 1;
-  };
+  const { band, depth, word, where, outside } = runOffPaint(track, paint, words);
   const one = where(1);
   const side = outside(one);
   const wide = (s: number) => Math.min(6, depth(s, side) - 0.4);
   band(one - 90, one + 90, side, 1.7, wide, '#eceae4');
   for (const off of [-42, 0, 42]) {
     const s = one + off;
-    const room = Math.min(wide(s - 12), wide(s), wide(s + 12));
-    if (room < 4) continue;
-    const half = main.halfAt(main.wrap(s));
-    // Read from the road, looking out: to the right is the way the lap goes on the left of the road, and back on its right.
-    strokes('MAROC', 2.6, (a, b) => stroke(words, a, b, 0.25, (right, up) => at(s - side * right, side * (half + 2.5 + up), 0.02), RED));
+    if (Math.min(wide(s - 12), wide(s), wide(s + 12)) >= 4) word('MAROC', s, side, 2.5, 2.6, RED);
   }
   for (const n of [3, 7, 8, 10, 11]) {
     const s = where(n);

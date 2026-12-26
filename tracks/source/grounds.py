@@ -1,7 +1,7 @@
 """Builds tracks/grounds/<id>.json: the real buildings, roads, camping lanes, woods and ponds around a speedway,
 from the same OpenStreetMap tiles as its roads. Run it again after build.py has changed the track.
 
-    python3 grounds.py michigan-oval milwaukee-oval auto-club-oval chicagoland-oval charlotte-oval
+    python3 grounds.py michigan-oval milwaukee-oval auto-club-oval chicagoland-oval kansas-oval dover-oval las-vegas-oval charlotte-oval
 
 Auto Club Speedway is gone from the map, and there are warehouses on its land. Its buildings are found in the
 laser survey of 2013 instead, and its roads are drawn by hand over that survey.
@@ -34,6 +34,24 @@ GROUNDS = {
     # laser: the survey that gives the buildings their heights. stand: from, to and how far from the lap the main stand reaches (m).
     'chicagoland-oval': {'reach': 330, 'edge': 0.005, 'trees': 13, 'laser': 'USGS_LPC_IL_5County_WillCo_2014_LAS_2016', 'stand': (-262, 252, 90)},
     'charlotte-oval': {'reach': 330, 'edge': 0.005, 'trees': 13, 'stand': (-420, 700, 75)},
+    'kansas-oval': {'reach': 330, 'edge': 0.004, 'trees': 13, 'laser': 'KS_Statewide_B16_2018', 'roofs': (1,), 'stand': (-310, 370, 90)},
+    # The survey is from before most of the stands round the turns were taken down. It doesn't tell roofs from trees.
+    # own: cut out of the buildings here, because the game's code has it (the casino's hotel).
+    'dover-oval': {
+        'reach': 420, 'edge': 0.006, 'trees': 13, 'laser': 'USGS_LPC_DE_Snds_2013_LAS_2015', 'roofs': (1,), 'stand': (-601, 660, 85),
+        'own': [[(-354, 130), (-334, 127), (-324, 175), (-324, 185), (-337, 190), (-323, 272), (-328, 282), (-348, 283), (-358, 212), (-366, 175)]],
+    },
+    # infield: width of the other tracks on the map that are drawn too, and which they are.
+    'las-vegas-oval': {
+        'reach': 480,
+        'edge': 0.004,
+        'trees': 13,
+        'laser': 'NV_ClarkCo_2_B22',
+        'roofs': (1,),  # it doesn't tell buildings from other things above the ground
+        'deepest': 10,  # the levels of the survey to read: about 2 points per m2, of 30
+        'stand': (-448, 395, 108),
+        'infield': (11, ('LVMS Road Course', 'Las Vegas half mile track')),
+    },
     # gone: nothing is taken from the map. roads: width, 1 for a service road, places. trees: rows of them, one every so many metres.
     'auto-club-oval': {
         'reach': 230,
@@ -100,10 +118,10 @@ def surveyed(track_id, c, circuit, to_track):
     west, south, east, north = circuit['box']
     e = c['edge']
     points = geo.class_points(
-        geo.CACHE / circuit['data'] / 'roofs.npy', (west - e, south - e * 0.7, east + e, north + e * 0.7), f"{geo.USGS_POINTS}{c['laser']}/", 3857, (6,)
+        geo.CACHE / circuit['data'] / 'roofs.npy', (west - e, south - e * 0.7, east + e, north + e * 0.7), f"{geo.USGS_POINTS}{c['laser']}/", 3857, c.get('roofs', (6,)), c.get('deepest', 99)
     )
     ground = geo.class_points(
-        geo.CACHE / circuit['data'] / 'floor.npy', (west - e, south - e * 0.7, east + e, north + e * 0.7), f"{geo.USGS_POINTS}{c['laser']}/", 3857, (2, 8)
+        geo.CACHE / circuit['data'] / 'floor.npy', (west - e, south - e * 0.7, east + e, north + e * 0.7), f"{geo.USGS_POINTS}{c['laser']}/", 3857, (2, 8), c.get('deepest', 99)
     )
     placed = [np.column_stack([to_track(*Transformer.from_crs(3857, 4326, always_xy=True).transform(p[:, 0], p[:, 1])), p[:, 2]]) for p in (points, ground)]
     roofs, floor = placed
@@ -115,6 +133,9 @@ def surveyed(track_id, c, circuit, to_track):
         on = roofs[near.query_ball_point((x, z), reach), 2]
         beside = floor[floor_near.query([[a, b] for a, b in p.buffer(3).exterior.coords])[1], 2]
         return float(np.percentile(on, 75) - np.median(beside)) if len(on) > 20 else None
+
+    if not c.get('gone'):  # the map has their outlines
+        return [], height
 
     # Roofs as a picture of 1 m squares, without specks and masts.
     low = roofs[:, :2].min(0) - 5
@@ -164,14 +185,18 @@ def build(track_id):
         along = points[np.arange(int(first // 2), int(last // 2)) % len(points)]
         stand = LineString(along).buffer(deep, cap_style='flat').difference(lap)
 
+    own = unary_union([Polygon(ring).buffer(0.5) for ring in c.get('own', [])])
     buildings = []
     for (height,), g in [((h,), g) for h, g in found] if gone else joined(mapped):
         if g.area < 40 or not g.intersects(near) or g.intersects(lap.exterior.buffer(9)) or g.intersection(stand).area > g.area / 4:
             continue
         height = height or height_of(g)
-        if gone and height < 2.4:
+        if height is not None and height < (2.4 if gone else 1):  # torn down since it was mapped, or before the survey
             continue
+        g = g.difference(own)
         for p in polygons([shapely.simplify(g.buffer(-0.15, join_style='mitre'), 0.8)]):
+            if p.area < 40:
+                continue
             # A house gets a pitched roof, which needs four corners.
             house = p.area < 260 and not gone
             if house:
@@ -183,6 +208,12 @@ def build(track_id):
     roads = []
     kinds = [('major_road', None), ('minor_road', False), ('minor_road', True)]
     drawn = strip
+    if 'infield' in c:
+        width, names = c['infield']
+        found = [p for t, g in map_['roads'] if t.get('name') in names for p in lines_of(g)]
+        kept = [g for g in lines_of(shapely.line_merge(unary_union(found))) if g.length > 20]
+        drawn = unary_union([drawn, *(g.buffer(width / 2 + 1, cap_style='flat') for g in kept)])
+        roads += [[width, 0, *[round(v, 1) for p in shapely.simplify(g, 0.3).coords for v in p]] for g in kept]
     for kind, service in kinds:
         width = SERVICE if service else WIDTHS[kind]
         found = [

@@ -17,6 +17,7 @@ import { bridgeTent, CORNER_STAND, PODIUM, podium, VIP_HALL, vipHall } from './b
 import { LEAN, oldPits } from './oldPits';
 import { OWN_PITS } from './ownPits';
 import type { Room } from './room';
+import { SAMBADROME } from './sambadrome';
 import { buildSpeedway } from './speedway';
 import { SPEEDWAYS } from './speedways';
 import * as stands from './stands';
@@ -26,6 +27,8 @@ import { buildGravel, buildRoads, buildRoof, woodlandTrees } from './woodland';
 
 /** Pieces that stand this near each other share a mesh (m). */
 const BLOCK = 400;
+/** A barrier further from the middle of the road than this is out of reach for the start lights (m). */
+const LONGEST_BEAM = 45;
 /** The garages of pitLane.ts, from the middle of the lane: how far their backs are, and their middle. */
 const GARAGES = { back: 17, middle: 9 };
 /** Corners tighter than this have tyres in front of the outside barrier (m). */
@@ -119,7 +122,7 @@ export function buildTrackside(
   // The woods and roads of the map keep clear of the track only: they are where they are.
   const land = look.woodland ? [...buildGravel(track.def.id, room, heightAt), ...buildRoads(track.def.id, room, heightAt), ...buildRoof(track, room, heightAt, look.palette)] : [];
   if (own) for (const { frame, long, deep } of [...own.taken, ...(own.stand ? [own.stand] : []), ...(own.stands ?? []).map(({ rows, ...stand }) => ({ ...stand, deep: stands.bleacherDepth(rows) }))]) room.takeRect(frame, long, deep);
-  else if (lane && boxes && SPEEDWAYS[track.def.id]?.garages !== false) {
+  else if (lane && boxes && look.garages !== false) {
     const side = Math.sign(boxes.side);
     for (let i = 0; i < boxes.count; i++) {
       const s = boxes.from + i * boxes.spacing;
@@ -171,6 +174,21 @@ export function buildTrackside(
 
   function landmark({ what, side: name, gap, size }: Extra, s: number): void {
     const side: Side = name === 'right' ? 1 : -1;
+    if (what === 'sambadrome') {
+      for (const { frame, long, deep, build } of SAMBADROME) {
+        // The way out of the pits cuts off the end of one.
+        let cut = 0;
+        const from = (u: number): Frame => ({ ...frame, x: frame.x + frame.dirX * u, z: frame.z + frame.dirZ * u });
+        while (cut < long && !room.fits(from(cut), long - cut, deep, 0)) cut += 3;
+        if (long - cut < 20) continue;
+        const { site, people } = siteOf(from(cut));
+        room.takeRect(site.frame, long - cut, deep);
+        build(site, long - cut, people, rng);
+        const along = main.project(...site.at((long - cut) / 2, 0));
+        watch(along.s, long - cut, along.lateral > 0 ? 1 : -1);
+      }
+      return;
+    }
     if (what === 'vip-hall') {
       const { frame, long, deep } = VIP_HALL;
       room.takeRect(frame, long, deep, 1);
@@ -280,8 +298,11 @@ export function buildTrackside(
   function startLights(): void {
     // Its posts are part of the barriers: beside the pit lane there is no room behind them.
     // They stand just ahead of the front row, which isn't always at the finish line.
-    const { site, length, road } = across(main.length + 4.5 - track.def.grid.frontRowGap, { left: 0.2, right: 0.2 });
-    stands.startGantry(site, length, road);
+    const s = main.length + 4.5 - track.def.grid.frontRowGap;
+    const { site, length, road } = across(s, { left: 0.2, right: 0.2 });
+    // With a wide lawn inside the road, they hang from the wall outside it.
+    const left = barriers.left[main.indexAt(main.wrap(s))]!;
+    stands.startGantry(site, length, road, left > LONGEST_BEAM ? left - main.halfAt(main.wrap(s)) : 0);
   }
 
   /** At `s`, or as near to it as there is room for the stairs on both sides. */

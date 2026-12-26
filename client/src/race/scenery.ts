@@ -18,9 +18,9 @@ import { buildCity } from './trackside/city';
 import { lookOf } from './trackside/looks';
 import { buildOverpass, type Roof } from './trackside/overpass';
 import { OWN_PITS } from './trackside/ownPits';
-import { SPEEDWAYS } from './trackside/speedways';
 import { Room } from './trackside/room';
 import { buildStadiums } from './trackside/seoul';
+import { SPEEDWAYS } from './trackside/speedways';
 import { apronGround, CONCRETE_SLABS } from './trackside/apron';
 import { buildTown } from './trackside/town';
 import { buildTrackside, tyreWalls } from './trackside/trackside';
@@ -127,8 +127,11 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
       }
       return false;
     };
+    /** speedway.ts lays mown grass there, as far as the pit lane. */
+    const lawn = SPEEDWAYS[track.def.id]?.lawn;
+    const onLawn = (s: number) => side < 0 && lawn !== undefined && main.wrap(s - lawn.from) < lawn.to - lawn.from;
     const verge = (s: number) =>
-      crossed(s, side * (edge(s) + 2)) || barrier(s) <= edge(s) || paved(s) ? null : palette.verge;
+      onLawn(s) || crossed(s, side * (edge(s) + 2)) || barrier(s) <= edge(s) || paved(s) ? null : palette.verge;
     const concrete = ((side < 0 || look.bothWalls) && look.wall) || [CONCRETE_JOINT, CONCRETE];
     /** From where to where the gravel is, in metres from the middle of the road. */
     const gravel = (s: number): [from: number, to: number] | null => {
@@ -216,8 +219,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
   const around = buildTrackside(track, left, tyres, ground?.heightAt);
   const plants = (city ?? town)?.plant?.(left) ?? { meshes: [], solids: [] };
   const own = OWN_PITS[track.def.id]?.build(track, ground?.heightAt) ?? null;
-  const speedway = SPEEDWAYS[track.def.id];
-  const pits = buildPitLane(track, look.street || look.pitFloors || own ? look.colours : null, look.pitFloors, !own && speedway?.garages !== false);
+  const pits = buildPitLane(track, look.street || look.pitFloors || look.garages === false || own ? look.colours : null, look.pitFloors, !own && look.garages !== false);
   const bridge = buildBridge(track);
   group.add(
     land,
@@ -226,7 +228,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
     chequers(track),
     ...around.meshes,
     ...works,
-    ...(speedway?.paint?.(track) ?? []),
+    ...(SPEEDWAYS[track.def.id]?.paint?.(track) ?? []),
     ...(basin?.meshes ?? []),
     ...(basin?.plant(room) ?? []),
     ...(city?.meshes ?? []),

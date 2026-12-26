@@ -12,10 +12,9 @@ import { layer } from './airfield';
 import { FlatBuilder, Site, type V3 } from './build';
 import { strokes } from './burke';
 import { letters } from './marrakeshRace';
-import type { Room } from './room';
+import type { Kit } from './speedways';
 import { GLASS } from './stands';
 
-type HeightAt = (x: number, z: number) => number;
 type Rect = readonly [from: number, to: number, near: number, far: number];
 
 const WHITE = '#f1f1ec';
@@ -111,7 +110,7 @@ export function paintCharlotte(track: Track): THREE.Mesh[] {
 }
 
 /** Everything else that no other speedway has. It takes its room, so that the campers park around it. */
-export function buildCharlotte(track: Track, faces: FlatBuilder, room: Room, heightAt: HeightAt): void {
+export function buildCharlotte({ track, steel: faces, room, heightAt }: Kit): void {
   const { main, pit } = track.paths;
   /** A place along the lap, its front running with the lap and its depth away from the infield. */
   const place = ([from, to, near, far]: Rect): [site: Site, long: number, deep: number] => {
