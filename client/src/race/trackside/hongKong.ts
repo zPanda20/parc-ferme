@@ -19,7 +19,7 @@ const DARK = '#2f3c47';
 const GREEN = '#2f6b52';
 
 /** The start line on the map of tracks/source (metres east and north of the middle of its box). */
-const START = [188.5, -161.2] as const;
+const START = [188.5, -163.3] as const;
 /** Such a place, in the game. */
 export const place = (east: number, north: number): [x: number, z: number] => [east - START[0], START[1] - north];
 

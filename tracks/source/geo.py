@@ -4,7 +4,7 @@
 - Heights: Mapterhorn terrain tiles (national laser surveys), USGS 1 m for Watkins Glen and Long Beach, the city of
   São Paulo's laser points for Interlagos, the region of Tuscany's 1 m survey for Mugello,
   the region of Emilia-Romagna's 0.5 m survey for Imola, IGN's LiDAR HD (0.5 m) for Dijon, the Czech survey office's
-  2 m grid for Brno, Copernicus 30 m
+  2 m grid for Brno, Hong Kong's 0.5 m survey, Copernicus 30 m
   where nothing better is open.
 """
 import gzip
@@ -24,6 +24,7 @@ import laspy
 import mapbox_vector_tile
 import numpy as np
 import rasterio
+import rasterio.merge
 from PIL import Image
 from pmtiles.reader import Reader
 from pyproj import CRS, Transformer
@@ -48,6 +49,8 @@ IGN = (
     '&STYLES=normal&CRS=EPSG:2154&FORMAT=image/geotiff'
 )
 CZECHIA = 'https://ags.cuzk.gov.cz/arcgis2/rest/services/{}/ImageServer/exportImage?f=image&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation'
+HONG_KONG = 'https://bulkdata.csdi.gov.hk/cedd/lidar/2020dtm/'
+HONG_KONG_SHEETS = ('11SW8B(e833n816,e834n816)', '11SW8D(e833n815,e834n816)', '11SW9A(e834n816,e835n816)', '11SW9C(e834n815,e835n816)')
 TUSCANY_SHEETS = (
     '21l10_1x1_dtm_001_2006_3003_e595721e9a8b5eca4910078348943635.zip',
     '21l11_1x1_dtm_001_2006_3003_a4589bdc015045b6cf65bb45cd8fa4d7.zip',
@@ -392,6 +395,26 @@ def czechia(name, box, layer='dmr5g'):
         path.write_bytes(fetch(f'{CZECHIA.format(layer)}&bbox={west},{south},{east},{north}&bboxSR=32633&imageSR=32633&size={east - west},{north - south}'))
     with rasterio.open(path) as src:
         grid, tr = src.read(1), src.transform
+
+    def at(lon, lat):
+        x, y = to.transform(lon, lat)
+        return _bilinear(grid, (x - tr.c) / tr.a - 0.5, (y - tr.f) / tr.e - 0.5)
+
+    return at
+
+
+def hong_kong(name, _box):
+    """(lon, lat) -> metres, from the Hong Kong government's 0.5 m laser survey of the bare ground of 2020 (zipped GeoTIFFs, EPSG:2326), for Central's harbour."""
+    sheets = []
+    for sheet in HONG_KONG_SHEETS:
+        path = CACHE / name / f'{sheet}.zip'
+        if not path.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(fetch(HONG_KONG + path.name))
+        sheets.append(rasterio.open(f'/vsizip/{path}/{sheet}.tif'))
+    grid, tr = rasterio.merge.merge(sheets)
+    grid = np.where(grid[0] == sheets[0].nodata, np.nan, grid[0])
+    to = Transformer.from_crs(4326, 2326, always_xy=True)
 
     def at(lon, lat):
         x, y = to.transform(lon, lat)

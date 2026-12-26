@@ -644,6 +644,7 @@ LAND = {
     'dijon': geo.ign_lidar,
     'mount-panorama': geo.both_satellites,
     'long-beach': geo.long_beach,
+    'hong-kong': geo.hong_kong,
 }
 
 
