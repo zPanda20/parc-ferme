@@ -1,6 +1,6 @@
 /** The slipstream and the dive bomb. The numbers to tune are in config/overtaking.ts. */
 import { TICK, type Car, type DriveTarget, type Race } from 'race-manager-3d-engine';
-import { DIVE_BOMB, SLIPSTREAM } from '../../config/overtaking';
+import { DIVE_BOMB } from '../../config/overtaking';
 import { DIVE_ORDERS, DIVE_STATES, type DiveState, type Mode } from '../../shared/race';
 import type { Battling } from './battles';
 import type { CarState } from './carSetup';
@@ -8,6 +8,7 @@ import type { DamageState } from './damage';
 import { diveSkill, diveSpinRisk, type DriverState } from './drivers';
 import { limpingAhead } from './limping';
 import type { PitLane } from './pits';
+import { tuningOf, type Tuning } from './tuning';
 
 /** One car's part of this in `car.ext`. */
 export interface Overtaking {
@@ -82,8 +83,7 @@ function from(car: OvertakingCar, other: OvertakingCar): { along: number; across
 }
 
 /** The share of the tow that is left this far behind the car ahead (s). */
-function towLeft(seconds: number): number {
-  const { reach, knee, atKnee } = SLIPSTREAM;
+function towLeft(seconds: number, { reach, knee, atKnee }: Tuning['slipstream']): number {
   if (seconds <= knee) return 1 - (1 - atKnee) * (Math.max(0, seconds) / knee);
   const left = Math.max(0, (reach - seconds) / (reach - knee));
   return atKnee * left * left;
@@ -92,6 +92,7 @@ function towLeft(seconds: number): number {
 /** Before every tick: how much of a tow each car is in. */
 export function slipstream(race: OvertakingRace, dt: number): void {
   const { length, maxSpeed } = race.rules.vehicle;
+  const air = tuningOf(race).slipstream;
   for (const car of race.cars) {
     const own = car.ext.overtaking;
     let tow = 0;
@@ -102,15 +103,15 @@ export function slipstream(race: OvertakingRace, dt: number): void {
         // Along the road, because 2 seconds is a long way: hardly any straight is straight for that long.
         const along = (other.s - car.s + lap) % lap;
         if (along <= length / 2 || along > lap / 2) continue;
-        const inLine = 1 - Math.abs(other.d - car.d) / SLIPSTREAM.width;
+        const inLine = 1 - Math.abs(other.d - car.d) / air.width;
         if (inLine <= 0) continue;
-        let share = inLine * towLeft((along - length) / Math.max(1, car.v));
+        let share = inLine * towLeft((along - length) / Math.max(1, car.v), air);
         // Not Math.pow, which may differ between browsers.
-        for (let p = 0; p < SLIPSTREAM.speedPower; p++) share *= Math.min(1, other.v / maxSpeed);
-        tow = Math.max(tow, share * SLIPSTREAM.strength * other.ext.car.tow);
+        for (let p = 0; p < air.speedPower; p++) share *= Math.min(1, other.v / maxSpeed);
+        tow = Math.max(tow, share * air.strength * other.ext.car.tow);
       }
     }
-    own.tow = Math.max(tow, own.tow - (SLIPSTREAM.strength * dt) / SLIPSTREAM.fade);
+    own.tow = Math.max(tow, own.tow - (air.strength * dt) / air.fade);
     for (const surface of Object.keys(own.pace)) car.pace[surface] = own.pace[surface]! * (1 + own.tow);
   }
 }
@@ -183,7 +184,7 @@ function considerDive(race: OvertakingRace, car: OvertakingCar): void {
   for (const other of race.cars) {
     if (other === car || !onLap(other) || race.apart(car, other)) continue;
     const { along, across } = from(car, other);
-    if (along > race.rules.vehicle.length / 2 && along < gap && Math.abs(across) < SLIPSTREAM.width) {
+    if (along > race.rules.vehicle.length / 2 && along < gap && Math.abs(across) < tuningOf(race).slipstream.width) {
       victim = other;
       gap = along;
     }

@@ -126,7 +126,7 @@ function showRoom(): void {
     const { watch } = watching;
     // The first circuit of a season is known once the server has drawn it.
     const trackId = 'trackId' in watch ? watch.trackId : room.season && room.trackId;
-    const title = trackId ? trackDef(trackId).name : 'races' in watch && watch.races === 'speedways' ? 'A new speedway championship' : 'A new season';
+    const title = trackId ? trackDef(trackId).name : !('races' in watch) || typeof watch.races === 'number' ? 'A new season' : watch.races === 'stock' ? 'A new Stock Car championship' : 'A new speedway championship';
     app.replaceChildren(waitingScreen(title, () => connection.send({ type: 'leaveRoom' })));
     if (trackId) buildAhead(trackId);
     return;
@@ -134,7 +134,7 @@ function showRoom(): void {
   app.replaceChildren(
     lobbyScreen(room, me, {
       pickSeat: (seat) => connection.send({ type: 'pickSeat', seat }),
-      pickTrack: (trackId) => connection.send({ type: 'pickTrack', trackId }),
+      pickTrack: (trackId, cars) => connection.send({ type: 'pickTrack', trackId, ...(cars && { cars }) }),
       pickTeams: (teams) => connection.send({ type: 'pickTeams', teams }),
       pickCar: (car) => connection.send({ type: 'pickCar', car }),
       planStrategy,

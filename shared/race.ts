@@ -5,7 +5,7 @@
  */
 import type { WeatherPlan } from './weather';
 import { BASE_STRIDE, F, type CarResult, type RaceEvent as EngineEvent, type TimelineInfo } from 'race-manager-3d-engine';
-import type { CarSetup } from './carSetup';
+import type { CarSetup, CarType } from './carSetup';
 import type { Skills, Trait } from './drivers';
 import type { PlannedStop, Strategy } from './strategy';
 
@@ -69,6 +69,8 @@ export interface RaceSetup {
   seed: number;
   trackId: string;
   laps: number;
+  /** Left out: open-wheel. Stock cars race on ovals only (`mayRace` in track.ts). */
+  cars?: CarType;
   /** In grid order, pole first. A car's index here is its number everywhere else ("car"). */
   entries: RaceEntry[];
   /** null or left out: dry. The server keeps it to itself (`publicSetup`), and players get reports: see weather.ts. */

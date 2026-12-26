@@ -12,10 +12,11 @@ import {
   type RaceContext,
   type TrackLines,
 } from 'race-manager-3d-engine';
-import { openWheel } from '../../../rules/openwheel';
+import { rulesFor } from '../../../rules';
 import { ratingsOf } from '../../../rules/openwheel/drivers';
 import type { CarEntry } from '../../../rules/openwheel/carSetup';
 import type { WeatherSetup } from '../../../rules/openwheel/weather';
+import { CAR_TYPES, type CarType } from '../../../shared/carSetup';
 import type { LiveRace, RaceSim, StepResult } from '../../../shared/liveRace';
 import type { CarResult, RaceCommand, RaceEntry, RaceSetup, TimelineInfo } from '../../../shared/race';
 import { trackDef } from '../../../shared/track';
@@ -30,6 +31,9 @@ const driverOf = (e: RaceEntry): DriverDef => ({
 });
 
 const entryOf = (e: RaceEntry): CarEntry => ({ driver: driverOf(e), calls: e.strategy ?? null, car: { chassis: e.chassis, engine: e.engine } });
+
+/** Every kind of car's rules, because any of them may have run a stored race. */
+const RULES = CAR_TYPES.map((cars) => rulesFor(cars)).map(({ id, version }) => `${id}-${version}`).join('+');
 
 class EngineRace implements LiveRace {
   readonly info: TimelineInfo;
@@ -73,33 +77,34 @@ class EngineRace implements LiveRace {
   }
 }
 
-/** The simulation, wherever it runs: `linesFor` gets a track's racing lines there. */
-export function engineSim(linesFor: (track: Track) => Promise<TrackLines>): RaceSim {
+/** The simulation, wherever it runs: `linesFor` gets the racing lines of these cars on a track there. */
+export function engineSim(linesFor: (track: Track, cars: CarType) => Promise<TrackLines>): RaceSim {
   /** Promises, so that two rooms asking for one track share the work. */
   const contexts = new Map<string, Promise<RaceContext>>();
 
-  function contextFor(trackId: string): Promise<RaceContext> {
-    let context = contexts.get(trackId);
+  function contextFor(trackId: string, cars: CarType = 'open-wheel'): Promise<RaceContext> {
+    const key = `${cars}/${trackId}`;
+    let context = contexts.get(key);
     if (!context) {
-      contexts.set(trackId, (context = makeContext(trackId)));
-      context.catch(() => contexts.delete(trackId));
+      contexts.set(key, (context = makeContext(trackId, cars)));
+      context.catch(() => contexts.delete(key));
     }
     return context;
   }
 
   /** What the engine's createRaceContext() gives, without holding up the server. */
-  async function makeContext(trackId: string): Promise<RaceContext> {
+  async function makeContext(trackId: string, cars: CarType): Promise<RaceContext> {
     const track = new Track(trackDef(trackId));
-    return { track, rules: openWheel, ...(await linesFor(track)), slower: new Map() };
+    return { track, rules: rulesFor(cars), ...(await linesFor(track, cars)), slower: new Map() };
   }
 
   return {
-    id: `${openWheel.id}-${openWheel.version}/engine-${ENGINE_VERSION}`,
-    async prepare(trackId) {
-      await contextFor(trackId);
+    id: `${RULES}/engine-${ENGINE_VERSION}`,
+    async prepare(trackId, cars) {
+      await contextFor(trackId, cars);
     },
     async create(setup) {
-      const [context] = await Promise.all([contextFor(setup.trackId), initPhysics()]);
+      const [context] = await Promise.all([contextFor(setup.trackId, setup.cars), initPhysics()]);
       return new EngineRace(context, setup);
     },
   };

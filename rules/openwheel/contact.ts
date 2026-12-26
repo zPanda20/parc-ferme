@@ -3,33 +3,9 @@ import { dmath as D, type BarrierInfo, type Car, type ContactInfo, type Race } f
 import type { DamagePart } from '../../shared/damage';
 import { breakPart, type DamageState } from './damage';
 import { spinRisk, type DriverState } from './drivers';
+import { tuningOf } from './tuning';
 
 type Damaged = Car<DamageState>;
-
-/** All of it to be tuned. Speeds are how fast the cars came together, in m/s. */
-export const CONTACT = {
-  /** Slower than this is rubbing: nothing happens, and nobody is told. */
-  minSpeed: 2,
-  /** From these speeds a part that is hit is damaged, and broken. Luck moves them by up to `luck` either way. */
-  frontWing: [5.5, 10],
-  rearWing: [6, 12],
-  suspension: [7.5, 15],
-  luck: 0.35,
-  /** Chance that a tyre that is hit goes down, per m/s above minSpeed, and the most it can be. */
-  puncture: 0.02,
-  punctureMost: 0.3,
-  /** Share of punctures that are slow at first. */
-  slowPuncture: 0.5,
-  /** Speed both cars lose, at 10 m/s and above. */
-  speedLoss: 0.1,
-  /** Chance of a spin for a car hit on a rear corner at 10 m/s. Elsewhere it is `spinElsewhere` of that. */
-  spin: 0.6,
-  spinElsewhere: 0.2,
-  /** A barrier gives way, so it does the damage of a car hit at this share of the speed. */
-  barrier: 0.5,
-  /** Into a barrier faster than this, a car spins (m/s). */
-  barrierSpin: 6,
-};
 
 /** Where the parts are, in metres from the car's middle: see assets/cars/build/openWheel.ts. */
 const NOSE = 1.9;
@@ -102,7 +78,7 @@ function placeOn(car: Car, x: number, z: number): { along: number; across: numbe
 /** What a blow to this place does. Also for blows from anything else, such as a barrier. */
 export function takeHit(race: Race, car: Damaged, along: number, across: number, speed: number, by?: Car): void {
   const { rng } = race;
-  const C = CONTACT;
+  const C = tuningOf(race).contact;
   const luck = 1 + (rng() * 2 - 1) * C.luck;
   const [tyreGoes, slowly] = [rng(), rng() < C.slowPuncture];
   const hit = (part: DamagePart, limits: readonly number[], share = 1) => {
@@ -129,8 +105,9 @@ export function takeHit(race: Race, car: Damaged, along: number, across: number,
 
 export function onContact(race: Race<DamageState>, { hitter: a, victim: b }: ContactInfo<DamageState & { driver: DriverState }>): void {
   const { length, width } = race.rules.vehicle;
+  const C = tuningOf(race).contact;
   const { speed, nx, nz, x, z } = meet(a, b, length, width);
-  if (speed < CONTACT.minSpeed) return;
+  if (speed < C.minSpeed) return;
   // Who ran into whom: the one that was moving more towards the other, along the blow.
   const push = (car: Car) => (car.cvx * nx + car.cvz * nz) * (car === a ? 1 : -1);
   const [hitter, victim] = push(a) >= push(b) ? [a, b] : [b, a];
@@ -141,7 +118,7 @@ export function onContact(race: Race<DamageState>, { hitter: a, victim: b }: Con
 
   const hard = Math.min(1, speed / 10);
   for (const car of [hitter, victim]) {
-    car.v *= 1 - CONTACT.speedLoss * hard;
+    car.v *= 1 - C.speedLoss * hard;
     car.unsettleT = Math.max(car.unsettleT, 0.4 + hard);
     const place = places.get(car)!;
     takeHit(race, car, place.along, place.across, speed, car === hitter ? victim : hitter);
@@ -149,7 +126,7 @@ export function onContact(race: Race<DamageState>, { hitter: a, victim: b }: Con
 
   // A tap on a rear corner turns a car round.
   const turned = along < REAR_AXLE && Math.abs(across) > 0.4;
-  const chance = CONTACT.spin * hard * (turned ? 1 : CONTACT.spinElsewhere) * 0.9 * spinRisk(victim);
+  const chance = C.spin * hard * (turned ? 1 : C.spinElsewhere) * 0.9 * spinRisk(victim);
   const [luck, side, rate] = [race.rng(), race.rng(), race.rng()];
   if (victim.state === 'drive' && luck < chance) {
     // The tail goes away from the blow.
@@ -164,10 +141,11 @@ export function onContact(race: Race<DamageState>, { hitter: a, victim: b }: Con
 
 /** Into the barrier: it breaks what it hits, as another car would, and a hard hit turns the car round. */
 export function onBarrier(race: Race<DamageState>, car: Damaged, { speed, along, across }: BarrierInfo): void {
-  const force = speed * CONTACT.barrier;
-  if (force >= CONTACT.minSpeed) takeHit(race, car, along, across, force);
+  const C = tuningOf(race).contact;
+  const force = speed * C.barrier;
+  if (force >= C.minSpeed) takeHit(race, car, along, across, force);
   // Without a pit lane, broken suspension has ended its race already.
-  if (speed <= CONTACT.barrierSpin || car.state !== 'drive') return;
+  if (speed <= C.barrierSpin || car.state !== 'drive') return;
   race.startSpin(car, (across > 0 ? -1 : 1) * Math.min(4, speed * 0.3));
   race.event('spin', [car.idx], car.lap);
 }

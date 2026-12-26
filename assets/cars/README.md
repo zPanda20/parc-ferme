@@ -42,3 +42,9 @@ It is 5.0 m long, 2.0 m wide and 1.05 m high (the low downforce car's wing stops
 | `Trim`, `Metal`, `Tyre`, `Rim`, `Taillight` | The rest |
 
 Every material on every node is a draw call, so think twice before adding one.
+
+## The stock car (a stand-in)
+
+`stock-car.glb` is a plain covered-wheel car, 2,354 triangles, drawn by `build/stockCar.ts`. It is there so that stock cars can race before the real models are ready, and has no far version, no livery and no damage. `stockCar.ts` has what the game needs to know about it.
+
+A replacement has to keep the size in `STOCK_CAR` (`config/stock.ts`: 5.1 m long, 1.9 m wide, wheelbase 2.79 m), or change it there, because contact goes by it. It needs the node names in `CLAUDE.md`. Put the file in place of this one, then set its materials and number positions in `stockCar.ts`.

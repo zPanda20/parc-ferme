@@ -4,11 +4,11 @@
  * through the bend, and whoever is quicker there comes out ahead. The numbers are in config/battles.ts.
  */
 import type { Car, DriveTarget, Race } from 'race-manager-3d-engine';
-import { BATTLES } from '../../config/battles';
 import type { DamageState } from './damage';
 import { limpingAhead } from './limping';
 import type { Overtaking } from './overtaking';
 import type { PitLane } from './pits';
+import { tuningOf, type Tuning } from './tuning';
 
 /** One car's part of this in `car.ext`. */
 export interface Battling {
@@ -45,8 +45,7 @@ export const newBattling = (): Battling => ({ left: 0, right: 0, behind: 0, foe:
  * What a driver's character changes. An average driver has 75 for attack (late braking) and composure,
  * and 60 for aggression, and drives by the numbers in config/battles.ts as they stand.
  */
-function characterOf(car: BattlingCar): { room: number; nerve: number; beaten: number; answerFor: number } {
-  const B = BATTLES;
+function characterOf(car: BattlingCar, B: Tuning['battles']): { room: number; nerve: number; beaten: number; answerFor: number } {
   const { attack = 75, composure = 75 } = car.entry.driver.ratings as { attack?: number; composure?: number };
   return {
     room: B.room + (car.style === 'clean' ? B.cleanRoom : 0),
@@ -65,6 +64,7 @@ const fighting = (car: BattlingCar) =>
 /** Before every tick: who is beside whom. */
 export function findBattles(race: BattlingRace): void {
   const lap = race.lapLength;
+  const manners = tuningOf(race).battles;
   const on = race.cars.filter((car) => car.path === 'main' && car.state === 'drive' && !car.finished && car.phaseT <= 0);
   const foes = race.cars.map((car) => car.ext.battle.foe);
   for (const car of race.cars) Object.assign(car.ext.battle, { left: 0, right: 0, behind: 0, foe: -1 });
@@ -75,7 +75,7 @@ export function findBattles(race: BattlingRace): void {
       let along = other.s - car.s;
       if (Math.abs(along) > lap / 2) along -= Math.sign(along) * lap;
       const across = other.d - car.d;
-      if (Math.abs(along) > BATTLES.alongside || Math.abs(across) < ACROSS) continue;
+      if (Math.abs(along) > manners.alongside || Math.abs(across) < ACROSS) continue;
       if (across > 0) own.right++;
       else own.left++;
       if (along > own.behind) {
@@ -87,7 +87,7 @@ export function findBattles(race: BattlingRace): void {
     const foe = foes[car.idx]!;
     if (foe >= 0 && own.left + own.right === 0 && race.cars[foe]!.progress > car.progress) {
       own.rival = foe;
-      own.answerUntil = race.t + characterOf(car).answerFor;
+      own.answerUntil = race.t + characterOf(car, manners).answerFor;
     }
   }
 }
@@ -117,7 +117,8 @@ export function battle(race: BattlingRace, car: BattlingCar, target: DriveTarget
   const own = car.ext.battle;
   if (!fighting(car) || car.ext.overtaking.dive) return;
   if (own.left + own.right === 0) return answer(race, car);
-  const { room, nerve, beaten } = characterOf(car);
+  const manners = tuningOf(race).battles;
+  const { room, nerve, beaten } = characterOf(car, manners);
   const line = race.line(car);
   const path = race.pathOf(car);
   const half = path.halfAt(car.s) - EDGE;
@@ -144,11 +145,11 @@ export function battle(race: BattlingRace, car: BattlingCar, target: DriveTarget
     own.nerve = (race.rng() + race.rng() - 1) * nerve;
   }
   // Too far back to have a claim to the bend: tuck in, and try again after it.
-  if (own.behind > beaten && line.vCap[path.indexAt(car.s + car.v * 0.5)]! < car.v * 0.97) target.v *= 1 - BATTLES.lift;
+  if (own.behind > beaten && line.vCap[path.indexAt(car.s + car.v * 0.5)]! < car.v * 0.97) target.v *= 1 - manners.lift;
   if (Math.abs(k) < BEND) return;
   // Half the road's difference each: the inside car goes slower, the outside one can go faster.
   const inside = Math.sign(k) * (own.left - own.right);
-  target.v *= 1 + own.nerve - (BATTLES.tighter * Math.abs(k) * inside * room) / 2;
+  target.v *= 1 + own.nerve - (manners.tighter * Math.abs(k) * inside * room) / 2;
 }
 
 /** Just beaten by the car ahead: out of the bend, pull out to the side they leave open. */
@@ -157,7 +158,7 @@ function answer(race: BattlingRace, car: BattlingCar): void {
   if (race.t > own.answerUntil || car.passSide !== 0) return;
   const rival = race.cars[own.rival]!;
   const along = (rival.x - car.x) * car.tx + (rival.z - car.z) * car.tz;
-  if (!race.racing(rival) || along <= 0 || along > BATTLES.answerFrom || rival.path !== car.path) return;
+  if (!race.racing(rival) || along <= 0 || along > tuningOf(race).battles.answerFrom || rival.path !== car.path) return;
   if (Math.abs(race.pathOf(car).ks[car.i]!) > BEND || limpingAhead(race, car)) return;
   car.passSide = rival.d > 0 ? -1 : 1;
   car.passTarget = rival.idx;

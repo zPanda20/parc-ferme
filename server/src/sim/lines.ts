@@ -12,29 +12,30 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { deserialize, serialize } from 'node:v8';
 import { ENGINE_VERSION, type Track, type TrackLines } from 'race-manager-3d-engine';
-import { openWheel } from '../../../rules/openwheel';
+import { rulesFor } from '../../../rules';
+import type { CarType } from '../../../shared/carSetup';
 import { unpack, type PackedLines } from './packedLines';
 
 const FOLDER = process.env.LINES_DIR ?? resolve(import.meta.dirname, '../../../var/lines');
 const WORKER = resolve(import.meta.dirname, 'linesWorker.ts');
 
 /** Changes with everything the lines depend on. */
-function fileFor(track: Track): string {
-  const { id, version, vehicle, surfaces } = openWheel;
+function fileFor(track: Track, cars: CarType): string {
+  const { id, version, vehicle, surfaces } = rulesFor(cars);
   const inputs = JSON.stringify([ENGINE_VERSION, id, version, vehicle, surfaces, track.def]);
   return join(FOLDER, `${track.def.id}-${createHash('sha256').update(inputs).digest('hex').slice(0, 16)}.bin`);
 }
 
 let queue: Promise<unknown> = Promise.resolve();
 
-export async function linesFor(track: Track): Promise<TrackLines> {
-  const file = fileFor(track);
+export async function linesFor(track: Track, cars: CarType = 'open-wheel'): Promise<TrackLines> {
+  const file = fileFor(track, cars);
   try {
     return unpack(deserialize(await readFile(file)) as PackedLines, track);
   } catch {
     // Not there, or not readable: work them out.
   }
-  const work = queue.then(() => workOut(track.def.id));
+  const work = queue.then(() => workOut(track.def.id, cars));
   queue = work.catch(() => undefined);
   const packed = await work;
   try {
@@ -49,10 +50,10 @@ export async function linesFor(track: Track): Promise<TrackLines> {
   return unpack(packed, track);
 }
 
-function workOut(trackId: string): Promise<PackedLines> {
+function workOut(trackId: string, cars: CarType): Promise<PackedLines> {
   return new Promise((done, fail) => {
     const tsx = pathToFileURL(createRequire(import.meta.url).resolve('tsx')).href;
-    const child = fork(WORKER, [trackId], { execArgv: ['--import', tsx], serialization: 'advanced' });
+    const child = fork(WORKER, [trackId, cars], { execArgv: ['--import', tsx], serialization: 'advanced' });
     if (child.pid) {
       try {
         // Races that are on come first.

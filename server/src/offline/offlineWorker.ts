@@ -1,6 +1,7 @@
 /** The file the offline game's Web Worker runs. client/src/offline/localConnection.ts starts it. */
 import { buildLines, type Track, type TrackLines } from 'race-manager-3d-engine';
-import { openWheel } from '../../../rules/openwheel';
+import { rulesFor } from '../../../rules';
+import type { CarType } from '../../../shared/carSetup';
 import type { ServerMessage } from '../../../shared/protocol';
 import { engineSim } from '../sim/engine';
 import { linesFromJson, unpack } from '../sim/packedLines';
@@ -13,7 +14,7 @@ const scope = globalThis as unknown as {
   onmessage: ((e: { data: ToOffline }) => void) | null;
 };
 
-async function linesFrom(url: string | null, track: Track): Promise<TrackLines> {
+async function linesFrom(url: string | null, track: Track, cars: CarType): Promise<TrackLines> {
   if (url) {
     try {
       const answer = await fetch(url);
@@ -23,14 +24,14 @@ async function linesFrom(url: string | null, track: Track): Promise<TrackLines> 
       console.warn('The prepared racing lines did not load. Working them out here.', error);
     }
   }
-  return buildLines(openWheel, track);
+  return buildLines(rulesFor(cars), track);
 }
 
 let command: (command: OfflineCommand) => void = () => undefined;
 
 async function start(message: OfflineStart): Promise<void> {
   try {
-    const sim = engineSim((track) => linesFrom(message.linesUrl, track));
+    const sim = engineSim((track, cars) => linesFrom(message.linesUrl, track, cars));
     command = await startOffline(sim, message, (m) => scope.postMessage(m));
   } catch (error) {
     console.error(error);
