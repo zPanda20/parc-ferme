@@ -31,6 +31,7 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 | `milwaukee-oval` | 4 turns | 1,662 m | 1,661 m | 1.1 m | laser survey, 1 m grid | laser survey |
 | `auto-club-oval` | D-shaped oval, 4 turns | 3,229 m | 3,219 m | 6.9 m | laser survey, 1 m grid | laser survey |
 | `chicagoland-oval` | tri-oval, 4 turns | 2,470 m | 2,446 m | 3.5 m | laser survey, about 3 points per m² | laser survey |
+| `las-vegas-oval` | tri-oval, 4 turns | 2,467 m | 2,485 m | 3.7 m | laser survey, 1 m grid | laser survey |
 | `interlagos` | Grand Prix | 4,302 m | 4,309 m | 43.4 m | laser survey, about 1.5 points per m² | laser survey |
 | `fuji` | Grand Prix, 16 corners | 4,555 m | 4,563 m | 37.2 m | laser survey, 1 m grid | laser survey |
 | `monaco` | Grand Prix, 19 corners | 3,333 m | 3,337 m | 41.9 m | laser survey, about 0.5 m grid; the tunnel from F1 car data, 2025 | laser survey; the tunnel **estimated** |
@@ -180,7 +181,21 @@ The largest gaps are mostly on steep climbs and drops, where a 10 m error in a c
 - *Chicagoland's length:* 1.52 miles, as IndyCar measured it. NASCAR uses 1.5. The middle of the road is 1% longer.
 - *Pit lanes* come out along the apron through turns 1 and 2, as at Michigan (`pit_inside`). Where the real ones end is an **estimate**, and so are boxes and speed limits.
 
-**Pit lanes.** Every lane follows the real one: the route, the side of the lap and the places where it leaves and joins come from OpenStreetMap, and match the lanes drawn on Luke's maps (Norisring's is drawn by hand). The last metres at each end are smoothed, because the map joins the roads with a kink. Six lanes differ from the map: Monza has the longer exit used since 2024, Indianapolis runs through the Speedway's own pit lane, and Milwaukee's, Michigan's, Auto Club's and Chicagoland's are longer (see Ovals).
+**Las Vegas.** Only the oval, raced anticlockwise, and only the track so far: no stands, mountains or infield road course.
+
+![Las Vegas in the race view](screenshots/las-vegas.jpg)
+
+![Tilt across the track, from the laser points](screenshots/las-vegas-tilt.png)
+
+- *Edges:* measured as at Michigan, from the 2016 laser survey (`USGS_LPC_NV_LasVegas_QL1_2016_LAS_2018`). The survey of 2022 has the white line and the banking in the same places. Both are from after the turns were rebuilt in 2006.
+- *Width, wall to white line:* 15.3 m on the front straight, 14.2 m in the turns, 15.4 m on the back straight, and 12.9 m at both ends of the back straight. Along the slope the turns are 15.1 m, which is the 50 ft (15.2 m) published for the rebuild.
+- *Inside the line* the tarmac goes on to a wall: 19 m in the turns and 22 m along the back straight (`paved` in `circuits.py`). On the front straight it is 4.8 m, then grass.
+- *The banking is progressive, but only just:* 19 degrees above the white line, 20 in the middle and nearly 21 beside the wall. The apron is 6 degrees for 4 m and 2 to 3 beyond. The game has one tilt for each place on the lap, 20 here, so it loses about a degree on either side. The front straight has 9 degrees, as published, and the back straight 5.7, where 9 is published.
+- *Length:* 1.544 miles, as IndyCar measured it in 2011. NASCAR uses 1.5.
+- *The start line, the pit boxes and the speed limit lines* are the real ones: the line shows in the laser survey, the boxes' concrete and the yellow lines on the aerial photo of 11 June 2022.
+- *The pit lane* comes out along the apron through turns 1 and 2, as at Michigan. Where it ends is an **estimate**.
+
+**Pit lanes.** Every lane follows the real one: the route, the side of the lap and the places where it leaves and joins come from OpenStreetMap, and match the lanes drawn on Luke's maps (Norisring's is drawn by hand). The last metres at each end are smoothed, because the map joins the roads with a kink. Seven lanes differ from the map: Monza has the longer exit used since 2024, Indianapolis runs through the Speedway's own pit lane, and Milwaukee's, Michigan's, Auto Club's, Chicagoland's and Las Vegas's are longer (see Ovals).
 
 Where F1 has raced recently, the row of boxes and the speed limit lines come from the cars' own pit stops (2025, 2020 and 2019). The cars' tracks through the lane match the built lanes to within 1 to 2 m. Hockenheim 2019 has no positions in the pits, so its places come from the cars' speed, good to about 15 m. For the others the boxes stand along the real garages, where the map has them (not at Le Mans, Norisring, Daytona and Indianapolis), and the limit is assumed to start 100 m before the first box and end 60 m after the last. The real rows are shared out over 12 teams, at least 15 m apart.
 
@@ -215,6 +230,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 | The Milwaukee Mile | 1342 m | 600 to 860 m | 640 to 824 m | estimate |
 | Auto Club Speedway | 1787 m | 234 to 896 m | 286 to 868 m | estimate |
 | Chicagoland Speedway | 1394 m | 160 to 598 m | 210 to 548 m | estimate |
+| Las Vegas Motor Speedway | 1507 m | 260 to 812 m | 332 to 760 m | aerial photo |
 | Autódromo José Carlos Pace (Interlagos) | 1454 m | 320 to 794 m | 478 to 698 m | F1 cars |
 | Fuji Speedway | 1329 m | 568 to 947 m | 668 to 887 m | estimate |
 | Circuit de Monaco | 615 m | 56 to 362 m | 112 to 277 m | F1 cars |
@@ -458,7 +474,7 @@ pip install -r requirements.txt
 python3 build.py spa      # or no name, for all of them
 python3 woods.py dijon    # after it, for the trees, fields and roads around a circuit in a forest
 python3 photo.py dijon    # before that, for the road, run-off and barriers of a circuit measured on an aerial photo
-python3 edges.py          # before that, for the walls and widths of Michigan, Milwaukee, Auto Club and Chicagoland
+python3 edges.py          # before that, for the walls and widths of Michigan, Milwaukee, Auto Club, Chicagoland and Las Vegas
 ```
 
 `circuits.py` holds each circuit's start line, a few places the lap passes through, its pit lane and its corners, and `bridge`, a place near the crossing, if the lap goes over itself. `build.py` downloads the road and the terrain (into `cache/`), traces, measures and writes `tracks/<id>.json`. Don't edit the JSON files by hand.
@@ -468,8 +484,8 @@ python3 edges.py          # before that, for the walls and widths of Michigan, M
 - Track shapes: **© OpenStreetMap contributors**, Open Database License, by way of Protomaps. The shapes in these files stay under that licence.
 - Heights, by way of Mapterhorn: Spa, Service public de Wallonie (CC BY 4.0). Barcelona and Valencia, scne.es / CNIG (CC BY 4.0). Le Mans, IGN (Licence Ouverte 2.0). Land around Monza, Regione Lombardia (CC BY 4.0). Silverstone, © Environment Agency (Open Government Licence). Portimão, Direção-Geral do Território (CC BY 4.0). Nürburgring, © GeoBasis-DE / LVermGeoRP 2025 (dl-de/by-2-0). Hockenheim, LGL, www.lgl-bw.de (dl-de/by-2-0). Red Bull Ring, BEV (CC BY 4.0). Sachsenring, GeoSN (dl-de/by-2-0). Norisring, Bayerische Vermessungsverwaltung (CC BY 4.0). Montreal and Mosport, Natural Resources Canada (Open Government Licence - Canada). Fuji and Suzuka, Geospatial Information Authority of Japan (under GSI's terms for its map data). Surfers Paradise, © Commonwealth of Australia (Geoscience Australia), 5 m DEM from LiDAR (CC BY 4.0).
 - Monaco: © Mapterhorn. Which national survey it passes on for Monaco is still to be confirmed.
-- Watkins Glen, Laguna Seca, Daytona, Indianapolis, Michigan, Milwaukee, Auto Club, Chicagoland, Long Beach and Cleveland (width only): U.S. Geological Survey (public domain).
-- New York: U.S. Geological Survey (public domain), by way of Mapterhorn; aerial photo of 2022 from the USDA's NAIP (public domain), by way of Microsoft Planetary Computer; heights of the sheds and cranes from the 2014 laser survey of New York City.
+- Watkins Glen, Laguna Seca, Daytona, Indianapolis, Michigan, Milwaukee, Auto Club, Chicagoland, Las Vegas, Long Beach and Cleveland (width only): U.S. Geological Survey (public domain).
+- New York: U.S. Geological Survey (public domain), by way of Mapterhorn; aerial photo of 2022 from the USDA's NAIP (public domain), by way of Microsoft Planetary Computer (Las Vegas's pit lane is from one too); heights of the sheds and cranes from the 2014 laser survey of New York City.
 - Interlagos: Prefeitura Municipal de São Paulo, 2017 laser survey, by way of the Registry of Open Data on AWS (listed there under GPL 3.0).
 - Kyalami, Chang, Mount Panorama and Punta del Este: Copernicus DEM, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA.
 - Road heights at Monza and at Barcelona's turns 10 and 11, and on part of Suzuka's back straight and in Monaco's tunnel: TracingInsights-Archive/2025 (Apache 2.0).

@@ -487,6 +487,12 @@ const LOOKS: Record<string, Look> = {
     towns: ['CHICAGOLAND', 'JOLIET'],
     extras: [{ what: 'floodlights', at: [300, 2180], side: 'right', gap: 14, size: 32 }],
   },
+  // Only the track so far, on the pale gravel of the Mojave Desert. Without stands and mountains round it.
+  'las-vegas-oval': {
+    ...american,
+    palette: { ...golden, grass: ['#b5a487', '#bfae91', '#ad9c80', '#b9a88b'], verge: '#b3a184', bounce: '#a3937a', relief: 0, woods: 0 },
+    plain: true,
+  },
   'michigan-oval': { ...american, palette: { ...forest, relief: 0.1, woods: 0.9 }, towns: ['MICHIGAN', 'IRISH HILLS'] },
   'milwaukee-oval': { ...american, palette: { ...flat, woods: 0.35 }, colours: [BLUE, WHITE, RED], wall: [BLUE, WHITE], towns: ['MILWAUKEE', 'WEST ALLIS'] },
   interlagos: {
