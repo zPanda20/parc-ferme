@@ -619,6 +619,14 @@ const LOOKS: Record<string, Look> = {
       { what: 'flags', at: [380, 530], side: 'right', gap: 2, size: 42 },
     ],
   },
+  // The Sambadrome and Avenida Olavo Fontoura, between walls. No decoration yet.
+  'sao-paulo': {
+    ...DEFAULT,
+    palette: { ...tropical, relief: 0, woods: 0 },
+    kerbs: [YELLOW, '#2f7d46'],
+    colours: [GREEN, YELLOW, BLUE],
+    plain: true,
+  },
   // The harbour, the hills and the city are from the map (land.ts, town.ts, hongKong.ts), the pits and paddock in hongKongRace.ts.
   'hong-kong': {
     ...DEFAULT,

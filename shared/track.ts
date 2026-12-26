@@ -41,6 +41,7 @@ import puntaDelEste from '../tracks/punta-del-este.json';
 import redBullRing from '../tracks/red-bull-ring.json';
 import rome from '../tracks/rome.json';
 import sachsenring from '../tracks/sachsenring.json';
+import saoPaulo from '../tracks/sao-paulo.json';
 import silverstone from '../tracks/silverstone.json';
 import spa from '../tracks/spa.json';
 import surfersParadise from '../tracks/surfers-paradise.json';
@@ -92,6 +93,7 @@ const REAL = [
   redBullRing,
   rome,
   sachsenring,
+  saoPaulo,
   silverstone,
   spa,
   surfersParadise,

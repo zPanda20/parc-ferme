@@ -13,14 +13,14 @@ interface TrackFile {
 }
 
 const files = readdirSync('tracks').filter((f) => f.endsWith('.json') && f !== 'test-circuit.json');
-// Laps that may differ more from the official length: Dijon's real road is shorter than its published lap (docs/tracks.md), Pergusa's follows the middle of a wide road, Norisring, Surfers Paradise, Long Beach, Bern, Berlin and Hong Kong are drawn by hand, Punta del Este's is that of an older layout with two corners more, and ovals are officially measured nearer the inside.
-const LENGTH_WITHIN: Record<string, number> = { 'enna-pergusa': 0.008, dijon: 0.022, norisring: 0.008, berlin: 0.01, 'berlin-clockwise': 0.01, 'surfers-paradise': 0.013, 'long-beach': 0.017, bern: 0.014, 'hong-kong': 0.01, 'new-york': 0.023, 'punta-del-este': 0.029, daytona: 0.006, 'indianapolis-oval': 0.012, 'chicagoland-oval': 0.012 };
+// Laps that may differ more from the official length: Dijon's real road is shorter than its published lap (docs/tracks.md), Pergusa's follows the middle of a wide road, Norisring, Surfers Paradise, Long Beach, Bern, Berlin, Hong Kong and São Paulo are drawn by hand, Punta del Este's is that of an older layout with two corners more, and ovals are officially measured nearer the inside.
+const LENGTH_WITHIN: Record<string, number> = { 'enna-pergusa': 0.008, dijon: 0.022, norisring: 0.008, berlin: 0.01, 'berlin-clockwise': 0.01, 'surfers-paradise': 0.013, 'long-beach': 0.017, bern: 0.014, 'hong-kong': 0.01, 'sao-paulo': 0.007, 'new-york': 0.023, 'punta-del-este': 0.029, daytona: 0.006, 'indianapolis-oval': 0.012, 'chicagoland-oval': 0.012 };
 const STEEP: Record<string, number> = { daytona: 36, 'daytona-oval': 36, indianapolis: 13, 'indianapolis-oval': 11, 'michigan-oval': 19, 'auto-club-oval': 16, 'chicagoland-oval': 20 }; // degrees; the ovals' turns are banked at 31, 9, 18, 14 and 18
 const PIT_ANGLE: Record<string, number> = { spa: 22 }; // degrees; Spa's lane leaves in the middle of the chicane
 const gap = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const lengthOf = (points: Point[]) => points.slice(1).reduce((sum, p, i) => sum + gap(points[i]!, p), 0);
 
-test('all forty-eight layouts are there', () => expect(files).toHaveLength(48));
+test('all forty-nine layouts are there', () => expect(files).toHaveLength(49));
 
 test('Bern starts from a line of its own, on the way up Laubeggstrasse, and its boxes are beside the finish', () => {
   const track = new Track(trackDef('bern'));
@@ -47,6 +47,24 @@ test('Rome starts on Via Cristoforo Colombo, long before its finish line, and di
   expect(lowest).toBeGreaterThan(640);
   expect(lowest).toBeLessThan(830);
   expect(Math.max(...heights) - Math.min(...heights)).toBeCloseTo(21.6, 0);
+});
+
+test('São Paulo starts in the Sambadrome, takes its pit lane from turn 10 past turn 11, and dips after turn 8', () => {
+  const track = new Track(trackDef('sao-paulo'));
+  const { main, pit } = track.paths;
+  // Turn 1 is the end of the straight that starts at turn 11.
+  const turns = track.def.data!.turns as { number: number; s: number }[];
+  const at = (number: number) => turns.find((t) => t.number === number)!.s;
+  expect(turns.map((t) => t.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+  for (const { x, z } of track.gridSlots()) expect(main.project(x, z).s).toBeGreaterThan(at(11) + 50);
+  expect(main.project(...pit!.pointAt(0)).s).toBeGreaterThan(at(10));
+  expect(main.project(...pit!.pointAt(0)).s).toBeLessThan(at(11));
+  expect(main.project(...pit!.pointAt(pit!.length)).s).toBeGreaterThan(at(11));
+  const heights = Array.from({ length: Math.floor(main.length / 4) }, (_, i) => track.heightOn('main', i * 4, ...main.pointAt(i * 4)));
+  const lowest = heights.indexOf(Math.min(...heights)) * 4;
+  expect(lowest).toBeGreaterThan(at(8) + 50);
+  expect(lowest).toBeLessThan(at(8) + 170);
+  expect(Math.max(...heights) - Math.min(...heights)).toBeCloseTo(2.8, 0);
 });
 
 test('Berlin is the same road in both directions, with its corners and pit lane the other way round', () => {
