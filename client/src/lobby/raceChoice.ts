@@ -1,6 +1,6 @@
 /** The fields for choosing a race: on the home screen and in the lobby. */
 import { LAPS } from '../../../shared/protocol';
-import { SEASON_RACES, SPEEDWAY_LAPS } from '../../../shared/season';
+import { SEASON_RACES, SPEEDWAY_LAPS, type Championship } from '../../../shared/season';
 import { CAR_TYPES, type CarType } from '../../../shared/carSetup';
 import { mayRace, SPEEDWAYS, TRACKS } from '../../../shared/track';
 import { WEATHERS, type Weather } from '../../../shared/weather';
@@ -66,18 +66,26 @@ export const racesInput = (races: number, changed: (races: number) => void) =>
 
 export const SPEEDWAY_HINT = `Every speedway once, ${SPEEDWAYS.length} races, ending at Indianapolis. A tank lasts about 12 laps, so longer races need a fuel stop.`;
 
-export function circuitsSelect(speedways: boolean, changed: (speedways: boolean) => void): HTMLSelectElement {
+/** A season on circuits drawn from all of them, or one of the championships. */
+export type SeasonKind = 'all' | Championship;
+
+const SEASON_KINDS: Record<SeasonKind, string> = {
+  all: 'Random circuits',
+  speedways: 'Speedways only',
+  stock: 'Stock Car series',
+};
+
+export function seasonSelect(kind: SeasonKind, changed: (kind: SeasonKind) => void): HTMLSelectElement {
   const select = h(
     'select',
-    { id: 'circuits', onchange: () => changed(select.value === 'speedways') },
-    h('option', { value: 'all', selected: !speedways }, 'All, drawn at random'),
-    h('option', { value: 'speedways', selected: speedways }, 'Speedways only'),
+    { id: 'season', onchange: () => changed(select.value as SeasonKind) },
+    ...Object.entries(SEASON_KINDS).map(([value, label]) => h('option', { value, selected: value === kind }, label)),
   );
   return select;
 }
 
 /** The laps to go on with after changing the kind of season: the new kind's usual number, unless the player chose another. */
-export function lapsAfterSwitch(laps: number, speedways: boolean): number {
-  const [before, after] = speedways ? [LAPS.default, SPEEDWAY_LAPS] : [SPEEDWAY_LAPS, LAPS.default];
+export function lapsAfterSwitch(laps: number, kind: SeasonKind): number {
+  const [before, after] = kind === 'all' ? [SPEEDWAY_LAPS, LAPS.default] : [LAPS.default, SPEEDWAY_LAPS];
   return laps === before ? after : laps;
 }

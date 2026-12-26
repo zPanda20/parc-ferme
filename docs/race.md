@@ -148,7 +148,7 @@ In a race of 11 laps without a stop (`npm run ovals -- --races 4 --laps 11`), be
 
 ![A pack of stock cars at Daytona](screenshots/stock-cars.jpg)
 
-Settings: `config/stock.ts`. Code: `rules/stock/`. They race on the ovals only, with the open-wheel cars' rules for tyres, fuel, stops, weather and strategy. What is different:
+Settings: `config/stock.ts`. Code: `rules/stock/`. They race on the ovals only, in single races and in the Stock Car championship, with the open-wheel cars' rules for tyres, fuel, stops, weather and strategy. What is different:
 
 - **The car** is heavier, slower and has little wing. On a short, flat oval it brakes for the turns.
 - **Packs:** the tow is stronger, and covered wheels let drivers run about a metre off the next bumper and half a metre from the next door. Neither lane is the quicker one, so rows of two last.

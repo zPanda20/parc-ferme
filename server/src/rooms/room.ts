@@ -18,7 +18,7 @@ import type { Weather } from '../../../shared/weather';
 import { strategyProblem, type Strategy } from '../../../shared/strategy';
 import { DEFAULT_TRACK, isTrack, mayRace, REAL_TRACKS, SPEEDWAYS, SPEEDWAY_FINALE } from '../../../shared/track';
 import type { RaceStore } from '../db/raceStore';
-import { driverInfo, racingField, teamInfo, type PlayerRow, type RoomRow, type RoomStore, type SeasonData } from '../db/roomStore';
+import { driverInfo, racingField, teamInfo, type PlayerRow, type RoomRow, type RoomStore, type SeasonData, type SeasonPlan } from '../db/roomStore';
 import { RaceThread } from '../race/raceThread';
 import { newRaceSetup, publicSetup } from '../race/setup';
 import { forecastBefore, newWeather } from '../race/weather';
@@ -163,6 +163,7 @@ export class Room {
     const raced = new Set((rounds[0]?.entries ?? field.drivers).map((d) => d.teamId));
     return {
       speedways: season.plan.speedways ?? false,
+      cars: season.plan.cars ?? 'open-wheel',
       laps: season.plan.laps,
       rounds: season.plan.tracks.map((trackId, i) => ({ trackId, winner: rounds[i] ? winnerOf(rounds[i]) : null })),
       raced: rounds.length,
@@ -356,8 +357,8 @@ export class Room {
     this.broadcastState();
   }
 
-  /** If it can't be prepared, the room goes back to the track that always works. The cars stay the same where they may race. */
-  private async setTrack(trackId: string, cars: CarType = mayRace(this.cars, trackId) ? this.cars : 'open-wheel'): Promise<void> {
+  /** If it can't be prepared, the room goes back to the track that always works, unless the caller has a better idea (`fallBack`). The cars stay the same where they may race. */
+  private async setTrack(trackId: string, cars: CarType = mayRace(this.cars, trackId) ? this.cars : 'open-wheel', fallBack = true): Promise<void> {
     if (trackId !== this.trackId) this.strategies.clear();
     this.trackId = trackId;
     this.cars = cars;
@@ -368,6 +369,7 @@ export class Room {
       if (this.trackId === trackId && this.cars === cars) this.trackReady = true;
     } catch (error) {
       if (this.trackId !== trackId || this.cars !== cars) return;
+      if (!fallBack) throw error;
       this.trackId = DEFAULT_TRACK;
       this.cars = 'open-wheel';
       this.strategies.clear();
@@ -384,10 +386,10 @@ export class Room {
     const trackId = plan?.tracks[this.rounds.length];
     if (!plan || !this.seasonOn || !trackId) return;
     try {
-      // Seasons are for the open-wheel cars.
-      await this.setTrack(trackId, 'open-wheel');
+      await this.setTrack(trackId, plan.cars ?? 'open-wheel', plan.cars !== 'stock');
     } catch (error) {
       if (this.stopped) return;
+      if (plan.cars === 'stock') return this.skipRound(plan, error);
       console.error(`Round ${this.rounds.length + 1} moves to the test circuit.`, error);
       plan.tracks[this.rounds.length] = DEFAULT_TRACK;
       this.store.setPlan(this.season.id, plan);
@@ -395,12 +397,25 @@ export class Room {
     }
   }
 
+  /** Stock cars can't race on the test circuit, so their championship goes on without a circuit that can't be prepared. */
+  private async skipRound(plan: SeasonPlan, error: unknown): Promise<void> {
+    if (this.seasonOn) {
+      const [trackId] = plan.tracks.splice(this.rounds.length, 1);
+      console.error(`The Stock Car championship goes on without ${trackId}.`, error);
+      this.store.setPlan(this.season.id, plan);
+      if (plan.tracks.length === this.rounds.length) this.closeSeason();
+    }
+    // Over, by that or because the host ended it meanwhile: the room needs a circuit that works.
+    await (this.seasonOn ? this.nextRound() : this.setTrack(DEFAULT_TRACK, 'open-wheel'));
+  }
+
   startSeason(player: Player, races: SeasonRaces, laps: number): void {
     this.requireHost(player);
     if (this.phase !== 'lobby' || this.starting) throw new Refusal('wrong-phase');
     if (this.seasonOn) throw new Refusal('season-on');
-    const speedways = races === 'speedways';
-    this.store.beginSeason(this.id, { laps, speedways, tracks: speedways ? drawSpeedways() : drawTracks(races) }, this.playersTeams());
+    const speedways = typeof races !== 'number';
+    const plan: SeasonPlan = { laps, speedways, tracks: speedways ? drawSpeedways() : drawTracks(races), ...(races === 'stock' && { cars: races }) };
+    this.store.beginSeason(this.id, plan, this.playersTeams());
     this.season = this.store.currentSeason(this.id);
     this.rounds = [];
     this.strategies.clear();
@@ -491,7 +506,7 @@ export class Room {
       thread.start();
       // While this race is on, so that nobody waits after it. If it fails, nextRound() finds out.
       const after = round === null ? undefined : this.season.plan!.tracks[round + 1];
-      if (after) sim.prepare(after).catch(() => undefined);
+      if (after) sim.prepare(after, setup.cars).catch(() => undefined);
     } finally {
       this.starting = false;
     }

@@ -1,6 +1,6 @@
 /** Rooms, players, seats and season data in the database. All SQL about them is here. */
 import teamsFile from '../../../data/teams.json';
-import { mixedSetups, type CarSetup } from '../../../shared/carSetup';
+import { mixedSetups, type CarSetup, type CarType } from '../../../shared/carSetup';
 import { averageSkills, paceOf, type Skills, type Trait } from '../../../shared/drivers';
 import type { DriverInfo, RoomPhase, TeamInfo } from '../../../shared/protocol';
 import type { Role } from '../../../shared/roles';
@@ -54,8 +54,10 @@ const driverRow = ({ pace, consistency, skills, traits, ...driver }: StoredDrive
 /** What the host chose for a season. */
 export interface SeasonPlan {
   laps: number;
-  /** A speedway championship. Missing in seasons from before there were any. */
+  /** A championship on the speedways. Missing in seasons from before there were any. */
   speedways?: boolean;
+  /** Left out: open-wheel. */
+  cars?: CarType;
   /** A circuit for each round. */
   tracks: string[];
 }

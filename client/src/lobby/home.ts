@@ -7,7 +7,7 @@ import type { Weather } from '../../../shared/weather';
 import { h } from '../dom';
 import { credits } from './credits';
 import type { Place } from '../net/places';
-import { carsSelect, circuitsSelect, lapsAfterSwitch, lapsInput, racesInput, SPEEDWAY_HINT, trackSelect, weatherSelect } from './raceChoice';
+import { carsSelect, lapsAfterSwitch, lapsInput, racesInput, seasonSelect, SPEEDWAY_HINT, trackSelect, weatherSelect, type SeasonKind } from './raceChoice';
 import type { Watch } from './watch';
 
 export interface HomeActions {
@@ -19,7 +19,7 @@ export interface HomeActions {
 }
 
 /** Kept for the next time this screen shows. */
-const choice = { trackId: DEFAULT_TRACK, cars: 'open-wheel' as CarType, laps: LAPS.default as number, races: SEASON_RACES.default as number, speedways: false, weather: 'any' as Weather };
+const choice = { trackId: DEFAULT_TRACK, cars: 'open-wheel' as CarType, laps: LAPS.default as number, races: SEASON_RACES.default as number, season: 'all' as SeasonKind, weather: 'any' as Weather };
 
 export function homeScreen(places: Place[], inviteCode: string, actions: HomeActions): HTMLElement {
   const name = h('input', {
@@ -59,18 +59,18 @@ export function homeScreen(places: Place[], inviteCode: string, actions: HomeAct
   const laps = lapsInput(choice.laps, (n) => (choice.laps = n));
   const races = racesInput(choice.races, (n) => (choice.races = n));
   const watchSeason = () => {
-    if (laps.reportValidity() && (choice.speedways || races.reportValidity()))
-      actions.watch({ laps: choice.laps, weather: choice.weather, races: choice.speedways ? 'speedways' : choice.races }, name.value);
+    if (laps.reportValidity() && (choice.season !== 'all' || races.reportValidity()))
+      actions.watch({ laps: choice.laps, weather: choice.weather, races: choice.season === 'all' ? choice.races : choice.season }, name.value);
   };
   const racesField = h('div', { className: 'home-races' }, h('label', { htmlFor: 'races' }, 'Races in a season'), races);
   const hint = h('p', { className: 'small' }, SPEEDWAY_HINT);
   const showKind = () => {
-    racesField.hidden = choice.speedways;
-    hint.hidden = !choice.speedways;
+    racesField.hidden = choice.season !== 'all';
+    hint.hidden = choice.season === 'all';
   };
-  const circuits = circuitsSelect(choice.speedways, (speedways) => {
-    choice.speedways = speedways;
-    if (laps.checkValidity()) laps.value = String((choice.laps = lapsAfterSwitch(choice.laps, speedways)));
+  const season = seasonSelect(choice.season, (kind) => {
+    choice.season = kind;
+    if (laps.checkValidity()) laps.value = String((choice.laps = lapsAfterSwitch(choice.laps, kind)));
     showKind();
   });
   showKind();
@@ -100,8 +100,8 @@ export function homeScreen(places: Place[], inviteCode: string, actions: HomeAct
       h('button', { type: 'submit' }, 'Watch a race'),
     ),
     cars,
-    h('label', { htmlFor: 'circuits' }, 'Circuits in a season'),
-    h('div', { className: 'home-join' }, circuits, h('button', { type: 'button', onclick: watchSeason }, 'Watch a season')),
+    h('label', { htmlFor: 'season' }, 'Season'),
+    h('div', { className: 'home-join' }, season, h('button', { type: 'button', onclick: watchSeason }, 'Watch a season')),
     racesField,
     hint,
   );

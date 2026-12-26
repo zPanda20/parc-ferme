@@ -1,10 +1,15 @@
 /** A season: races over several circuits, and the points they give. Used by the server, shown by the client. */
+import type { CarType } from './carSetup';
 import type { CarResult, RaceEntry } from './race';
 
 export const SEASON_RACES = { min: 2, max: 24, default: 8 } as const;
 
-/** How many races on circuits drawn from all of them, or a speedway championship: every speedway once. */
-export type SeasonRaces = number | 'speedways';
+/** The championships that visit every speedway once: in the open-wheel cars, or in stock cars. */
+export const CHAMPIONSHIPS = ['speedways', 'stock'] as const;
+export type Championship = (typeof CHAMPIONSHIPS)[number];
+
+/** How many races on circuits drawn from all of them, or one of the championships. */
+export type SeasonRaces = number | Championship;
 
 /** What a speedway championship suggests: more laps than a tank of fuel lasts (config/ovals.ts), so everyone has to stop. */
 export const SPEEDWAY_LAPS = 15;
@@ -29,8 +34,10 @@ export interface Round {
 }
 
 export interface SeasonState {
-  /** A speedway championship. */
+  /** A championship on the speedways. */
   speedways: boolean;
+  /** What every race is in. Stock cars: the Stock Car championship. */
+  cars: CarType;
   laps: number;
   rounds: Round[];
   /** How many have been raced, so also the index of the next one. */

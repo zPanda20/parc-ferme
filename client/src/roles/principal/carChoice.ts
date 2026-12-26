@@ -59,7 +59,7 @@ export function carPanel(room: RoomState, me: string, pick: (car: CarSetup) => v
   const team = room.teams.find((t) => t.id === seat?.teamId);
   if (!team) return null;
   if (room.cars === 'stock')
-    return h('section', { className: 'car-panel' }, h('h2', {}, 'Your cars'), h('p', { className: 'lobby-hint' }, 'Stock cars are all the same, so there is nothing to choose for this race.'));
+    return h('section', { className: 'car-panel' }, h('h2', {}, 'Your cars'), h('p', { className: 'lobby-hint' }, 'Stock cars are all the same, so there is nothing to choose.'));
   const seasonOn = room.season && !room.season.over;
   return h(
     'section',
