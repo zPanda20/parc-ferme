@@ -242,6 +242,7 @@ const watkinsGlen: Look = { ...american, palette: { ...forest, relief: 0.5 }, st
 
 const LOOKS: Record<string, Look> = {
   barcelona: { ...spanish, bridge: 4400 },
+  dijon: { ...DEFAULT, palette: { ...lowland, woods: 1.6 }, colours: [BLUE, WHITE, RED], plain: true },
   valencia: { ...spanish, palette: { ...mediterranean, woods: 0.4 }, stands: [9, 8] },
   spa: {
     ...DEFAULT,
