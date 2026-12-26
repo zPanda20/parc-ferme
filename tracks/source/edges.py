@@ -171,7 +171,7 @@ def wall_beside(lap, points):
 def as_mapped(track_id):
     """The map's roads and the lap as the map and the terrain have it, from the start line."""
     c = {**CIRCUITS[track_id], 'id': ''}
-    net = geo.Network(c['data'], c['box'], () if 'trace' in c else ('raceway',), c.get('trace', ()))
+    net = geo.Network(c['data'], c['box'], c.get('kinds', () if 'trace' in c else ('raceway',)), c.get('trace', ()))
     land = LAND.get(c['data'], geo.survey)(c['data'], c['box'])
     lap = oval(c, net, lambda p: land(*net.lonlat(p)))
     return net, np.roll(lap, -cKDTree(lap).query(c['start'])[1], 0)

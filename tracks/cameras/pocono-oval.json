@@ -36,5 +36,6 @@
   {"kind":"corner","path":"main","s":3720,"lateral":15.12,"height":2.6,"aim":3745},
   {"kind":"corner","path":"main","s":3825,"lateral":15.15,"height":2.6,"aim":3850},
   {"kind":"corner","path":"main","s":17.22,"lateral":15.15,"height":2.6,"aim":4050},
-  {"kind":"corner","path":"pit","s":425,"lateral":9.5,"height":2.6,"aim":450}
+  {"kind":"corner","path":"pit","s":420,"lateral":-9.5,"height":2.6,"aim":445},
+  {"kind":"corner","path":"pit","s":535,"lateral":-9.5,"height":2.6,"aim":560}
 ]

@@ -224,7 +224,9 @@ The largest gaps are mostly on steep climbs and drops, where a 10 m error in a c
 - *Start line:* the painted one, which is far past the middle of the tri-oval, by the end of the pits.
 - *Pit lane:* mapped and seen in the survey, with the boxes along its straight. It comes out along the apron through turns 1 and 2, as at Michigan (`pit_inside`). Where the real exit ends is an **estimate**, and so are boxes and speed limits.
 
-**Pocono.** Only the triangle, raced anticlockwise, and only the track so far: no stands or trees.
+**Pocono.** Only the triangle, raced anticlockwise.
+
+![Pocono decorated: the grandstand with race control and the steeples, the paddock, the end of the front straight, from above](screenshots/pocono-decorated.jpg)
 
 ![Pocono: stock cars after the start, open-wheel cars out of turn 1, the whole lap, the front straight](screenshots/pocono.jpg)
 
@@ -237,6 +239,7 @@ The largest gaps are mostly on steep climbs and drops, where a 10 m error in a c
 - *Length:* the middle of the road is 0.9% longer than the official 2.5 miles.
 - *The start line, the pit boxes' row and the speed limit lines* are the real ones, from the photo. The row is shared out over 12 teams.
 - *Pit lane:* drawn over the photo (`trace` in `circuits.py`), because the map has it leave the road at a sharp angle, and cars hit each other there. It comes out along the apron through turn 1, as at Michigan (`pit_inside`). Where it leaves the road and where the exit ends are **estimates**.
+- *Around it* (`trackside/pocono.ts` and `tracks/grounds/pocono-oval.json`): the stand, the gallery along its back, the suites, race control, the two steeples, the garages, the pit suites and the two scoring boards have their places and heights from the laser survey of 2019. The shape of the steeples and of race control, the hedge below the seats and the cloths over the first rows are from Luke's pictures. The road courses are OpenStreetMap's, the paddock and the solar farm are from the aerial photo of 2022, and the woods outside are the survey's. The infield has no trees: the real one has only rows of clipped ones in the paddock, which are left out. What is parked, the names on the cloths and the colours of the garage doors are our own.
 
 **Kansas.** Only the oval, raced anticlockwise. What stands around it is described at "Speedways" in [broadcast.md](broadcast.md#trackside).
 
