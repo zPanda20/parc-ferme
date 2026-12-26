@@ -89,6 +89,8 @@ export function newYork(track: Track, room: Room, port: Port): PortScene {
   const quay = new Site(QUAY.frame, near, heightAt);
   for (const [u, lifted, colour] of CRANES) crane(quay, u, lifted, colour);
   gantries(near, track);
+  for (const [from, middle, to] of FOOTBRIDGES) footbridge(near, room, from, middle, to, heightAt);
+  landing(near, heightAt, sea);
 
   const ships = new FlatBuilder();
   // Along the outside of Pier 12, where the big liners lie.
@@ -104,7 +106,10 @@ export function newYork(track: Track, room: Room, port: Port): PortScene {
   tug(ships, -640, -60, 3.9, sea, BLUE);
   barge(ships, -690, -118, 3.75, sea);
   ferry(ships, -930, 190, 2.8, sea);
-  taxi(ships, -655, 78, 0.5, sea);
+  taxi(ships, -655, 78, 0.5, sea, '#e8b71f');
+  // Along the shed.
+  taxi(ships, -40, -106, 2.42, sea, '#2f6fb0');
+  taxi(ships, 5, -157, 2.42, sea, WHITE);
 
   const skyline = new FlatBuilder();
   const land = sea + FAR_LAND;
@@ -217,9 +222,7 @@ function terminal(faces: FlatBuilder, outline: readonly number[], heightAt: Heig
     for (const v of [3, deep - 3]) faces.tri(p(u0, v, 9.4), p(u1, v, 9.4), p(top, v, 13), GLASS);
   }
   // The way in, at the end that the race comes to.
-  for (let k = 0; k < 4; k++) s.box(long + 4, 12 + k * 18, y, [8, 14, 0.3], '#d8d9d5');
-  s.box(long + 4.5, deep / 2, y + 4.4, [9, deep - 8, 0.5], CLOTH);
-  for (let v = 8; v < deep - 4; v += 10) s.box(long + 8, v, y, [0.35, 0.35, 4.4], STEEL);
+  s.box(long + 1.5, deep / 2, y + 4.4, [3, deep - 8, 0.5], CLOTH);
   const end = new Site(between([b.x, b.y], [ringOf(outline)[2]!.x, ringOf(outline)[2]!.y]).frame, faces, heightAt);
   letters(end, 'BROOKLYN', deep / 2, -0.35, y + 6.7, 2.2, BLUE);
   letters(s, 'CRUISE TERMINAL', long * 0.62, -0.35, y + 6.6, 2.2, BLUE);
@@ -280,7 +283,8 @@ function crane(s: Site, u: number, lifted: number, colour: string): void {
 }
 
 const CONTAINER = { long: 12.2, wide: 2.44, high: 2.6 };
-const COLOURS = ['#b5452f', '#2f5f96', '#c77a2e', '#8c8f92', '#3c7a5a', '#a63a3a', '#d8d5cc', '#27456e', '#6b4a3c', '#c9a23a'];
+/** Mostly blue, as on the photo from the air. */
+const COLOURS = ['#3f7fb0', '#2f5f96', '#3f7fb0', '#b5452f', '#a63a3a', '#d8d5cc', '#27456e', '#c77a2e', '#8c8f92', '#3c7a5a'];
 
 /** Stacks of containers wherever the port has room for them, in line with the quay. One box, drawn many times over. */
 function containers(room: Room, { heightAt, yard }: Port, taken: number[][]): THREE.Mesh[] {
@@ -381,7 +385,7 @@ function liner(target: FlatBuilder, x: number, z: number, heading: number, sea: 
 /** An old coastal tanker, 52 m long, a museum ship in the basin. */
 function tanker(target: FlatBuilder, x: number, z: number, heading: number, sea: number): void {
   const f = new FlatBuilder();
-  hull(f, [[26, 0.2, 1.5, 4.6], [23, 2.6, -0.5, 4], [15, 4.4, -0.5, 3], [-20, 4.4, -0.5, 3], [-26, 2.6, 0.6, 3.6]], '#7d2f28', '#2a2c30');
+  hull(f, [[26, 0.2, 1.5, 4.6], [23, 2.6, -0.5, 4], [15, 4.4, -0.5, 3], [-20, 4.4, -0.5, 3], [-26, 2.6, 0.6, 3.6]], '#a83c35', '#c4544c');
   f.box([0, 3, -17], 0, [7.4, 2.8, 13], '#eeeadd');
   f.box([0, 5.8, -14.5], 0, [6, 2.6, 6], '#eeeadd');
   f.box([0, 6.6, -14.5], 0, [6.1, 1.1, 6.1], '#33424d');
@@ -430,12 +434,12 @@ function ferry(target: FlatBuilder, x: number, z: number, heading: number, sea: 
   afloat(target, f, x, z, heading, sea);
 }
 
-function taxi(target: FlatBuilder, x: number, z: number, heading: number, sea: number): void {
+function taxi(target: FlatBuilder, x: number, z: number, heading: number, sea: number, colour: string): void {
   const f = new FlatBuilder();
-  hull(f, [[11, 0.3, 1, 2.6], [8, 2.6, -0.3, 2.2], [-11, 3.2, -0.3, 1.9]], '#e8b71f', DARK);
-  f.box([0, 1.9, -2], 0, [5.2, 2.3, 14], '#e8b71f', WHITE);
+  hull(f, [[11, 0.3, 1, 2.6], [8, 2.6, -0.3, 2.2], [-11, 3.2, -0.3, 1.9]], colour, DARK);
+  f.box([0, 1.9, -2], 0, [5.2, 2.3, 14], colour, WHITE);
   f.box([0, 2.6, -2], 0, [5.3, 1.1, 14.1], '#33424d');
-  f.box([0, 4.2, 2.6], 0, [3.4, 1.9, 3.4], '#e8b71f');
+  f.box([0, 4.2, 2.6], 0, [3.4, 1.9, 3.4], colour);
   // Black and white squares along the side, like the cabs.
   for (let k = 0; k < 12; k++) for (const side of [-1, 1]) f.box([side * 3.1, 1.35, -9 + k * 1.4], 0, [0.3, 0.5, 0.7], k % 2 ? WHITE : DARK);
   afloat(target, f, x, z, heading, sea);
@@ -566,8 +570,8 @@ function woods(places: readonly number[], heightAt: HeightAt): THREE.InstancedMe
 
 /** Frames over the road: metres from the start line, and what they say. */
 const GANTRIES: { at: number; colour: string; word?: string }[] = [
-  { at: 1385, colour: RED, word: 'BROOKLYN' },
-  { at: 1700, colour: '#3b3f9e', word: 'NEW YORK' },
+  { at: 1335, colour: RED, word: 'BROOKLYN' },
+  { at: 1630, colour: '#3b3f9e', word: 'NEW YORK' },
 ];
 
 function gantries(faces: FlatBuilder, track: Track): void {
@@ -583,6 +587,44 @@ function gantries(faces: FlatBuilder, track: Track): void {
     s.box(long / 2, 0, y + 6.2, [long + 0.9, 1.4, 1.9], colour);
     if (word) for (const behind of [false, true]) letters(s, word, long / 2, behind ? 0.73 : -0.73, y + 7.15, 1.15, WHITE, behind);
   }
+}
+
+/** The two footbridges of race week in 2022: from end to end, with the pillar between the two sides of the lap. */
+const FOOTBRIDGES: [Point, Point, Point][] = [
+  [[-194.4, 150], [-198.4, 184.5], [-201.2, 209.4]],
+  [[-334, 20.5], [-355, 35], [-387.5, 58.5]],
+];
+
+/** A deck between dark screens, on white blocks, with stairs at both ends. */
+function footbridge(faces: FlatBuilder, room: Room, from: Point, middle: Point, to: Point, heightAt: HeightAt): void {
+  const { frame, long } = between(from, to);
+  const s = new Site(frame, faces, heightAt);
+  const half = Math.hypot(middle[0] - from[0], middle[1] - from[1]);
+  const y = Math.max(...[0, half, long].map((u) => s.g(u, 0)));
+  const DECK = 6.8;
+  s.box(long / 2, 0, y + DECK - 0.5, [long, 5.2, 0.6], '#5b6066');
+  for (const v of [-2.6, 2.6]) {
+    s.box(long / 2, v, y + DECK, [long, 0.12, 2.3], '#39424d');
+    for (let u = 0; u <= long; u += long / 14) s.box(u, v, y + DECK - 0.4, [0.22, 0.3, 2.9], STEEL);
+  }
+  for (const u of [0, long]) s.box(u, 0, y - 0.6, [3, 6, DECK + 0.1], WHITE);
+  // The pillar stands where there is most room between the walls.
+  const spots = [0, 1, -1, 2, -2, 3, -3, 4, -4].map((d) => half + d);
+  const free = spots.find((u) => [-2, 0, 2].every((v) => [-0.4, 0.4].every((du) => room.free(...s.at(u + du, v), -0.2))));
+  if (free !== undefined) s.box(free, 0, y - 0.6, [0.7, 4, DECK + 0.1], WHITE);
+  for (const [end, way] of [[0, -1], [long, 1]] as const)
+    for (let k = 0; k < 8; k++) s.box(end + way * 1.9, -6.4 + k * 0.45, y - 0.5, [2.2, 0.5, 0.5 + ((k + 1) / 8) * DECK], '#c9cccb');
+}
+
+/** The ferry landing in the Atlantic Basin: a pontoon under a white roof, and the way down to it. */
+function landing(faces: FlatBuilder, heightAt: HeightAt, sea: number): void {
+  const { frame, long } = between([-290.5, 78], [-272, 95]);
+  const s = new Site(frame, faces, () => sea);
+  s.box(long / 2, 0, sea - 0.4, [long + 3, 11, 1.3], '#7c7f80', '#a5a7a5');
+  for (const u of [1, long - 1]) for (const v of [-4, 4]) s.box(u, v, sea, [0.3, 0.3, 4.6], STEEL);
+  s.box(long / 2, 0, sea + 4.4, [long + 1, 9.5, 0.4], WHITE);
+  const y = heightAt(-303.5, 109) + 0.15;
+  faces.quad([-285.5, sea + 1, 88.5], [-284, sea + 1, 90.2], [-300.6, y, 107.9], [-302.4, y, 106.1], '#b9bbb8');
 }
 
 /** The words on the wide outside of the hairpin at the end of the quay, where cars picked up their extra power. */

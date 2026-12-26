@@ -37,7 +37,7 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 | `surfers-paradise` | the longer layout, 12 corners | 4,526 m | 4,470 m | 5.5 m | laser survey, 5 m grid | **estimated** |
 | `long-beach` | current 11 corners | 3,217 m | 3,167 m | 3.7 m | laser survey, 1 m grid, 2023 | laser survey |
 | `bern` | 2019 Swiss E-Prix, 13 corners | 2,716 m | 2,750 m | 56.6 m | laser survey, 0.5 m grid | laser survey |
-| `new-york` | 2021 and 2022 New York City E-Prix, 14 corners | 2,349 m | 2,320 m | 1.2 m | laser survey, 1 m grid or finer | laser survey |
+| `new-york` | 2021 and 2022 New York City E-Prix, 14 corners | 2,270 m | 2,320 m | 1.2 m | laser survey, 1 m grid or finer | laser survey |
 | `berlin`, `berlin-clockwise` | 2017 to 2023, 10 corners, both ways round | 2,340 m | 2,355 m | flat | flat, as Luke asked | flat, as Luke asked |
 | `cleveland` | since 1990, 10 corners | 3,379 m | 3,389 m | flat | flat, as Luke asked | flat, as Luke asked |
 | `suzuka` | Grand Prix, 18 corners | 5,810 m | 5,807 m | 40.3 m | laser survey, 1 m grid; 280 m of the back straight from F1 car data, 2025 | laser survey; same 280 m **estimated** |
@@ -125,7 +125,7 @@ The largest gaps are mostly on steep climbs and drops, where a 10 m error in a c
 | Long Beach Street Circuit | the curved front straight 4.5, 1: 0.6, 2: 0.0, 3: -0.2, 4: 2.8, 5: -0.7 (-2.4 on the way out), 6: 0.2, 7: 0.5, 8: -0.2, 9: -0.9, 10: 0.4, 11: 0.9 |
 | Circuit Dijon-Prenois | Villeroy 1.1 and 2.5, Sablières 0.8 and 2.1, La Bretelle 1.7, 6: 1.3, Parabolique 2.2, the double left 1.5 and 1.4, Gorgeolles 1.6, La Combe 1.1, Pouas 1.0 |
 | Bern Street Circuit | 1: -0.4, Aargauerstalden 2.0, 3: 0.4, Bärengraben -1.2, 5: 0.7, the long right before turn 6 1.6, Grosser Muristalden 1.6, 7: -1.1, 8: 0.4, 9: -0.8, 10: 2.2, 11: -0.7, 12: 0.5, 13: 0.7 |
-| New York City Street Circuit | almost flat: 0.3 at the middle one of its corners, between -1.4 and 1.5 |
+| New York City Street Circuit | almost flat: 0.2 at the middle one of its corners, between -1.2 and 1.4 |
 | Autodromo Enzo e Dino Ferrari (Imola) | 1: 0.2, Variante Tamburello 0.6, 0.8 and 0.5, Variante Villeneuve 0.3 and 1.0, Tosa 2.3, 8: 0.7, Piratella 3.5, 10: 1.8, Acque Minerali 0.5, 1.2 and 0.6, Variante Alta -1.1 and 0.9, 16: 0.7, Rivazza 1.4 and 0.9, Variante Bassa -0.8 |
 | Autodromo di Pergusa (Enna) | Variante Vivaio -0.7 and 0.7, 3: 0.9, Variante Piscine 1.1 and -0.7, 6: 2.4, Chicane Proserpina 0.8, -0.5, -0.9 and 0.8, Chicane Pineta: estimated, Curvone 3.8, Chicane Zagaria 0.5, -0.7, -0.2 and 1.4, 18: 2.6 |
 | Automotodrom Brno (Masaryk Circuit) | 1: 1.2, 2: -0.2, 3: 1.0, 4: 1.2, 5: 1.1, 6: 1.1, 7: 1.2, 8: 0.9, 9: 1.2, 10: 1.0, 11: 1.4, 12: 1.0, 13: 1.2, 14: 1.1 |
@@ -218,7 +218,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 | Autodromo Enzo e Dino Ferrari (Imola) | 1015 m | 166 to 763 m | 360 to 568 m | F1 cars |
 | Circuit Dijon-Prenois | 1085 m | 390 to 711 m | 472 to 676 m | estimate |
 | Bern Street Circuit | 582 m | 90 to 256 m | 70 to 392 m | estimate |
-| New York City Street Circuit | 498 m | 136 to 378 m | 178 to 371 m | estimate |
+| New York City Street Circuit | 564 m | 142 to 424 m | 168 to 333 m | estimate |
 | Autodromo di Pergusa (Enna) | 724 m | 198 to 542 m | 302 to 476 m | estimate |
 | Automotodrom Brno (Masaryk Circuit) | 924 m | 370 to 680 m | 478 to 668 m | aerial photo |
 | Mount Panorama Circuit | 781 m | 224 to 571 m | 288 to 494 m | estimate |
@@ -273,10 +273,10 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 
 ![Bern without its race day: the old town and the Minster in the bend of the Aare, the Bear Pit beside turn 4, down Aargauerstalden, and the Nydegg bridge](screenshots/bern-town.jpg)
 
-- *New York:* the 2022 layout on Luke's map, clockwise, laid over OpenStreetMap's streets and piers (2 to 4 m off at most). The circuit only existed on race weekends, so nothing of it is on the map itself. The built lap is 1.25% longer than the official 2,320 m.
-- *New York's width* is an **estimate** from race photos: 11 to 12 m on the straights and in turns 1 to 5, 9.6 m on Clinton Wharf, where the road runs both ways, and 16 m at the hairpin, turn 10. So are the run-off (`room`), the pit boxes and the way in and out of the pits. An aerial photo of race week would settle them.
-- *The port of Red Hook:* `tracks/city/new-york.json`, made by `python3 city.py new-york` from OpenStreetMap: shoreline, piers, streets and 1,242 buildings. `sea: 'around'` is for a circuit with water on more than one side: the ground ends in quay walls (`quays`), and `far` holds the land across the water. Buildings without a height on the map get a guess by size.
-- *The harbour of New York* (`client/src/race/trackside/newYork.ts`): the terminal on Pier 12, the shed of Pier 11 and the container cranes have their real places, and heights from the laser survey. The shed's front is cut back to make room for our garages. The liner, tanker, tugs, ferry, containers and parked cars are our own. One World Trade Center, the Statue of Liberty and the Brooklyn and Manhattan Bridges stand where they really are, simplified. About 950 other towers are from the map. Midtown is beyond what the camera sees, so it stands nearer and is that much smaller.
+- *New York:* the 2022 layout on Luke's map, clockwise, set by an aerial photo of 19 July 2022, two days after the race, when the walls, tyre marks, pit tents and footbridges still stood. The photo has 0.6 m to a pixel. The middle of the road measures 2,270 m, 2.2% less than the official 2,320 m.
+- *New York's width* is measured on that photo, wall to wall less 0.6 m on each side, good to about half a metre: 12.8 to 15.2 m on the main straight, 11 to 13 m in turns 1 to 5, about 11 m on the back straight, 8 to 8.8 m each way on Clinton Wharf, where the two directions share the wall in the middle, and 16 m at the hairpin, turn 10. The run-off at turns 7, 8 and 10 (8 to 9 m) is measured too. The pit boxes and speed limit lines are **estimates**.
+- *The port of Red Hook:* `tracks/city/new-york.json`, made by `python3 city.py new-york` from OpenStreetMap: shoreline, piers, streets and 1,234 buildings. `sea: 'around'` is for a circuit with water on more than one side: the ground ends in quay walls (`quays`), and `far` holds the land across the water. Buildings without a height on the map get a guess by size.
+- *The harbour of New York* (`client/src/race/trackside/newYork.ts`): the terminal on Pier 12, the shed of Pier 11 and the container cranes have their real places, and heights from the laser survey. The shed's front is cut back to make room for our garages. Both footbridges, the ferry landing and the pit building stand where the photo shows them. The liner, tankers, tugs, ferry, containers and parked cars are our own. One World Trade Center, the Statue of Liberty and the Brooklyn and Manhattan Bridges stand where they really are, simplified. About 950 other towers are from the map. Midtown is beyond what the camera sees, so it stands nearer and is that much smaller.
 - *New York's race day:* the marquees and ATTACK MODE at turn 10 follow Luke's photo. Other stands, tents, gantries and crowds are our own arrangement.
 
 ![New York: the circuit in the port of Red Hook, the hairpin at turn 10, the Atlantic Basin with Lower Manhattan behind it, turns 1 to 5, the pits, and the cruise terminal](screenshots/new-york.jpg)
@@ -426,7 +426,7 @@ python3 edges.py          # before that, for the walls and widths of Michigan, M
 - Heights, by way of Mapterhorn: Spa, Service public de Wallonie (CC BY 4.0). Barcelona and Valencia, scne.es / CNIG (CC BY 4.0). Le Mans, IGN (Licence Ouverte 2.0). Land around Monza, Regione Lombardia (CC BY 4.0). Silverstone, © Environment Agency (Open Government Licence). Portimão, Direção-Geral do Território (CC BY 4.0). Nürburgring, © GeoBasis-DE / LVermGeoRP 2025 (dl-de/by-2-0). Hockenheim, LGL, www.lgl-bw.de (dl-de/by-2-0). Red Bull Ring, BEV (CC BY 4.0). Sachsenring, GeoSN (dl-de/by-2-0). Norisring, Bayerische Vermessungsverwaltung (CC BY 4.0). Montreal and Mosport, Natural Resources Canada (Open Government Licence - Canada). Fuji and Suzuka, Geospatial Information Authority of Japan (under GSI's terms for its map data). Surfers Paradise, © Commonwealth of Australia (Geoscience Australia), 5 m DEM from LiDAR (CC BY 4.0).
 - Monaco: © Mapterhorn. Which national survey it passes on for Monaco is still to be confirmed.
 - Watkins Glen, Laguna Seca, Daytona, Indianapolis, Michigan, Milwaukee, Auto Club, Chicagoland, Long Beach and Cleveland (width only): U.S. Geological Survey (public domain).
-- New York: U.S. Geological Survey (public domain), by way of Mapterhorn; heights of the sheds and cranes from the 2014 laser survey of New York City.
+- New York: U.S. Geological Survey (public domain), by way of Mapterhorn; aerial photo of 2022 from the USDA's NAIP (public domain), by way of Microsoft Planetary Computer; heights of the sheds and cranes from the 2014 laser survey of New York City.
 - Interlagos: Prefeitura Municipal de São Paulo, 2017 laser survey, by way of the Registry of Open Data on AWS (listed there under GPL 3.0).
 - Kyalami, Chang and Mount Panorama: Copernicus DEM, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA.
 - Road heights at Monza and at Barcelona's turns 10 and 11, and on part of Suzuka's back straight and in Monaco's tunnel: TracingInsights-Archive/2025 (Apache 2.0).

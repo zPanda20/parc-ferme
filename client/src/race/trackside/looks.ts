@@ -529,13 +529,12 @@ const LOOKS: Record<string, Look> = {
     towns: ['NEW YORK', 'BROOKLYN'],
     extras: [
       // White marquees between the two sides of the hairpin, as on the photos, and the fan village. Their exact places are our own.
-      { what: 'tents', at: [1590, 1668], side: 'right', gap: 2.5, size: 26 },
-      { what: 'tents', at: [1330, 1420], side: 'left', gap: 5, size: 33 },
+      { what: 'tents', at: [1515, 1590], side: 'right', gap: 2.5, size: 26 },
+      { what: 'tents', at: [1290, 1380], side: 'left', gap: 5, size: 33 },
       // Along the back straight, in front of the warehouses.
-      { what: 'bleachers', at: [560, 900], side: 'left', gap: 2.5, size: 34 },
-      { what: 'crowd', at: [1990, 2060], side: 'left', gap: 2.4, size: 4 },
-      { what: 'crowd', at: [1180, 1290], side: 'left', gap: 2.4, size: 5 },
-      { what: 'flags', at: [100, 200], side: 'left', gap: 3, size: 42 },
+      { what: 'bleachers', at: [510, 700], side: 'left', gap: 2.5, size: 34 },
+      { what: 'crowd', at: [1845, 1900], side: 'left', gap: 1.5, size: 2 },
+      { what: 'crowd', at: [1115, 1230], side: 'left', gap: 2.4, size: 3 },
     ],
     // Manhattan is 2.5 to 5 km away, and has to be seen.
     haze: [1300, 8500],
