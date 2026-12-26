@@ -470,12 +470,13 @@ def guessed(k, most=STEEPEST_GUESS):
 EVEN = 0.75  # up to this share of the turns' slope, an oval's road is as steep in every lane
 
 
-def bank_rows(line, slope, half_width, edge, lanes=None):
+def bank_rows(line, slope, half_width, edge, outward=0, lanes=None):
     """The engine's banked corners: arcs of constant slope that ease into each other over EASE metres.
 
     `half_width` may differ for each point. `lanes` is an oval's progressive banking: the slope in the middle of its turns, and how much steeper it is at some
     places across the road, as (metres to the right, m per m) pairs. The engine blends evenly from one to the next.
     The straights are even across, so it comes in as the road tilts into the turns.
+    The arcs' middle can be moved `outward` (to the right, on an oval), so that the tilt reaches the wall but not the pit lane.
     """
     n, ease = len(line), round(EASE / STEP)
 
@@ -526,7 +527,7 @@ def bank_rows(line, slope, half_width, edge, lanes=None):
             {
                 'x': round(float(centre[0]), 2),
                 'z': round(float(centre[1]), 2),
-                'r': round(float(r), 2),
+                'r': round(float(r + out * outward), 2),
                 'slope': round(float(out * k), 4),
                 **across,
                 'halfWidth': round(float(half), 1),
@@ -617,10 +618,19 @@ def along_inside(pit, lap, c, first, last):
     """An oval's pit lane made longer at both ends, along the inside of the turns, so that cars slow down and get up to speed off the road.
 
     It leaves the lap at index `first` and joins it at `last`; in between it is the mapped lane where that is clear of the turns.
-    Without `first` it starts as mapped.
+    Without `first` it starts as mapped. With 'pit_beside' the whole lane is that far from the middle of the lap, instead of where the map has it:
+    [metres, metres over which it moves on and off the road].
     """
     n, t = len(lap), tangents(lap, True)
     inside = np.column_stack([t[:, 1], -t[:, 0]])  # ovals turn left
+    if 'pit_beside' in c:
+        far, over = c['pit_beside']
+        i = np.arange(first, first + (last - first) % n + 1)
+        near_end = np.minimum(i - first, i[-1] - i) * STEP
+        offset = far * np.interp(near_end, [0, over], [0, 1])
+        offset = gaussian_filter1d(offset, 8, mode='nearest')
+        offset[[0, -1]] = 0
+        return lap[i % n] + inside[i % n] * offset[:, None]
     clear = c['oval']['turns'] / 2 + PIT_WIDTH / 2 + c.get('pit_gap', 0.5)  # the turns' width, or more, to leave some of the apron in between
     _, j = cKDTree(lap).query(pit)
     away = ((pit - lap[j]) * inside[j]).sum(1)
@@ -860,8 +870,8 @@ def build(track_id):
         own = gaussian_filter1d((d_ring > 1.2).astype(float), 5, mode='wrap')
         banks = ring_banks + bank_rows(lap, (slope - there) * own, 6.5, 4)
     else:
-        half, edge = c.get('bank_width', (6.5, 4))  # half the road, then the metres over which the tilt ends
-        banks = bank_rows(lap, slope, widths / 2 + 0.5 if half == 'road' else half, edge, lanes_of(c))
+        half, edge, *out = c.get('bank_width', (6.5, 4))  # half the road, the metres over which the tilt ends, and how far it is moved outward
+        banks = bank_rows(lap, slope, widths / 2 + 0.5 if half == 'road' else half, edge, *out, lanes=lanes_of(c))
     base = float(road[0])
     road, pit_road = road - base, pit_road - base
     # The pit lane starts and ends as part of the lap's road, so there it takes that road's height.
@@ -1003,7 +1013,7 @@ def build(track_id):
 
 
 # Too little straight behind the start line for a normal grid.
-SHORT_GRID = {'le-mans', 'silverstone', 'chang', 'cleveland', 'bern', 'berlin', 'berlin-clockwise', 'marrakesh', 'new-york', 'hong-kong', 'rome', 'punta-del-este', 'montreal-street', 'santiago', 'seoul', 'paris'}
+SHORT_GRID = {'le-mans', 'silverstone', 'chang', 'cleveland', 'bern', 'berlin', 'berlin-clockwise', 'marrakesh', 'new-york', 'hong-kong', 'rome', 'punta-del-este', 'montreal-street', 'santiago', 'seoul', 'paris', 'bristol-oval'}
 
 if __name__ == '__main__':
     for track in sys.argv[1:] or CIRCUITS:

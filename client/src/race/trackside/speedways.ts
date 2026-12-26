@@ -9,7 +9,9 @@ import lasVegas from '../../../../tracks/grounds/las-vegas-oval.json';
 import michigan from '../../../../tracks/grounds/michigan-oval.json';
 import milwaukee from '../../../../tracks/grounds/milwaukee-oval.json';
 import talladega from '../../../../tracks/grounds/talladega-oval.json';
-import type { FlatBuilder } from './build';
+import type { GroundShape } from '../ground';
+import type { FlatBuilder, V3 } from './build';
+import { BRISTOL } from './bristol';
 import { buildCharlotte, paintCharlotte } from './charlotte';
 import { DOVER } from './dover';
 import type { Room } from './room';
@@ -44,6 +46,8 @@ export interface Stand {
   checks?: readonly [string, string];
   /** How far behind the wall it starts, and how high its front row is above the foot of the wall (m). Without it, it starts at the wall. */
   back?: readonly [behind: number, up: number];
+  /** Built into a building of its own: without a frame of its own to stand on, or lamps. */
+  builtIn?: boolean;
   /** In blocks about this long with gaps between them (m). Without it, it is one long stand. */
   block?: number;
   /** Its seats, if they have another colour than the rest. */
@@ -93,6 +97,8 @@ export interface Kit {
   /** The same with all that stands there so far. */
   room: Room;
   heightAt: (x: number, z: number) => number;
+  /** Puts a sponsor board there, or a word on the ground. The corners go round from the bottom left, as it is read. */
+  sign: (corners: readonly [V3, V3, V3, V3], name: number, part?: readonly [from: number, to: number]) => void;
 }
 
 /** The grass between the front straight and the pit lane. */
@@ -120,8 +126,12 @@ export interface Speedway {
   along: number;
   /** What stands far from the lap is drawn with fewer faces. */
   light?: boolean;
+  /** The same for all that is parked outside, where races are never seen from near it. */
+  plainOutside?: boolean;
   /** Builds what only this speedway has. It takes its own room, before anything is parked. */
   landmarks?: (kit: Kit) => void;
+  /** Its ground, if it isn't grass all over. */
+  ground?: (track: Track, grass: THREE.Color) => GroundShape;
   /** What is painted on the ground beside the road. `real` is the track as it is raced, if that isn't the oval alone. */
   paint?: (track: Track, real: Track) => THREE.Mesh[];
 }
@@ -458,6 +468,7 @@ export const SPEEDWAYS: Record<string, Speedway> = {
   'chicagoland-oval': CHICAGOLAND,
   'talladega-oval': TALLADEGA,
   'kansas-oval': KANSAS,
+  'bristol-oval': BRISTOL,
   'dover-oval': DOVER,
   'las-vegas-oval': LAS_VEGAS,
   'charlotte-oval': CHARLOTTE,

@@ -107,6 +107,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
   /** The two colours of the kerbs in turn in a corner, null elsewhere. */
   const kerb = (s: number) => {
     if (inChicane(track, main.wrap(s))) return kerbs[Math.floor(s / KERB_LENGTH) % 2 ? 0 : 1];
+    if (track.def.id.endsWith('-oval')) return null; // a short one bends as much as a corner, but none has kerbs
     let turn = 0;
     for (let d = -KERB_REACH; d <= KERB_REACH; d += 2) turn += main.ks[main.indexAt(main.wrap(s + d))]!;
     if (Math.abs(turn) / (KERB_REACH + 1) < 1 / KERB_RADIUS) return null;
@@ -212,7 +213,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
   };
   const closed = city?.closed ?? town?.closed;
   const left = closed ? new Room(track, barriers, closed) : room;
-  const ground: GroundShape | null = city?.ground ?? (look.woodland ? woodlandGround(track, palette) : null);
+  const ground: GroundShape | null = city?.ground ?? (look.woodland ? woodlandGround(track, palette) : null) ?? SPEEDWAYS[track.def.id]?.ground?.(track, plainGrass(palette.grass)) ?? null;
   if (ground?.plain !== undefined) land.position.y = ground.plain;
   const works = look.woodland && ground ? buildWorks(track, left, ground) : [];
   const overpass = track.def.id === 'santiago' ? movistarArena(track, left) : buildOverpass(track, left, plainGrass(palette.grass));

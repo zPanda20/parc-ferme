@@ -1,7 +1,7 @@
 """Builds tracks/grounds/<id>.json: the real buildings, roads, camping lanes, woods and ponds around a speedway,
 from the same OpenStreetMap tiles as its roads. Run it again after build.py has changed the track.
 
-    python3 grounds.py michigan-oval milwaukee-oval auto-club-oval chicagoland-oval kansas-oval dover-oval las-vegas-oval charlotte-oval talladega-oval
+    python3 grounds.py michigan-oval milwaukee-oval auto-club-oval chicagoland-oval kansas-oval dover-oval las-vegas-oval bristol-oval charlotte-oval talladega-oval
 
 Where there is a <id>-seen.json beside this script, roads and trees that no racing camera shows are left out.
 `--all` keeps them: do that before scripts/seen.mjs measures it again.
@@ -73,6 +73,24 @@ GROUNDS = {
     },
     'charlotte-oval': {'reach': 330, 'edge': 0.005, 'trees': 13, 'stand': (-420, 700, 75)},
     'kansas-oval': {'reach': 330, 'edge': 0.004, 'trees': 13, 'laser': 'KS_Statewide_B16_2018', 'roofs': (1,), 'stand': (-310, 370, 90)},
+    # The bowl goes all the way round. own: cut out of the buildings here, because the game's code has them (the infield's).
+    # The trees along the creek and those on the hill aren't on the map: they follow the aerial photo of 2025.
+    'bristol-oval': {
+        'reach': 330, 'edge': 0.0045, 'trees': 12, 'stand': (0, 844, 95),
+        'own': [[(-190, -110), (0, -110), (50, 200), (-140, 200)]],
+        'rows': [
+            (15, [(-399, -283), (-275, -264), (-195, -240), (-97, -258), (-11, -277), (100, -277), (205, -264), (285, -228), (315, -136), (352, -87), (359, 48), (395, 109), (309, 158), (322, 244), (340, 324)]),
+            (14, [(-269, -252), (-183, -231), (-97, -240), (-11, -264)]),
+            (15, [(75, 269), (162, 281), (254, 330), (420, 361)]),
+            (14, [(100, 281), (174, 299), (254, 345)]),
+            (15, [(38, 287), (-35, 373), (-171, 465), (-300, 483), (-515, 416)]),
+            (14, [(-399, -99), (-411, 11)]),
+            (15, [(175, -447), (218, -367), (267, -282), (311, -239), (354, -153), (391, -85)]),
+            (15, [(202, -457), (245, -377), (295, -291), (338, -248), (381, -163), (418, -95)]),
+            (15, [(229, -467), (272, -387), (322, -301), (365, -258), (408, -172), (445, -105)]),
+            (15, [(256, -476), (299, -397), (349, -311), (392, -268), (435, -182), (472, -115)]),
+        ],
+    },
     # The survey is from before most of the stands round the turns were taken down. It doesn't tell roofs from trees.
     # own: cut out of the buildings here, because the game's code has it (the casino's hotel).
     'dover-oval': {
