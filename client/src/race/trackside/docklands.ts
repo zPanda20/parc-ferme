@@ -136,13 +136,15 @@ function decks(f: FlatBuilder, track: Track, sea: number): void {
         // On the inside of a corner the footway would run across the road.
         if ([a, b, c, d].some(([x, , z]) => indoors(x, z) || Math.abs(main.project(x, z).lateral) < main.width / 2 + 0.4)) continue;
         if (c[1] < LOW && d[1] < LOW) continue;
-        f.quad(a, b, c, d, '#8f9090');
+        // Seen from above and from outside, or it would throw shadows on itself.
+        const face = (p: V3, q: V3, r: V3, t: V3, colour: string) => (side > 0 ? f.quad(t, r, q, p, colour) : f.quad(p, q, r, t, colour));
+        face(a, b, c, d, '#8f9090');
         const down = ([x, , z]: V3): V3 => [x, LOW - 1.2, z];
-        f.quad(d, c, down(c), down(d), CONCRETE);
+        face(d, c, down(c), down(d), CONCRETE);
         const rise = ([x, y, z]: V3, up: number): V3 => [x, y + up, z];
         if (from > 1000 && side > 0) {
           // Between the road and the hall there are screens of ribbed metal, as in Luke's photo.
-          f.quad(d, c, rise(c, SCREEN), rise(d, SCREEN), '#8b9299');
+          face(d, c, rise(c, SCREEN), rise(d, SCREEN), '#8b9299');
           for (const share of [0, 1 / 3, 2 / 3]) f.box([d[0] + (c[0] - d[0]) * share, d[1], d[2] + (c[2] - d[2]) * share], 0, [0.14, SCREEN, 0.14], '#a3a9ae');
           continue;
         }

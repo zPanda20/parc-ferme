@@ -241,6 +241,8 @@ export interface Look {
   fences?: readonly { from: number; to: number; side: 'left' | 'right' }[];
   /** The TV helicopter flies high, to look down between buildings that stand right beside the track. */
   over?: boolean;
+  /** People standing behind the wall keep this far from the TV cameras there (m), which are among them. */
+  clearCameras?: number;
   /** Where the haze starts and ends (m), for a circuit with real mountains around it. */
   haze?: [near: number, far: number];
   extras?: readonly Extra[];
@@ -670,6 +672,7 @@ const LOOKS: Record<string, Look> = {
     boards: true,
     towns: ['LONDON', 'ROYAL DOCKS'],
     over: true,
+    clearCameras: 16,
     // In front of the stands indoors.
     fences: [{ from: -196, to: 130, side: 'right' }],
     extras: [

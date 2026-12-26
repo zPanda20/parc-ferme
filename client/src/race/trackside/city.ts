@@ -739,7 +739,12 @@ function drawWater({ grid, shore, sea, coast }: CityMap): THREE.Mesh {
 /** @param north where it ends, if land north of there is lower than the water */
 function lake(sea: number, sky: string, north?: number): THREE.Mesh {
   const mesh = buildSea(sea, sky);
-  if (north !== undefined) mesh.geometry.translate(0, 0, north - new THREE.Box3().setFromBufferAttribute(mesh.geometry.attributes.position as THREE.BufferAttribute).min.z);
+  if (north !== undefined) {
+    // Small pieces, as far as the river: one huge sheet this little below the ground shows through it near its edge.
+    const [wide, deep] = [9000, 4500];
+    mesh.geometry.dispose();
+    mesh.geometry = new THREE.PlaneGeometry(wide, deep, 30, 15).rotateX(-Math.PI / 2).translate(0, 0, north + deep / 2);
+  }
   mesh.name = 'Water';
   // Before the land and the ground, which cover it in the view of the whole circuit too: there they leave no depth behind.
   mesh.renderOrder = -2.5;

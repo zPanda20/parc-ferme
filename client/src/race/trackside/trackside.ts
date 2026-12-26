@@ -37,8 +37,6 @@ const TYRE_STEP = 1.5;
 /** How far past the corner the tyres go on: that is where cars slide to (m). */
 const TYRES_AFTER = 24;
 const TYRE_LENGTH = 6;
-/** People keep this far from a TV camera (m). */
-const BEFORE_CAMERA = 7;
 
 export interface Trackside {
   meshes: THREE.Mesh[];
@@ -103,8 +101,8 @@ export function buildTrackside(
   /** What shines by itself in the evening: fires and lamps. */
   const lit = new FlatBuilder();
   const rng = createRng(4100);
-  /** Where the TV cameras beside the track stand. Nobody is right in front of one. */
-  const filmed = (track.def.cameras ?? []).map(({ path, s, lateral }) => track.paths[path]!.pointAt(s, lateral));
+  /** Where the TV cameras beside the track stand, if people keep away from them. */
+  const filmed = (look.clearCameras ? (track.def.cameras ?? []) : []).map(({ path, s, lateral }) => track.paths[path]!.pointAt(s, lateral));
   /** Where people sit or stand along the walls. */
   const watched: Watched[] = [];
 
@@ -392,7 +390,7 @@ export function buildTrackside(
         if (bank && hash2(Math.floor(s / 6), Math.floor(d / 5)) < 0.45) continue;
         const along = main.wrap(s + (rng() - 0.5) * 0.6);
         const [x, z] = main.pointAt(along, side * (at[main.indexAt(along)]! + gap + d + (rng() - 0.5) * 0.5));
-        if (!room.free(x, z, 1) || filmed.some(([cx, cz]) => Math.hypot(x - cx, z - cz) < BEFORE_CAMERA)) continue;
+        if (!room.free(x, z, 1) || filmed.some(([cx, cz]) => Math.hypot(x - cx, z - cz) < look.clearCameras!)) continue;
         blockAt(x, z).people.push([x, heightAt(x, z), z]);
         count++;
       }
