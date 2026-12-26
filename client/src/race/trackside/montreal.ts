@@ -247,7 +247,15 @@ function bridge(faces: FlatBuilder, heightAt: HeightAt, sea: number): void {
   const pieces = Math.round(total / STEP);
   /** Steel hangs under the road where it is high enough above the ground. */
   const under = (s: number) => (s > 250 && s < total - 260 ? 6 : 0);
-  const beam = (a: V3, b: V3, thick: number, colour: string) => faces.wall(a, b, thick, thick, colour);
+  /** Only its two sides: from the lap, 240 m off and below it, the rest is too thin to see. */
+  const beam = ([ax, ay, az]: V3, [bx, by, bz]: V3, thick: number, colour: string) => {
+    const long = Math.hypot(bx - ax, bz - az) || 1;
+    const [nx, nz] = [((az - bz) / long) * (thick / 2), ((bx - ax) / long) * (thick / 2)];
+    for (const side of [1, -1]) {
+      const at = (x: number, y: number, z: number): V3 => [x + nx * side, y, z + nz * side];
+      faces.quad(at(ax, ay, az), at(bx, by, bz), at(bx, by + thick, bz), at(ax, ay + thick, az), colour);
+    }
+  };
   for (let i = 0; i < pieces; i++) {
     const [s, t] = [(i * total) / pieces, ((i + 1) * total) / pieces];
     faces.quad(place(s, -half, 0), place(s, half, 0), place(t, half, 0), place(t, -half, 0), ASPHALT);
@@ -460,8 +468,8 @@ export function montreal(outlines: MontrealOutlines, heightAt: HeightAt, sea: nu
   market(faces, outlines.bonsecours, heightAt);
   clockTower(faces, sea);
   bridge(faces, heightAt, sea);
-  // La Grande Roue, 60 m high.
-  around.ferrisWheel(new Site(between(258, 1152, 286, 1206).frame, faces, heightAt), 56);
+  // La Grande Roue, 60 m high. It stands 590 m from the lap, so half its cabins will do.
+  around.ferrisWheel(new Site(between(258, 1152, 286, 1206).frame, faces, heightAt), 56, 21);
   const solid = new THREE.Mesh(faces.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide, shadowSide: THREE.BackSide }));
   solid.name = 'Landmarks';
   solid.castShadow = solid.receiveShadow = true;

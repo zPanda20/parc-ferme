@@ -16,7 +16,7 @@ import mapbox_vector_tile
 import numpy as np
 import shapely
 from pyproj import Transformer
-from scipy.ndimage import distance_transform_edt, grey_closing, uniform_filter
+from scipy.ndimage import distance_transform_edt, grey_closing, uniform_filter, zoom
 from scipy.spatial import cKDTree
 from shapely import STRtree
 from shapely.geometry import LineString, MultiPoint, Point, Polygon, box as rectangle, shape
@@ -506,6 +506,48 @@ def mountain(circuit, c, net, origin, base):
     return {'x': round(float(x0)), 'z': round(float(z0)), 'step': round(float(step), 2), 'columns': across, 'heights': [round(float(v)) if v == v else 0 for v in h]}
 
 
+def unseen(town, lap):
+    """Which buildings and trees no race camera can see, as places in their lists: what stands nearer hides all of them. The
+    cameras beside the lap are at most 7 m above it, and the helicopters look down on no more than AIR metres around the lap."""
+    AIR, CELL, HIGH, TREE = 200, 4, 7, 7
+    grid = town['grid']
+    relief = np.frombuffer(base64.b64decode(town['relief']), np.int8).reshape(grid['rows'], grid['columns']) / 2
+    ground = zoom(relief, grid['step'] / CELL, order=1, grid_mode=True, mode='nearest')
+    at = lambda v, axis: np.clip(((v - grid['xz'[axis]]) / CELL).astype(int), 0, ground.shape[1 - axis] - 1)
+    level = lambda x, z: ground[at(z, 1), at(x, 0)]
+    tops = ground.copy()
+    xs, zs = (grid[a] + (np.arange(n) + 0.5) * CELL for a, n in (('x', ground.shape[1]), ('z', ground.shape[0])))
+    edges, targets = LineString([*lap, lap[0]]), []
+    for k, (_, high, _, *ring) in enumerate(town['buildings']):
+        ring = np.reshape(ring, (-1, 2))
+        top = level(*ring.T).max() + high
+        (i0, j0), (i1, j1) = ((at(v[0], 0), at(v[1], 1)) for v in (ring.min(0), ring.max(0)))
+        # Only squares that are well inside, so that nothing hides what can be seen past its corner.
+        inside = shapely.contains_xy(Polygon(ring).buffer(-CELL / 2), *np.meshgrid(xs[i0 : i1 + 1], zs[j0 : j1 + 1]))
+        square = tops[j0 : j1 + 1, i0 : i1 + 1]
+        square[inside] = np.maximum(square[inside], top)
+        if Polygon(ring).distance(edges) > AIR and shapely.contains_xy(rectangle(xs[0], zs[0], xs[-1], zs[-1]), *ring.T).all():
+            out = ring - ring.mean(0)
+            targets += [(0, k, x, z, top) for x, z in ring + out / np.hypot(*out.T)[:, None] * 2 * CELL]
+    for k, (x, z) in enumerate(np.reshape(town['trees'], (-1, 2))):
+        if edges.distance(Point(x, z)) > AIR:
+            targets.append((1, k, x, z, level(np.array([x]), np.array([z]))[0] + TREE))
+    targets = np.array(targets)
+    way = np.roll(lap, -1, 0) - np.roll(lap, 1, 0)
+    way /= np.hypot(*way.T)[:, None]
+    eyes = np.concatenate([lap[::5] + side * (way @ [[0, 1], [-1, 0]])[::5] for side in (-11, 0, 11)])
+    seen = np.zeros(len(targets), bool)
+    for eye in eyes:
+        rest = np.nonzero(~seen)[0]
+        x, z, top = targets[rest, 2:].T
+        far = np.hypot(x - eye[0], z - eye[1])
+        t = np.arange(CELL, far.max(), CELL)[None] / far[:, None]
+        here = level(eye[:1], eye[1:])[0] + HIGH
+        hidden = tops[at(eye[1] + (z - eye[1])[:, None] * np.minimum(t, 1), 1), at(eye[0] + (x - eye[0])[:, None] * np.minimum(t, 1), 0)] > here + (top - here)[:, None] * t
+        seen[rest] = ~(hidden & (t < 1)).any(1)
+    return {name: sorted({int(k) for k in targets[targets[:, 0] == kind, 1]} - {int(k) for k in targets[(targets[:, 0] == kind) & seen, 1]}) for kind, name in enumerate(('buildings', 'trees'))}
+
+
 def pines_of(c, lawns, to_track, taken, lap):
     """Umbrella pines in rows along an avenue, on its lawns."""
     ends, beside, apart, (dx, dz) = c['pines']
@@ -903,6 +945,8 @@ def build(track_id):
         **(marina(rng, map_['roads'], water, lap, *c['marina']) if 'marina' in c else {}),
         **({'boats': afloat(rng, water, lap, *c['afloat'])} if 'afloat' in c else {}),
     }
+    if 'relief' in out:
+        out['hidden'] = unseen(out, points)
     folder = HERE.parent / 'city'
     folder.mkdir(exist_ok=True)
     text = json.dumps(out, ensure_ascii=False, separators=(',', ':'))
