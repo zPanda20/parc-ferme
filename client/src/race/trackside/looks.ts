@@ -489,6 +489,8 @@ const LOOKS: Record<string, Look> = {
   },
   'michigan-oval': { ...american, palette: { ...forest, relief: 0.1, woods: 0.9 }, towns: ['MICHIGAN', 'IRISH HILLS'] },
   'milwaukee-oval': { ...american, palette: { ...flat, woods: 0.35 }, colours: [BLUE, WHITE, RED], wall: [BLUE, WHITE], towns: ['MILWAUKEE', 'WEST ALLIS'] },
+  // Only the track so far, without stands and trees round it.
+  'charlotte-oval': { ...american, palette: { ...flat, woods: 0.3 }, plain: true },
   interlagos: {
     ...DEFAULT,
     palette: { ...tropical, relief: 0.25 },

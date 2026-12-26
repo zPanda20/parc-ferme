@@ -4,6 +4,8 @@
 
 The wall stands up out of the points beside the road. How far the inside edge is from it was read by eye off the picture
 this script saves in cache/, where the laser's brightness shows painted lines, tarmac (dark) and grass (light).
+
+Charlotte's laser points aren't open to us, so its wall and the painted line inside the road come from an aerial photo.
 """
 import io
 import json
@@ -14,7 +16,8 @@ import laspy
 import numpy as np
 from PIL import Image
 from pyproj import Transformer
-from scipy.ndimage import gaussian_filter1d, median_filter
+from rasterio.io import MemoryFile
+from scipy.ndimage import gaussian_filter1d, map_coordinates, median_filter
 from scipy.spatial import cKDTree
 from scipy.stats import binned_statistic_2d
 
@@ -47,6 +50,20 @@ OVALS = {
         'survey': 'USGS_LPC_IL_5County_WillCo_2014_LAS_2016',
         'again': 2,  # times to look again from the wall found: the map runs along the apron out of turn 3
         'inside': [(0, 14.6), (240, 14.7), (290, 15), (370, 15), (410, 14.6), (980, 14.7), (1040, 15.4), (1470, 15.4), (1550, 14.7), (2060, 14.7), (2180, 15.2), (2330, 15.3), (2420, 14.7)],
+    },
+}
+
+NAIP = 'https://planetarycomputer.microsoft.com/api/data/v1/item/bbox/{},{},{},{}/{}x{}.tif?collection=naip&item={}&assets=image&asset_bidx=image%7C1,2,3'
+
+# item: the photo. box: the part of it. wall, line: about where they are, [metres from the start line, metres right of the mapped lap].
+# hidden: where the line stops at the ways in and out of the pits; it goes straight across there.
+PHOTOS = {
+    'charlotte-oval': {
+        'item': 'nc_m_3508043_ne_17_030_20250622',
+        'box': (-80.6880, 35.3462, -80.6785, 35.3567),
+        'wall': [(0, 6.8), (60, 6.3), (90, 6.9), (110, 8.2), (140, 8.6), (170, 7.3), (200, 6.9), (240, 7.2), (300, 6.2), (340, 5.6), (380, 5), (470, 5), (520, 3.6), (580, 2.3), (640, 4), (700, 4.9), (880, 5.4), (950, 7), (1000, 7.3), (1430, 7.2), (1470, 5.3), (1520, 4), (1560, 4.3), (1620, 5.2), (1750, 5), (1880, 4.7), (2000, 5.3), (2050, 6.8), (2100, 7.6), (2170, 7.5), (2200, 8.2), (2230, 8.8), (2260, 8), (2290, 6.5), (2320, 6.4)],
+        'line': [(0, -8.4), (60, -9), (90, -8), (120, -6.7), (150, -6.8), (170, -8), (200, -8.4), (250, -8.1), (320, -5.6), (360, -6.3), (480, -6.5), (570, -8.9), (650, -7), (720, -6.5), (800, -6.3), (880, -7.3), (940, -6), (1100, -5.2), (1440, -4.7), (1470, -5.8), (1520, -7), (1600, -6.7), (1800, -6), (1870, -6.5), (2000, -6.6), (2060, -9), (2110, -7.8), (2170, -8), (2220, -6.5), (2260, -7.3), (2290, -9)],
+        'hidden': [(255, 325), (2005, 2062)],
     },
 }
 
@@ -111,13 +128,57 @@ def wall_beside(lap, points):
     return wall, off, j
 
 
-def find(track_id):
-    known = OVALS[track_id]
-    c = {**CIRCUITS[track_id], 'id': ''}  # the lap as the map and the terrain have it
+def as_mapped(track_id):
+    """The map's roads and the lap as the map and the terrain have it, from the start line."""
+    c = {**CIRCUITS[track_id], 'id': ''}
     net = geo.Network(c['data'], c['box'], () if 'trace' in c else ('raceway',), c.get('trace', ()))
     land = LAND.get(c['data'], geo.survey)(c['data'], c['box'])
     lap = oval(c, net, lambda p: land(*net.lonlat(p)))
-    lap = np.roll(lap, -cKDTree(lap).query(c['start'])[1], 0)
+    return net, np.roll(lap, -cKDTree(lap).query(c['start'])[1], 0)
+
+
+def find_on_photo(track_id):
+    known = PHOTOS[track_id]
+    net, lap = as_mapped(track_id)
+    path = geo.CACHE / CIRCUITS[track_id]['data'] / 'photo.tif'
+    if not path.exists():
+        west, south, east, north = known['box']
+        size = round((east - west) * 111320 * np.cos(np.radians(south)) / 0.3), round((north - south) * 111320 / 0.3)
+        path.write_bytes(geo.fetch(NAIP.format(west, south, east, north, *size, known['item'])))
+    with MemoryFile(path.read_bytes()) as file, file.open() as f:
+        light, place, to = f.read().astype(float).mean(0), ~f.transform, Transformer.from_crs(4326, f.crs, always_xy=True)
+    length = len(lap) * STEP
+    s = np.arange(0, length, 0.5)
+    lap, _ = resample(lap, len(s), True)
+    t = tangents(lap, True)
+    right = np.column_stack([t[:, 1], -t[:, 0]])
+
+    def beside(name, reach, score):
+        """Where `score` of the brightness across the road is best, near the place read by eye."""
+        guess = np.interp(s, *np.array(known[name], float).T, period=length)
+        across = np.arange(-reach - 1, reach + 1.01, 0.1)
+        p = lap[:, None] + right[:, None] * (guess[:, None] + across)[..., None]
+        column, row = place * to.transform(*net.lonlat(p))
+        seen = gaussian_filter1d(map_coordinates(light, [row - 0.5, column - 0.5], order=1), 6, axis=0, mode='wrap')
+        good = np.abs(across) <= reach
+        return guess + across[good][score(seen)[:, good].argmax(1)]
+
+    wall = beside('wall', 1.2, lambda seen: gaussian_filter1d(seen, 3, axis=1, order=1))  # from dark tarmac to the white wall
+    line = beside('line', 1.2, lambda seen: gaussian_filter1d(seen, 3, axis=1) - gaussian_filter1d(seen, 10, axis=1))
+    shown = ~np.any([(s > a) & (s < b) for a, b in known['hidden']], axis=0)
+    even = lambda v: gaussian_filter1d(median_filter(v, 81, mode='wrap'), 20, mode='wrap')
+    wall = even(wall)
+    line = even(np.interp(s, s[shown], line[shown], period=length))
+    rows = np.arange(EVERY, len(s), 2 * EVERY)
+    width = wall - line - WALL_GAP
+    np.savetxt(HERE / f'{track_id}-edges.csv', np.column_stack([lap + right * wall[:, None], width])[rows], fmt='%.2f', delimiter=',')
+    print(f'{track_id}: road {width.min():.1f} to {width.max():.1f} m wide')
+
+
+def find(track_id):
+    known = OVALS[track_id]
+    c = CIRCUITS[track_id]
+    net, lap = as_mapped(track_id)
     points = laser_points(known['survey'], net, lap)
     wall, off, j = wall_beside(lap, points)
     for _ in range(known.get('again', 0)):
@@ -144,5 +205,5 @@ def find(track_id):
 
 
 if __name__ == '__main__':
-    for track in sys.argv[1:] or OVALS:
-        find(track)
+    for track in sys.argv[1:] or [*OVALS, *PHOTOS]:
+        (find_on_photo if track in PHOTOS else find)(track)
