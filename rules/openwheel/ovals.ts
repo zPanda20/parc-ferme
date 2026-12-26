@@ -4,7 +4,7 @@
  */
 import { bankAt, type Car, type DriveTarget, type Race, type RacingLine, type Track } from 'race-manager-3d-engine';
 import { BATTLES } from '../../config/battles';
-import { FUEL, OVAL_GRIP, TWO_LANES } from '../../config/ovals';
+import { FUEL, HIGH_LINE, OVAL_GRIP, OVAL_LINES } from '../../config/ovals';
 import { PACE } from '../../config/drivers';
 import { SLIPSTREAM } from '../../config/overtaking';
 import type { Mode } from '../../shared/race';
@@ -21,6 +21,8 @@ export interface FuelState {
   fuel: number | null;
   /** A player has chosen the mode: from then on the driver leaves it alone. */
   modeSet: boolean;
+  /** When it went up to the high line (race time), or -1 if it is down low. */
+  high: number;
 }
 
 const G = 9.81;
@@ -42,6 +44,8 @@ interface Turns {
   k: Float64Array;
   /** Which way: +1 right, -1 left. */
   way: Int8Array;
+  /** Which side the wall is on, across the road: +1 or -1. An oval turns one way, so it never changes. */
+  wall: number;
   help: Float64Array;
   /** The most of `k`. */
   sharpest: number;
@@ -77,7 +81,8 @@ function turns(line: RacingLine, maxSpeed: number): Turns {
     asked = Math.max(asked, maxSpeed * maxSpeed * k[i]! - help[i]!);
   }
   const spare = 1 + OVAL_GRIP.spare;
-  const result = { k, way, help, sharpest: k.reduce((a, b) => Math.max(a, b)), lanes: lanesOf(line, way, reach), grip: Math.min(OVAL_GRIP.most, asked * spare * spare) };
+  const sharpest = k.reduce((a, b) => Math.max(a, b));
+  const result = { k, way, help, sharpest, wall: -way[k.indexOf(sharpest)]!, lanes: lanesOf(line, way, reach), grip: Math.min(OVAL_GRIP.most, asked * spare * spare) };
   turnsOf.set(line, result);
   return result;
 }
@@ -141,6 +146,8 @@ export function driveOval(race: R, car: C, target: DriveTarget): void {
 
 /** Room to the edge of the road from the middle of a car (m), as in the engine. */
 const EDGE = 1.1;
+/** One tick (s). */
+const TICK = 1 / 60;
 /** How far ahead drivers mind the next turn (s). */
 const COME_DOWN = 0.8;
 /** How far beside the other car, and beside its own line, the engine puts a car that passes or defends (m). */
@@ -149,20 +156,44 @@ const DEFEND_WIDE = 2.4;
 /** Two cars don't fit their lanes to the centimetre: a pass may go this much higher (m). */
 const PASS_ROOM = 1.6;
 
-/** In `drive`, after the battles: on some ovals everyone keeps to the two lowest lanes in the turns. */
-export function keepLow(race: R, car: C, target: DriveTarget): void {
-  const low = TWO_LANES[race.track.def.id];
-  if (low === undefined || car.path !== 'main' || car.state !== 'drive' || car.finished || car.off > 0) return;
-  const { k, way, sharpest } = turns(race.line(car), race.rules.vehicle.maxSpeed);
+/** In `drive`, after the battles: on some ovals everyone keeps to two low lanes in the turns, or to the high line by the wall. */
+export function keepLines(race: R, car: C, target: DriveTarget): void {
+  const lines = OVAL_LINES[race.track.def.id];
+  if (!lines) return;
+  const { ext } = car;
+  if (car.path !== 'main' || car.state !== 'drive' || car.finished || car.off > 0 || car.phaseT > 0) {
+    ext.high = -1;
+    return;
+  }
+  const { k, way, wall, sharpest } = turns(race.line(car), race.rules.vehicle.maxSpeed);
   const half = race.pathOf(car).halfAt(car.s);
+  if (ext.high < 0 ? goesUp(race, car) : !comesDown(race, car)) {
+    if (ext.high < 0) ext.high = race.t;
+    target.d = wall * (half - lines.wall);
+    target.follow = false;
+    // It goes round nobody up there, only round one that has spun.
+    if (car.passSide && race.cars[car.passTarget]!.state === 'drive') {
+      car.passSide = 0;
+      car.passTarget = -1;
+    }
+    car.defendTimer = 0;
+    return;
+  }
+  ext.high = -1;
+
   // They come down as the road starts to bend: moving over takes about a second. They may run wide again as it straightens.
   const soon = race.pathOf(car).indexAt(car.s + car.v * COME_DOWN);
   const bent = Math.min(1, (2 * Math.max(k[car.i]!, k[soon]!)) / sharpest);
   const side = way[car.i]!; // the inside of the turn: +1 is on the right
-  const { left, right } = car.ext.battle;
+  const { left, right } = ext.battle;
   const [inside, outside] = side > 0 ? [right, left] : [left, right];
-  const lane = Math.max(EDGE, low + (Math.max(1, inside) - 1 - outside) * BATTLES.room);
-  const most = bent * lane + (1 - bent) * (2 * half - EDGE);
+  const up = above(race, car);
+  // A car up by the wall takes no room from the low lanes.
+  const higher = Math.max(0, outside - up.filter(({ along }) => Math.abs(along) < BATTLES.alongside).length);
+  const lane = Math.max(EDGE, lines.low + (Math.max(1, inside) - 1 - higher) * BATTLES.room);
+  // Off the turn they may run out to the wall, but not into a car that is up there.
+  const widest = 2 * half - (up.length ? lines.wall + HIGH_LINE.room : EDGE);
+  const most = Math.min(widest, bent * lane + (1 - bent) * widest);
   /** How far up from the inside line a place across the road is. */
   const upAt = (d: number) => half - side * d;
   const room = most + PASS_ROOM;
@@ -184,11 +215,58 @@ export function keepLow(race: R, car: C, target: DriveTarget): void {
   target.follow = false;
 }
 
+/** The other cars on the lap within `reach` of this one, and how far ahead they are (m). */
+function near(race: R, car: C, reach: number): { other: C; along: number }[] {
+  const found: { other: C; along: number }[] = [];
+  for (const other of race.cars) {
+    if (other === car || other.path !== 'main' || !race.racing(other)) continue;
+    let along = other.s - car.s;
+    if (Math.abs(along) > race.lapLength / 2) along -= Math.sign(along) * race.lapLength;
+    if (Math.abs(along) < reach) found.push({ other, along });
+  }
+  return found;
+}
+
+/** The cars on the high line that this one, down low, leaves the wall to. */
+const above = (race: R, car: C) => near(race, car, HIGH_LINE.leave).filter(({ other }) => other.ext.high >= 0);
+
+/** How far from the middle of the road towards the wall a car can go (m): no further than up to one on the high line. */
+export function roomBelowWall(race: R, car: C): number {
+  const lines = OVAL_LINES[race.track.def.id];
+  if (!lines || car.ext.high >= 0 || !above(race, car).length) return Infinity;
+  return Math.max(0, race.pathOf(car).halfAt(car.s) - lines.wall - HIGH_LINE.room);
+}
+
+/** Held up down low, with the high line free: some go up there to get by. */
+function goesUp(race: R, car: C): boolean {
+  const { patience, reach, chance } = HIGH_LINE;
+  if (car.lap < 1 || car.stuckTimer < patience || car.ext.limp < 1 || car.ext.overtaking.dive || car.ext.battle.left + car.ext.battle.right > 0) return false;
+  if (car.ext.pit.plan?.lap === car.lap) return false;
+  const others = near(race, car, reach);
+  if (!others.some(({ other, along }) => along > 0 && other.ext.high < 0)) return false;
+  // Right behind someone up there it would be no better off.
+  if (others.some(({ other }) => other.ext.high >= 0)) return false;
+  const { attack = 75 } = car.entry.driver.ratings as { attack?: number };
+  return race.rng() < chance * (1 + (attack - 75) / 50) * TICK;
+}
+
+/** Past the others or getting nowhere, and there is room below; or it has to come in. */
+function comesDown(race: R, car: C): boolean {
+  if (car.ext.limp < 1 || car.ext.pit.plan?.lap === car.lap) return true;
+  const { clear, reach, least, most } = HIGH_LINE;
+  const since = race.t - car.ext.high;
+  if (since < least) return false;
+  const others = near(race, car, 2 * reach).filter(({ other }) => other.ext.high < 0);
+  if (others.some(({ along }) => Math.abs(along) < clear)) return false;
+  // With someone still to catch, it stays up for a while.
+  return since > most || !others.some(({ along }) => along > 0);
+}
+
 /** What goes in the tank with this many laps to go. */
 export const fuelFor = (laps: number): number => Math.min(FUEL.tank, laps + FUEL.spare);
 
 /** Before the start. */
-export const newFuel = (track: Track, laps: number): FuelState => ({ fuel: isOval(track) ? fuelFor(laps) : null, modeSet: false });
+export const newFuel = (track: Track, laps: number): FuelState => ({ fuel: isOval(track) ? fuelFor(laps) : null, modeSet: false, high: -1 });
 
 /** After the start: until then the cars stand still. */
 export function burnFuel(race: R, car: C, dt: number): void {

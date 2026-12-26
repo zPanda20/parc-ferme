@@ -122,7 +122,7 @@ test('Homestead gets steeper towards the wall, and a car up there carries more s
   }
 }, 120_000);
 
-test('Bristol gets steeper towards the wall, and the field races in the lower two of its three lanes', async () => {
+test('Bristol gets steeper towards the wall, and the field races in two lanes down low and one by the wall', async () => {
   const id = 'bristol-oval';
   const { slopes, path } = createRaceContext(new Track(trackDef(id)), openWheel).lines.main!;
   const all = Array.from(slopes!.bank, Math.abs);
@@ -147,9 +147,12 @@ test('Bristol gets steeper towards the wall, and the field races in the lower tw
     }
   }
   race.dispose();
-  up.sort((a, b) => a - b);
   expect(up.length).toBeGreaterThan(500);
-  expect(up[Math.floor(up.length * 0.95)]).toBeLessThan(0.6);
-  // Not all in one line.
-  expect(up[Math.floor(up.length * 0.8)]).toBeGreaterThan(0.25);
+  const share = (from: number, to: number) => up.filter((u) => u >= from && u < to).length / up.length;
+  // Most are down low, and not all in one line.
+  expect(share(0, 0.55)).toBeGreaterThan(0.6);
+  expect(share(0.25, 0.55)).toBeGreaterThan(0.1);
+  // Some are by the wall, and hardly anyone in between.
+  expect(share(0.77, 1)).toBeGreaterThan(0.08);
+  expect(share(0.55, 0.77)).toBeLessThan(0.1);
 }, 120_000);

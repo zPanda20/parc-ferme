@@ -35,12 +35,36 @@ export const OVAL_GRIP = {
   lift: 7,
 };
 
-/**
- * Ovals where everyone races low in the turns: how far up from the inside line the middle of a car in the
- * upper of the two lanes is (m). A car alone can be anywhere below that, and one that goes round another a bit
- * higher. On the straights they use the whole road, and a third car side by side still gets room further up.
- */
-export const TWO_LANES: Record<string, number> = { 'bristol-oval': 4.9 };
+/** The lines on an oval where cars don't race all over the road, but in two lanes down low and on one line by the wall. */
+export interface OvalLines {
+  /**
+   * How far up from the inside line the middle of a car in the upper of the two low lanes is, in the turns (m). A car
+   * alone can be anywhere below that, and one that goes round another a bit higher. On the straights they use the whole
+   * road, and a third car side by side still gets room further up.
+   */
+  low: number;
+  /** From the outside edge of the road to the middle of a car on the high line (m). It stays there all the way round. */
+  wall: number;
+}
+export const OVAL_LINES: Record<string, OvalLines> = { 'bristol-oval': { low: 4.9, wall: 1.7 } };
+
+/** The high line is the longer way round, but the banking is steeper there and the air is clean. */
+export const HIGH_LINE = {
+  /** A driver held up in the low lanes for this long (s), by a car within this distance (m), thinks about it. */
+  patience: 1.2,
+  reach: 16,
+  /** The chance a second that an average driver then goes up. Late brakers do it more, by up to half. */
+  chance: 0.35,
+  /** They give it at least this long (s), and come down after so long if it doesn't work, when there is room. */
+  least: 6,
+  most: 30,
+  /** Room they want below before they come down: from the middle of their car to the middle of one ahead or behind (m). */
+  clear: 9,
+  /** Cars down low leave the wall free, also on the straights, for one up there within this distance (m). */
+  leave: 25,
+  /** And they stay this far away from it, from the middle of one car to the middle of the other (m). */
+  room: 3.6,
+};
 
 /** Fuel is counted in laps in balanced mode, alone on the road, whatever the length of the oval. */
 export const FUEL = {

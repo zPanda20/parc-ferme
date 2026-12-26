@@ -18,7 +18,7 @@ import { driveBySkill, newDriver, wearRate, type DriverState } from './drivers';
 import { dragSpins, driveInGravel } from './gravel';
 import { handle } from './handling';
 import { driveRoundLimping, findLimping, limpingAhead } from './limping';
-import { burnFuel, driveOval, keepLow, minding, newFuel, type FuelState } from './ovals';
+import { burnFuel, driveOval, keepLines, minding, newFuel, type FuelState } from './ovals';
 import { carrySpeed, diveChannel, drive as driveToPass, newOvertaking, orderDive, slipstream, type Overtaking } from './overtaking';
 import {
   callPit,
@@ -204,7 +204,7 @@ export const openWheel: RulesPlugin<OpenWheelCar, OpenWheelRace> = {
     handle(race, car, target);
     driveToPass(race, car, target);
     battle(race, car, target);
-    keepLow(race, car, target);
+    keepLines(race, car, target);
     carrySpeed(race, car, target);
     driveOval(race, car, target);
     driveRoundLimping(race, car, target);
