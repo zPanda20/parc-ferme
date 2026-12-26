@@ -30,7 +30,6 @@ export const SAMPA: Paints = {
   houses: 9,
   shops: ['#8f9a9d', '#a89a86', '#7f8a8c'],
   windows: [3.6, 1.7],
-  block: 1000,
 };
 
 const WHITE = '#eceeed';
