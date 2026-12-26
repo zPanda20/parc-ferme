@@ -16,6 +16,7 @@ import { buildSea } from './sea';
 import { hash2 } from './trackside/build';
 import { buildCity } from './trackside/city';
 import { lookOf } from './trackside/looks';
+import { buildExcel, excelGround } from './trackside/excel';
 import { buildOverpass, type Roof } from './trackside/overpass';
 import { OWN_PITS } from './trackside/ownPits';
 import { Room } from './trackside/room';
@@ -54,7 +55,7 @@ export interface Scenery {
   solids: Solid[];
   /** What to build the ground from, if not from the track alone. */
   ground: GroundShape | null;
-  /** A road over the lap, which would hide the cars from above. */
+  /** A road or a building over the lap, which would hide the cars from above. */
   roof: Roof | null;
 }
 
@@ -205,10 +206,10 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
   };
   const closed = city?.closed ?? town?.closed;
   const left = closed ? new Room(track, barriers, closed) : room;
-  const ground: GroundShape | null = city?.ground ?? (look.woodland ? woodlandGround(track, palette) : null);
+  const ground: GroundShape | null = city?.ground ?? excelGround(track, plainGrass(palette.grass)) ?? (look.woodland ? woodlandGround(track, palette) : null);
   if (ground?.plain !== undefined) land.position.y = ground.plain;
   const works = look.woodland && ground ? buildWorks(track, left, ground) : [];
-  const overpass = buildOverpass(track, left, plainGrass(palette.grass));
+  const overpass = buildOverpass(track, left, plainGrass(palette.grass)) ?? buildExcel(track, left);
   const around = buildTrackside(track, left, tyres, ground?.heightAt);
   const plants = (city ?? town)?.plant?.(left) ?? { meshes: [], solids: [] };
   const own = OWN_PITS[track.def.id]?.build(track, ground?.heightAt) ?? null;
