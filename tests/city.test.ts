@@ -308,3 +308,15 @@ test('nothing of Rome stands on the track, and it stays light', () => {
   expect(cornersOf([...eur.meshes, ...plants.meshes]).length / 3).toBeLessThan(80_000);
   expect(eur.meshes.length + plants.meshes.length).toBeLessThan(75);
 });
+
+test("Montreal leaves out only what stands far from the lap", async () => {
+  const { default: map } = await import('../tracks/city/montreal-street.json');
+  const lap = new Track(trackDef('montreal-street')).paths.main;
+  const away = (x: number, z: number) => Math.hypot(...([0, 1] as const).map((k) => lap.pointAt(lap.project(x, z).s, 0)[k] - [x, z][k]!));
+  expect(map.hidden.buildings.length).toBeGreaterThan(200);
+  for (const k of map.hidden.buildings) {
+    const ring = map.buildings[k]!.slice(3);
+    for (let i = 0; i < ring.length; i += 2) expect(away(ring[i]!, ring[i + 1]!)).toBeGreaterThan(195);
+  }
+  for (const k of map.hidden.trees) expect(away(map.trees[2 * k]!, map.trees[2 * k + 1]!)).toBeGreaterThan(195);
+});

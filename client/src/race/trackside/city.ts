@@ -96,6 +96,8 @@ const EYE = 8;
 /** There, small streets are drawn only as far as this from the lap, and those beyond FROM_AIR in pieces this many times as long. */
 const LANES = 350;
 const LONGER = 2;
+/** The ground there may be this far off (m). */
+const ROUGH = 0.8;
 const MAIN_STREET = 10;
 /** Where there is a survey of the ground: metres from the road where it starts to count, and where nothing else does. */
 const OWN_LAND = { from: 14, to: 55 };
@@ -456,6 +458,8 @@ function shapeOf(track: Track, room: Room, map: CityMap, palette: Palette): Grou
     cutting,
     toShore,
     coverAt,
+    // Hills hide more of a big square's faults than a plain would. Under water there are no parks.
+    ...(map.relief ? { farAt: (x: number, z: number) => room.fromRoad(x, z, FROM_AIR) > FROM_AIR, kindAt: (x: number, z: number) => (toShore(x, z) < -BANK ? -1 : coverAt(x, z)), offAt: ROUGH } : {}),
     // The edges of the beach or the harbour by the track, so that they aren't jagged.
     fineAt: (x, z) => {
       if (map.side === 'none') return false;
