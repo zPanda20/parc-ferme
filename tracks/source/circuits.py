@@ -1336,6 +1336,32 @@ CIRCUITS = {
             (4, '', (-296, 278)),
         ],
     },
+    'kansas-oval': {
+        'name': 'Kansas Speedway',
+        'country': 'United States',
+        'data': 'kansas',
+        'box': (-94.8395, 39.1085, -94.8215, 39.1225),
+        'length': 2446,  # 1.52 miles, as IndyCar measured it
+        'width': 13,  # edges.py has it all the way round
+        'oval': {'turns': 13.4, 'apron': 8},
+        'heights': 'survey',
+        'banking': 'survey',
+        'start': (-287, 118),
+        'via': [(-309, -17), (-290, -165), (-213, -368), (-32, -441), (139, -355), (230, -140), (331, 250), (114, 486), (-60, 426), (-232, 241)],
+        'pit': [(-36, 445), (-101, 348), (-252, -144), (-261, -267)],
+        'pit_inside': [None, (235, -113)],  # along the apron through turns 1 and 2, as at Michigan
+        'boxes': [(-130, 250), (-230, -60)],
+        'limit': [(-110, 320), (-245, -110)],
+        'stops': 'estimate',
+        'bank_width': (10, 10),
+        'pit_unnamed': True,
+        'turns': [
+            (1, '', (-230, -345)),
+            (2, '', (149, -336)),
+            (3, '', (318, 313)),
+            (4, '', (20, 472)),
+        ],
+    },
     'long-beach': {
         'name': 'Long Beach Street Circuit',
         'country': 'United States',

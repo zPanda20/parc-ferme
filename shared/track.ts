@@ -20,6 +20,7 @@ import imola from '../tracks/imola.json';
 import indianapolis from '../tracks/indianapolis.json';
 import indianapolisOval from '../tracks/indianapolis-oval.json';
 import interlagos from '../tracks/interlagos.json';
+import kansasOval from '../tracks/kansas-oval.json';
 import kyalami from '../tracks/kyalami.json';
 import lagunaSeca from '../tracks/laguna-seca.json';
 import leMans from '../tracks/le-mans.json';
@@ -71,6 +72,7 @@ const REAL = [
   indianapolis,
   indianapolisOval,
   interlagos,
+  kansasOval,
   kyalami,
   lagunaSeca,
   leMans,
