@@ -169,8 +169,9 @@ CITIES = {
         'sea': 'beach',
         # Copernicus heights are above the sea.
         'level': 0,
-        # Streets, beach and water only: no buildings, palms or trees yet.
-        'plain': True,
+        # Lawns between the houses. No palms, trees or umbrellas yet.
+        'lawns': True,
+        'towers': 28,
         # The dunes, which the map has as bushes, are mostly sand.
         'dunes': True,
         # One way of the Rambla (m). Roads to the beach and its car parks are drawn this near to the lap (m).
@@ -584,8 +585,7 @@ def build(track_id):
     fine = np.meshgrid(np.arange(x0, x1, COVER), np.arange(z0, z1, COVER))
     cover = np.where(shapely.contains_xy(sand, *fine), 2, np.where(shapely.contains_xy(lap.buffer(c.get('open', 0)), *fine) | shapely.contains_xy(green, *fine), 1, 0))
 
-    if c.get('plain'):
-        # With no houses on them, the blocks between the streets are lawns.
+    if c.get('lawns'):
         cover = np.where(cover == 0, 1, cover)
 
     if 'yard' in c:
@@ -623,8 +623,8 @@ def build(track_id):
         by_hand.append(walls.buffer(2))
         cover = np.where(shapely.contains_xy(groves, *fine), 2, np.where(shapely.contains_xy(unary_union([gardens, green.difference(groves)]), *fine), 1, 0))
     by_hand = unary_union(by_hand)
-    if c.get('plain'):
-        map_['buildings'], green = [], Polygon()
+    if c.get('lawns'):
+        green = Polygon()
     layer = map_['buildings'] if by_hand.is_empty else [(t, g.difference(by_hand.buffer(1))) for t, g in map_['buildings'] if g.area == 0 or g.intersection(by_hand).area < 0.25 * g.area]
 
     if c.get('sea') == 'around':
@@ -657,7 +657,7 @@ def build(track_id):
         trees = scattered(rng, lawns, 13, 420)
     if 'forts' in c:
         palms, trees = [Point(p) for p in dates], [*olives, *trees]
-    umbrellas = [] if c.get('plain') else scattered(rng, sand.intersection(lap.buffer(230)).difference(ocean.buffer(16)).buffer(-14), 11, 110)
+    umbrellas = [] if c.get('lawns') else scattered(rng, sand.intersection(lap.buffer(230)).difference(ocean.buffer(16)).buffer(-14), 11, 110)
 
     height_of = None
     if 'laser' in c:

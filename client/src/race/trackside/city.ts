@@ -216,7 +216,7 @@ function inland(track: Track, room: Room, map: CityMap, ground: ReturnType<typeo
 
 /** A beach that follows the real coast, and the open sea. */
 function seaside(map: CityMap, room: Room, ground: ReturnType<typeof shapeOf>, palette: Palette): City {
-  const buildings = drawBuildings(map, ground.heightAt);
+  const buildings = drawBuildings(map, ground.heightAt, RAMBLA);
   // The lawns that shapeOf() paints, from far away.
   const lawns = new THREE.Color(palette.grass[2]).lerp(new THREE.Color(palette.grass[3]), 0.5);
   return {
@@ -430,6 +430,15 @@ export interface Paints {
 }
 
 const PALE: Paints = { walls: PAINTS, roofs: ROOFS, tiles: TILES, houses: 9 };
+
+/** White houses with tiled roofs, and towers of white and grey concrete with some of red brick. */
+const RAMBLA: Paints = {
+  walls: PAINTS,
+  tall: ['#eae7df', '#dcd9d0', '#c9cccb', '#aeb2b5', '#c4836b', '#e3ddcf', '#a88e80', '#cfd8da'],
+  roofs: ROOFS,
+  tiles: ['#b9684a', '#a85d44', '#a8a39b', '#c07a58', '#8f8a84'],
+  houses: 9,
+};
 
 /** Old warehouses and row houses, with flat roofs of tar. */
 const BRICK: Paints = {
