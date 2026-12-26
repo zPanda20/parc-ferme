@@ -1,0 +1,11 @@
+/** The circuits with their real pit buildings: how to build them, and the paddock behind. */
+import type { Track } from 'race-manager-3d-engine';
+import type { Solid } from 'race-manager-3d-engine/director';
+import type * as THREE from 'three';
+import { BRNO, brnoPits } from './brnoPits';
+import { imolaPits, PADDOCK, type OwnPits } from './imolaPits';
+
+export const OWN_PITS: Record<string, OwnPits & { build: (track: Track) => { group: THREE.Group; solids: Solid[] } }> = {
+  imola: { ...PADDOCK, build: imolaPits },
+  brno: { ...BRNO, build: brnoPits },
+};
