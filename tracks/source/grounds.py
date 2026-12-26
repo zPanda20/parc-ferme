@@ -1,7 +1,7 @@
 """Builds tracks/grounds/<id>.json: the real buildings, roads, camping lanes, woods and ponds around a speedway,
 from the same OpenStreetMap tiles as its roads. Run it again after build.py has changed the track.
 
-    python3 grounds.py michigan-oval milwaukee-oval auto-club-oval chicagoland-oval
+    python3 grounds.py michigan-oval milwaukee-oval auto-club-oval chicagoland-oval charlotte-oval
 
 Auto Club Speedway is gone from the map, and there are warehouses on its land. Its buildings are found in the
 laser survey of 2013 instead, and its roads are drawn by hand over that survey.
@@ -33,6 +33,7 @@ GROUNDS = {
     'milwaukee-oval': {'reach': 330, 'edge': 0.005, 'trees': 11},
     # laser: the survey that gives the buildings their heights. stand: from, to and how far from the lap the main stand reaches (m).
     'chicagoland-oval': {'reach': 330, 'edge': 0.005, 'trees': 13, 'laser': 'USGS_LPC_IL_5County_WillCo_2014_LAS_2016', 'stand': (-262, 252, 90)},
+    'charlotte-oval': {'reach': 330, 'edge': 0.005, 'trees': 13, 'stand': (-420, 700, 75)},
     # gone: nothing is taken from the map. roads: width, 1 for a service road, places. trees: rows of them, one every so many metres.
     'auto-club-oval': {
         'reach': 230,
