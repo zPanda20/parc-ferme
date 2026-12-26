@@ -719,6 +719,43 @@ const LOOKS: Record<string, Look> = {
       { what: 'flags', at: [1064, 1159], side: 'left', gap: 2, size: 42 },
     ],
   },
+  // Streets between walls around Les Invalides.
+  paris: {
+    ...DEFAULT,
+    palette: { ...lowland, relief: 0, woods: 0, bounce: '#a8a69d', trees: ['#3f5c34', '#4a673b', '#567443', '#35502e', '#637f49'], full: true },
+    kerbs: [RED, WHITE],
+    colours: ['#1f3f9c', '#f5c81e', WHITE],
+    // Blue and yellow, as in Luke's photos of the race.
+    wall: ['#1f3f9c', '#f5c81e'],
+    bothWalls: true,
+    tyres: ['#1f3f9c', '#f5c81e'],
+    // Les Invalides, its lawns and trees, the houses, the Seine and the Eiffel Tower are in city.ts and paris.ts, from the national map and survey.
+    over: true,
+    haze: [900, 5200],
+    stands: [0, 0],
+    street: true,
+    towns: ['PARIS', 'INVALIDES'],
+    // Where they are along the lap, and all below, is our own.
+    bridge: [430, 1390],
+    extras: [
+      { what: 'grandstand', at: [205, 330], side: 'right', gap: 3, size: 40 },
+      { what: 'bleachers', at: [345, 600], side: 'right', gap: 3, size: 36 },
+      { what: 'bleachers', at: [200, 600], side: 'left', gap: 3, size: 30 },
+      { what: 'bleachers', at: [1000, 1060], side: 'right', gap: 3, size: 26 },
+      { what: 'bleachers', at: [1180, 1540], side: 'right', gap: 3, size: 34 },
+      { what: 'bleachers', at: [1590, 1690], side: 'right', gap: 3, size: 30 },
+      { what: 'bleachers', at: [30, 140], side: 'right', gap: 3, size: 30 },
+      { what: 'crowd', at: [180, 610], side: 'left', gap: 2.4, size: 4 },
+      { what: 'crowd', at: [640, 750], side: 'right', gap: 2.4, size: 5 },
+      { what: 'crowd', at: [830, 880], side: 'left', gap: 2.4, size: 5 },
+      { what: 'crowd', at: [970, 1070], side: 'left', gap: 2.4, size: 5 },
+      { what: 'crowd', at: [1170, 1550], side: 'left', gap: 2.4, size: 4 },
+      { what: 'crowd', at: [1575, 1700], side: 'left', gap: 2.4, size: 5 },
+      { what: 'flags', at: [640, 750], side: 'left', gap: 2, size: 36 },
+      { what: 'flags', at: [1600, 1690], side: 'left', gap: 2, size: 36 },
+      { what: 'flags', at: [40, 140], side: 'left', gap: 2, size: 36 },
+    ],
+  },
   // Streets between walls, on dry red earth. Its houses, hotels and gardens are in city.ts and marrakesh.ts, the pits in marrakeshRace.ts.
   marrakesh: {
     ...DEFAULT,
