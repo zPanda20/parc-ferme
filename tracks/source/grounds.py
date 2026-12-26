@@ -1,7 +1,10 @@
 """Builds tracks/grounds/<id>.json: the real buildings, roads, camping lanes, woods and ponds around a speedway,
 from the same OpenStreetMap tiles as its roads. Run it again after build.py has changed the track.
 
-    python3 grounds.py michigan-oval milwaukee-oval
+    python3 grounds.py michigan-oval milwaukee-oval auto-club-oval chicagoland-oval
+
+Auto Club Speedway is gone from the map, and there are warehouses on its land. Its buildings are found in the
+laser survey of 2013 instead, and its roads are drawn by hand over that survey.
 
 Coordinates are the track's: metres east (x) and south (z) of the start line. The stands aren't in it:
 they were measured, and are in client/src/race/trackside/speedways.ts.
@@ -12,6 +15,8 @@ from pathlib import Path
 
 import numpy as np
 import shapely
+from pyproj import Transformer
+from scipy import ndimage
 from scipy.spatial import cKDTree
 from shapely.geometry import LineString, Polygon
 from shapely.ops import unary_union
@@ -26,6 +31,59 @@ HERE = Path(__file__).parent
 GROUNDS = {
     'michigan-oval': {'reach': 430, 'edge': 0.007, 'trees': 13},
     'milwaukee-oval': {'reach': 330, 'edge': 0.005, 'trees': 11},
+    # laser: the survey that gives the buildings their heights. stand: from, to and how far from the lap the main stand reaches (m).
+    'chicagoland-oval': {'reach': 330, 'edge': 0.005, 'trees': 13, 'laser': 'USGS_LPC_IL_5County_WillCo_2014_LAS_2016', 'stand': (-262, 252, 90)},
+    # gone: nothing is taken from the map. roads: width, 1 for a service road, places. trees: rows of them, one every so many metres.
+    'auto-club-oval': {
+        'reach': 230,
+        'edge': 0.004,
+        'laser': 'USGS_LPC_CA_SanBernardinoCo_AreaA_2013_LAS_2018',
+        'stand': (-520, 625, 70),
+        'gone': True,
+        'roads': [
+            # The road course in the infield, then its other ways round.
+            (14, 0, [
+                (-560, -430), (-540, -448), (-510, -456), (-380, -456), (-362, -466), (-353, -488), (-345, -505), (-325, -514), (-300, -514), (-275, -508), (-250, -490), (-225, -465),
+                (-205, -455), (200, -454), (240, -463), (275, -478), (320, -484), (400, -484), (440, -474), (470, -455), (486, -430), (482, -413), (462, -402), (330, -368), (290, -364),
+                (268, -368), (250, -376), (0, -367), (-150, -360), (-260, -354), (-275, -370), (-285, -395), (-300, -405), (-340, -405), (-370, -390), (-410, -370), (-470, -363),
+                (-490, -350), (-510, -332), (-535, -325), (-560, -334), (-575, -360), (-578, -385), (-572, -410), (-560, -430),
+            ]),
+            (13, 0, [
+                (-548, -448), (-520, -480), (-470, -520), (-400, -538), (-340, -543), (380, -540), (440, -528), (500, -495), (535, -460), (555, -420), (565, -395), (568, -360),
+                (562, -300), (545, -255), (510, -210), (485, -196), (474, -210), (482, -232), (525, -280), (530, -310),
+            ]),
+            (13, 0, [(488, -432), (515, -400), (530, -360), (530, -325), (515, -306), (390, -306)]),
+            (11, 0, [(100, -485), (-215, -485)]),
+            (11, 0, [(130, -485), (312, -485)]),
+            (8, 0, [(-215, -510), (85, -512)]),
+            (7, 0, [(132, -507), (360, -507), (378, -497), (382, -488)]),
+            (14, 0, [(-215, -540), (-228, -528), (-234, -500), (-228, -472)]),
+            (22, 0, [(120, -538), (113, -500), (123, -460)]),
+            (12, 0, [(-131, -460), (-131, -562)]),
+            (8, 0, [(-480, -458), (-420, -495), (-352, -512)]),
+            (12, 0, [(-332, -410), (-318, -450)]),
+            (12, 0, [(60, -330), (95, -345), (120, -364)]),
+            (14, 0, [(170, -365), (215, -325), (240, -308)]),
+            (12, 0, [(-495, -168), (-400, -326)]),
+            # The kart track outside turn 4.
+            (8, 0, [
+                (-760, 60), (-766, 45), (-764, -55), (-765, -110), (-755, -125), (-737, -137), (-731, -160), (-765, -203), (-745, -217), (-727, -215), (-696, -190), (-696, -147), (-679, -107),
+                (-690, -97), (-722, -86), (-718, -78), (-696, -72), (-672, -76), (-655, -79), (-646, -66), (-649, -24), (-675, 20), (-698, 62), (-687, 85), (-706, 102), (-727, 86),
+                (-719, 60), (-672, -20), (-679, -42), (-700, -50), (-724, -42), (-738, -16), (-739, 60), (-748, 72), (-760, 60),
+            ]),
+            # The way in from the west, and the roads around it all.
+            (13, 0, [(-550, -98), (-690, 150)]),
+            (13, 0, [(-850, 148), (-700, 155), (-672, 170), (-650, 205), (-620, 222), (-590, 228), (530, 228), (590, 222), (650, 165), (670, 142), (850, 142)]),
+            (9, 0, [(560, -40), (655, 115)]),
+            (10, 0, [(752, -690), (752, -250)]),
+            (9, 0, [(-520, -700), (850, -700)]),
+        ],
+        'rows': [
+            (13, [(-564, -88), (-590, -18)]), (11, [(-625, 40), (-682, 134)]), (9, [(-636, 100), (-658, 130), (-662, 165), (-636, 205), (-600, 217), (-520, 218)]),
+            (14, [(-500, 217), (580, 217)]), (14, [(-500, 240), (580, 240)]), (12, [(575, -35), (668, 112)]), (13, [(680, 132), (850, 132)]), (13, [(680, 152), (850, 152)]),
+            (15, [(742, -650), (742, -270)]), (15, [(765, -650), (765, -270)]),
+        ],
+    },
 }
 WIDTHS = {'major_road': 11, 'minor_road': 7.5}
 SERVICE = 4.5
@@ -36,10 +94,48 @@ def lines_of(g):
     return [p for p in getattr(g, 'geoms', [g]) if p.geom_type == 'LineString' and p.length > 1]
 
 
+def surveyed(track_id, c, circuit, to_track):
+    """Outlines of the buildings in the laser survey, each with its height, and a function that gives the height of any outline (m)."""
+    west, south, east, north = circuit['box']
+    e = c['edge']
+    points = geo.class_points(
+        geo.CACHE / circuit['data'] / 'roofs.npy', (west - e, south - e * 0.7, east + e, north + e * 0.7), f"{geo.USGS_POINTS}{c['laser']}/", 3857, (6,)
+    )
+    ground = geo.class_points(
+        geo.CACHE / circuit['data'] / 'floor.npy', (west - e, south - e * 0.7, east + e, north + e * 0.7), f"{geo.USGS_POINTS}{c['laser']}/", 3857, (2, 8)
+    )
+    placed = [np.column_stack([to_track(*Transformer.from_crs(3857, 4326, always_xy=True).transform(p[:, 0], p[:, 1])), p[:, 2]]) for p in (points, ground)]
+    roofs, floor = placed
+    near, floor_near = cKDTree(roofs[:, :2]), cKDTree(floor[:, :2])
+
+    def height(p):
+        x, z = p.representative_point().coords[0]
+        reach = np.sqrt(p.area / np.pi)
+        on = roofs[near.query_ball_point((x, z), reach), 2]
+        beside = floor[floor_near.query([[a, b] for a, b in p.buffer(3).exterior.coords])[1], 2]
+        return float(np.percentile(on, 75) - np.median(beside)) if len(on) > 20 else None
+
+    # Roofs as a picture of 1 m squares, without specks and masts.
+    low = roofs[:, :2].min(0) - 5
+    size = np.ceil(roofs[:, :2].max(0) - low).astype(int) + 5
+    cells = np.zeros(size, bool)
+    cells[tuple(np.floor(roofs[:, :2] - low).astype(int).T)] = True
+    cells = ndimage.binary_opening(ndimage.binary_closing(cells, iterations=2), np.ones((5, 5)))
+    labels, _ = ndimage.label(cells)
+    shapes = []
+    for i, where in enumerate(ndimage.find_objects(labels), 1):
+        squares = np.argwhere(labels[where] == i) + [w.start for w in where] + low
+        g = unary_union([shapely.box(x, z, x + 1, z + 1) for x, z in squares])
+        box = g.minimum_rotated_rectangle
+        # Nearly all of them are plain boxes.
+        shapes += [box if g.area > 0.72 * box.area else p for p in polygons([shapely.simplify(g.buffer(1.5).buffer(-1.5), 2)])]
+    return [(height(g), g) for g in shapes], height
+
+
 def build(track_id):
     c, circuit = GROUNDS[track_id], CIRCUITS[track_id]
     track = json.loads((HERE.parent / f'{track_id}.json').read_text())
-    net = geo.Network(circuit['data'], circuit['box'], ('raceway',))
+    net = geo.Network(circuit['data'], circuit['box'], () if 'trace' in circuit else ('raceway',), circuit.get('trace', ()))
     oval = builder.oval({**circuit, 'id': track_id}, None, None)
     origin = oval[np.hypot(*(oval - circuit['start']).T).argmin()]
 
@@ -53,17 +149,30 @@ def build(track_id):
     lap = Polygon(points)
     west, south, east, north = circuit['box']
     e = c['edge']
-    map_ = features((west - e, south - e * 0.7, east + e, north + e * 0.7), to_track)
+    gone = c.get('gone', False)
+    map_ = {} if gone else features((west - e, south - e * 0.7, east + e, north + e * 0.7), to_track)
+    mapped = [((t.get('height'),), g) for t, g in map_.get('buildings', []) if t['kind'] == 'building']
+    found, height_of = surveyed(track_id, c, circuit, to_track) if 'laser' in c else ([], lambda p: None)
     near = lap.buffer(c['reach'])
     strip = lap.exterior.buffer(16)
 
+    # The stand itself, and what is under it.
+    stand = shapely.Polygon()
+    if 'stand' in c:
+        first, last, deep = c['stand']
+        along = points[np.arange(int(first // 2), int(last // 2)) % len(points)]
+        stand = LineString(along).buffer(deep, cap_style='flat').difference(lap)
+
     buildings = []
-    for (height,), g in joined([((t.get('height'),), g) for t, g in map_['buildings'] if t['kind'] == 'building']):
-        if g.area < 40 or not g.intersects(near) or g.intersects(lap.exterior.buffer(9)):
+    for (height,), g in [((h,), g) for h, g in found] if gone else joined(mapped):
+        if g.area < 40 or not g.intersects(near) or g.intersects(lap.exterior.buffer(9)) or g.intersection(stand).area > g.area / 4:
+            continue
+        height = height or height_of(g)
+        if gone and height < 2.4:
             continue
         for p in polygons([shapely.simplify(g.buffer(-0.15, join_style='mitre'), 0.8)]):
             # A house gets a pitched roof, which needs four corners.
-            house = p.area < 260
+            house = p.area < 260 and not gone
             if house:
                 p = p.minimum_rotated_rectangle
             high = height or (guess(p.area, *p.centroid.coords[0]) if house or p.area < 900 else 9)
@@ -76,7 +185,7 @@ def build(track_id):
     for kind, service in kinds:
         width = SERVICE if service else WIDTHS[kind]
         found = [
-            g for t, g in map_['roads']
+            g for t, g in map_.get('roads', [])
             if t['kind'] == kind and t.get('kind_detail') != 'raceway'
             and (service is None or (t.get('kind_detail') == 'service') == service) and 'Line' in g.geom_type
         ]
@@ -86,12 +195,17 @@ def build(track_id):
         drawn = unary_union([drawn, *(g.buffer(width / 2 + 1, cap_style='flat') for g in kept)])
         roads += [[width, int(bool(service)), *[round(v, 1) for p in shapely.simplify(g, 0.8).coords for v in p]] for g in kept]
 
-    woods = unary_union([g.buffer(0.2) for t, g in map_['landuse'] if t['kind'] in WOODS])
-    water = [g for g in polygons([unary_union([g.buffer(0.2) for t, g in map_['water'] if t['kind'] == 'water' and 'Polygon' in g.geom_type])]) if g.area > 1500 and g.intersects(near)]
+    roads += [[width, service, *[v for p in line for v in p]] for width, service, line in c.get('roads', [])]
+
+    woods = unary_union([g.buffer(0.2) for t, g in map_.get('landuse', []) if t['kind'] in WOODS])
+    water = [g for g in polygons([unary_union([g.buffer(0.2) for t, g in map_.get('water', []) if t['kind'] == 'water' and 'Polygon' in g.geom_type])]) if g.area > 1500 and g.intersects(near)]
     woods = woods.intersection(near).difference(unary_union([drawn, strip, *water]))
     trees = scattered(np.random.default_rng(3), woods, c['trees'], int(woods.area / c['trees'] ** 2)) if not woods.is_empty else []
+    for apart, row in c.get('rows', []):
+        row = LineString(row)
+        trees = [*trees, *(row.interpolate(d).coords[0] for d in np.arange(0, row.length, apart))]
     out = {
-        'notes': 'Built by tracks/source/grounds.py from OpenStreetMap. (c) OpenStreetMap contributors, ODbL.',
+        'notes': 'Built by tracks/source/grounds.py from ' + ('the laser survey of the USGS, in the public domain.' if gone else 'OpenStreetMap. (c) OpenStreetMap contributors, ODbL.'),
         'buildings': sorted(buildings, key=lambda b: (b[2], b[3])),
         'roads': roads,
         'ponds': [ring_of(shapely.simplify(g, 3)) for g in water],

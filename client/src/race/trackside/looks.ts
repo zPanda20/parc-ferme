@@ -370,10 +370,21 @@ const LOOKS: Record<string, Look> = {
   },
   indianapolis,
   'indianapolis-oval': indianapolis,
-  // Only the track so far, without stands and trees round it.
-  'auto-club-oval': { ...american, palette: { ...golden, relief: 0 }, plain: true },
-  'chicagoland-oval': { ...american, palette: { ...flat, woods: 0.3 }, plain: true },
-  // What stands round these two is in speedways.ts.
+  // What stands round these four is in speedways.ts.
+  'auto-club-oval': {
+    ...american,
+    palette: { ...golden, relief: 0, woods: 0 },
+    towns: ['FONTANA', 'SAN BERNARDINO'],
+    // The San Gabriel and San Bernardino Mountains.
+    horizon: { peaks: { height: 560, from: -60, to: 75 } },
+    extras: [{ what: 'floodlights', at: [660, 2650], side: 'right', gap: 14, size: 32 }],
+  },
+  'chicagoland-oval': {
+    ...american,
+    palette: { ...flat, woods: 0.3 },
+    towns: ['CHICAGOLAND', 'JOLIET'],
+    extras: [{ what: 'floodlights', at: [300, 2180], side: 'right', gap: 14, size: 32 }],
+  },
   'michigan-oval': { ...american, palette: { ...forest, relief: 0.1, woods: 0.9 }, towns: ['MICHIGAN', 'IRISH HILLS'] },
   'milwaukee-oval': { ...american, palette: { ...flat, woods: 0.35 }, colours: [BLUE, WHITE, RED], wall: [BLUE, WHITE], towns: ['MILWAUKEE', 'WEST ALLIS'] },
   interlagos: {

@@ -1,9 +1,11 @@
 /** Where everything stands around the speedways. looks.ts gives each its look, speedway.ts builds it. */
 import type { Side } from 'race-manager-3d-engine';
+import autoClub from '../../../../tracks/grounds/auto-club-oval.json';
+import chicagoland from '../../../../tracks/grounds/chicagoland-oval.json';
 import michigan from '../../../../tracks/grounds/michigan-oval.json';
 import milwaukee from '../../../../tracks/grounds/milwaukee-oval.json';
 
-/** What tracks/source/grounds.py found on the map. */
+/** What tracks/source/grounds.py found on the map, or in the laser survey. */
 export interface Grounds {
   /** Height (m), 1 for a house, then x, z of each corner. */
   buildings: number[][];
@@ -40,14 +42,25 @@ export interface Lot {
   ground?: string;
 }
 
+/** Suites and race control, on top of the stand: how far it is from the middle of the road, and its size (m). */
+export interface Tower {
+  from: number;
+  to: number;
+  near: number;
+  depth: number;
+  height: number;
+  colour: string;
+  /** The colour of the board on its roof. Without it there is neither a board nor a mast. */
+  sign?: string;
+}
+
 export interface Speedway {
   grounds: Grounds;
   stands: readonly Stand[];
   /** Seats that nobody sits on, and the front of the stands. */
   seats: string;
   front: string;
-  /** Suites and race control, on top of the stand: how far it is from the middle of the road, and its size (m). */
-  tower: { from: number; to: number; near: number; depth: number; height: number; colour: string; sign: string };
+  towers: readonly Tower[];
   lots: readonly Lot[];
   /** The colours of the service roads, and of what parks along those outside: share of the pitches that are taken. */
   lane: string;
@@ -69,7 +82,7 @@ const MICHIGAN: Speedway = {
   ],
   seats: '#84706e',
   front: '#e8eaeb',
-  tower: { from: -45, to: 48, near: 40, depth: 21, height: 36, colour: '#e9ebec', sign: '#c93434' },
+  towers: [{ from: -45, to: 48, near: 40, depth: 21, height: 36, colour: '#e9ebec', sign: '#c93434' }],
   lots: [
     // Under and behind the stands.
     { from: -470, to: 860, side: 1, near: 12, far: 78, ground: TARMAC },
@@ -100,7 +113,7 @@ const MILWAUKEE: Speedway = {
   ],
   seats: '#b9bec4',
   front: '#1f56a8',
-  tower: { from: -18, to: 34, near: 45, depth: 11, height: 30, colour: '#e4e6e7', sign: '#1f56a8' },
+  towers: [{ from: -18, to: 34, near: 45, depth: 11, height: 30, colour: '#e4e6e7', sign: '#1f56a8' }],
   lots: [
     // The fairground behind the stands, with its halls.
     { from: -380, to: 420, side: 1, near: 13, far: 330, ground: TARMAC },
@@ -116,4 +129,64 @@ const MILWAUKEE: Speedway = {
   along: 0,
 };
 
-export const SPEEDWAYS: Record<string, Speedway> = { 'michigan-oval': MICHIGAN, 'milwaukee-oval': MILWAUKEE };
+/** As in the 2013 laser survey: one stand along the whole front, its suites bent with the wall in four pieces. */
+const AUTO_CLUB: Speedway = {
+  grounds: autoClub,
+  stands: [{ from: 2714 - 3229, to: 612, depth: [[400, 48], [460, 45], [540, 42], [612, 42]], rake: 0.42 }],
+  seats: '#8c97a8',
+  front: '#e8eaeb',
+  towers: [
+    ...[-129, -64, 1, 66].map((from) => ({ from, to: from + 64, near: 47, depth: 14, height: 37, colour: '#e6e4dc', sign: from === 1 ? '#c93434' : undefined })),
+    { from: 2758 - 3229, to: 2790 - 3229, near: 59, depth: 11, height: 37, colour: '#d9d6cb' },
+  ],
+  lots: [
+    // Everything outside is paved, and used for parking.
+    { from: -540, to: 640, side: 1, near: 12, far: 216, ground: TARMAC },
+    { from: 640, to: 1060, side: 1, near: 45, far: 120, ground: TARMAC },
+    { from: 1960, to: 2690, side: 1, near: 42, far: 185, ground: TARMAC },
+    { from: -520, to: 600, side: 1, near: 142, far: 214, what: 'cars', full: 0.7 },
+    { from: 480, to: 660, side: 1, near: 64, far: 142, what: 'cars', full: 0.6 },
+    // The wide tarmac inside the back straight.
+    { from: 1290, to: 1960, side: -1, near: 12, far: 50, ground: TARMAC },
+    // The paddock: haulers between the garages, cars behind them, campers on the other half.
+    { from: -440, to: 480, side: -1, near: 70, far: 335, ground: TARMAC },
+    { from: 20, to: 360, side: -1, near: 130, far: 228, what: 'trucks', full: 0.75 },
+    { from: 40, to: 480, side: -1, near: 238, far: 302, what: 'cars', full: 0.7 },
+    { from: -400, to: -20, side: -1, near: 130, far: 330, what: 'campers', full: 0.75 },
+    // Campers on the grass between the roads of the infield course.
+    { from: 1250, to: 2000, side: -1, near: 92, far: 200, what: 'campers', full: 0.6 },
+  ],
+  lane: TARMAC,
+  along: 0,
+};
+
+/** As in the 2014 laser survey. */
+const CHICAGOLAND: Speedway = {
+  grounds: chicagoland,
+  stands: [{ from: 2214 - 2470, to: 248, depth: 65, rake: 0.49 }],
+  seats: '#7f8b9a',
+  front: '#e8eaeb',
+  towers: [
+    { from: -50, to: 52, near: 60, depth: 17, height: 49, colour: '#e3e5e6', sign: '#c93434' },
+    { from: -34, to: 0, near: 77, depth: 11, height: 56, colour: '#d5d8da' },
+  ],
+  lots: [
+    // Behind the stand.
+    { from: -290, to: 290, side: 1, near: 12, far: 110, ground: TARMAC },
+    { from: -290, to: 290, side: 1, near: 125, far: 260, what: 'cars', full: 0.65 },
+    { from: 1000, to: 1640, side: 1, near: 55, far: 190, what: 'cars', full: 0.45 },
+    // The paddock with the garages, then campers all over the grass.
+    { from: -330, to: 330, side: -1, near: 60, far: 290, ground: TARMAC },
+    { from: -330, to: 330, side: -1, near: 150, far: 290, what: 'trucks', full: 0.6 },
+    { from: 330, to: 2140, side: -1, near: 66, far: 300, what: 'campers', full: 0.7 },
+  ],
+  lane: TARMAC,
+  along: 0.4,
+};
+
+export const SPEEDWAYS: Record<string, Speedway> = {
+  'michigan-oval': MICHIGAN,
+  'milwaukee-oval': MILWAUKEE,
+  'auto-club-oval': AUTO_CLUB,
+  'chicagoland-oval': CHICAGOLAND,
+};
