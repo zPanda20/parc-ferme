@@ -547,6 +547,14 @@ const LOOKS: Record<string, Look> = {
     // Manhattan is 2.5 to 5 km away, and has to be seen.
     haze: [1300, 8500],
   },
+  // Streets between walls around Les Invalides. No decoration yet.
+  paris: {
+    ...DEFAULT,
+    palette: { ...lowland, relief: 0, woods: 0 },
+    kerbs: [RED, WHITE],
+    colours: ['#1f3a8a', '#f2c230', WHITE],
+    plain: true,
+  },
   // Streets between walls. No decoration yet.
   bern: {
     ...DEFAULT,

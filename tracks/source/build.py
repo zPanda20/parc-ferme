@@ -666,6 +666,7 @@ LAND = {
     'imola': geo.emilia_romagna,
     'brno': geo.czechia,
     'dijon': geo.ign_lidar,
+    'paris': geo.ign_lidar,
     'mount-panorama': geo.both_satellites,
     'long-beach': geo.long_beach,
     'hong-kong': geo.hong_kong,
@@ -958,7 +959,7 @@ def build(track_id):
 
 
 # Too little straight behind the start line for a normal grid.
-SHORT_GRID = {'le-mans', 'silverstone', 'chang', 'cleveland', 'bern', 'berlin', 'berlin-clockwise', 'marrakesh', 'new-york', 'hong-kong', 'rome', 'punta-del-este'}
+SHORT_GRID = {'le-mans', 'silverstone', 'chang', 'cleveland', 'bern', 'berlin', 'berlin-clockwise', 'marrakesh', 'new-york', 'hong-kong', 'rome', 'punta-del-este', 'paris'}
 
 if __name__ == '__main__':
     for track in sys.argv[1:] or CIRCUITS:
