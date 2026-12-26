@@ -42,7 +42,17 @@ test.each(circuits)('no car can reach what stands around %s', (_, def) => {
   };
 
   const inTheWay: string[] = [];
+  const roads = [main, ...track.routes.filter((id) => id !== 'main').map((id) => track.paths[id]!)];
   const check = (name: string, x: number, y: number, z: number) => {
+    // Cars may drive on a lawn, so it lies flat, and beside the roads.
+    if (name === 'Lawn') {
+      const onRoad = roads.some((road) => {
+        const { s, dist } = road.project(x, z);
+        return dist < road.halfAt(s) - 0.05;
+      });
+      if (onRoad || Math.abs(y - track.heightAt(x, z)) > 0.25) inTheWay.push(`${name} at ${x.toFixed(1)}, ${z.toFixed(1)}`);
+      return;
+    }
     if (y - track.heightAt(x, z) >= HEADROOM || empty.free(x, z, -0.5) || inTheBarrier(x, z, name === 'TyreWalls' ? TYRES : BARRIER)) return;
     inTheWay.push(`${name} at ${x.toFixed(1)}, ${z.toFixed(1)}`);
   };
