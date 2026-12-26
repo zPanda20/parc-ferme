@@ -1,0 +1,72 @@
+import { barriersOf, createRace, createRaceContext, initPhysics, step, Track } from 'race-manager-3d-engine';
+import { beforeAll, expect, test } from 'vitest';
+import { openWheel, type OpenWheelCar, type OpenWheelRace } from '../rules/openwheel';
+import { GRAVEL, gravelBeside, inGravel } from '../rules/openwheel/gravel';
+import { trackDef, TRACKS } from '../shared/track';
+
+const imola = new Track(trackDef('imola'));
+
+test('Imola has its gravel traps, outside the corners and never on the road', () => {
+  // Tamburello, Villeneuve, Tosa, Piratella, Acque Minerali, the way out of the Variante Alta and both Rivazzas.
+  for (const [s, side] of [[1060, 1], [1616, 1], [1902, 1], [2560, 1], [3054, -1], [3652, 1], [4378, 1], [4500, 1]] as const) {
+    const [from, to] = gravelBeside(imola, s, side)!;
+    expect(from).toBeGreaterThan(1.4); // behind the kerb
+    expect(from).toBeLessThan(8);
+    expect(to - from).toBeGreaterThan(3);
+  }
+  expect(gravelBeside(imola, 2200, 1)).toBeNull();
+});
+
+test('a trap that runs over the start line is there on both sides of it', () => {
+  for (const s of [4880, 5]) expect(gravelBeside(imola, s, -1)).not.toBeNull();
+});
+
+test('every trap in a circuit file starts before its barrier', () => {
+  for (const def of TRACKS) {
+    const gravel = def.data?.gravel as Record<'left' | 'right', [number, number, number][][]> | undefined;
+    if (!gravel) continue;
+    const track = new Track(def);
+    const { main } = track.paths;
+    const barriers = barriersOf(track, openWheel.runoff!.width);
+    for (const side of ['left', 'right'] as const)
+      for (const trap of gravel[side]) {
+        for (const [, from, to] of trap) expect(to).toBeGreaterThan(from);
+        expect(trap.some(([s, from]) => main.halfAt(s) + from < barriers[side][main.indexAt(s)]!), `${def.id} ${side} ${trap[0]![0]}`).toBe(true);
+      }
+  }
+});
+
+beforeAll(initPhysics);
+
+/** Sends a lone car off the road beside the trap at Rivazza, driving or spinning, and says how slow it got and when it was back. */
+function offAtRivazza(def: ReturnType<typeof trackDef>, spin: boolean) {
+  const context = createRaceContext(new Track(def), openWheel);
+  const ratings = { pace: 75, racecraft: 75, aggression: 60, consistency: 100, starts: 75 };
+  const entries = [{ driver: { id: 'a', team: 't', name: 'A', code: 'A', number: 1, ratings }, calls: null }];
+  const race = createRace<OpenWheelCar, OpenWheelRace>(context, { seed: 3, laps: 2, entries }, { frames: 'none' });
+  const car = race.cars[0]!;
+  while (car.s < 4340 || car.s > 4400) step(race, []);
+  const t = race.t;
+  if (spin) race.startSpin(car, 3);
+  else race.runWide(car, 1, 7, 0.1);
+  let [slowest, inside, still] = [Infinity, 0, 0];
+  while (race.t < t + 30 && !race.finished) {
+    step(race, []);
+    if (inGravel(race.track, car)) inside++;
+    if (car.state === 'drive') slowest = Math.min(slowest, car.v);
+    if (!still && car.state === 'recover') still = race.t - t;
+  }
+  return { slowest, inside, finished: car.s, state: car.state, off: car.off, still };
+}
+
+test('gravel slows a car down more than grass, and it gets out again', () => {
+  const def = trackDef('imola');
+  const { gravel: _, ...data } = def.data!;
+  const [trap, grass] = [offAtRivazza(def, false), offAtRivazza({ ...def, data }, false)];
+  expect(trap.inside).toBeGreaterThan(10);
+  expect(grass.inside).toBe(0);
+  expect(trap.slowest).toBeLessThan(grass.slowest - 2);
+  expect(trap.slowest).toBeGreaterThanOrEqual(GRAVEL.crawl - 0.5);
+  expect(trap.off).toBe(0);
+  expect(trap.state).toBe('drive');
+});

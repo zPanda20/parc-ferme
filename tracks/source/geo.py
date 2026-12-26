@@ -2,7 +2,8 @@
 
 - Roads: OpenStreetMap, as Protomaps vector tiles.
 - Heights: Mapterhorn terrain tiles (national laser surveys), USGS 1 m for Watkins Glen, the city of
-  São Paulo's laser points for Interlagos, the region of Tuscany's 1 m survey for Mugello, Copernicus 30 m
+  São Paulo's laser points for Interlagos, the region of Tuscany's 1 m survey for Mugello,
+  the region of Emilia-Romagna's 0.5 m survey for Imola, Copernicus 30 m
   where nothing better is open.
 """
 import gzip
@@ -37,6 +38,10 @@ COPERNICUS = 'https://copernicus-dem-30m.s3.amazonaws.com/'
 USGS_POINTS = 'https://usgs-lidar-public.s3.us-west-2.amazonaws.com/'
 SAO_PAULO = 'https://ept-m3dc-pmsp.s3.sa-east-1.amazonaws.com/'
 TUSCANY = 'https://www502.regione.toscana.it/geoscopio/download/altimetria/lidar/dtm/'
+EMILIA_ROMAGNA = (
+    'https://servizigis.regione.emilia-romagna.it/wcs/dtmrer2022?service=WCS&version=1.0.0&request=GetCoverage'
+    '&coverage=1&CRS=EPSG:7791&format=GeoTIFF&interpolation=nearest%20neighbor'
+)
 TUSCANY_SHEETS = (
     '21l10_1x1_dtm_001_2006_3003_e595721e9a8b5eca4910078348943635.zip',
     '21l11_1x1_dtm_001_2006_3003_a4589bdc015045b6cf65bb45cd8fa4d7.zip',
@@ -97,6 +102,28 @@ def roads(name, box):
                     a, b = (x + u / layer['extent']) / 2**z, (y + v / layer['extent']) / 2**z
                     ll.append((a * 360 - 180, math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * b))))))
                 out.append((f['properties'], ll))
+    saved.parent.mkdir(parents=True, exist_ok=True)
+    saved.write_bytes(pickle.dumps(out))
+    return out
+
+
+def gravel(name, box):
+    """Rings of (lon, lat) around every gravel trap in the box. The map calls them sand, and cuts them at the edges of its tiles."""
+    saved = CACHE / name / 'gravel.pkl'
+    if saved.exists():
+        return pickle.loads(saved.read_bytes())
+    reader, z, out = pmtiles('protomaps/openstreetmap/v4.pmtiles'), 15, []
+    for x, y in tiles_in(box, z):
+        data = reader.get(z, x, y)
+        layer = mapbox_vector_tile.decode(gzip.decompress(data), default_options={'y_coord_down': True}).get('landuse') if data else None
+        for f in layer['features'] if layer else []:
+            if f['properties'].get('kind') != 'sand':
+                continue
+            g = f['geometry']
+            for polygon in [g['coordinates']] if g['type'] == 'Polygon' else g['coordinates']:
+                ring = np.array(polygon[0], float) / layer['extent']
+                a, b = (x + ring[:, 0]) / 2**z, (y + ring[:, 1]) / 2**z
+                out.append(np.column_stack([a * 360 - 180, np.degrees(np.arctan(np.sinh(np.pi * (1 - 2 * b))))]))
     saved.parent.mkdir(parents=True, exist_ok=True)
     saved.write_bytes(pickle.dumps(out))
     return out
@@ -258,6 +285,35 @@ def tuscany(name, box):
         for x0, y0, grid in grids:
             out = np.where(np.isnan(out), _bilinear(grid, x - x0, len(grid) - 1 - (y - y0)), out)
         return out
+
+    return at
+
+
+def emilia_romagna(name, box):
+    """(lon, lat) -> metres, from the region of Emilia-Romagna's 0.5 m laser survey of 2022 (a map service that hands out GeoTIFFs, EPSG:7791)."""
+    to, size = Transformer.from_crs(4326, 7791, always_xy=True), 450
+    xs, ys = to.transform([box[0], box[2], box[0], box[2]], [box[1], box[1], box[3], box[3]])
+    x0, y0 = math.floor(min(xs)), math.floor(min(ys))
+    columns, rows = math.ceil((max(xs) - x0) / size), math.ceil((max(ys) - y0) / size)
+    grid = np.full((rows * size * 2, columns * size * 2), np.nan, np.float32)  # row 0 is the southernmost
+
+    def load(cell):
+        west, south = x0 + cell[0] * size, y0 + cell[1] * size
+        path = CACHE / name / f'dtm_{west}_{south}.tif'
+        if not path.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(fetch(f'{EMILIA_ROMAGNA}&BBOX={west},{south},{west + size},{south + size}&RESX=0.5&RESY=0.5'))
+        with rasterio.open(path) as src:
+            return src.read(1)[::-1]
+
+    cells = [(i, j) for i in range(columns) for j in range(rows)]
+    with ThreadPoolExecutor(4) as pool:
+        for (i, j), part in zip(cells, pool.map(load, cells)):
+            grid[j * size * 2 : (j + 1) * size * 2, i * size * 2 : (i + 1) * size * 2] = np.where(part == 0, np.nan, part)  # 0 is not surveyed
+
+    def at(lon, lat):
+        x, y = to.transform(lon, lat)
+        return _bilinear(grid, (x - x0) * 2 - 0.5, (y - y0) * 2 - 0.5)
 
     return at
 
