@@ -160,6 +160,44 @@ CITIES = {
         # Trees stand this near to the lap (m), in rows this far apart, turned this much (radians). So many at most.
         'groves': (300, 14.5, -0.257, 600),
     },
+    # The EUR district, on its hill, with its white palaces and the pines along Via Cristoforo Colombo.
+    'rome': {
+        'area': (12.450, 41.820, 12.490, 41.846),
+        'reach': 600,
+        'towers': 45,
+        'margin': 900,
+        'through': True,
+        'sea': 'none',
+        # The buildings and how high they are, from the region's survey: rome-buildings.csv.
+        'surveyed': True,
+        # The TV helicopter flies high here (`over` in looks.ts), so that the palaces beside the track keep their height.
+        'low': 38,
+        'garages': 21,
+        # Drawn by hand in client/src/race/trackside/rome.ts.
+        'landmarks': {
+            'nuvola': [(12.47183, 41.83096)],
+            'lama': [(12.47159, 41.83043)],
+            'congressi': [(12.47514, 41.83359), (12.47508, 41.83397), (12.47538, 41.83403), (12.47423, 41.83386)],
+            'hall': [(12.47454, 41.83403)],
+            'civilta': [(12.46533, 41.8367)],
+            'arti': [(12.47279, 41.83386), (12.47243, 41.83444)],
+            'preistoria': [(12.47183, 41.83233), (12.47243, 41.83233), (12.47122, 41.83237)],
+            'exedra west': [(12.47074, 41.83575), (12.47086, 41.83512)],
+            'exedra east': [(12.47277, 41.83527), (12.47308, 41.83525), (12.47309, 41.83536)],
+            'basilica': [(12.45931, 41.8337)],
+            'palasport': [(12.46658, 41.82526)],
+        },
+        # The obelisk on its lawn.
+        'drawn': [(33, [(12.47084, 41.83354)])],
+        # The one that rises from the middle of another: the smallest outline there.
+        'inside': ('hall',),
+        # Those that are rectangles are drawn as such.
+        'square': ('nuvola', 'lama', 'hall', 'civilta'),
+        # Those that stand behind a colonnade this deep (m).
+        'colonnades': (('arti', 'preistoria', 'exedra west', 'exedra east'), 4),
+        # Umbrella pines on the lawns this near to Via Cristoforo Colombo (m) between these two places, about this far apart, and the way it runs.
+        'pines': ([(12.4757, 41.8405), (12.469, 41.82953)], 62, 13, (0.3749, -0.927)),
+    },
     # The end of the peninsula, with Playa Brava and the ocean on this side and the bay on the other.
     'punta-del-este': {
         'area': (-54.958, -34.976, -54.905, -34.928),
@@ -329,8 +367,9 @@ def buildings_of(layer, clear, air, lap, c, height_of=None):
             continue
         g = g.difference(clear)
         pieces = [(low, high, g)]
-        if high > LOW and g.intersects(air):
-            pieces = [(low, high, g.difference(air))] + ([(0, LOW, g.intersection(air))] if low < LOW else [])
+        lowered = c.get('low', LOW)
+        if high > lowered and g.intersects(air):
+            pieces = [(low, high, g.difference(air))] + ([(0, lowered, g.intersection(air))] if low < lowered else [])
         near = away < 45
         for low_, high_, piece in pieces:
             for p in polygons([piece]):
@@ -344,15 +383,36 @@ def buildings_of(layer, clear, air, lap, c, height_of=None):
     return sorted(out, key=lambda b: (b[3], b[4]))
 
 
-def outlines_of(layer, places, to_track, clear):
+def outlines_of(layer, places, to_track, clear, smallest=()):
     """{name: [corners]} of the buildings that are drawn by hand."""
     whole = [g for t, g in layer if t['kind'] == 'building']
     out = {}
     for name, inside in places.items():
         at = [Point(to_track(np.array([lon]), np.array([lat]))[0]) for lon, lat in inside]
-        g = unary_union([g.buffer(0.15) for g in whole if any(g.contains(p) for p in at)]).difference(clear)
+        found = [g for g in whole if any(g.contains(p) for p in at)]
+        if name in smallest:
+            found = [min(found, key=lambda g: g.area)]
+        g = unary_union([g.buffer(0.15) for g in found]).difference(clear)
         out[name] = ring_of(shapely.geometry.polygon.orient(max(polygons([shapely.simplify(g, 0.9)]), key=lambda p: p.area)))
     return out
+
+
+def surveyed(track_id, origin):
+    """The buildings of a survey, as the map would have them. Those that touch and are about as high are one."""
+    rows = [[float(v) for v in line.split(',')] for line in (HERE / f'{track_id}-buildings.csv').read_text().splitlines() if line[0] != '#']
+    shapes = [(2 * round(high / 2), Polygon((np.reshape(ring, (-1, 2)) - origin) * [1, -1]).buffer(0)) for high, *ring in rows]
+    return [({'kind': 'building', 'height': high}, g) for high, g in joined(shapes)]
+
+
+def pines_of(c, lawns, to_track, taken, lap):
+    """Umbrella pines in rows along an avenue, on its lawns."""
+    ends, beside, apart, (dx, dz) = c['pines']
+    rng = np.random.default_rng(4)
+    inside = lawns.intersection(LineString(to_track(*np.array(ends).T)).buffer(beside)).buffer(-2)
+    rows = in_rows(inside, apart, math.atan2(dz, dx), 1600)
+    shapely.prepare(taken)
+    rows = rows + rng.uniform(-3, 3, rows.shape)
+    return [p for p in rows if rng.random() < 0.85 and not taken.contains(Point(p))]
 
 
 def harbour_palms(rng, points, walls, water, taken, lap):
@@ -548,6 +608,8 @@ def build(track_id):
         return np.column_stack([x - origin[0], origin[1] - y])
 
     map_ = features(c['area'], to_track)
+    if c.get('surveyed'):
+        map_['buildings'] = surveyed(track_id, origin)
     points, (left, right) = lap_of(track)
     lap = LineString([*points, points[0]])
     x0, z0, x1, z1 = lap.bounds
@@ -607,13 +669,21 @@ def build(track_id):
         merged = shapely.line_merge(unary_union(lines)).intersection(frame).difference(lap.buffer(6))
         streets += [[6, *[round(v, 1) for p in shapely.simplify(g, 0.8).coords for v in p]] for g in getattr(merged, 'geoms', [merged]) if 'Line' in g.geom_type and g.length > 25]
 
-    if c.get('sea') == 'none':
+    if 'forts' in c:
         # In race week the paddock covers the kart track inside turns 1 to 5.
         kart = Polygon(points).buffer(-6).intersection(rectangle(40, -185, 360, 230))
         streets = [s for s in streets if not LineString(np.reshape(s[1:], (-1, 2))).intersects(kart)]
 
     # What longBeach.ts draws by hand is not drawn twice.
-    drawn = {'landmarks': outlines_of(map_['buildings'], c['landmarks'], to_track, clear)} if 'landmarks' in c else {}
+    drawn = {'landmarks': outlines_of(map_['buildings'], c['landmarks'], to_track, clear, c.get('inside', ()))} if 'landmarks' in c else {}
+    for name in c.get('square', ()):
+        box = Polygon(np.reshape(drawn['landmarks'][name], (-1, 2))).minimum_rotated_rectangle
+        drawn['landmarks'][name] = ring_of(shapely.geometry.polygon.orient(box))
+    names, deep = c.get('colonnades', ((), 0))
+    for name in names:
+        # The wall behind the columns.
+        wall = Polygon(np.reshape(drawn['landmarks'][name], (-1, 2))).buffer(-deep, join_style='mitre')
+        drawn['landmarks'][f'{name} wall'] = ring_of(shapely.geometry.polygon.orient(max(polygons([shapely.simplify(wall, 0.5)]), key=lambda g: g.area)))
     by_hand = [Polygon(np.reshape(ring, (-1, 2))).buffer(0) for ring in drawn.get('landmarks', {}).values()]
     for reach, line in c.get('drawn', []):
         at = to_track(*np.array(line).T)
@@ -655,6 +725,11 @@ def build(track_id):
         trees = trees[~shapely.contains_xy(unary_union([clear.buffer(3), on_streets, water.buffer(4)]), *trees.T)]
     else:
         trees = scattered(rng, lawns, 13, 420)
+    pines = []
+    if 'pines' in c:
+        pines = pines_of(c, green, to_track, unary_union([clear.buffer(3), solid, by_hand.buffer(4), *(LineString(np.reshape(s[1:], (-1, 2))).buffer(4) for s in streets)]), lap)
+        near = MultiPoint(pines).buffer(9)
+        trees = [p for p in trees if not near.contains(Point(p))]
     if 'forts' in c:
         palms, trees = [Point(p) for p in dates], [*olives, *trees]
     umbrellas = [] if c.get('lawns') else scattered(rng, sand.intersection(lap.buffer(230)).difference(ocean.buffer(16)).buffer(-14), 11, 110)
@@ -674,10 +749,10 @@ def build(track_id):
         height_of = above
     buildings = buildings_of(layer, clear, flight(points[::3]), lap, c, height_of)
     out = {
-        'notes': 'Built by tracks/source/city.py from OpenStreetMap. (c) OpenStreetMap contributors, ODbL.',
+        'notes': 'Built by tracks/source/city.py from OpenStreetMap. (c) OpenStreetMap contributors, ODbL.' + (' Buildings: Regione Lazio, Database Geotopografico, CC BY 4.0.' if c.get('surveyed') else ''),
         'sea': round(-level, 2),
         **({'side': 'north', 'rise': c['rise']} if c.get('sea') == 'north' else {}),
-        **({'side': 'none', **grown} if 'forts' in c else {}),
+        **({'side': 'none', **(grown if 'forts' in c else {})} if c.get('sea') == 'none' else {}),
         'grid': {'x': x0, 'z': z0, 'step': spacing, 'columns': shore.shape[1], 'rows': shore.shape[0], 'reach': SHORE},
         # Far from any water there is no shore.
         'shore': '' if c.get('sea') == 'none' else base64.b64encode(shore.tobytes()).decode(),
@@ -690,6 +765,7 @@ def build(track_id):
         'streets': streets,
         'palms': [round(v, 1) for p in palms for v in p.coords[0]],
         'trees': [round(float(v), 1) for p in trees for v in p],
+        **({'pines': [round(float(v), 1) for p in pines for v in p]} if 'pines' in c else {}),
         'umbrellas': [round(float(v), 1) for p in umbrellas for v in p],
         **(marina(rng, map_['roads'], water, lap, *c['marina']) if 'marina' in c else {}),
         **({'boats': afloat(rng, water, lap, *c['afloat'])} if 'afloat' in c else {}),
@@ -703,7 +779,7 @@ def build(track_id):
     corners = [len(b[3:]) // 2 for b in buildings]
     print(
         f'{track_id}: {len(out.get("boats", []))} boats, {len(out.get("docks", []))} docks, sea at {-level:.2f} m, {len(buildings)} blocks ({sum(b[2] == 2 for b in buildings)} beside the track, {sum(b[1] >= 40 for b in buildings)} of 40 m or more),'
-        f' about {sum(3 * n - 2 for n in corners)} triangles, {len(streets)} streets, {len(palms)} palms, {len(trees)} trees, {len(umbrellas)} umbrellas, {len(text) / 1000:.0f} kB'
+        f' about {sum(3 * n - 2 for n in corners)} triangles, {len(streets)} streets, {len(palms)} palms, {len(pines)} pines, {len(trees)} trees, {len(umbrellas)} umbrellas, {len(text) / 1000:.0f} kB'
     )
 
 

@@ -14,8 +14,8 @@
   {"kind":"corner","path":"main","s":2596.89,"lateral":-9.03,"height":2.6,"aim":2601.25},
   {"kind":"corner","path":"main","s":2639.78,"lateral":10.78,"height":2.6,"aim":2649.18},
   {"kind":"corner","path":"main","s":2749.16,"lateral":10.12,"height":2.6,"aim":2729.16},
-  {"kind":"corner","path":"main","s":2770.24,"lateral":-10.65,"height":2.6,"aim":2765.15},
-  {"kind":"pit","path":"main","s":2647.23,"lateral":-9.5,"height":3.2,"aim":2637.23},
+  {"kind":"corner","path":"main","s":2800.11,"lateral":-10.65,"height":2.6,"aim":2765.15},
+  {"kind":"pit","path":"main","s":2661.95,"lateral":10.52,"height":3.2,"aim":2637.23},
   {"kind":"pit","path":"main","s":405.94,"lateral":10.99,"height":3.2,"aim":395.94},
   {"kind":"start","path":"main","s":1925.15,"lateral":-11.39,"height":1.8,"aim":1909.15},
   {"kind":"corner","path":"main","s":235,"lateral":-11,"height":2.6,"aim":260},
@@ -23,5 +23,6 @@
   {"kind":"corner","path":"main","s":1025,"lateral":10.99,"height":2.6,"aim":1050},
   {"kind":"corner","path":"main","s":1135.01,"lateral":10.99,"height":2.6,"aim":1160},
   {"kind":"corner","path":"pit","s":215,"lateral":-9.5,"height":2.6,"aim":240},
-  {"kind":"corner","path":"pit","s":375,"lateral":9.5,"height":2.6,"aim":400}
+  {"kind":"corner","path":"pit","s":329.96,"lateral":9.5,"height":2.6,"aim":355},
+  {"kind":"corner","path":"pit","s":470.01,"lateral":9.5,"height":2.6,"aim":495}
 ]

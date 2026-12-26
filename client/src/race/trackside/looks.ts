@@ -225,6 +225,8 @@ export interface Look {
   woodland?: boolean;
   /** Stretches of the lap with a debris fence on the barrier, on a circuit without walls all round. It gets sponsor boards too. */
   fences?: readonly { from: number; to: number; side: 'left' | 'right' }[];
+  /** The TV helicopter flies high, to look down between buildings that stand right beside the track. */
+  over?: boolean;
   /** Where the haze starts and ends (m), for a circuit with real mountains around it. */
   haze?: [near: number, far: number];
   extras?: readonly Extra[];
@@ -580,13 +582,16 @@ const LOOKS: Record<string, Look> = {
       { what: 'flags', at: [2290, 2560], side: 'left', gap: 2, size: 42 },
     ],
   },
-  // Streets between walls, and the road over the lap (overpass.ts). No decoration yet.
+  // Streets between walls, and the road over the lap (overpass.ts).
   rome: {
     ...DEFAULT,
-    palette: { ...mediterranean, relief: 0, woods: 0 },
+    palette: { ...mediterranean, sky: '#bcd6ea', bounce: '#b7b7b4', relief: 0, woods: 0 },
     kerbs: [RED, WHITE],
     colours: ['#8e1f2f', '#f0b323', WHITE],
+    // Its palaces, streets and pines are in city.ts and rome.ts, from the map and the region's survey. No stands or crowds yet.
     plain: true,
+    over: true,
+    haze: [900, 5200],
   },
   // The harbour, the hills and the city are from the map (land.ts, town.ts, hongKong.ts), the pits and paddock in hongKongRace.ts.
   'hong-kong': {

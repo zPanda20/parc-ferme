@@ -46,7 +46,7 @@ const BESIDE = 2;
 const SQUARE = 32;
 const REACH = 1600;
 /** The helicopter stays this high above the road (m). The engine keeps it 18 m above whatever ground it is given. */
-const OVER_TOWN = 44 - 18;
+export const OVER_TOWN = 44 - 18;
 /** Closer to a road than this, a camera that follows a car goes by the height of the road, not of the wall beside it (m). */
 const BY_THE_ROAD = 14;
 

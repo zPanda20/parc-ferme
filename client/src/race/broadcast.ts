@@ -183,11 +183,11 @@ export class Broadcast {
         this.shot = shot;
         car = picked ?? shot.car;
       }
-      const { land } = this.world;
-      if (land) {
+      const { floors } = this.world;
+      if (floors) {
         const { y } = sampleCar(race, time, car);
         const flying = (view === 'tv' ? shot.cam : view) === 'heli';
-        stage.groundAt = flying ? (x, z) => land.floorUnderHelicopter(x, z, y) : land.floorAt;
+        stage.groundAt = flying ? (x, z) => floors.floorUnderHelicopter(x, z, y) : floors.floorAt;
       }
       rig.update(race, time, car, seconds);
     }
