@@ -279,6 +279,13 @@ const BERLIN: Look = {
   horizon: { tvTower: 10, city: { bearing: 5, spread: 60, towers: 26, height: 60 } },
 };
 
+const charlotte: Look = {
+  ...american,
+  palette: { ...flat, woods: 0.7 },
+  towns: ['CHARLOTTE', 'CONCORD'],
+  extras: [{ what: 'floodlights', at: [1220, 1700], side: 'right', gap: 14, size: 32 }],
+};
+
 const LOOKS: Record<string, Look> = {
   barcelona: { ...spanish, bridge: 4400 },
   // Everything stands where the aerial photo shows it.
@@ -477,6 +484,18 @@ const LOOKS: Record<string, Look> = {
   },
   indianapolis,
   'indianapolis-oval': indianapolis,
+  // The bowl and its infield are in bristol.ts.
+  'bristol-oval': {
+    ...american,
+    palette: { ...forest, relief: 0.5, woods: 0.8, verge: '#5a5d60' },
+    colours: [RED, WHITE],
+    wall: ['#e9eaea', '#e1e3e3'],
+    bothWalls: true,
+    banners: ['#1b1d20', '#24272b'],
+    towns: ['BRISTOL', 'THUNDER VALLEY'],
+    road: '#a8a59c',
+    garages: false,
+  },
   // What stands round these is in speedways.ts.
   'auto-club-oval': {
     ...american,
@@ -532,13 +551,8 @@ const LOOKS: Record<string, Look> = {
   'michigan-oval': { ...american, palette: { ...forest, relief: 0.1, woods: 0.9 }, towns: ['MICHIGAN', 'IRISH HILLS'] },
   'talladega-oval': { ...american, palette: { ...forest, relief: 0.1, woods: 0.6 }, towns: ['TALLADEGA', 'ALABAMA'] },
   'milwaukee-oval': { ...american, palette: { ...flat, woods: 0.35 }, colours: [BLUE, WHITE, RED], wall: [BLUE, WHITE], towns: ['MILWAUKEE', 'WEST ALLIS'] },
-  'charlotte-oval': {
-    ...american,
-    palette: { ...flat, woods: 0.7 },
-    towns: ['CHARLOTTE', 'CONCORD'],
-    garages: false,
-    extras: [{ what: 'floodlights', at: [1220, 1700], side: 'right', gap: 14, size: 32 }],
-  },
+  'charlotte-oval': charlotte,
+  'charlotte-roval': { ...charlotte, extras: [{ what: 'floodlights', at: [2720, 2995], side: 'right', gap: 14, size: 32 }] },
   interlagos: {
     ...DEFAULT,
     palette: { ...tropical, relief: 0.25 },

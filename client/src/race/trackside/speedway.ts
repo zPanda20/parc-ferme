@@ -8,11 +8,13 @@ import type { Solid } from 'race-manager-3d-engine/director';
 import * as THREE from 'three';
 import { apronBeside } from '../../../../rules/openwheel/runoff';
 import { createRng } from '../../../../shared/rng';
+import { NAMES } from './boardNames';
 import { FlatBuilder, hash2, Site, type V3 } from './build';
 import { strokes } from './burke';
 import { Room } from './room';
 import type { Along, Lawn, Lot, Speedway, Stand, Tower } from './speedways';
 import { GLASS } from './stands';
+import { signs } from './street';
 import type { Tree } from './trees';
 
 type HeightAt = (x: number, z: number) => number;
@@ -56,6 +58,8 @@ const PAINTS = {
   trucks: ['#f1f1ee', '#e3e5e7', '#c8262c', '#1f5fae', '#2d2f33', '#f2c230', '#f1f1ee'],
 };
 type Vehicle = keyof typeof PAINTS;
+/** From here on what is parked is drawn with fewer faces, where the plan is `light` (m from the road). */
+const FAR_PARKED = 80;
 
 export interface SpeedwayScenery {
   meshes: THREE.Mesh[];
@@ -91,9 +95,10 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
   for (const circle of taken) room.take(...circle);
 
   const ground = new FlatBuilder();
-  plan.landmarks?.({ track, steel, ground, lap, room, heightAt });
+  const boards = new Boards();
+  plan.landmarks?.({ track, steel, ground, lap, barriers, room, heightAt, sign: boards.add });
   const grass = new FlatBuilder();
-  const parked = new Map<string, { what: Vehicle; at: THREE.Matrix4[]; colours: THREE.Color[] }>();
+  const parked = new Map<string, { what: Vehicle; far: boolean; at: THREE.Matrix4[]; colours: THREE.Color[] }>();
   const trees: Tree[] = [];
   // The tarmac under the lots first: the roads lie on top of it.
   for (const lot of plan.lots) if (lot.ground) pave(lot, lot.ground);
@@ -115,6 +120,7 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
   /** A stand between two places on the lap, its rows running along the wall. */
   function build(stand: Stand, from: number, to: number): void {
     const count = Math.max(1, Math.round((to - from) / PIECE));
+    const { builtIn = false } = stand;
     const slices = Array.from({ length: count + 1 }, (_, i) => {
       const s = from + ((to - from) * i) / count;
       const deep = valueAt(stand.depth, s);
@@ -151,7 +157,7 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
       // The front, and a rail along the back.
       steel.quad(a.p(-0.1, a.g(0)), b.p(-0.1, b.g(0)), b.p(-0.1, b.low + 0.8), a.p(-0.1, a.low + 0.8), plan.front);
       steel.quad(a.p(a.deep, a.high - under), b.p(b.deep, b.high - under), b.p(b.deep, b.high + 1.3), a.p(a.deep, a.high + 1.3), CONCRETE);
-      if (i % 2 === 0) frame(a);
+      if (i % 2 === 0 && !builtIn) frame(a);
       if (!stand.roof) return;
       const [front, back] = [stand.roof, -1];
       const up = 5.5;
@@ -163,13 +169,13 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
     });
     const ends = [slices[0]!, slices.at(-1)!];
     for (const e of ends) {
-      frame(e);
+      if (!builtIn) frame(e);
       const rim = [e.p(0, e.low - 0.7), e.p(e.deep, e.high - 0.7), e.p(e.deep, e.high + 1.1), e.p(0, e.low + 0.8)] as const;
       steel.quad(...rim, CONCRETE);
     }
     // Lamps along the back of the biggest ones.
     slices.forEach((a, i) => {
-      if (i % 7 === 3 && a.deep > 26 && !plan.dark && !stand.roof) {
+      if (i % 7 === 3 && a.deep > 26 && !plan.dark && !stand.roof && !builtIn) {
         const foot = a.p(a.deep, a.high);
         steel.wall(foot, [foot[0] + 0.25, foot[1], foot[2]], 9, 0.25, '#c9cdd0');
         const lamp = a.p(a.deep - 0.8, a.high + 8.4);
@@ -387,9 +393,12 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
           const at = next ? p.clone().lerp(next, k / steps) : p;
           const here = k === 0 ? way : next!.clone().sub(p).normalize();
           const side = (d: number) => lie(at.x - here.y * d, at.y + here.x * d, 0.14);
-          const now: [V3, V3] | null = room.free(at.x, at.y, half) ? [side(-half), side(half)] : null;
-          if (last && now) ground.quad(last[0], last[1], now[1], now[0], service ? plan.lane : MAIN_ROAD);
-          last = now;
+          const open = room.free(at.x, at.y, half);
+          // Far away in longer pieces: every other step, where the road is straight.
+          const passed = plan.plainOutside && open && last && k % 2 === 1;
+          const now: [V3, V3] | null = open ? [side(-half), side(half)] : null;
+          if (last && now && !passed) ground.quad(last[0], last[1], now[1], now[0], service ? plan.lane : MAIN_ROAD);
+          if (!passed) last = now;
           const key = `${Math.floor(at.x / CELL)},${Math.floor(at.y / CELL)}`;
           const cell = cells.get(key);
           if (cell) cell.push([at.x, at.y, half]);
@@ -417,9 +426,10 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
   }
 
   function park(what: Vehicle, x: number, z: number, yaw: number): void {
-    const key = `${what},${Math.floor(x / BLOCK)},${Math.floor(z / BLOCK)}`;
+    const far = (!!plan.light && room.fromRoad(x, z, FAR_PARKED) >= FAR_PARKED) || (!!plan.plainOutside && main.project(x, z).lateral > 0);
+    const key = `${what},${far},${Math.floor(x / BLOCK)},${Math.floor(z / BLOCK)}`;
     let group = parked.get(key);
-    if (!group) parked.set(key, (group = { what, at: [], colours: [] }));
+    if (!group) parked.set(key, (group = { what, far, at: [], colours: [] }));
     const size = what === 'campers' ? 0.8 + rng() * 0.35 : 0.95 + rng() * 0.1;
     group.at.push(
       new THREE.Matrix4().compose(
@@ -507,9 +517,10 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
   });
   const crowds = [...seats].map(([colours, rows]) => rows.mesh(colours.split(',')));
   const shapes = { campers: camper(), cars: car(), trucks: truck() };
+  const rough = { campers: block([2.5, 2.7, 8.6], 0.5, '#ececea'), cars: block([1.8, 1, 4.4], 0.3, '#b4b4b4'), trucks: block([2.6, 3.4, 16.6], 0.7, BODY) };
   const paint = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const vehicles = [...parked.values()].map(({ what, at, colours }) => {
-    const mesh = new THREE.InstancedMesh(shapes[what], paint, at.length);
+  const vehicles = [...parked.values()].map(({ what, far, at, colours }) => {
+    const mesh = new THREE.InstancedMesh((far ? rough : shapes)[what], paint, at.length);
     at.forEach((m, i) => {
       mesh.setMatrixAt(i, m);
       mesh.setColorAt(i, colours[i]!);
@@ -519,7 +530,7 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
     return mesh;
   });
   return {
-    meshes: [...floors, ...crowds, undersides, ...solid, ...vehicles],
+    meshes: [...floors, ...crowds, undersides, ...solid, ...vehicles, ...boards.meshes()],
     solids: [...crowds, ...solid].map(({ geometry }) => ({ positions: geometry.attributes.position!.array, index: null })),
     trees,
   };
@@ -574,6 +585,24 @@ class Seats {
   }
 }
 
+/** Sponsor boards, painted by boards.ts like those on the walls. */
+class Boards {
+  private readonly positions: number[] = [];
+  private readonly uvs: number[] = [];
+
+  /** @param part which part of the name's width it shows, for a board in pieces */
+  add = ([a, b, c, d]: readonly [V3, V3, V3, V3], name: number, [u0, u1]: readonly [number, number] = [0, 1]): void => {
+    const row = name % NAMES.length;
+    const [v0, v1] = [1 - (row + 1) / NAMES.length, 1 - row / NAMES.length];
+    this.positions.push(...a, ...b, ...c, ...a, ...c, ...d);
+    this.uvs.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
+  };
+
+  meshes(): THREE.Mesh[] {
+    return this.positions.length > 0 ? [signs(this.positions, this.uvs)] : [];
+  }
+}
+
 /** Rows of people, one pixel to 25 cm, with stairs between the blocks and here and there an empty seat. */
 function crowdPicture(colours: readonly string[]): THREE.DataTexture {
   const { wide, rows, perRow } = CROWD;
@@ -624,6 +653,13 @@ function crowdPicture(colours: readonly string[]): THREE.DataTexture {
 /** White takes the colour of each one. */
 const BODY = '#ffffff';
 const DARK = '#3a4148';
+
+/** A vehicle from far away: its sides a little darker for the windows. */
+function block(size: V3, up: number, side: string): THREE.BufferGeometry {
+  const faces = new FlatBuilder();
+  faces.box([0, up, 0], 0, size, side, BODY);
+  return faces.build();
+}
 
 function camper(): THREE.BufferGeometry {
   const faces = new FlatBuilder();

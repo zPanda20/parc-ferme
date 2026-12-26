@@ -1336,6 +1336,37 @@ CIRCUITS = {
             (4, '', (-296, 278)),
         ],
     },
+    'bristol-oval': {
+        'name': 'Bristol Motor Speedway',
+        'country': 'United States',
+        'data': 'bristol',
+        'box': (-82.2625, 36.5115, -82.2515, 36.5200),
+        'length': 858,  # 0.533 miles
+        'width': 12,  # edges.py has it all the way round
+        'oval': {'turns': 13, 'apron': 8},  # to the pit wall on the back straight; everywhere else the pit lane takes most of it
+        'heights': 'survey',
+        'banking': 'survey',
+        'start': (71, 28),
+        'via': [(24, 110), (-34, 140), (-91, 122), (-119, 69), (-78, -34), (-33, -123), (22, -165), (110, -133), (126, -85)],
+        'roads': 'Bristol Motor Speedway',
+        # Along the inside of both ends, as at Milwaukee. Of five places to leave and join, these gave the fewest contacts.
+        'pit_inside': [(-46, -101), (-80, -34)],
+        'pit_beside': (12, 50),  # the real lane is about this far in all the way round, in the laser survey
+        'pit_in': (4, 40),
+        'pit_out': (4, 40),
+        'pit': [(-103, 74), (-60, -20), (-7, -128), (53, -154), (107, -74), (50, 20), (-24, 125)],
+        'boxes': [(80, -25), (30, 70)],
+        'limit': [(100, -95), (-2, 118)],
+        'stops': 'estimate',
+        'bank_width': (5.7, 2.4, 0.9),  # out to the wall, but not in to the pit lane
+        'pit_unnamed': True,
+        'turns': [
+            (1, '', (-5, 132)),
+            (2, '', (-100, 112)),
+            (3, '', (0, -157)),
+            (4, '', (118, -120)),
+        ],
+    },
     'talladega-oval': {
         'name': 'Talladega Superspeedway',
         'country': 'United States',
@@ -1507,6 +1538,45 @@ CIRCUITS = {
             (2, '', (-376, -317)),
             (3, '', (405, 47)),
             (4, '', (207, 319)),
+        ],
+    },
+    # The lap since October 2024, with the hairpin at turn 7. roval.py measured it on an aerial photo of June 2025.
+    'charlotte-roval': {
+        'grid_gap': 8,  # the posts of the start lights stand clear of where the barrier opens by the line
+        'name': 'Charlotte Motor Speedway (Roval)',
+        'country': 'United States',
+        'data': 'charlotte',
+        'box': (-80.695, 35.341, -80.670, 35.363),
+        'oval_of': 'charlotte-oval',
+        'length': 3669,
+        'width': 13,
+        'heights': 'survey',
+        'banking': 'survey',
+        'start': (-280, 28),
+        # In as on the oval, and out inside turn 1 to join the lap after turn 2.
+        'pit': [(-112, 344), (-185, 119), (-235, -51), (-269, -166), (-190, -190), (-64, -101)],
+        'boxes': [(-150, 235), (-256, -120)],
+        'limit': [(-128, 305), (-266, -158)],
+        'stops': 'estimate',
+        'pit_unnamed': True,
+        'turns': [
+            (1, '', (-290, -189)),
+            (2, '', (-115, -190)),
+            (3, '', (-25, -26)),
+            (4, '', (118, -44)),
+            (5, '', (45, -340)),
+            (6, '', (-215, -390)),
+            (7, '', (-268, -231)),
+            (8, '', (-262, -395)),
+            (9, '', (60, -420)),
+            (10, '', (179, -27)),
+            (11, '', (154, 0)),
+            (12, '', (205, 80)),
+            (13, '', (238, 220)),
+            (14, '', (40, 425)),
+            (15, '', (-184, 230)),
+            (16, '', (-203, 134)),
+            (17, '', (-250, 128)),
         ],
     },
     'long-beach': {

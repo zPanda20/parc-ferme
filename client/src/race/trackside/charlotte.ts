@@ -32,7 +32,8 @@ const LAWN = [-196, 190] as const;
 const LOOPS = [[-98, -83], [86, 101]] as const;
 
 /** What is painted on the ground. The cars that leave the road drive over it. */
-export function paintCharlotte(track: Track): THREE.Mesh[] {
+/** @param first where the grass starts along the lap, if the road course needs some of it */
+export function paintCharlotte(track: Track, first: number = LAWN[0]): THREE.Mesh[] {
   const { main, pit } = track.paths;
   const at = (s: number, d: number, up: number): V3 => {
     const [x, z] = main.pointAt(main.wrap(s), d);
@@ -54,7 +55,7 @@ export function paintCharlotte(track: Track): THREE.Mesh[] {
   const lawn = { grass: new FlatBuilder(), paint: new FlatBuilder(), over: new FlatBuilder(), car: new FlatBuilder() };
   const STEP = 6;
   const BANDS = 8;
-  for (let s = LAWN[0]; s < LAWN[1] - 0.1; s += STEP) {
+  for (let s = first; s < LAWN[1] - 0.1; s += STEP) {
     const loop = LOOPS.some(([from, to]) => s + STEP / 2 > from && s + STEP / 2 < to);
     const [a, b] = [edges(s), edges(s + STEP)];
     for (let k = 0; k < BANDS; k++) {
@@ -110,7 +111,7 @@ export function paintCharlotte(track: Track): THREE.Mesh[] {
 }
 
 /** Everything else that no other speedway has. It takes its room, so that the campers park around it. */
-export function buildCharlotte({ track, steel: faces, room, heightAt }: Kit): void {
+export function buildCharlotte({ track, steel: faces, room, heightAt }: Kit, first: number = LAWN[0]): void {
   const { main, pit } = track.paths;
   /** A place along the lap, its front running with the lap and its depth away from the infield. */
   const place = ([from, to, near, far]: Rect): [site: Site, long: number, deep: number] => {
@@ -199,7 +200,7 @@ export function buildCharlotte({ track, steel: faces, room, heightAt }: Kit): vo
 
   /** White, between the grass and the pit road. */
   function pitWall(): void {
-    const { s: s0 } = pit!.project(...main.pointAt(main.wrap(-190), -58));
+    const { s: s0 } = pit!.project(...main.pointAt(main.wrap(first + 6), -58));
     const { s: s1 } = pit!.project(...main.pointAt(main.wrap(188), -58));
     const lawn = Math.sign(pit!.project(...main.pointAt(0, -30)).lateral);
     const foot = (s: number): V3 => {
