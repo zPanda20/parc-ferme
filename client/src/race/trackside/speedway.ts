@@ -6,14 +6,17 @@
 import type { Barriers, Track } from 'race-manager-3d-engine';
 import type { Solid } from 'race-manager-3d-engine/director';
 import * as THREE from 'three';
+import { apronBeside } from '../../../../rules/openwheel/runoff';
 import { createRng } from '../../../../shared/rng';
 import { FlatBuilder, hash2, Site, type V3 } from './build';
+import { strokes } from './burke';
 import { Room } from './room';
-import type { Lot, Speedway, Stand, Tower } from './speedways';
+import type { Lawn, Lot, Speedway, Stand, Tower } from './speedways';
 import { GLASS } from './stands';
 import type { Tree } from './trees';
 
 type HeightAt = (x: number, z: number) => number;
+type Place = readonly [x: number, z: number];
 
 /** Things that stand this near each other share a mesh (m). */
 const BLOCK = 400;
@@ -88,10 +91,12 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
 
   const ground = new FlatBuilder();
   plan.landmarks?.({ track, steel, ground, lap, room, heightAt });
+  const grass = new FlatBuilder();
   const parked = new Map<string, { what: Vehicle; at: THREE.Matrix4[]; colours: THREE.Color[] }>();
   const trees: Tree[] = [];
   // The tarmac under the lots first: the roads lie on top of it.
   for (const lot of plan.lots) if (lot.ground) pave(lot, lot.ground);
+  if (plan.lawn) lawn(plan.lawn);
   const lanes = roads();
   for (const lot of plan.lots) fill(lot);
   if (plan.along > 0) camp();
@@ -109,20 +114,19 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
   /** A stand between two places on the lap, its rows running along the wall. */
   function build(stand: Stand, from: number, to: number): void {
     const count = Math.max(1, Math.round((to - from) / PIECE));
-    const { back = 0, up = 0 } = stand;
     const slices = Array.from({ length: count + 1 }, (_, i) => {
       const s = from + ((to - from) * i) / count;
       const deep = depthAt(stand, s);
       const at = main.wrap(s);
       const base = wall(s);
-      const front = base + BEHIND_WALL + back;
+      const front = base + BEHIND_WALL + (stand.back?.[0] ?? 0);
       const foot = heightAt(...main.pointAt(at, base));
       /** A point `v` metres back, at height y. */
       const p = (v: number, y: number): V3 => {
         const [x, z] = main.pointAt(at, front + v);
         return [x, y, z];
       };
-      const low = foot + FRONT + up;
+      const low = foot + (stand.back?.[1] ?? FRONT);
       const g = (v: number) => heightAt(...main.pointAt(at, front + v)) - 0.4;
       for (let v = 4; v < deep; v += 8) room.take(...main.pointAt(at, front + v), 7);
       return { p, g, deep, low, high: low + deep * stand.rake, s };
@@ -274,10 +278,81 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
         if (!mine(d + deep / 2, middle) || !lap.free(...middle, 3)) continue;
         const corners = ([[s, d], [s + long, d], [s + long, d + deep], [s, d + deep]] as const).map(([at, out]) => main.pointAt(main.wrap(at), side * out));
         if (!corners.every(([x, z]) => lap.free(x, z, 0))) continue;
-        const [a, b, c, e] = corners.map(([x, z]) => lie(x, z, 0.08)) as [V3, V3, V3, V3];
         const shade = new THREE.Color(colour).offsetHSL(0, 0, (hash2(Math.round(s), Math.round(d)) - 0.5) * 0.025);
-        ground.quad(a, b, c, e, shade);
+        const [a, b, c, e] = corners as [number, number][];
+        cover([a!, b!, c!, e!], shade, 2);
       }
+  }
+
+  /** A piece of tarmac, in quarters where the ground under it bends: the ground would come through. */
+  function cover(corners: [Place, Place, Place, Place], shade: THREE.Color, splits: number): void {
+    const [a, b, c, e] = corners.map(([x, z]) => lie(x, z, 0.08)) as [V3, V3, V3, V3];
+    const half = (p: V3, q: V3): V3 => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2];
+    const [ab, bc, ce, ea, middle] = [half(a, b), half(b, c), half(c, e), half(e, a), half(a, c)];
+    const bent = [ab, bc, ce, ea, middle].some(([x, y, z]) => Math.abs(lie(x, z, 0.08)[1] - y) > 0.04);
+    if (splits === 0 || !bent) return ground.quad(a, b, c, e, shade);
+    const [p, q, r, t, m] = [ab, bc, ce, ea, middle].map(([x, , z]): Place => [x, z]) as [Place, Place, Place, Place, Place];
+    const [pa, pb, pc, pe] = corners;
+    for (const quarter of [[pa, p, m, t], [p, pb, q, m], [m, q, pc, r], [t, m, r, pe]] as const) cover([...quarter], shade, splits - 1);
+  }
+
+  /** Grass from the end of the tarmac to the pit lane, mown in stripes, with what is painted on it. */
+  function lawn({ from, to, shades, signs }: Lawn): void {
+    const pit = track.paths.pit!;
+    const EACH = 3;
+    const ACROSS = 20;
+    const start = (s: number) => main.halfAt(main.wrap(s)) + apronBeside(track, main.wrap(s), -1);
+    /** Where the pit lane's tarmac begins, across from `s`. */
+    const end = (s: number) => {
+      let d = start(s);
+      const clear = () => {
+        const { s: at, dist } = pit.project(...main.pointAt(main.wrap(s), -d));
+        return dist > pit.halfAt(at) + 1;
+      };
+      while (d < 90 && clear()) d += 1;
+      return d;
+    };
+    const line = (s: number) => {
+      const [near, far] = [start(s), end(s)];
+      return Array.from({ length: ACROSS + 1 }, (_, i) => lie(...main.pointAt(main.wrap(s), -(near + ((far - near) * i) / ACROSS)), 0.1));
+    };
+    const count = Math.round((to - from) / EACH);
+    let last = line(from);
+    for (let i = 1; i <= count; i++) {
+      const now = line(from + ((to - from) * i) / count);
+      for (let k = 0; k + 1 < now.length; k++) grass.quad(last[k]!, now[k]!, now[k + 1]!, last[k + 1]!, shades[(i >> 2) % 2]!);
+      last = now;
+    }
+    for (const { at, word, size, colours } of signs) {
+      const middle = (start(at) + end(at)) / 2;
+      const [cx, cz] = main.pointAt(main.wrap(at), -middle);
+      const { tx, tz } = main.sample(main.wrap(at));
+      // To be read from the stands: they are across the road, and the lap runs from their left to their right.
+      const place = (u: number, v: number): V3 => lie(cx + tx * u + tz * v, cz + tz * u - tx * v, 0.22);
+      draw(place, word, size, colours);
+    }
+  }
+
+  function draw(place: (u: number, v: number) => V3, word: string | undefined, size: number, [fill, ring]: readonly [string, string]): void {
+    if (word) {
+      const high = size / word.length;
+      const half = high * 0.09;
+      strokes(word, high, (a, b) => {
+        const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const [du, dv] = [((b[0] - a[0]) / l) * half, ((b[1] - a[1]) / l) * half];
+        const at = (p: readonly [number, number], along: number, across: number) => place(p[0] + du * along - dv * across, p[1] - high / 2 + dv * along + du * across);
+        grass.quad(at(a, -1, 1), at(a, -1, -1), at(b, 1, -1), at(b, 1, 1), fill);
+      });
+      return;
+    }
+    const N = 28;
+    const edge = (k: number, r: number) => place((Math.cos((k / N) * Math.PI * 2) * size * r) / 2, (Math.sin((k / N) * Math.PI * 2) * size * r) / 4);
+    for (let k = 0; k < N; k++) {
+      grass.quad(edge(k, 0.82), edge(k, 1), edge(k + 1, 1), edge(k + 1, 0.82), ring);
+      // In rings, to follow the ground.
+      for (const [r, out] of [[0.28, 0.55], [0.55, 0.82]] as const) grass.quad(edge(k, r), edge(k, out), edge(k + 1, out), edge(k + 1, r), fill);
+      grass.tri(place(0, 0), edge(k, 0.28), edge(k + 1, 0.28), ring);
+    }
   }
 
   /** Draws the roads and gives back where they are. */
@@ -405,12 +480,15 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
     });
   const undersides = new THREE.Mesh(below.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }));
   undersides.name = 'Trackside';
-  const floor = new THREE.Mesh(
-    ground.build(),
-    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
-  );
-  floor.name = 'Streets';
-  floor.receiveShadow = true;
+  const lying = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  // The lawn is apart, because cars may drive on it.
+  const floors = ([['Streets', ground], ['Lawn', grass]] as const).flatMap(([name, faces]) => {
+    if (name === 'Lawn' && !plan.lawn) return [];
+    const mesh = new THREE.Mesh(faces.build(), lying);
+    mesh.name = name;
+    mesh.receiveShadow = true;
+    return [mesh];
+  });
   const crowd = seats.mesh(plan.seats);
   const shapes = { campers: camper(), cars: car(), trucks: truck() };
   const paint = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -425,7 +503,7 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
     return mesh;
   });
   return {
-    meshes: [floor, crowd, undersides, ...solid, ...vehicles],
+    meshes: [...floors, crowd, undersides, ...solid, ...vehicles],
     solids: [crowd, ...solid].map(({ geometry }) => ({ positions: geometry.attributes.position!.array, index: null })),
     trees,
   };

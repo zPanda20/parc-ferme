@@ -38,11 +38,11 @@ const HOTEL_HEIGHT = 32.5;
 export const DOVER: Speedway = {
   grounds: dover,
   stands: [
-    { from: 281, to: 510, depth: 58, rake: 0.5, back: 5, up: 2.5 },
-    { from: 513, to: 654, depth: 29, rake: 0.5, back: 5, up: 2.5 },
-    { from: 1062 - LAP, to: 1457 - LAP, depth: 58.5, rake: 0.51, back: 5 },
-    { from: 1460 - LAP, to: 1490 - LAP, depth: 31, rake: 0.52, back: 5 },
-    { from: 1496 - LAP, to: 224, depth: [[1496 - LAP, 29], [1550 - LAP, 36], [120, 36], [175, 29], [224, 27]], rake: 0.38, back: 5, up: 0.4 },
+    { from: 281, to: 510, depth: 58, rake: 0.5, back: [6.6, 3.8] },
+    { from: 513, to: 654, depth: 29, rake: 0.5, back: [6.6, 3.8] },
+    { from: 1062 - LAP, to: 1457 - LAP, depth: 58.5, rake: 0.51, back: [6.6, 1.3] },
+    { from: 1460 - LAP, to: 1490 - LAP, depth: 31, rake: 0.52, back: [6.6, 1.3] },
+    { from: 1496 - LAP, to: 224, depth: [[1496 - LAP, 29], [1550 - LAP, 36], [120, 36], [175, 29], [224, 27]], rake: 0.38, back: [6.6, 1.7] },
   ],
   seats: '#9aa0a5',
   front: '#e8eaeb',
