@@ -32,10 +32,8 @@ export function buildStreet(track: Track, barriers: Barriers, tyres: TyreWalls, 
     return [x, track.heightAt(x, z) + up, z];
   };
   /** Is there a wall here, and not the way into the pits? */
-  const walled = (s: number, side: Side) => {
-    const [x, , z] = point(s, side, 0, 0);
-    return !others.some((road) => road.project(x, z).dist < road.width / 2 + 0.5);
-  };
+  const walled = (s: number, side: Side) => !besideOther(point(s, side, 0, 0), 0.5);
+  const besideOther = ([x, , z]: V3, near: number) => others.some((road) => road.project(x, z).dist < road.width / 2 + near);
 
   const posts = new FlatBuilder();
   const net: number[] = [];
@@ -61,6 +59,8 @@ export function buildStreet(track: Track, barriers: Barriers, tyres: TyreWalls, 
       const [from, to] = [post(a, back), post(b, back)];
       // Where the wall turns, the next bit of it may be in front of these posts: leave them out.
       if ([...from, ...to].some(([x, , z]) => !lap.free(x, z, -0.8))) continue;
+      // Nor where the wall moves back to let the pit lane out.
+      if (besideOther(from[0], 1) || besideOther(to[0], 1)) continue;
       posts.wall([from[0][0], from[0][1] - 0.8, from[0][2]], [from[0][0] + 0.09, from[0][1] - 0.8, from[0][2]], FENCE.height - 0.4, 0.09, '#8d9297');
       for (let k = 0; k < 2; k++) {
         const [p, q, r, t] = [from[k]!, to[k]!, to[k + 1]!, from[k + 1]!];

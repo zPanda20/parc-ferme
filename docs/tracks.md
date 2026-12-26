@@ -37,6 +37,7 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 | `surfers-paradise` | the longer layout, 12 corners | 4,526 m | 4,470 m | 5.5 m | laser survey, 5 m grid | **estimated** |
 | `long-beach` | current 11 corners | 3,217 m | 3,167 m | 3.7 m | laser survey, 1 m grid, 2023 | laser survey |
 | `bern` | 2019 Swiss E-Prix, 13 corners | 2,716 m | 2,750 m | 56.6 m | laser survey, 0.5 m grid | laser survey |
+| `hong-kong` | 2016-2019 Hong Kong E-Prix, 10 corners | 1,876 m | 1,860 m | 2.1 m | laser survey, 0.5 m grid, 2020 | laser survey |
 | `new-york` | 2021 and 2022 New York City E-Prix, 14 corners | 2,270 m | 2,320 m | 1.2 m | laser survey, 1 m grid or finer | laser survey |
 | `berlin`, `berlin-clockwise` | 2017 to 2023, 10 corners, both ways round | 2,340 m | 2,355 m | flat | flat, as Luke asked | flat, as Luke asked |
 | `marrakesh` | Formula E 2016 to 2022, 12 corners | 2,964 m | 2,971 m | 13.1 m | one even slope from two satellite surveys: **approximate** | as the ground lies, none added |
@@ -221,6 +222,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 | Autodromo Enzo e Dino Ferrari (Imola) | 1015 m | 166 to 763 m | 360 to 568 m | F1 cars |
 | Circuit Dijon-Prenois | 1085 m | 390 to 711 m | 472 to 676 m | estimate |
 | Bern Street Circuit | 582 m | 90 to 256 m | 70 to 392 m | estimate |
+| Hong Kong Central Harbourfront Circuit | 359 m | 114 to 298 m | 128 to 293 m | estimate |
 | New York City Street Circuit | 564 m | 142 to 424 m | 168 to 333 m | estimate |
 | Marrakesh Street Circuit | 594 m | 148 to 352 m | 104 to 398 m | estimate |
 | Autodromo di Pergusa (Enna) | 724 m | 198 to 542 m | 302 to 476 m | estimate |
@@ -240,10 +242,10 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 - *Mount Panorama banking:* no figures are published. Banking as at Monza, except the way out of Griffins Bend and Forrest's Elbow, which are described as falling away to the outside: about 1 degree there (`camber`).
 - *Suzuka, back straight after Spoon:* from 3,830 to 4,110 m the survey is up to 2.4 m higher than the 2025 F1 cars, probably because it caught the banks beside the road. Heights there are from the cars and banking is estimated. Published height differences are 40.4 m (Formula 1) and 52 m (several Japanese sites); both the survey and the cars say 40.3 m.
 - *Short gaps in the survey:* where a ditch or stream runs under the road or a bridge stands beside it, height and tilt are carried straight across (60 m at Hockenheim, 50 m at Norisring, 66 m at Montreal, 148 m on the highway bridge at Surfers Paradise). At Monaco the same is done for 72 m beside the retaining wall before the Nouvelle Chicane.
-- *Road width* is one number for the whole lap (11 or 12 m; the pit lane 9 m), except on the ovals, at Dijon-Prenois and Bern (measured), at Cleveland, at Berlin, at Marrakesh, and at Monaco (10 m, and 8.5 m between the walls above the lower half of the hairpin).
-- *The land* more than about 15 m from the road follows the real hills to within 1 to 3 m on average. Monaco and Bern have a much closer model of their own: see The land around a circuit.
+- *Road width* is one number for the whole lap (11 or 12 m; the pit lane 9 m), except on the ovals, at Dijon-Prenois, Bern and Hong Kong (measured), at Cleveland, at Berlin, at Marrakesh, and at Monaco (10 m, and 8.5 m between the walls above the lower half of the hairpin).
+- *The land* more than about 15 m from the road follows the real hills to within 1 to 3 m on average. Monaco, Bern and Hong Kong have a model of their own: see The land around a circuit.
 
-**The land around a circuit.** `tracks/land/<id>.json` holds the real land in as few triangles as it can do with; so far Monaco and Bern have one. `python tracks/source/land.py monaco` makes it, and `client/src/race/land.ts` draws it.
+**The land around a circuit.** `tracks/land/<id>.json` holds the real land in as few triangles as it can do with; so far Monaco, Bern and Hong Kong have one. `python tracks/source/land.py monaco` makes it, and `client/src/race/land.ts` draws it.
 
 - *Heights* are from the laser survey: half a metre fine near the circuit, coarser up to 4.5 km away, where the mountains are. Triangles are small near the road and big far off. Monaco takes about 25,000 and Bern 23,000, fewer than the plain ground needed before.
 - *Coast, quays, piers and parks* are from OpenStreetMap. Piers are flat, at the height the survey gives for them.
@@ -276,6 +278,15 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 ![Bern on race day: the hall and its viewing deck over the old bear pits, the podium, the footbridge and fans at turn 3](screenshots/bern-race.jpg)
 
 ![Bern without its race day: the old town and the Minster in the bend of the Aare, the Bear Pit beside turn 4, down Aargauerstalden, and the Nydegg bridge](screenshots/bern-town.jpg)
+
+- *Hong Kong:* the E-Prix of 2016 to 2019, as numbered on Luke's map. That map and [the map of the 2016 event](https://commons.wikimedia.org/wiki/File:HK_Central_event_map_%E9%BE%8D%E5%92%8C%E9%81%93_Lung_Wo_Road_Oct_2016_FIA_Formula_E_HKT_Hong_Kong_ePrix_002.jpg) say which streets; the lap was then moved to between the kerbs, which show in the government's laser survey of 2020. It goes round the end of the central reserve at turn 1, over Man Yiu Street at turns 3 and 4, and round the outside of the roundabouts at turns 5 and 9. It is 0.9% longer than the official 1,860 m. Turn 1 is drawn a little wider than the reserve asks for, with an 11 m radius on the open road beyond it: any tighter and the cars pile up there.
+- *Hong Kong's heights and banking* are measured: the road is 4.2 to 6.3 m above the sea, highest at turn 2 and lowest just before the start line, with 3.5% as the steepest slope. It tilts by up to 2 degrees, as streets do to let rain run off, in places away from the corner. Ground further than about 100 m from the lap goes over to an even 4 m, and the hills behind are satellite heights with the towers filtered out.
+- *Hong Kong's width:* from kerb to kerb the streets are mostly 11 to 13 m wide in the survey, and the road is 8.5 to 12 m of that, which leaves room for barriers. How far the barriers of the race stood from the kerbs is not known: walls 13 m apart and the pit boxes are **estimates**. The survey is a year younger than the last race, so a kerb may have changed. The pit lane is the map's, but its straight part starts further north, so that 12 boxes fit.
+- *Hong Kong's city:* `tracks/town/hong-kong.json`, made by `python tracks/source/town.py hong-kong`: 918 buildings with the map's own heights where it has them. Beyond 1 km from the lap only towers of at least 75 m stand, as far as Kowloon. The sites between Lung Wo Road and Man Po Street that are being built on now are open ground, as they were then.
+- *Hong Kong's landmarks* (`client/src/race/trackside/hongKong.ts`): Two IFC, the ICC, the Bank of China, Jardine House, the Star Ferry's pier, City Hall, the barracks, the government's offices and the big wheel, at their real places and heights. Their shapes, the ferries and the junks are our own impression.
+- *Hong Kong's race day* (`trackside/hongKongRace.ts`, `looks.ts`) follows the 2016 event map for the stands, the pits, the paddock and the guests' hall. Their sizes and heights, the standing crowds, the parked cars and the footbridge are our own.
+
+![Hong Kong: from the harbour, turn 1 back towards the town, the Star Ferry corners and the wheel, and from above](screenshots/hong-kong.jpg)
 
 - *New York:* the 2022 layout on Luke's map, clockwise, set by an aerial photo of 19 July 2022, two days after the race, when the walls, tyre marks, pit tents and footbridges still stood. The photo has 0.6 m to a pixel. The middle of the road measures 2,270 m, 2.2% less than the official 2,320 m.
 - *New York's width* is measured on that photo, wall to wall less 0.6 m on each side, good to about half a metre: 12.8 to 15.2 m on the main straight, 11 to 13 m in turns 1 to 5, about 11 m on the back straight, 8 to 8.8 m each way on Clinton Wharf, where the two directions share the wall in the middle, and 16 m at the hairpin, turn 10. The run-off at turns 7, 8 and 10 (8 to 9 m) is measured too. The pit boxes and speed limit lines are **estimates**.
@@ -443,6 +454,7 @@ python3 edges.py          # before that, for the walls and widths of Michigan, M
 - Brno: © ČÚZK (Czech Office for Surveying, Mapping and Cadastre), laser surveys "DMR 5G" and "DMP 1G" (CC BY 4.0).
 - Dijon-Prenois: IGN, LiDAR HD, BD ORTHO and BD TOPO (Licence Ouverte 2.0).
 - Bern: © swisstopo, swissALTI3D, by way of Mapterhorn.
+- Hong Kong: ground around the circuit from the 2020 LiDAR survey of the Civil Engineering and Development Department, Government of the Hong Kong SAR, by way of the Common Spatial Data Infrastructure portal (csdi.gov.hk); hills from the Copernicus DEM (© DLR/Airbus, provided under Copernicus by the EU and ESA), by way of Mapterhorn.
 - Mugello: Regione Toscana, laser survey "Mugello - Sieve", 2006-07 (CC BY 4.0).
 - Enna-Pergusa: Regione Siciliana, SITR, 2 m terrain model from the 2012-13 flight (CC BY 4.0), by way of Mapterhorn.
 - Berlin: Geoportal Berlin, aerial photo "TrueDOP 2023", "Gebäudehöhen 2022" and height model "bDOM" (Datenlizenz Deutschland Zero 2.0, no credit required).

@@ -27,7 +27,7 @@ test('only circuits with a map of their town get one', () => {
   expect(buildTown(other, land, room, lookOf('spa').palette)).toBeNull();
 });
 
-describe.each(['monaco', 'bern'])('the town at %s', (id) => {
+describe.each(['monaco', 'bern', 'hong-kong'])('the town at %s', (id) => {
   const { track, land, room, town, main, meshes } = townOf(id);
 
   test('nothing of the town stands on the track, except over the tunnel', () => {

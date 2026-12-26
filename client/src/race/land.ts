@@ -7,6 +7,7 @@ import type { Track } from 'race-manager-3d-engine';
 import type { Solid } from 'race-manager-3d-engine/director';
 import * as THREE from 'three';
 import bern from '../../../tracks/land/bern.json';
+import hongKong from '../../../tracks/land/hong-kong.json';
 import monaco from '../../../tracks/land/monaco.json';
 import { hash2 } from './trackside/build';
 
@@ -24,7 +25,7 @@ interface LandFile {
   tunnel: number[];
 }
 
-const FILES: Record<string, LandFile> = { bern, monaco };
+const FILES: Record<string, LandFile> = { bern, 'hong-kong': hongKong, monaco };
 
 const COLOURS: Record<string, string> = {
   town: '#bfb7a8',

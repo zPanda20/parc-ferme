@@ -2,7 +2,7 @@
 same OpenStreetMap tiles as the roads. city.py does this for a town on flat ground, and lends most of the tools.
 Run it again after build.py or land.py.
 
-    python3 town.py monaco bern
+    python3 town.py monaco bern hong-kong
 
 Coordinates are the track's: metres east (x) and south (z) of the start line.
 """
@@ -55,6 +55,22 @@ TOWNS = {
         # Rows of trees beside the lap: from and to (m along it), on the left (-1) or right of the road, and how far behind the wall.
         'avenues': [(215, 660, -1, 5), (215, 660, 1, 5), (835, 1070, -1, 5), (835, 1430, 1, 5), (1160, 1430, -1, 5)],
         'woods': 900,  # so many trees at most in woods and parks
+    },
+    'hong-kong': {
+        'area': (114.140, 22.270, 114.182, 22.312),
+        'reach': 450,
+        'far': 1000,
+        # Beyond that only towers, as plain boxes: at least this high (m), as far as this from the lap, and as big as this (m2).
+        'skyline': (75, 2700, 450),
+        # What trackside/hongKong.ts builds by itself (metres east and north of the middle of the box).
+        'landmarks': {
+            'ifc': [(-178, 88)], 'jardine house': [(-190, -166)], 'bank of china': [(60, -580)], 'city hall': [(78, -238)], 'city hall tower': [(-20, -258)],
+            'pla building': [(330, -320)], 'government': [(440, -430)], 'icc': [(-80, 2091)], 'ferry piers': [(0, 225), (45, 200), (85, 185)],
+        },
+        # Sites where they were building after the races of 2016 to 2019 (metres east and north of the middle of the box): open ground then.
+        'later': [[(-140, -30), (-80, -100), (20, -50), (20, 80), (-20, 180), (-60, 180), (-130, 60)], [(140, -60), (260, -60), (260, 10), (140, 10)]],
+        'beside': 9,
+        'trees': 700,
     },
 }
 #: A pitched roof goes up over this distance at most (m), this steeply. A block wider than twice that has yards inside.
@@ -180,7 +196,7 @@ def build(track_id):
     piers = unary_union([g.buffer(0.3) for t, g in map_['landuse'] if t['kind'] == 'pier' and 'Polygon' in g.geom_type])
 
     whole = joined([(t.get('height'), g) for t, g in map_['buildings'] if t['kind'] == 'building'])
-    outlines = {name: unary_union([g for _, g in whole if any(g.contains(Point(p if land.get('walls') else move(p))) for p in places)]).buffer(0.3) for name, places in c['landmarks'].items()}
+    outlines = {name: unary_union([g for _, g in whole if any(g.contains(Point(p if land.get('inland') else move(p))) for p in places)]).buffer(0.3) for name, places in c['landmarks'].items()}
     for name, part in c.get('only', {}).items():
         whole += [(None, p) for p in polygons([outlines[name].difference(Polygon(part))])]
         outlines[name] = outlines[name].intersection(Polygon(part))
@@ -193,6 +209,7 @@ def build(track_id):
         outlines['casino'] = outlines['casino'].difference(clear.buffer(1))
         outlines['casino roof'] = outlines['casino'].buffer(-3.5, join_style='mitre')
     tiled = c.get('tiled', False)
+    later = unary_union([Polygon([move(p) for p in site]) for site in c.get('later', ())])
     # Houses wall to wall, as land.py has it.
     old = unary_union([p for p in polygons([unary_union([g for _, g in whole]).buffer(CLOSE, quad_segs=1).buffer(-CLOSE - 2, quad_segs=1)]) if p.area > TOWNSHIP]) if tiled else Polygon()
     shapely.prepare(old)
@@ -205,6 +222,13 @@ def build(track_id):
     for known, g in whole:
         away = g.distance(lap)
         middle = g.centroid
+        if later.contains(middle):
+            continue
+        if 'skyline' in c and away > c['far']:
+            least, reach, size = c['skyline']
+            if known and known >= least and away < reach and g.area > size and g.intersection(taken).area < 1:
+                buildings.append([0, round(float(known), 1), 0, *ring_of(shapely.geometry.polygon.orient(g.minimum_rotated_rectangle))])
+            continue
         if away > c['far'] or (away > c['reach'] and g.area < c.get('big', 260)) or island.contains(middle) or g.intersection(taken).area > 0.3 * g.area:
             continue
         terrace = tiled and old.contains(middle)
@@ -266,7 +290,7 @@ def build(track_id):
         lawns = unary_union([lawns.difference(wood), lap.buffer(330).difference(unary_union([green, old, clear.buffer(4), solid.buffer(4), water.buffer(6), *(LineString(np.reshape(s[1:], (-1, 2))).buffer(s[0] / 2 + 3) for s in streets)]))]).difference(unary_union([row, *(Polygon(p) for p in c.get('open', ()))]))
         trees += scattered(rng, lawns, 13, c['woods'] // 2)
     else:
-        trees = scattered(rng, lawns, 9, 330)
+        trees = scattered(rng, lawns, 9, c.get('trees', 330))
     # Palms along the harbour front and around the Place du Casino.
     palms = []
     for line in () if 'harbour' not in c else (LineString([move(p) for p in ((-312, -60), (-311, 20), (-300, 90))]), LineString([move(p) for p in ((-290, 150), (-190, 160), (-120, 180))]), Point(move((214, 408))).buffer(17).exterior):

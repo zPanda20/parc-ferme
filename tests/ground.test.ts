@@ -118,3 +118,25 @@ describe('the real land at Bern', () => {
     expect(track.heightAt(-74, 470) - track.heightAt(-74, 490)).toBeGreaterThan(3);
   });
 });
+
+describe('the real land at Hong Kong', () => {
+  const track = new Track(trackDef('hong-kong'));
+  const land = buildLand(track)!;
+
+  test('is nearly level by the harbour, with the sea just below it and the Peak behind the town', () => {
+    expect(land.sea).toBe(-4.48);
+    expect(land.roof).toBeNull();
+    // Beside the start line, and out on the water.
+    expect(Math.abs(track.heightAt(-30, 90))).toBeLessThan(1);
+    expect(track.heightAt(300, -300)).toBeLessThan(-2);
+    // The road is higher by the Star Ferry's piers, as in the survey: 6.2 m above the sea against 4.5 m at the start.
+    const [x, z] = track.paths.main!.pointAt(1120, 0);
+    expect(track.heightAt(x, z)).toBeGreaterThan(1.4);
+    expect(track.heightAt(x, z)).toBeLessThan(2.1);
+    const { array } = land.ground.geometry.attributes.position!;
+    let top = -Infinity;
+    for (let i = 1; i < array.length; i += 3) top = Math.max(top, array[i]!);
+    expect(top).toBeGreaterThan(420);
+    expect(top).toBeLessThan(560);
+  });
+});

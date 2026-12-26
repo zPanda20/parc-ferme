@@ -10,13 +10,14 @@ import gzip
 import json
 import math
 import sys
+from functools import cache
 from pathlib import Path
 
 import mapbox_vector_tile
 import numpy as np
 import shapely
 from scipy.interpolate import LinearNDInterpolator
-from scipy.ndimage import gaussian_filter, grey_opening
+from scipy.ndimage import distance_transform_edt, gaussian_filter, grey_closing, grey_opening
 from scipy.spatial import Delaunay, cKDTree
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box, shape
 from shapely.ops import substring, unary_union
@@ -47,7 +48,23 @@ LANDS = {
         'near': 850,
         'far': 4500,
     },
+    'hong-kong': {
+        'start': (188.5, -163.3),
+        'altitude': 4.48,
+        'edge': 1.8,
+        'walls': True,
+        # The survey ends 600 m from here. Beyond it: satellite heights with the towers taken off (see `without_towers`), and
+        # reclaimed land, all this high (m above the sea).
+        'reclaimed': 4,
+        'woods': 70,  # hillsides are green from here up (m)
+        'near': 700,
+        'far': 4500,
+    },
 }
+#: Ground made from the sea: this near the middle of the map and the coast it is level (m), and from the second distance on it is the hill's.
+LEVEL_NEAR, LEVEL_COAST = (480, 820), (60, 420)
+#: The survey of a city of towers counts for all up to the first of these distances from the lap (m), and not at all from the second.
+SURVEYED = (90, 190)
 KINDS = ('town', 'green', 'rock', 'paving', 'sand', 'wall', 'wood', 'road', 'water')
 GREEN = ('park', 'garden', 'wood', 'grass', 'forest', 'scrub', 'cemetery', 'pitch', 'farmland')
 TOWN, GREENS, ROCK, PAVING, SAND, WALL, WOOD, ROAD, RIVER = range(len(KINDS))
@@ -89,10 +106,55 @@ def map_shapes(local, around, z):
 
 def heights(network, name, half, z=None):
     """(x, y) -> metres above the sea, in the square of that size."""
+    name_ = name.rsplit('-1', 1)[0]
+    if 'reclaimed' in LANDS.get(name_, {}):
+        return without_towers(network, name_, LANDS[name_])
+    return _survey(network, name, half, z)
+
+
+def _survey(network, name, half, z):
     corners = network.lonlat(np.array([[-half, -half], [half, half], [-half, half], [half, -half]], float))
     around = (corners[0].min(), corners[1].min(), corners[0].max(), corners[1].max())
     at = geo.survey(name, around, z)
     return lambda x, y: np.nan_to_num(at(*network.lonlat(np.stack([np.atleast_1d(x), np.atleast_1d(y)], -1))))
+
+
+@cache
+def _hills(network, name, far):
+    around = far + 700
+    corners = np.array(network.lonlat(np.array([[-around, -around], [around, around]], float))).T.ravel()
+    rough = Raster(_survey(network, name + '-12', around, 12), around, 20)
+    earth = map_shapes(network.local, tuple(corners), 12)['earth', 'earth']
+    # Towers and whole blocks of them go. High up there are none, only ridges that would go too.
+    low, high = gaussian_filter(grey_opening(rough.h, 17), 3), gaussian_filter(grey_opening(rough.h, 3), 1)
+    share = np.clip((low - 60) / 80, 0, 1)
+    rough.h = low + (high - low) * share
+    shore = distance_transform_edt(shapely.contains_xy(earth, rough.x, rough.y)) * rough.step
+    return rough, shore
+
+
+def without_towers(network, name, land):
+    """Heights of a city of towers, from what satellites see: level near the coast and the circuit, hills behind."""
+    rough, shore = _hills(network, name, land['far'])
+    ease = lambda v, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1))
+    share = ease(shore, *LEVEL_COAST) * ease(np.hypot(rough.x, rough.y), *LEVEL_NEAR)
+    ground = Raster(lambda x, y: x * 0, rough.half, rough.step)
+    ground.h = land['reclaimed'] + np.maximum(rough.h - land['reclaimed'], 0) * share
+
+    # Around the lap the government's survey, without its sunken roads, podiums and flower beds.
+    survey = Raster(lambda x, y: geo.hong_kong(name, None)(*network.lonlat(np.stack([x, y], -1))), land['near'], 2)
+    known = ~np.isnan(survey.h)
+    level = np.where(known, survey.h, land['reclaimed'])
+    survey.h = gaussian_filter(grey_opening(grey_closing(level, 15), 15), 4)
+    lap = LineString(CIRCUITS[name]['trace'][0][1])
+
+    def height(x, y):
+        x, y = np.asarray(x, float), np.asarray(y, float)
+        away = shapely.distance(lap, shapely.points(x, y))
+        near = 1 - ease(away, *SURVEYED)
+        return ground(x, y) * (1 - near) + np.nan_to_num(survey(x, y), nan=land['reclaimed']) * near
+
+    return height
 
 
 class Raster:
@@ -439,7 +501,7 @@ def build(name):
             if rivers:
                 kind = inland_kind(spot, steep, slope_h[t], distant)
             elif distant:
-                kind = ROCK if steep > 38 else WOOD if wide_greens.contains(spot) or slope_h[t].mean() > 260 else TOWN
+                kind = ROCK if steep > 38 else WOOD if wide_greens.contains(spot) or slope_h[t].mean() > land.get('woods', 260) else TOWN
             elif steep > 47 and slope_h[t].max() - slope_h[t].min() > 6:
                 kind = ROCK
             elif sand.contains(spot):
@@ -449,7 +511,7 @@ def build(name):
             elif paved.contains(spot) or slope_h[t].max() < 3.4:
                 kind = PAVING
             else:
-                kind = WOOD if slope_h[t].mean() > 260 else TOWN
+                kind = WOOD if slope_h[t].mean() > land.get('woods', 260) else TOWN
         elif where == PIER:
             top, kind = ('pier', int(pier_tree.query(Point(m), 'intersects')[0])), PAVING
         elif where in (WAY, TUBE):
