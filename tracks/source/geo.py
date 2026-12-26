@@ -432,6 +432,22 @@ def srtm(name, box, z=13):
     return at
 
 
+def marrakesh_slope(name, box):
+    """(lon, lat) -> metres above the middle of the box, for the one even slope Marrakesh lies on, down to the north.
+
+    Fitted to both satellite surveys, which agree on it (1.0 and 1.1%) but show houses and trees as bumps of a metre or two.
+    Made 1.275 times as steep, so that the lap has the 13 m between its highest and lowest points that BMW's team published.
+    """
+    lon, lat = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+    local = Transformer.from_crs(4326, CRS.from_proj4(f'+proj=tmerc +lat_0={lat} +lon_0={lon} +k=1 +ellps=WGS84'), always_xy=True)
+
+    def at(lon, lat):
+        x, y = local.transform(lon, lat)
+        return 1.275 * (0.00266 * x - 0.01001 * y)
+
+    return at
+
+
 def both_satellites(name, box):
     """(lon, lat) -> metres: the average of the two satellite surveys, whose errors are separate."""
     a, b = copernicus(name, box), srtm(name, box)
