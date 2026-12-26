@@ -1,8 +1,9 @@
 /** Watching on your own: a room is made, the track prepared and the race (or the season's first) started without stopping in the lobby. */
 import type { Weather } from '../../../shared/weather';
 import type { ClientMessage, RoomState } from '../../../shared/protocol';
+import type { SeasonRaces } from '../../../shared/season';
 
-export type Watch = { laps: number; weather: Weather } & ({ trackId: string } | { races: number });
+export type Watch = { laps: number; weather: Weather } & ({ trackId: string } | { races: SeasonRaces });
 
 /** The name in the room of someone who didn't type one. */
 export const WATCHER = 'Spectator';

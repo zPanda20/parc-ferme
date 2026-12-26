@@ -80,6 +80,10 @@ const REAL = [
 /** The circuits a season is drawn from. */
 export const REAL_TRACKS: readonly string[] = REAL.map((t) => t.id);
 
+/** The ovals raced all the way round: every one once in a speedway championship, which ends at the finale. */
+export const SPEEDWAYS: readonly string[] = REAL_TRACKS.filter((id) => id.endsWith('-oval'));
+export const SPEEDWAY_FINALE = 'indianapolis-oval';
+
 /** In the order the lobby lists them: the test circuit, then the real ones by name. */
 export const TRACKS: readonly TrackDef[] = [
   testCircuit as unknown as TrackDef,

@@ -6,7 +6,7 @@ import type { CarSetup } from './carSetup';
 import type { Skills, Trait } from './drivers';
 import type { CarResult, CommandBody, RaceEvent, RacePast, RaceSetup, TimelineInfo } from './race';
 import type { Seat } from './roles';
-import type { SeasonState } from './season';
+import type { SeasonRaces, SeasonState } from './season';
 import type { ForecastLap, Weather } from './weather';
 import type { Strategy } from './strategy';
 
@@ -41,8 +41,8 @@ export type ClientMessage =
   | { type: 'pickCar'; car: CarSetup }
   /** Host only. In a season it is the next round, and the season sets the laps. */
   | { type: 'startRace'; laps: number }
-  /** Host only, in the lobby: a season of this many races, on circuits the server draws. */
-  | { type: 'startSeason'; races: number; laps: number }
+  /** Host only, in the lobby. The server draws the circuits, or the order of the speedways. */
+  | { type: 'startSeason'; races: SeasonRaces; laps: number }
   /** Host only, between races: stop the season here. */
   | { type: 'endSeason' }
   /** Host only: from the race or its results, back to the lobby. */

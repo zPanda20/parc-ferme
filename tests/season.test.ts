@@ -7,7 +7,7 @@ import { sim } from '../server/src/sim';
 import type { RaceSim } from '../shared/liveRace';
 import type { CarResult, RaceEntry } from '../shared/race';
 import { POINTS, standings, type SeasonRace } from '../shared/season';
-import { DEFAULT_TRACK, REAL_TRACKS } from '../shared/track';
+import { DEFAULT_TRACK, REAL_TRACKS, SPEEDWAY_FINALE, SPEEDWAYS } from '../shared/track';
 import { TestClient } from './helpers';
 
 let server: RunningServer;
@@ -42,6 +42,7 @@ test('one spectator watches a season from start to finish, across a server resta
   client.send({ type: 'startSeason', races: 2, laps: 1 });
   const { room } = await client.next('room', (m) => m.room.season !== null && m.room.trackReady);
   const season = room.season!;
+  expect(season.speedways).toBe(false);
   expect([season.laps, season.raced, season.over, season.rounds.length]).toEqual([1, 0, false, 2]);
   const tracks = season.rounds.map((r) => r.trackId);
   expect(new Set(tracks).size).toBe(2);
@@ -98,6 +99,27 @@ test('one spectator watches a season from start to finish, across a server resta
   const again = (await client.next('room', (m) => m.room.season?.rounds.length === 3)).room.season!;
   expect([again.raced, again.over, total(again.drivers)]).toEqual([0, false, 0]);
 });
+
+test('a speedway championship visits every speedway once and ends at Indianapolis', async () => {
+  expect(SPEEDWAYS).toEqual(expect.arrayContaining(['daytona-oval', 'indianapolis-oval', 'michigan-oval', 'milwaukee-oval']));
+  const { client } = await alone();
+  client.send({ type: 'startSeason', races: 'speedways', laps: 1 });
+  let { room } = await client.next('room', (m) => m.room.season !== null && m.room.trackReady);
+  const calendar = room.season!.rounds.map((r) => r.trackId);
+  expect([...calendar].sort()).toEqual([...SPEEDWAYS].sort());
+  expect(calendar.at(-1)).toBe(SPEEDWAY_FINALE);
+  expect(room.season!.speedways).toBe(true);
+
+  for (const [i, trackId] of calendar.entries()) {
+    client.send({ type: 'startRace', laps: 1 });
+    const start = await client.next('raceStart');
+    expect([start.setup.trackId, start.round]).toEqual([trackId, i]);
+    await client.next('raceEnd');
+    ({ room } = await client.next('room', (m) => m.room.season!.raced === i + 1 && m.room.trackReady));
+  }
+  expect(room.season!.over).toBe(true);
+  expect(total(room.season!.drivers)).toBe(calendar.length * POINTS.reduce((a, b) => a + b));
+}, 30_000);
 
 test('a circuit that cannot be prepared makes way for the test circuit', async () => {
   broken = [...REAL_TRACKS];

@@ -31,6 +31,12 @@ it('starts a season once, waits for its first circuit, then starts the race', ()
   expect(start.next(room('monza', true, {}))).toEqual({ type: 'startRace', laps: 2 });
 });
 
+it('starts a speedway championship', () => {
+  const start = new WatchStart({ races: 'speedways', laps: 15, weather: 'any' });
+  expect(start.next(room(DEFAULT_TRACK, true))).toEqual({ type: 'startSeason', races: 'speedways', laps: 15 });
+  expect(start.next(room('michigan-oval', true, {}))).toEqual({ type: 'startRace', laps: 15 });
+});
+
 it('asks for the weather first, once', () => {
   const start = new WatchStart({ trackId: DEFAULT_TRACK, laps: 1, weather: 'wet' });
   expect(start.next(room(DEFAULT_TRACK, true))).toEqual({ type: 'pickWeather', weather: 'wet' });

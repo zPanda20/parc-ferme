@@ -54,6 +54,8 @@ const driverRow = ({ pace, consistency, skills, traits, ...driver }: StoredDrive
 /** What the host chose for a season. */
 export interface SeasonPlan {
   laps: number;
+  /** A speedway championship. Missing in seasons from before there were any. */
+  speedways?: boolean;
   /** A circuit for each round. */
   tracks: string[];
 }

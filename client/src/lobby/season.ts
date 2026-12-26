@@ -13,11 +13,12 @@ export const roundText = ({ raced, rounds }: SeasonState): string => `Race ${rac
 export const nextRaceText = (season: SeasonState): string =>
   `${roundText(season)}: ${trackDef(season.rounds[season.raced]!.trackId).name}`;
 
-export function championText({ raced, rounds, drivers }: SeasonState): string {
+export function championText({ speedways, raced, rounds, drivers }: SeasonState): string {
   const name = drivers[0]!.name;
+  const what = speedways ? 'Speedway championship' : 'Season';
   return raced === rounds.length
-    ? `${name} is the champion`
-    : `Season ended after ${raced} of ${rounds.length} races, with ${name} in the lead`;
+    ? `${name} is the ${speedways ? 'speedway ' : ''}champion`
+    : `${what} ended after ${raced} of ${rounds.length} races, with ${name} in the lead`;
 }
 
 export function standingsTable(room: RoomState, rows: readonly Standing[]): HTMLElement {
@@ -47,7 +48,7 @@ export function seasonPanel(room: RoomState, season: SeasonState): HTMLElement {
   return h(
     'section',
     { className: 'season' },
-    h('h2', {}, season.over ? championText(season) : `Season: ${season.raced} of ${season.rounds.length} races done`),
+    h('h2', {}, season.over ? championText(season) : `${season.speedways ? 'Speedway championship' : 'Season'}: ${season.raced} of ${season.rounds.length} races done`),
     h(
       'div',
       { className: 'season-parts' },

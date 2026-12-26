@@ -102,7 +102,7 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     case 'startRace':
       return isWithin(m.laps, LAPS) ? { type: 'startRace', laps: m.laps } : null;
     case 'startSeason':
-      return isWithin(m.races, SEASON_RACES) && isWithin(m.laps, LAPS)
+      return (m.races === 'speedways' || isWithin(m.races, SEASON_RACES)) && isWithin(m.laps, LAPS)
         ? { type: 'startSeason', races: m.races, laps: m.laps }
         : null;
     case 'endSeason':
