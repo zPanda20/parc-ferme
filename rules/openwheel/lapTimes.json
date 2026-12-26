@@ -9,6 +9,7 @@
   "cleveland": {"lap":62.35,"corners":0.623,"rain":1.13,"pit":15.6},
   "daytona": {"lap":83.06,"corners":0.499,"rain":1.36,"pit":22.2},
   "daytona-oval": {"lap":45.12,"corners":0.542,"rain":0.59,"pit":23.1},
+  "dijon": {"lap":53.81,"corners":0.563,"rain":1.58,"pit":17.9},
   "enna-pergusa": {"lap":85.04,"corners":0.548,"rain":1.11,"pit":14.4},
   "fuji": {"lap":81.39,"corners":0.627,"rain":1.2,"pit":19.8},
   "hockenheim": {"lap":81.81,"corners":0.693,"rain":1.33,"pit":13.4},

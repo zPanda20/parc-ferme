@@ -2,7 +2,7 @@ import { barriersOf, createRace, createRaceContext, initPhysics, step, Track } f
 import { beforeAll, expect, test } from 'vitest';
 import { openWheel, type OpenWheelCar, type OpenWheelRace } from '../rules/openwheel';
 import { GRAVEL, gravelBeside, inGravel } from '../rules/openwheel/gravel';
-import { roomBeside } from '../rules/openwheel/runoff';
+import { apronBeside, roomBeside } from '../rules/openwheel/runoff';
 import { trackDef, TRACKS } from '../shared/track';
 
 const imola = new Track(trackDef('imola'));
@@ -16,6 +16,26 @@ test('Imola has its gravel traps, outside the corners and never on the road', ()
     expect(to - from).toBeGreaterThan(3);
   }
   expect(gravelBeside(imola, 2200, 1)).toBeNull();
+});
+
+test('Dijon has its measured road, traps, tarmac and barriers', () => {
+  const dijon = new Track(trackDef('dijon'));
+  const { main } = dijon.paths;
+  expect(main.halfAt(3600) * 2).toBeCloseTo(12, 0);
+  expect(main.halfAt(2700) * 2).toBeCloseTo(8.8, 0);
+  // Villeroy, the way into La Bretelle, the Parabolique, the double left and Pouas.
+  for (const [s, side] of [[590, -1], [1100, -1], [1250, 1], [1620, -1], [2130, 1], [2800, -1]] as const) {
+    const [from, to] = gravelBeside(dijon, s, side)!;
+    expect(from).toBeCloseTo(apronBeside(dijon, s, side), 0);
+    expect(to).toBeCloseTo(roomBeside(dijon, s, side), 0);
+    expect(to - from).toBeGreaterThan(8);
+  }
+  // Tarmac all the way to the barrier inside the Sablières.
+  expect(gravelBeside(dijon, 900, 1)).toBeNull();
+  expect(apronBeside(dijon, 900, 1)).toBeGreaterThan(14);
+  // The pit lane that leaves the road at Pouas doesn't push the barrier across it in.
+  const { left } = barriersOf(dijon, openWheel.runoff!.width);
+  expect(left[main.indexAt(2930)]! - main.halfAt(2930)).toBeGreaterThan(35);
 });
 
 test('a trap that runs over the start line is there on both sides of it', () => {

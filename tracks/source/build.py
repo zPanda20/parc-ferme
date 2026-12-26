@@ -283,15 +283,15 @@ def tarmac_beside(lap, widths, roads, reach=30.5):
     return out
 
 
-def width_pairs(widths, length):
-    """[distance, width] pairs that follow `widths` to within 5 cm, or None for a road of one width."""
-    if np.ptp(widths) < 0.05:
+def width_pairs(widths, length, within=0.05):
+    """[distance, width] pairs that follow `widths` to `within` metres, or None for a road of one width."""
+    if np.ptp(widths) < within:
         return None
     keep, n = [0], len(widths)
     while keep[-1] < n - 1:
         a = keep[-1]
         b = a + 1
-        while b + 1 < n and np.abs(np.interp(np.arange(a, b + 2), [a, b + 1], widths[[a, b + 1]]) - widths[a : b + 2]).max() < 0.05:
+        while b + 1 < n and np.abs(np.interp(np.arange(a, b + 2), [a, b + 1], widths[[a, b + 1]]) - widths[a : b + 2]).max() < within:
             b += 1
         keep.append(b)
     return [[round(i * length / n, 1), round(float(widths[i]), 2)] for i in keep]
@@ -389,6 +389,23 @@ def gravel_beside(lap, widths, rings, reach=16, step=0.5, shortest=16):
             rows.append([[int(i[k] % n) * STEP, round(float(near[k]), 1), round(float(far[k]), 1)] for k in keep])
         sides[name] = rows
     return sides
+
+
+def beside_as_measured(rows, widths, length):
+    """The tarmac, barriers and gravel of photo.py's file (its row for each point of the lap) as they go into the track file."""
+    at = {'left': rows[:, 3:6], 'right': rows[:, 6:9]}
+    even = lambda v: gaussian_filter1d(v, 1.5, mode='wrap')
+    pairs = lambda column: {side: width_pairs(even(v[:, column]), length, 0.2) for side, v in at.items()}
+    traps = {}
+    for side, v in at.items():
+        near, far = np.maximum(even(v[:, 0]), 1.5), even(v[:, 1])
+        there = (v[:, 2] > 0) & (far - near > 1.5)
+        traps[side] = []
+        for a, b in runs_of(there, length) if there.any() else []:
+            i = np.arange(a // STEP, b // STEP + 1)
+            keep = sorted({*range(0, len(i), 3), len(i) - 1})
+            traps[side].append([[int(i[k]) * STEP, round(float(near[i[k]]), 1), round(float(far[i[k]]), 1)] for k in keep])
+    return {'tarmac': pairs(0), 'barriers': pairs(1), 'gravel': traps}
 
 
 def paved_beside(lap, stretches, to_track):
@@ -624,6 +641,7 @@ LAND = {
     'mugello': geo.tuscany,
     'imola': geo.emilia_romagna,
     'brno': geo.czechia,
+    'dijon': geo.ign_lidar,
     'mount-panorama': geo.both_satellites,
     'long-beach': geo.long_beach,
 }
@@ -641,6 +659,9 @@ def build(track_id):
     mapped = net.vertex[route]
     for x, y, r in c.get('loosen', ()):  # a corner the map draws with a kink: leave out its points there
         mapped = mapped & (np.hypot(*(net.points[route] - [x, y]).T) > r)
+    # The road and what lies beside it as photo.py measured them on an aerial photo.
+    photo = HERE / f'{track_id}-measured.csv'
+    seen = np.loadtxt(photo, delimiter=',') if photo.exists() else None
     land = None if c['heights'] == 'flat' else LAND.get(c['data'], geo.copernicus if c['heights'] == 'satellite' else geo.survey)(c['data'], c['box'])
     if 'oval' in c or 'oval_of' in c:
         around = {**CIRCUITS[c.get('oval_of', track_id)], 'id': c.get('oval_of', track_id)}
@@ -651,6 +672,8 @@ def build(track_id):
         lap = ring
     elif 'oval_of' in c:
         lap = smooth(*onto(net.points[route], mapped, ring), True, c.get('stiff', 60))
+    elif seen is not None:
+        lap = smooth(seen[:, :2], np.ones(len(seen), bool), True, c.get('stiff', 60))
     else:
         lap = smooth(net.points[route], mapped, True, c.get('stiff', 60))
     if c.get('backwards'):
@@ -698,6 +721,9 @@ def build(track_id):
         if edges := edges_of(track_id):
             wall, width = edges
             widths = gaussian_filter1d(width[cKDTree(to_track(wall)).query(lap)[1]], 3, mode='wrap')
+    if seen is not None:
+        row = cKDTree(to_track(seen[:, :2])).query(lap)[1]
+        widths = gaussian_filter1d(seen[row, 2], 2, mode='wrap')
     chicanes = [[int(ends.query(to_track(np.array(p, float)))[1]) * STEP for p in (a, b)] for a, b, _ in c.get('chicanes', ())]
     for (a, b), (*_, wide) in zip(chicanes, c.get('chicanes', ())):
         widths[a // STEP : b // STEP + 1] = wide
@@ -839,6 +865,8 @@ def build(track_id):
         # A street circuit: tarmac up to the walls, and how far those are from the road's edges.
         left, right = wall_to_wall(lap, widths, c['tarmac'], chicanes, to_track)
         track['data']['walls'] = {'left': width_pairs(left, length), 'right': width_pairs(right, length)}
+    if seen is not None:
+        track['data'].update(beside_as_measured(seen[row], widths, length))
     if 'tarmac_roads' in c:
         # An airport: its other tarmac is drawn, and cars can run off onto it.
         track['roads'], roads = {}, []
