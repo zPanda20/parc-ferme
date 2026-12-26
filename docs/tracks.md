@@ -41,6 +41,7 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 | `new-york` | 2021 and 2022 New York City E-Prix, 14 corners | 2,270 m | 2,320 m | 1.2 m | laser survey, 1 m grid or finer | laser survey |
 | `berlin`, `berlin-clockwise` | 2017 to 2023, 10 corners, both ways round | 2,340 m | 2,355 m | flat | flat, as Luke asked | flat, as Luke asked |
 | `marrakesh` | Formula E 2016 to 2022, 12 corners | 2,964 m | 2,971 m | 13.1 m | one even slope from two satellite surveys: **approximate** | as the ground lies, none added |
+| `punta-del-este` | on Luke's map, 18 corners | 2,706 m | 2,785 m, the 20-corner lap of 2015 and 2018 | 2.5 m | satellite, 30 m grid: **approximate** | flat, none added |
 | `cleveland` | since 1990, 10 corners | 3,379 m | 3,389 m | flat | flat, as Luke asked | flat, as Luke asked |
 | `suzuka` | Grand Prix, 18 corners | 5,810 m | 5,807 m | 40.3 m | laser survey, 1 m grid; 280 m of the back straight from F1 car data, 2025 | laser survey; same 280 m **estimated** |
 | `mount-panorama` | current 23 corners, with The Chase | 6,192 m | 6,213 m | 175.5 m | two satellite surveys, 30 m grids: **approximate** | **estimated** |
@@ -69,6 +70,8 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 ![Berlin Tempelhof: the paddock and turn 9, the plane and the radar tower at turn 6, the pits, turn 6 from above, the pits the other way round, and the whole airport](screenshots/berlin.jpg)
 
 ![Marrakesh: the pits with the flag in flowers and the High Atlas behind, the Kasbah Le Mirage, turn 1, the Kenzi Menara Palace, turn 3 beside the Agdal, the start straight](screenshots/marrakesh.jpg)
+
+![Punta del Este: the whole lap between the town and the beach, the start and the pits, turns 6 and 14 side by side, turns 10 and 11, and two moments of a race](screenshots/punta-del-este.jpg)
 
 ![Cleveland: the lap on the airport, turn 1 at the start, turns 3 and 4 and 9 and 10, turn 8](screenshots/cleveland.jpg)
 
@@ -225,6 +228,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 | Hong Kong Central Harbourfront Circuit | 359 m | 114 to 298 m | 128 to 293 m | estimate |
 | New York City Street Circuit | 564 m | 142 to 424 m | 168 to 333 m | estimate |
 | Marrakesh Street Circuit | 594 m | 148 to 352 m | 104 to 398 m | estimate |
+| Punta del Este Street Circuit | 463 m | 130 to 310 m | 84 to 347 m | estimate |
 | Autodromo di Pergusa (Enna) | 724 m | 198 to 542 m | 302 to 476 m | estimate |
 | Automotodrom Brno (Masaryk Circuit) | 924 m | 370 to 680 m | 478 to 668 m | aerial photo |
 | Mount Panorama Circuit | 781 m | 224 to 571 m | 288 to 494 m | estimate |
@@ -239,6 +243,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 - *Monaco's tunnel* (about 1,440 to 1,910 m): the survey shows what stands on top of it. Heights are from the F1 cars, and banking is up to 0.5 degrees, about what the road has just before and after.
 - *Surfers Paradise banking:* the open survey has a 5 m grid, too coarse to see across a road. Corners get up to 1 degree, less than Monza's, because these are flat public streets. The city's own height model may be finer: data.gov.au, which has it, is shut until 4 January 2027.
 - *Mount Panorama heights:* the national laser survey leaves out Bathurst, so the heights are the average of Copernicus and SRTM, two separate satellite surveys. They typically differ by 1.5 m, at most 5.6 m. The built range of 175.5 m compares with the official 174 m, but the steepest climb comes out at about 14%, not the official 1 in 6.13 (16%), because the 30 m cells smooth it. Above sea level the satellites say 875 m at the top, the council 862 m.
+- *Punta del Este:* the lap is Luke's map laid over OpenStreetMap's streets, which it fits to 2 or 3 m. It runs on both sides of the Rambla Lorenzo Batlle Pacheco, and on the service road beside the beach for the start straight and turns 4 and 7 to 10. No length is published for this version. Heights are from the Copernicus satellites, whose errors are about as large as the 2.5 m found, so only "nearly flat, about 5 m above the sea" is sure. Road widths (10 to 12 m), walls, run-off, boxes and speed limit lines are estimates. Luke's map has the pit lane turn off at a right angle; here it leaves the straight at a slant.
 - *Mount Panorama banking:* no figures are published. Banking as at Monza, except the way out of Griffins Bend and Forrest's Elbow, which are described as falling away to the outside: about 1 degree there (`camber`).
 - *Suzuka, back straight after Spoon:* from 3,830 to 4,110 m the survey is up to 2.4 m higher than the 2025 F1 cars, probably because it caught the banks beside the road. Heights there are from the cars and banking is estimated. Published height differences are 40.4 m (Formula 1) and 52 m (several Japanese sites); both the survey and the cars say 40.3 m.
 - *Short gaps in the survey:* where a ditch or stream runs under the road or a bridge stands beside it, height and tilt are carried straight across (60 m at Hockenheim, 50 m at Norisring, 66 m at Montreal, 148 m on the highway bridge at Surfers Paradise). At Monaco the same is done for 72 m beside the retaining wall before the Nouvelle Chicane.
@@ -447,7 +452,7 @@ python3 edges.py          # before that, for the walls and widths of Michigan, M
 - Watkins Glen, Laguna Seca, Daytona, Indianapolis, Michigan, Milwaukee, Auto Club, Chicagoland, Long Beach and Cleveland (width only): U.S. Geological Survey (public domain).
 - New York: U.S. Geological Survey (public domain), by way of Mapterhorn; aerial photo of 2022 from the USDA's NAIP (public domain), by way of Microsoft Planetary Computer; heights of the sheds and cranes from the 2014 laser survey of New York City.
 - Interlagos: Prefeitura Municipal de São Paulo, 2017 laser survey, by way of the Registry of Open Data on AWS (listed there under GPL 3.0).
-- Kyalami, Chang and Mount Panorama: Copernicus DEM, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA.
+- Kyalami, Chang, Mount Panorama and Punta del Este: Copernicus DEM, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA.
 - Road heights at Monza and at Barcelona's turns 10 and 11, and on part of Suzuka's back straight and in Monaco's tunnel: TracingInsights-Archive/2025 (Apache 2.0).
 - Mount Panorama, averaged with the above: NASA SRTM (public domain), by way of the Terrain Tiles on AWS.
 - Imola: Regione Emilia-Romagna, laser survey "DTM RER 2022" (CC BY 4.0).

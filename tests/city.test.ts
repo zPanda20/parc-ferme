@@ -225,3 +225,31 @@ test('the pit buildings, boards and lamps of Marrakesh keep off the track', () =
     }
   expect([...over]).toEqual([]);
 });
+
+const seafront = new Track(trackDef('punta-del-este'));
+const walled = new Room(seafront, barriersOf(seafront, runoff.width));
+const brava = buildCity(seafront, walled, lookOf('punta-del-este').palette)!;
+
+test('Punta del Este has its streets, its beach and the ocean, with the track on dry land', () => {
+  expect(new Set(brava.meshes.map(({ name }) => name))).toEqual(new Set(['Foam', 'Streets', 'Water']));
+  const water = brava.meshes.find(({ name }) => name === 'Water')!.position.y;
+  const lap = seafront.paths.main;
+  for (let s = 0; s < lap.length; s += 15) {
+    const [x, z] = lap.pointAt(s);
+    expect(seafront.heightAt(x, z)).toBeGreaterThan(water + 1);
+    expect(brava.ground.heightAt(x, z)).toBeCloseTo(seafront.heightAt(x, z), 5);
+  }
+  // The ocean is to the south-east, and the bay across the peninsula.
+  expect(brava.ground.heightAt(500, 300)).toBeLessThan(water);
+  expect(brava.ground.heightAt(-1000, 0)).toBeLessThan(water);
+  expect(brava.landHeight).toBeGreaterThan(water);
+});
+
+test('the surf of Punta del Este breaks on the water, and its streets stop at the barriers', () => {
+  const surf = cornersOf(brava.meshes.filter(({ name }) => name === 'Foam'));
+  expect(surf.length).toBeGreaterThan(0);
+  // The line on the beach may wash over the sand a little.
+  expect(surf.filter(([x, y, z]) => brava.ground.heightAt(x, z) > y + 1)).toEqual([]);
+  expect(cornersOf(brava.meshes.filter(({ name }) => name === 'Streets')).filter(([x, , z]) => !walled.free(x, z, -0.8))).toEqual([]);
+  expect(cornersOf(brava.meshes).length / 3).toBeLessThan(80_000);
+});

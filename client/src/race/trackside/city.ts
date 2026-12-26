@@ -11,6 +11,7 @@ import cleveland from '../../../../tracks/city/cleveland.json';
 import longBeach from '../../../../tracks/city/long-beach.json';
 import redHook from '../../../../tracks/city/new-york.json';
 import marrakech from '../../../../tracks/city/marrakesh.json';
+import puntaDelEste from '../../../../tracks/city/punta-del-este.json';
 import surfersParadise from '../../../../tracks/city/surfers-paradise.json';
 import { plainGrass, type GroundShape } from '../ground';
 import { buildSea } from '../sea';
@@ -30,7 +31,7 @@ import { drawTrees } from './trees';
 interface CityMap {
   /** Height of the water (m), as heights of the track are. */
   sea: number;
-  /** Where the water is, if there is no beach: to the south, unless it says north, around, or none. */
+  /** Where the water is, if there is no beach: to the south, unless it says north, around, none, or beach: as `mainland` has it. */
   side?: string;
   /** How steep the ground beside the water is at most: metres up for each metre. */
   rise?: number;
@@ -42,6 +43,9 @@ interface CityMap {
   /** With water around: its edges near the lap, as x, z of each corner, and what lies on the other side. */
   quays?: number[][];
   far?: Harbour;
+  /** With a beach that runs any way: the land beyond the ground that is drawn, as rings of x, z, and the surf: how far off the beach (m), then x, z of each point. */
+  mainland?: number[][][];
+  surf?: number[][];
   /** Along the western edge of the sea, from north to south. Empty where there is no beach. */
   coast: number[][];
   /** Bottom and top (m above the ground), detail (0 to 2), then x, z of each corner. */
@@ -63,7 +67,7 @@ interface CityMap {
   boats?: number[][];
 }
 
-const CITIES: Record<string, CityMap> = { cleveland, 'long-beach': longBeach, marrakesh: marrakech, 'new-york': redHook, 'surfers-paradise': surfersParadise };
+const CITIES: Record<string, CityMap> = { cleveland, 'long-beach': longBeach, marrakesh: marrakech, 'new-york': redHook, 'punta-del-este': puntaDelEste, 'surfers-paradise': surfersParadise };
 
 const COVER = { park: 1, sand: 2, yard: 3 };
 /** Buildings that stand this near each other share a mesh (m). */
@@ -125,6 +129,7 @@ export function buildCity(track: Track, room: Room, palette: Palette): City | nu
   if (!map) return null;
   const ground = shapeOf(track, room, map, palette);
   if (map.side === 'none') return inland(track, room, map, ground, palette);
+  if (map.side === 'beach') return seaside(map, room, ground, palette);
   const north = map.side === 'north';
   const port = map.far ? portOf(track, room, map as CityMap & { far: Harbour }, ground) : null;
   const landmarks = port
@@ -176,14 +181,14 @@ function portOf(track: Track, room: Room, map: CityMap & { far: Harbour }, { hei
 }
 
 /** Everything across the water. */
-function landAcross({ land }: Harbour): THREE.BufferGeometry {
+function landAcross({ land }: Pick<Harbour, 'land'>, colour: THREE.ColorRepresentation = BOROUGHS): THREE.BufferGeometry {
   const faces = new FlatBuilder();
   for (const [edge, ...holes] of land) {
     const [ring, inner] = [ringOf(edge!), holes.map(ringOf)];
     const all = [...ring, ...inner.flat()];
     for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(ring, inner)) {
       const at = (n: number): V3 => [all[n]!.x, 0, all[n]!.y];
-      faces.tri(at(i!), at(k!), at(j!), BOROUGHS);
+      faces.tri(at(i!), at(k!), at(j!), colour);
     }
   }
   return faces.build();
@@ -206,6 +211,24 @@ function inland(track: Track, room: Room, map: CityMap, ground: ReturnType<typeo
     landHeight: 0,
     landColour: EARTH.plain,
     solids: [...buildings, forts].map(solidOf),
+  };
+}
+
+/** A beach that follows the real coast, and the open sea. */
+function seaside(map: CityMap, room: Room, ground: ReturnType<typeof shapeOf>, palette: Palette): City {
+  const buildings = drawBuildings(map, ground.heightAt);
+  // The lawns that shapeOf() paints, from far away.
+  const lawns = new THREE.Color(palette.grass[2]).lerp(new THREE.Color(palette.grass[3]), 0.5);
+  return {
+    ground,
+    meshes: [...buildings, drawStreets(map, room, ground.heightAt), lake(map.sea, palette.sky), drawSurf(map.surf!, map.sea)],
+    boats: [],
+    closed: closedBy(map, ground.toShore),
+    plant: (left) => plant(map, left, ground.heightAt, palette),
+    land: landAcross({ land: map.mainland! }, lawns),
+    landHeight: map.sea + FAR_LAND,
+    landColour: lawns,
+    solids: buildings.map(solidOf),
   };
 }
 
@@ -330,6 +353,11 @@ function shapeOf(track: Track, room: Room, map: CityMap, palette: Palette): Grou
     fineAt: (x, z) => {
       if (map.side === 'none') return false;
       if (around) return room.fromRoad(x, z, 190) < 190 && Math.abs(toShore(x, z)) < 20;
+      if (map.side === 'beach') {
+        if (room.fromRoad(x, z, 200) >= 200) return false;
+        const here = coverAt(x, z);
+        return [-8, 0, 8].some((dx) => [-8, 0, 8].some((dz) => coverAt(x + dx, z + dz) !== here || Math.abs(toShore(x + dx, z + dz)) < 8));
+      }
       if (north) return room.fromRoad(x, z, 170) < 170 && Math.abs(toShore(x, z)) < 26;
       if (!first || !last) return x > left - 150 && x < right + 150 && z > top && z < bottom + 200 && Math.abs(toShore(x, z)) < 20;
       const coast = THREE.MathUtils.mapLinear(z, first[1]!, last[1]!, first[0]!, last[0]!);
@@ -349,6 +377,15 @@ function shapeOf(track: Track, room: Room, map: CityMap, palette: Palette): Grou
         // Mown in patches, as on the other circuits.
         const patch = 0.5 + 0.5 * Math.sin(x / 53 + Math.cos(z / 41) * 2);
         return out.lerpColors(grass[1]!, grass[2]!, patch * 0.8 + grain * 0.2);
+      }
+      if (map.side === 'beach' && room.free(x, z, 3) && toShore(x, z) >= 7) {
+        // Sand blows into the grass: no hard edge between the two.
+        const [u, v] = [(x - grid.x) / step, (z - grid.z) / step];
+        const [i, j] = [Math.floor(u), Math.floor(v)];
+        const sandy = (a: number, b: number) => (coverAt(grid.x + (i + a) * step, grid.z + (j + b) * step) === COVER.sand ? 1 : 0);
+        const share = THREE.MathUtils.lerp(THREE.MathUtils.lerp(sandy(0, 0), sandy(1, 0), u - i), THREE.MathUtils.lerp(sandy(0, 1), sandy(1, 1), u - i), v - j);
+        out.lerpColors(SAND[0]!, SAND[1]!, grain);
+        return share > 0.98 ? out : out.lerp(new THREE.Color().lerpColors(grass[2]!, grass[3]!, grain), 1 - THREE.MathUtils.smoothstep(share, 0.1, 0.9));
       }
       // A footpath along the barriers.
       const kind = room.free(x, z, 3) ? coverAt(x, z) : 0;
@@ -708,6 +745,35 @@ function drawFoam({ coast, sea }: CityMap): THREE.Mesh {
     }
   });
   const mesh = new THREE.Mesh(faces.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+  mesh.name = 'Foam';
+  return mesh;
+}
+
+/** Lines of breaking waves, broken up: the one on the beach all the way, those farther out in long stretches. */
+function drawSurf(surf: readonly number[][], sea: number): THREE.Mesh {
+  const faces = new FlatBuilder();
+  const y = sea + 0.14;
+  surf.forEach(([off, ...line], k) => {
+    const count = line.length / 2;
+    const edges = Array.from({ length: count }, (_, i): [V3, V3] => {
+      const at = (j: number) => {
+        const n = THREE.MathUtils.clamp(j, 0, count - 1);
+        return [line[2 * n]!, line[2 * n + 1]!] as const;
+      };
+      const [[ax, az], [bx, bz]] = [at(i - 1), at(i + 1)];
+      const long = Math.hypot(bx - ax, bz - az) || 1;
+      const [nx, nz] = [(az - bz) / long, (bx - ax) / long];
+      const [x, z] = at(i);
+      const swell = Math.sin(i / 3.1 + k * 2) * 2.5 + Math.sin(i / 7.7 + k) * 3.5;
+      const wide = off! < 10 ? 1.2 + 1.3 * hash2(i, k) : Math.max(0, Math.sin(i / 4.1 + k * 1.7) * 1.7 + 1.5 * hash2(i, k) - 0.6);
+      return [[x + nx * (swell - wide), y, z + nz * (swell - wide)], [x + nx * (swell + wide), y, z + nz * (swell + wide)]];
+    });
+    edges.slice(1).forEach(([c, d], i) => {
+      const [a, b] = edges[i]!;
+      if (Math.hypot(b[0] - a[0], b[2] - a[2]) + Math.hypot(d[0] - c[0], d[2] - c[2]) > 0) faces.quad(a, b, d, c, FOAM);
+    });
+  });
+  const mesh = new THREE.Mesh(faces.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -40 }));
   mesh.name = 'Foam';
   return mesh;
 }

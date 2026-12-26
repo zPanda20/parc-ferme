@@ -160,6 +160,26 @@ CITIES = {
         # Trees stand this near to the lap (m), in rows this far apart, turned this much (radians). So many at most.
         'groves': (300, 14.5, -0.257, 600),
     },
+    # The end of the peninsula, with Playa Brava and the ocean on this side and the bay on the other.
+    'punta-del-este': {
+        'area': (-54.958, -34.976, -54.905, -34.928),
+        'reach': 900,
+        'margin': 900,
+        'through': True,
+        'sea': 'beach',
+        # Copernicus heights are above the sea.
+        'level': 0,
+        # Streets, beach and water only: no buildings, palms or trees yet.
+        'plain': True,
+        # The dunes, which the map has as bushes, are mostly sand.
+        'dunes': True,
+        # One way of the Rambla (m). Roads to the beach and its car parks are drawn this near to the lap (m).
+        'streets': {'major_road': 9.5, 'minor_road': 7.5},
+        'service': 130,
+        # The coast is drawn as far as this from the map, and lines of surf lie this far off the beach (m).
+        'coastline': (-55.06, -35.04, -54.80, -34.86),
+        'surf': (7, 26, 48, 74),
+    },
 }
 # How far from the shore the grid of water looks (m). It has a point every 12 m, if a city has no `grid` of its own.
 SHORE = 40
@@ -549,6 +569,10 @@ def build(track_id):
         water = unary_union([g for g in polygons([water.buffer(-3, join_style='mitre').buffer(3, join_style='mitre')]) if g.area > 1500])
     ocean = unary_union([g.buffer(0.2) for t, g in map_['water'] if t['kind'] == 'ocean' and 'Polygon' in g.geom_type])
     sand = unary_union([g.buffer(0.5) for t, g in map_['landuse'] if t['kind'] in ('beach', 'sand')])
+    if c.get('dunes'):
+        sand = unary_union([sand, *(g.buffer(0.5) for t, g in map_['landuse'] if t['kind'] == 'scrub')])
+        # Down to the water: the two don't quite meet on the map.
+        sand = sand.union(sand.buffer(14).intersection(ocean.buffer(18)))
     green = unary_union([g.buffer(0.2) for t, g in map_['landuse'] if t['kind'] in PARKS or ('open' in c and t['kind'] == 'aerodrome')])
 
     # Metres to the shore, more than 0 on land, and what covers the ground: 0 city, 1 park, 2 sand.
@@ -560,19 +584,28 @@ def build(track_id):
     fine = np.meshgrid(np.arange(x0, x1, COVER), np.arange(z0, z1, COVER))
     cover = np.where(shapely.contains_xy(sand, *fine), 2, np.where(shapely.contains_xy(lap.buffer(c.get('open', 0)), *fine) | shapely.contains_xy(green, *fine), 1, 0))
 
+    if c.get('plain'):
+        # With no houses on them, the blocks between the streets are lawns.
+        cover = np.where(cover == 0, 1, cover)
+
     if 'yard' in c:
         yard = shapely.contains_xy(unary_union([lap.buffer(c['yard']), piers.buffer(1), *(g for t, g in map_['landuse'] if t['kind'] == 'industrial')]), *fine)
         cover = np.where(yard & (cover == 0), 3, cover)
 
     streets = []
     paved = unary_union([lap.buffer(14), LineString(pit).buffer(10)]).union(clear)
-    for kind, width in {**STREETS, **({'highway': HIGHWAY} if c.get('highways') else {})}.items():
+    for kind, width in {**c.get('streets', STREETS), **({'highway': HIGHWAY} if c.get('highways') else {})}.items():
         lines = [g for t, g in map_['roads'] if t['kind'] == kind and t.get('kind_detail') != 'service' and 'Line' in g.geom_type]
         gone = lap.buffer(6) if c.get('through') else paved
         merged = shapely.line_merge(unary_union(lines)).intersection(frame).difference(gone)
         for g in getattr(merged, 'geoms', [merged]):
             if 'Line' in g.geom_type and g.length > 25 and (kind != 'minor_road' or g.distance(lap) < c['reach']):
                 streets.append([width, *[round(v, 1) for p in shapely.simplify(g, 1.5).coords for v in p]])
+
+    if 'service' in c:
+        lines = [g for t, g in map_['roads'] if t.get('kind_detail') == 'service' and 'Line' in g.geom_type and g.distance(lap) < c['service']]
+        merged = shapely.line_merge(unary_union(lines)).intersection(frame).difference(lap.buffer(6))
+        streets += [[6, *[round(v, 1) for p in shapely.simplify(g, 0.8).coords for v in p]] for g in getattr(merged, 'geoms', [merged]) if 'Line' in g.geom_type and g.length > 25]
 
     if c.get('sea') == 'none':
         # In race week the paddock covers the kart track inside turns 1 to 5.
@@ -590,6 +623,8 @@ def build(track_id):
         by_hand.append(walls.buffer(2))
         cover = np.where(shapely.contains_xy(groves, *fine), 2, np.where(shapely.contains_xy(unary_union([gardens, green.difference(groves)]), *fine), 1, 0))
     by_hand = unary_union(by_hand)
+    if c.get('plain'):
+        map_['buildings'], green = [], Polygon()
     layer = map_['buildings'] if by_hand.is_empty else [(t, g.difference(by_hand.buffer(1))) for t, g in map_['buildings'] if g.area == 0 or g.intersection(by_hand).area < 0.25 * g.area]
 
     if c.get('sea') == 'around':
@@ -622,7 +657,7 @@ def build(track_id):
         trees = scattered(rng, lawns, 13, 420)
     if 'forts' in c:
         palms, trees = [Point(p) for p in dates], [*olives, *trees]
-    umbrellas = scattered(rng, sand.intersection(lap.buffer(230)).difference(ocean.buffer(16)).buffer(-14), 11, 110)
+    umbrellas = [] if c.get('plain') else scattered(rng, sand.intersection(lap.buffer(230)).difference(ocean.buffer(16)).buffer(-14), 11, 110)
 
     height_of = None
     if 'laser' in c:
@@ -648,6 +683,7 @@ def build(track_id):
         'shore': '' if c.get('sea') == 'none' else base64.b64encode(shore.tobytes()).decode(),
         'cover': {'step': COVER, 'columns': cover.shape[1], 'rows': cover.shape[0], 'runs': runs(cover)},
         **({'side': 'around', 'rise': c['rise'], 'quays': quays_of(water, frame, lap), 'far': skyline(c, to_track, frame.buffer(-1), lap)} if c.get('sea') == 'around' else {}),
+        **({'side': 'beach', 'surf': surf_of(ocean, lap, c['surf']), 'mainland': coastline(c['coastline'], to_track, frame.buffer(-1))} if c.get('sea') == 'beach' else {}),
         'coast': [] if not beach else [[round(v) for v in p] for p in coast_of(ocean, z0, z1)],
         'buildings': buildings,
         **drawn,
@@ -669,6 +705,32 @@ def build(track_id):
         f'{track_id}: {len(out.get("boats", []))} boats, {len(out.get("docks", []))} docks, sea at {-level:.2f} m, {len(buildings)} blocks ({sum(b[2] == 2 for b in buildings)} beside the track, {sum(b[1] >= 40 for b in buildings)} of 40 m or more),'
         f' about {sum(3 * n - 2 for n in corners)} triangles, {len(streets)} streets, {len(palms)} palms, {len(trees)} trees, {len(umbrellas)} umbrellas, {len(text) / 1000:.0f} kB'
     )
+
+
+def surf_of(ocean, lap, offs):
+    """Where waves break: a line this far (m) off the beach for each of `offs`, as x, z of each point about 12 m apart."""
+    out = []
+    # The tiles' seams are not a shore.
+    sea = max(polygons([ocean.buffer(1).buffer(-1).simplify(1.5)]), key=lambda g: g.area)
+    near = lap.buffer(950)
+    for off in offs:
+        for g in polygons([sea.buffer(-off)]):
+            line = shapely.line_merge(g.boundary.intersection(near))
+            for part in getattr(line, 'geoms', [line]):
+                if 'Line' in part.geom_type and part.length > 60:
+                    n = round(part.length / 12)
+                    out.append([off, *[round(v, 1) for i in range(n + 1) for v in part.interpolate(i / n, normalized=True).coords[0]]])
+    return out
+
+
+def coastline(area, to_track, near):
+    """The land beyond the ground that is drawn: each piece as rings of x, z."""
+    earth = features(area, to_track, 12, ('earth',))['earth']
+    earth = unary_union([g.buffer(1) for _, g in earth if 'Polygon' in g.geom_type])
+    west, south, east, north = area
+    earth = earth.intersection(MultiPoint(to_track(np.array([west, east, east, west]), np.array([south, south, north, north]))).envelope)
+    land = [g for g in polygons([shapely.simplify(earth.difference(near), 9)]) if g.area > 4000]
+    return [[[round(v) for p in ring.coords[:-1] for v in p] for ring in (g.exterior, *g.interiors)] for g in land]
 
 
 def quays_of(water, frame, lap):

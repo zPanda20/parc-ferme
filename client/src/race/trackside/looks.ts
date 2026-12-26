@@ -634,6 +634,13 @@ const LOOKS: Record<string, Look> = {
       { what: 'palms', at: [330, 560], side: 'right', gap: 5, size: 18 },
     ],
   },
+  // The Rambla between walls, with the beach and the ocean beside it: city.ts, from the map. No decoration yet.
+  'punta-del-este': {
+    ...DEFAULT,
+    palette: { ...lowland, sky: '#bfd6e6', grass: ['#8b9358', '#97a064', '#7f9052', '#8c9a5b'], verge: '#93a060', bounce: '#a39c84', relief: 0, woods: 0 },
+    colours: ['#2fa7d6', WHITE, BLUE],
+    plain: true,
+  },
   // Its streets and harbour are in city.ts, from the map. No decoration yet.
   'long-beach': { ...american, palette: { ...mediterranean, relief: 0, bounce: '#a3a198', woods: 0 }, plain: true },
   // Its town, beach and river are in city.ts, from the map. The hills are inland, behind the river.
