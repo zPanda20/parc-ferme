@@ -1215,7 +1215,7 @@ CIRCUITS = {
         'box': (-84.254, 42.055, -84.228, 42.077),
         'length': 3219,
         'width': 13.5,  # on the straights; edges.py has it all the way round
-        'oval': {'turns': 18, 'apron': 4.4},
+        'oval': {'turns': 18, 'apron': 4.4, 'lanes': (14.5, 16, 17, 17)},
         'heights': 'survey',
         'banking': 'survey',
         'start': (-310, 189),
@@ -1372,7 +1372,7 @@ CIRCUITS = {
         'box': (-115.024, 36.262, -114.997, 36.282),
         'length': 2485,  # 1.544 miles, as IndyCar measured it
         'width': 15,  # edges.py has it all the way round
-        'oval': {'turns': 13.2, 'apron': 4.8},
+        'oval': {'turns': 13.2, 'apron': 4.8, 'lanes': (19, 20, 20.7)},
         'heights': 'survey',
         'banking': 'survey',
         'start': (-191, 278),
@@ -1403,7 +1403,7 @@ CIRCUITS = {
         'box': (-80.4200, 25.4440, -80.3970, 25.4600),
         'length': 2414,
         'width': 14.6,  # edges.py has it all the way round
-        'oval': {'turns': 14.6, 'apron': 3.5},
+        'oval': {'turns': 14.6, 'apron': 3.5, 'lanes': (18, 19, 20)},
         'heights': 'survey',
         'banking': 'survey',
         'start': (-121.7, 187.7),

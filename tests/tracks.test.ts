@@ -154,7 +154,7 @@ describe.each(files)('%s', (file) => {
   test('has only finite numbers for its banking, none steeper than 10 degrees unless the real one is', () => {
     const steepest = STEEP[track.id] ?? 10;
     for (const bank of track.elevation.banks) {
-      for (const v of Object.values(bank)) expect(Number.isFinite(v)).toBe(true);
+      for (const v of Object.values(bank).flat(2)) expect(Number.isFinite(v)).toBe(true);
       expect(Math.abs(bank.slope!)).toBeLessThan(Math.tan((steepest * Math.PI) / 180));
     }
   });
