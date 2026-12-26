@@ -20,6 +20,7 @@ import { buildExcel, excelGround } from './trackside/excel';
 import { buildOverpass, type Roof } from './trackside/overpass';
 import { OWN_PITS } from './trackside/ownPits';
 import { Room } from './trackside/room';
+import { buildStadiums } from './trackside/seoul';
 import { apronGround, CONCRETE_SLABS } from './trackside/apron';
 import { buildTown } from './trackside/town';
 import { buildTrackside, tyreWalls } from './trackside/trackside';
@@ -209,7 +210,9 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
   const ground: GroundShape | null = city?.ground ?? excelGround(track, plainGrass(palette.grass)) ?? (look.woodland ? woodlandGround(track, palette) : null);
   if (ground?.plain !== undefined) land.position.y = ground.plain;
   const works = look.woodland && ground ? buildWorks(track, left, ground) : [];
-  const overpass = buildOverpass(track, left, plainGrass(palette.grass)) ?? buildExcel(track, left);
+  const overpass = buildOverpass(track, left, plainGrass(palette.grass));
+  const stadiums = buildStadiums(track, room, left);
+  const roof = overpass ?? stadiums ?? buildExcel(track, left);
   const around = buildTrackside(track, left, tyres, ground?.heightAt);
   const plants = (city ?? town)?.plant?.(left) ?? { meshes: [], solids: [] };
   const own = OWN_PITS[track.def.id]?.build(track, ground?.heightAt) ?? null;
@@ -231,13 +234,13 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
     pits.group,
     ...(own ? [own.group] : []),
     ...bridge.meshes,
-    ...(overpass ? [...overpass.meshes, ...overpass.over] : []),
+    ...(roof ? [...roof.meshes, ...roof.over] : []),
   );
   return {
     group,
-    solids: [...around.solids, ...pits.solids, ...(own?.solids ?? []), ...bridge.solids, ...(overpass?.solids ?? []), ...(city?.solids ?? []), ...plants.solids, ...(town?.solids ?? [])],
+    solids: [...around.solids, ...pits.solids, ...(own?.solids ?? []), ...bridge.solids, ...(roof?.solids ?? []), ...(city?.solids ?? []), ...plants.solids, ...(town?.solids ?? [])],
     ground: ground ?? basin?.ground ?? apronGround(track, plainGrass(palette.grass)),
-    roof: overpass,
+    roof,
   };
 }
 
