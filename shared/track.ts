@@ -16,11 +16,13 @@ import doverOval from '../tracks/dover-oval.json';
 import ennaPergusa from '../tracks/enna-pergusa.json';
 import fuji from '../tracks/fuji.json';
 import hockenheim from '../tracks/hockenheim.json';
+import homesteadOval from '../tracks/homestead-oval.json';
 import hongKong from '../tracks/hong-kong.json';
 import imola from '../tracks/imola.json';
 import indianapolis from '../tracks/indianapolis.json';
 import indianapolisOval from '../tracks/indianapolis-oval.json';
 import interlagos from '../tracks/interlagos.json';
+import kansasOval from '../tracks/kansas-oval.json';
 import kyalami from '../tracks/kyalami.json';
 import lagunaSeca from '../tracks/laguna-seca.json';
 import lasVegasOval from '../tracks/las-vegas-oval.json';
@@ -32,6 +34,7 @@ import michiganOval from '../tracks/michigan-oval.json';
 import milwaukeeOval from '../tracks/milwaukee-oval.json';
 import monaco from '../tracks/monaco.json';
 import montreal from '../tracks/montreal.json';
+import montrealStreet from '../tracks/montreal-street.json';
 import monza from '../tracks/monza.json';
 import mosport from '../tracks/mosport.json';
 import mountPanorama from '../tracks/mount-panorama.json';
@@ -71,11 +74,13 @@ const REAL = [
   ennaPergusa,
   fuji,
   hockenheim,
+  homesteadOval,
   hongKong,
   imola,
   indianapolis,
   indianapolisOval,
   interlagos,
+  kansasOval,
   kyalami,
   lagunaSeca,
   lasVegasOval,
@@ -87,6 +92,7 @@ const REAL = [
   milwaukeeOval,
   monaco,
   montreal,
+  montrealStreet,
   monza,
   mosport,
   mountPanorama,

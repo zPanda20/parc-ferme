@@ -31,8 +31,10 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 | `milwaukee-oval` | 4 turns | 1,662 m | 1,661 m | 1.1 m | laser survey, 1 m grid | laser survey |
 | `auto-club-oval` | D-shaped oval, 4 turns | 3,229 m | 3,219 m | 6.9 m | laser survey, 1 m grid | laser survey |
 | `chicagoland-oval` | tri-oval, 4 turns | 2,470 m | 2,446 m | 3.5 m | laser survey, about 3 points per m² | laser survey |
+| `kansas-oval` | tri-oval, 4 turns | 2,471 m | 2,446 m | 2.0 m | laser survey, about 2 points per m² | laser survey |
 | `dover-oval` | 4 turns | 1,656 m | 1,609 m | 3.0 m | laser survey, 1 m grid | laser survey |
 | `las-vegas-oval` | tri-oval, 4 turns | 2,467 m | 2,485 m | 3.7 m | laser survey, 1 m grid | laser survey |
+| `homestead-oval` | 4 turns | 2,404 m | 2,414 m | 6.9 m | laser survey | laser survey |
 | `interlagos` | Grand Prix | 4,302 m | 4,309 m | 43.4 m | laser survey, about 1.5 points per m² | laser survey |
 | `fuji` | Grand Prix, 16 corners | 4,555 m | 4,563 m | 37.2 m | laser survey, 1 m grid | laser survey |
 | `monaco` | Grand Prix, 19 corners | 3,333 m | 3,337 m | 41.9 m | laser survey, about 0.5 m grid; the tunnel from F1 car data, 2025 | laser survey; the tunnel **estimated** |
@@ -43,6 +45,7 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 | `rome` | 2018 and 2019 Rome E-Prix, 21 corners | 2,840 m | 2,849 m | 21.6 m | spot heights on the road in the region's 1:5,000 map, 2002-03 | **estimated** from the slopes |
 | `london` | 2023 onward London E-Prix at the ExCeL, 20 corners | 2,077 m | 2,090 m | 7.7 m | laser survey, 1 m grid; the halls and both ramps (turns 18 to 8) **estimated** | laser survey; flat from turns 18 to 8 |
 | `new-york` | 2021 and 2022 New York City E-Prix, 14 corners | 2,270 m | 2,320 m | 1.2 m | laser survey, 1 m grid or finer | laser survey |
+| `montreal-street` | 2017 Montreal E-Prix, 14 corners | 2,712 m | 2,745 m | 9.0 m | laser survey, 1 m grid | laser survey |
 | `berlin`, `berlin-clockwise` | 2017 to 2023, 10 corners, both ways round | 2,340 m | 2,355 m | flat | flat, as Luke asked | flat, as Luke asked |
 | `marrakesh` | Formula E 2016 to 2022, 12 corners | 2,964 m | 2,971 m | 13.1 m | one even slope from two satellite surveys: **approximate** | as the ground lies, none added |
 | `punta-del-este` | on Luke's map, 18 corners | 2,706 m | 2,785 m, the 20-corner lap of 2015 and 2018 | 2.5 m | satellite, 30 m grid: **approximate** | flat, none added |
@@ -146,6 +149,7 @@ The largest gaps are mostly on steep climbs and drops, where a 10 m error in a c
 | Rome Street Circuit (all **estimated**) | 2: 0.4, 3: -0.2, 5: 0.4, 6: 0.9, 7: 1.1, 8: -0.6, 9: -0.8, 10: -0.9, 11: 1.4, 14: -2.2, 15: -2.3, 18: 1.4, 19: 0.7, none at the others |
 | London ExCeL Circuit | 9: -1.5, 11: 0.6, 12: 0.9, 13: -0.2, 14: -2.4, 15: -0.6, 16: -0.2, 17: 0.1, 18: 0.2, flat at the others (**estimated**) |
 | New York City Street Circuit | almost flat: 0.2 at the middle one of its corners, between -1.2 and 1.4 |
+| Montreal Street Circuit | 1: -0.1, 2: 0.7, 3: 0.3, 4: 1.1, 5: 1.6, 6: -0.1, 7: 0.7, 8: 0.6, 9: 0.0, 10: 0.1, 11: 0.0, 12: 0.5, 13: -1.1, 14: 1.4 |
 | Autodromo Enzo e Dino Ferrari (Imola) | 1: 0.2, Variante Tamburello 0.6, 0.8 and 0.5, Variante Villeneuve 0.3 and 1.0, Tosa 2.3, 8: 0.7, Piratella 3.5, 10: 1.8, Acque Minerali 0.5, 1.2 and 0.6, Variante Alta -1.1 and 0.9, 16: 0.7, Rivazza 1.4 and 0.9, Variante Bassa -0.8 |
 | Autodromo di Pergusa (Enna) | Variante Vivaio -0.7 and 0.7, 3: 0.9, Variante Piscine 1.1 and -0.7, 6: 2.4, Chicane Proserpina 0.8, -0.5, -0.9 and 0.8, Chicane Pineta: estimated, Curvone 3.8, Chicane Zagaria 0.5, -0.7, -0.2 and 1.4, 18: 2.6 |
 | Automotodrom Brno (Masaryk Circuit) | 1: 1.2, 2: -0.2, 3: 1.0, 4: 1.2, 5: 1.1, 6: 1.1, 7: 1.2, 8: 0.9, 9: 1.2, 10: 1.0, 11: 1.4, 12: 1.0, 13: 1.2, 14: 1.1 |
@@ -191,6 +195,21 @@ The largest gaps are mostly on steep climbs and drops, where a 10 m error in a c
 - *Chicagoland's length:* 1.52 miles, as IndyCar measured it. NASCAR uses 1.5. The middle of the road is 1% longer.
 - *Pit lanes* come out along the apron through turns 1 and 2, as at Michigan (`pit_inside`). Where the real ones end is an **estimate**, and so are boxes and speed limits.
 
+**Kansas.** Only the oval, raced anticlockwise. What stands around it is described at "Speedways" in [broadcast.md](broadcast.md#trackside).
+
+![Kansas: the front straight and its stands, the whole lap, the start line, and the pit exit beside the apron in turn 1](screenshots/kansas.jpg)
+
+![Tilt across the track in both ends, from the laser points, and the game's](screenshots/kansas-tilt.png)
+
+- *Heights and edges:* from the points of the USGS laser survey of 2018, measured as at Chicagoland. It is newer than the rebuilding of 2012, which changed the banking. The wall, the white line and the finish line all show.
+- *Width, wall to white line:* 14.1 m on the front straight, 11.5 to 13 m in turns 1 and 2, 14.4 m on the back straight, 13.4 m in turns 3 and 4.
+- *Apron:* flat tarmac inside the white line, measured on the aerial photo of May 2025 (NAIP, 0.55 m to a pixel). It is 7.3 m wide in turns 3 and 4, 8 m at the start line and 13 to 14 m from the end of the front straight through turn 2. In the middle of turn 1 and along the back straight it goes on as concrete for about 47 m, up to the infield's wall. Cars can use the first 15 m of that. The rest is only drawn (`speedways.ts`).
+- *The pit exit takes some of it:* from turn 1 to the back straight a barrier and the pit lane stand on the apron's inner part, so 6 to 7 m is left beside the white line (`pit_gap`). The real one has no barrier there.
+- *The banking is progressive:* 17 degrees at the white line, 18 in the middle and 19 to 20 beside the wall, as published (17 to 20). The front straight has 10 and the back straight 5 to 6, the same all the way across (published: 9 to 11, and 5).
+- *One tilt across the road:* the lap has the 18 degrees of the middle in the turns. The built surface is within 5 cm of the real one over most of the width, and about 10 cm too low beside the wall. What is lost is the extra grip of the top lane.
+- *Length:* 1.52 miles, as IndyCar measured it. NASCAR uses 1.5. The middle of the road is 1% longer.
+- *Pit lane:* comes out along the apron through turns 1 and 2, as at Michigan (`pit_inside`). Where the real one ends is an **estimate**, and so are boxes and speed limits.
+
 **Dover.** Only the oval, raced anticlockwise. What stands around it is listed under "The land around a circuit" below.
 
 ![Dover: from the air, Miles the Monster, the Monster Bridge, the front straight and a race](screenshots/dover.jpg)
@@ -220,7 +239,22 @@ The largest gaps are mostly on steep climbs and drops, where a 10 m error in a c
 - *The start line, the pit boxes and the speed limit lines* are the real ones: the line shows in the laser survey, the boxes' concrete and the yellow lines on the aerial photo of 11 June 2022.
 - *The pit lane* comes out along the apron through turns 1 and 2, as at Michigan. Where it ends is an **estimate**.
 
-**Pit lanes.** Every lane follows the real one: the route, the side of the lap and the places where it leaves and joins come from OpenStreetMap, and match the lanes drawn on Luke's maps (Norisring's is drawn by hand). The last metres at each end are smoothed, because the map joins the roads with a kink. Eight lanes differ from the map: Monza has the longer exit used since 2024, Indianapolis runs through the Speedway's own pit lane, and Milwaukee's, Michigan's, Auto Club's, Chicagoland's, Dover's and Las Vegas's are longer (see Ovals).
+**Homestead-Miami.** Only the oval, raced anticlockwise, without stands or surroundings so far.
+
+![Homestead: the back straight, turns 1 and 2 with the pit lane inside them, turn 3 from above, the whole circuit](screenshots/homestead.jpg)
+
+![Tilt across the track in both ends, from the laser points, and what the game has](screenshots/homestead-tilt.png)
+
+- *Edges:* measured as at Michigan, in the points of Miami-Dade County's own laser survey of April 2021 (about 30 a square metre), which NOAA hosts. The USGS's points don't cover the place. Heights come from Mapterhorn.
+- *Width, wall to white line:* 15.6 m all the way round, then 3.5 m of apron at 3 degrees in the turns. The Speedway publishes 55 ft (16.8 m). Widths here are level; along the slope the turns have 16.5 m.
+- *The banking is progressive*, as published: three lanes of about 5 m at 18, 19 and 20 degrees, from the white line up to the wall, in both ends. The straights have 3 degrees, as the Speedway says (others say 4).
+- *One tilt across the road:* the game has 19 degrees all the way across. So the lane by the wall is 1 degree too flat and the lowest one 1 degree too steep, and the high line doesn't get the extra grip it has in reality. The road's surface is nowhere more than about 15 cm from the real one.
+- *Heights:* the back straight is 4.4 m higher than the front straight.
+- *Pit lane:* the real one is a lane of its own inside the apron. It leaves the back straight before turn 3, where the survey shows the painted line, and goes on round turns 1 and 2 to the back straight. The row of boxes (40.5 m between ours) and the speed limit lines are from the paint on the lane; which of the lines across it are the limit's, and where exactly the lane joins the back straight, are **estimates**.
+- *Barriers inside the turns* are an **estimate** too: in reality there is only grass between the oval and the pit lane.
+- *Lap length:* 1.5 miles is NASCAR's figure. The middle of the road is 0.4% shorter.
+
+**Pit lanes.** Every lane follows the real one: the route, the side of the lap and the places where it leaves and joins come from OpenStreetMap, and match the lanes drawn on Luke's maps (Norisring's is drawn by hand). The last metres at each end are smoothed, because the map joins the roads with a kink. Nine lanes differ from the map: Monza has the longer exit used since 2024, Indianapolis runs through the Speedway's own pit lane, and Milwaukee's, Michigan's, Auto Club's, Chicagoland's, Kansas's, Dover's and Las Vegas's are longer (see Ovals).
 
 Where F1 has raced recently, the row of boxes and the speed limit lines come from the cars' own pit stops (2025, 2020 and 2019). The cars' tracks through the lane match the built lanes to within 1 to 2 m. Hockenheim 2019 has no positions in the pits, so its places come from the cars' speed, good to about 15 m. For the others the boxes stand along the real garages, where the map has them (not at Le Mans, Norisring, Daytona and Indianapolis), and the limit is assumed to start 100 m before the first box and end 60 m after the last. The real rows are shared out over 12 teams, at least 15 m apart.
 
@@ -255,8 +289,10 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 | The Milwaukee Mile | 1342 m | 600 to 860 m | 640 to 824 m | estimate |
 | Auto Club Speedway | 1787 m | 234 to 896 m | 286 to 868 m | estimate |
 | Chicagoland Speedway | 1394 m | 160 to 598 m | 210 to 548 m | estimate |
+| Kansas Speedway | 1604 m | 234 to 686 m | 308 to 632 m | estimate |
 | Dover Motor Speedway | 1360 m | 400 to 858 m | 358 to 892 m | estimate |
 | Las Vegas Motor Speedway | 1507 m | 260 to 812 m | 332 to 760 m | aerial photo |
+| Homestead-Miami Speedway | 1839 m | 610 to 1108 m | 642 to 1088 m | laser survey; limit **estimated** |
 | Autódromo José Carlos Pace (Interlagos) | 1454 m | 320 to 794 m | 478 to 698 m | F1 cars |
 | Fuji Speedway | 1329 m | 568 to 947 m | 668 to 887 m | estimate |
 | Circuit de Monaco | 615 m | 56 to 362 m | 112 to 277 m | F1 cars |
@@ -273,6 +309,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 | Rome Street Circuit | 832 m | 132 to 300 m | 50 to 604 m | estimate |
 | London ExCeL Circuit | 453 m | 122 to 296 m | 98 to 337 m | estimate |
 | New York City Street Circuit | 564 m | 142 to 424 m | 168 to 333 m | estimate |
+| Montreal Street Circuit | 592 m | 320 to 486 m | 94 to 510 m | estimate |
 | Marrakesh Street Circuit | 594 m | 148 to 352 m | 104 to 398 m | estimate |
 | Punta del Este Street Circuit | 463 m | 130 to 310 m | 84 to 347 m | estimate |
 | Seoul Street Circuit | 397 m | 134 to 305 m | 112 to 331 m | estimate |
@@ -295,7 +332,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 - *Mount Panorama banking:* no figures are published. Banking as at Monza, except the way out of Griffins Bend and Forrest's Elbow, which are described as falling away to the outside: about 1 degree there (`camber`).
 - *Suzuka, back straight after Spoon:* from 3,830 to 4,110 m the survey is up to 2.4 m higher than the 2025 F1 cars, probably because it caught the banks beside the road. Heights there are from the cars and banking is estimated. Published height differences are 40.4 m (Formula 1) and 52 m (several Japanese sites); both the survey and the cars say 40.3 m.
 - *Short gaps in the survey:* where a ditch or stream runs under the road or a bridge stands beside it, height and tilt are carried straight across (60 m at Hockenheim, 50 m at Norisring, 66 m at Montreal, 148 m on the highway bridge at Surfers Paradise). At Monaco the same is done for 72 m beside the retaining wall before the Nouvelle Chicane.
-- *Road width* is one number for the whole lap (11 or 12 m; the pit lane 9 m), except on the ovals, at Dijon-Prenois, Bern, Hong Kong and Rome (measured), at Cleveland, at Berlin, at Marrakesh, and at Monaco (10 m, and 8.5 m between the walls above the lower half of the hairpin).
+- *Road width* is one number for the whole lap (11 or 12 m; the pit lane 9 m), except on the ovals, at Dijon-Prenois, Bern, Hong Kong, Rome and on Montreal's streets (measured), at Cleveland, at Berlin, at Marrakesh, and at Monaco (10 m, and 8.5 m between the walls above the lower half of the hairpin).
 - *The land* more than about 15 m from the road follows the real hills to within 1 to 3 m on average. Monaco, Bern and Hong Kong have a model of their own: see The land around a circuit.
 
 **The land around a circuit.** `tracks/land/<id>.json` holds the real land in as few triangles as it can do with; so far Monaco, Bern and Hong Kong have one. `python tracks/source/land.py monaco` makes it, and `client/src/race/land.ts` draws it.
@@ -313,6 +350,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 - *Surfers Paradise's run-off:* tarmac from wall to wall. At turns 3 to 6, 8, 9, 11 and 12 a real street carries straight on, so there the barriers open out to as much as 14 m from the road. The engine lets a barrier move out by a metre in four, so these are wide bays, not narrow escape roads. The depth is an estimate.
 - *Around Michigan and Milwaukee:* `tracks/grounds/<id>.json`, made by `tracks/source/grounds.py` from OpenStreetMap: buildings, roads, camping lanes, woods and ponds. Outlines are real, most heights are guesses by size. Run it again after changing the track, and then `npm run cameras`.
 - *Around Auto Club and Chicagoland:* made the same way. Chicagoland's buildings, roads and lanes are from the map, with heights measured in the laser survey of 2014. Auto Club has warehouses on its land now, so nothing is from the map: its buildings are the ones found in the survey of 2013, and its roads, the road course in the infield, the kart track outside turn 4 and the rows of trees are drawn by hand over that survey. Colours, floodlights, what is parked where and the shape of the mountains are our own.
+- *Around Kansas:* made the same way, from the map and the laser survey of 2018. The two tiers of the stand and the suites have their heights from the survey, and their ends from the aerial photo of May 2025, taken on race day, which also shows where campers, haulers and cars park. The lower tier is under covers on that photo; here it is full. Colours are close to the real ones, floodlights are an impression.
 - *Around Dover* (`trackside/dover.ts` and `tracks/grounds/dover-oval.json`): the stands are those of its biggest years, measured in the laser survey of 2013; most of the ones round the turns are gone today. The hotel, the Monster Bridge and the bridge out of turn 2 are at their real places and heights. The harness track and the brick plaza are traced from the USDA's aerial photo of 2023 (NAIP, public domain). Miles the Monster is as tall as the real one, 14 m, but modelled by eye after Luke's picture. The suites' look, the sponsors' boards and everything parked are our own.
 - *Around Las Vegas:* `tracks/grounds/las-vegas-oval.json`, made the same way. Outlines of buildings and the roads, the infield road course and the half-mile track are from the map; heights are from the laser survey of 2022. The stands' length, depth and height are from that survey too, and the car parks, camper terraces and painted banks from an aerial photo of 2022. The words and badges on the grass, all colours, what is parked where and the shape of the mountains are our own. The road course has a gap of about 20 m, as on the map.
 - *Surfers Paradise's city:* `tracks/city/surfers-paradise.json`, made by `tracks/source/city.py` from OpenStreetMap, as the city is today. Outlines are real. About two in three buildings by the track, and most of the towers, have a height on the map; the rest get a guess by their size. Houses more than 600 m from the lap are left out. Buildings that would stand on the track, or in the way of the TV helicopter, are cut back. Colours, palms, trees and umbrellas are our own. Run the script again after changing the track, and then `npm run cameras`.
@@ -368,6 +406,20 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 ![London: from above with the roof faded, the grid, the way out before turn 4, the ramp down, the chicane under the entrance, the halls, the ramp up, and the way back in](screenshots/london.jpg)
 
 ![London's docks: the dock with the footbridge, the yacht hotel and the cranes, turn 5, the grid, the raised road by the water, the ExCeL from the air, and turns 9 to 18](screenshots/london-docks.jpg)
+
+- *Montreal's streets:* the only Montreal E-Prix, of 2017, round the Maison de Radio-Canada, clockwise (`montreal` is Circuit Gilles-Villeneuve). The FIA's map, the same as Luke's, says which streets. The lap was then moved to the middle between the kerbs in the city's laser survey of 2015, where the strength of the echoes shows kerbs and lane lines like a photo. It is 1.2% shorter than the official 2,745 m.
+- *Montreal's heights* are from Canada's 1 m mosaic of laser surveys (`geo.canada`, which works for any circuit in the country that has one: pick the tile). Highest at turn 10, lowest at turn 6: about 6% up over the motorway from turn 3 to turn 4, 6% down the ramp after turn 5, up to 7.5% up Rue Berri from turn 8. The survey leaves out the bridge between turns 3 and 4; the road goes straight across there, within 10 cm of the bridge deck in the city's laser points.
+- *Montreal's width* is read off that picture, kerb to kerb: 8.2 m on the ramp after turn 5 and 10 to 12 m on Boulevard René-Lévesque and Avenue Papineau. Streets that are 14 to 18 m wide are held to 13 m. The radius of the corners, the walls (1.2 m from the road, further out where the map shows a way straight on) and the pit boxes are **estimates**. The start straight is the northern side of René-Lévesque and the pit lane the southern one.
+
+- *Montreal's city:* `tracks/city/montreal-street.json`, made by `python tracks/source/city.py montreal-street`: 1,585 blocks. Outlines, streets, parks and the river are OpenStreetMap's, as the city is today. The height of every building, and the ground more than about 50 m from the road, are from Canada's laser survey (`roofs` and `relief`). Beyond 560 m from the lap only towers of 45 m or more stand. Radio-Canada's new house, on what was their car park and the paddock in 2017, is left out (`later`).
+- *Montreal's far side is trimmed* to what race cameras can see. Helicopter pictures reach no further than 200 m from the lap, so beyond that only cameras beside the lap look out. `unseen()` in `city.py` lists the buildings and trees that nearer ones hide from them (`hidden`), and `city.ts` leaves those out, with walls that face away from the lap, roofs above the cameras and small streets beyond 350 m. The ground there is drawn in squares up to eight times as big. That took the triangles beyond 200 m from 93,000 to 42,000, and all of them from 454,000 to 403,000. In 172 pictures from race cameras, 0.2% of the pixels changed at most.
+- *Montreal's motorway* runs in its cutting under turn 3, between two tunnels, with its real course and depth (`trench`, and `Cutting` in `trackside/montreal.ts`). Where the lap comes very close, its wall stands up to a few metres further in than the real one. The other road down into the tunnel, west of it, isn't built.
+- *Montreal's landmarks* (`client/src/race/trackside/montreal.ts`): Radio-Canada's tower, the church of Saint-Pierre-Apôtre, the old Viger station, the Bonsecours market, the clock tower, the big wheel, the Jacques-Cartier bridge and Mount Royal with its cross. Places, outlines and main heights are from the map and the survey. Roofs, windows, steelwork, colours and the low studios around Radio-Canada's tower are by eye.
+- *Montreal on race day:* the purple and white walls and the high fences on René-Lévesque follow Luke's photos. Where the stands, crowds, screens, flags, footbridge, parked cars and trees are is **our own**, and the boards carry made-up names.
+
+![Montreal's streets: the whole lap, the start, turn 1 with the way out of the pits, turn 5 and the ramp down, up Rue Berri, and a race at turn 10](screenshots/montreal-street.jpg)
+
+![Montreal's city: turn 1 and the paddock with downtown and Mount Royal behind, the start with the church, turn 3 over the motorway, the ramp and the cutting, the Viger station, and the old port](screenshots/montreal-street-city.jpg)
 
 - *New York:* the 2022 layout on Luke's map, clockwise, set by an aerial photo of 19 July 2022, two days after the race, when the walls, tyre marks, pit tents and footbridges still stood. The photo has 0.6 m to a pixel. The middle of the road measures 2,270 m, 2.2% less than the official 2,320 m.
 - *New York's width* is measured on that photo, wall to wall less 0.6 m on each side, good to about half a metre: 12.8 to 15.2 m on the main straight, 11 to 13 m in turns 1 to 5, about 11 m on the back straight, 8 to 8.8 m each way on Clinton Wharf, where the two directions share the wall in the middle, and 16 m at the hairpin, turn 10. The run-off at turns 7, 8 and 10 (8 to 9 m) is measured too. The pit boxes and speed limit lines are **estimates**.
@@ -491,7 +543,7 @@ Beyond the engine's own fields, `data` has:
 | `pitStops` | where `pitBoxes` and `pitLimit` come from: `f1` or `estimate` |
 | `chicanes` | `[from, to]` for each chicane marked out with kerbs on a wider street |
 | `walls` | on a street circuit, and at Berlin: `{ left, right }`, `[distance, metres]` pairs, how far the walls are from the edges of the road. All of it is tarmac |
-| `tarmac` | tarmac run-off: `{ left, right }`, `[distance, metres]` pairs, from the road's edge to the grass or gravel. A circuit gets it with `paved` in `circuits.py`, or from `photo.py` |
+| `tarmac` | tarmac run-off: `{ left, right }`, `[distance, metres]` pairs, from the road's edge to the grass or gravel. A circuit gets it with `paved` in `circuits.py`, or from `photo.py`. On an oval it is where the apron is wider than `oval.apron` |
 | `barriers` | where the real barriers stand, in the same form (from `photo.py`). Without it, `rules/openwheel/runoff.ts` decides |
 | `paved` | at an airport: `{ left, right }`, `[distance, metres]` pairs, how much tarmac there is past the edges of the road |
 | `oval` | on the ovals and their road courses: `{ outside, apron, runs }`, the side of the wall, the apron's width on the other side, and where the lap is on the oval |
@@ -516,7 +568,7 @@ pip install -r requirements.txt
 python3 build.py spa      # or no name, for all of them
 python3 woods.py dijon    # after it, for the trees, fields and roads around a circuit in a forest
 python3 photo.py dijon    # before that, for the road, run-off and barriers of a circuit measured on an aerial photo
-python3 edges.py          # before that, for the walls and widths of Michigan, Milwaukee, Auto Club, Chicagoland, Dover and Las Vegas
+python3 edges.py          # before that, for the walls and widths of Michigan, Milwaukee, Auto Club, Chicagoland, Kansas, Dover, Las Vegas and Homestead
 ```
 
 `circuits.py` holds each circuit's start line, a few places the lap passes through, its pit lane and its corners, and `bridge`, a place near the crossing, if the lap goes over itself. `build.py` downloads the road and the terrain (into `cache/`), traces, measures and writes `tracks/<id>.json`. Don't edit the JSON files by hand.
@@ -526,7 +578,9 @@ python3 edges.py          # before that, for the walls and widths of Michigan, M
 - Track shapes: **© OpenStreetMap contributors**, Open Database License, by way of Protomaps. The shapes in these files stay under that licence.
 - Heights, by way of Mapterhorn: Spa, Service public de Wallonie (CC BY 4.0). Barcelona and Valencia, scne.es / CNIG (CC BY 4.0). Le Mans, IGN (Licence Ouverte 2.0). Land around Monza, Regione Lombardia (CC BY 4.0). Silverstone, © Environment Agency (Open Government Licence). Portimão, Direção-Geral do Território (CC BY 4.0). Nürburgring, © GeoBasis-DE / LVermGeoRP 2025 (dl-de/by-2-0). Hockenheim, LGL, www.lgl-bw.de (dl-de/by-2-0). Red Bull Ring, BEV (CC BY 4.0). Sachsenring, GeoSN (dl-de/by-2-0). Norisring, Bayerische Vermessungsverwaltung (CC BY 4.0). Montreal and Mosport, Natural Resources Canada (Open Government Licence - Canada). Fuji and Suzuka, Geospatial Information Authority of Japan (under GSI's terms for its map data). Surfers Paradise, © Commonwealth of Australia (Geoscience Australia), 5 m DEM from LiDAR (CC BY 4.0).
 - Monaco: © Mapterhorn. Which national survey it passes on for Monaco is still to be confirmed.
-- Watkins Glen, Laguna Seca, Daytona, Indianapolis, Michigan, Milwaukee, Auto Club, Chicagoland, Dover, Las Vegas, Long Beach and Cleveland (width only): U.S. Geological Survey (public domain).
+- Watkins Glen, Laguna Seca, Daytona, Indianapolis, Michigan, Milwaukee, Auto Club, Chicagoland, Kansas, Dover, Las Vegas, Homestead (heights), Long Beach and Cleveland (width only): U.S. Geological Survey (public domain).
+- Kansas's apron and surroundings: aerial photo of 2025 from the USDA's NAIP (public domain), by way of Microsoft Planetary Computer.
+- Homestead, edges and paint: 2021 Miami-Dade ITD Lidar, Miami-Dade County, by way of NOAA's Digital Coast (no use restrictions).
 - New York: U.S. Geological Survey (public domain), by way of Mapterhorn; aerial photo of 2022 from the USDA's NAIP (public domain), by way of Microsoft Planetary Computer (Las Vegas's pit lane is from one too); heights of the sheds and cranes from the 2014 laser survey of New York City.
 - Interlagos: Prefeitura Municipal de São Paulo, 2017 laser survey, by way of the Registry of Open Data on AWS (listed there under GPL 3.0).
 - Kyalami, Chang, Mount Panorama and Punta del Este: Copernicus DEM, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA.
@@ -539,6 +593,7 @@ python3 edges.py          # before that, for the walls and widths of Michigan, M
 - Hong Kong: ground around the circuit from the 2020 LiDAR survey of the Civil Engineering and Development Department, Government of the Hong Kong SAR, by way of the Common Spatial Data Infrastructure portal (csdi.gov.hk); hills from the Copernicus DEM (© DLR/Airbus, provided under Copernicus by the EU and ESA), by way of Mapterhorn.
 - Rome: Regione Lazio, Carta Tecnica Regionale 1:5,000 with its 5 m heights, 2002-03, and Database Geotopografico (CC BY 4.0).
 - London: Environment Agency, LIDAR Composite, 1 m (Open Government Licence v3.0), by way of Mapterhorn. The surroundings are from OpenStreetMap.
+- Montreal's streets: Natural Resources Canada, High Resolution Digital Elevation Model mosaic (Open Government Licence - Canada); Ville de Montréal, LiDAR aérien 2015 (CC BY 4.0), for the edges of the road.
 - Seoul: Seoul Metropolitan Government, spot heights of the National Geographic Information Institute's 1:5,000 map, 2023 (data.seoul.go.kr, OA-22241; KOGL Type 1).
 - Mugello: Regione Toscana, laser survey "Mugello - Sieve", 2006-07 (CC BY 4.0).
 - Enna-Pergusa: Regione Siciliana, SITR, 2 m terrain model from the 2012-13 flight (CC BY 4.0), by way of Mapterhorn.
