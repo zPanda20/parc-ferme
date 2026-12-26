@@ -647,6 +647,14 @@ const LOOKS: Record<string, Look> = {
       { what: 'flags', at: [1064, 1159], side: 'left', gap: 2, size: 42 },
     ],
   },
+  // The park's roads and parade ground between walls, in dry summer grass. No decoration yet.
+  santiago: {
+    ...DEFAULT,
+    palette: { ...mediterranean, relief: 0, woods: 0 },
+    kerbs: [RED, WHITE],
+    colours: [RED, WHITE, BLUE],
+    plain: true,
+  },
   // Streets between walls, on dry red earth. Its houses, hotels and gardens are in city.ts and marrakesh.ts, the pits in marrakeshRace.ts.
   marrakesh: {
     ...DEFAULT,
