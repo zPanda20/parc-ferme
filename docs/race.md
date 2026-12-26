@@ -160,7 +160,7 @@ Measured with `npm run ovals -- --cars stock --races 4 --laps 8`, per race of 24
 
 | | Daytona | Milwaukee | Bristol | Talladega |
 |---|---|---|---|---|
-| Contacts | 0.5 | 3.75 | 1.25 | 0.25 |
+| Contacts | 0.5 | 3.75 | 3.25 | 0.25 |
 | Spins | 0.25 | 1.75 | 0.75 | 0 |
 
 At Daytona cars lean on each other about 124 times in such a race, and the biggest pack has 22 cars. At Milwaukee there are about 107 slides.
