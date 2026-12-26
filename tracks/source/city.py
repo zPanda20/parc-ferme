@@ -15,7 +15,9 @@ from pathlib import Path
 import mapbox_vector_tile
 import numpy as np
 import shapely
+from pyproj import Transformer
 from scipy.ndimage import distance_transform_edt
+from scipy.spatial import cKDTree
 from shapely import STRtree
 from shapely.geometry import LineString, MultiPoint, Point, Polygon, box as rectangle, shape
 from shapely.ops import unary_union
@@ -74,10 +76,11 @@ CITIES = {
         # Boats lie along the docks this near the lap (m), so many at most.
         'marina': (400, 420),
     },
-    # Burke Lakefront Airport. Its buildings are drawn by hand in client/src/race/trackside/burke.ts, and downtown isn't drawn yet.
+    # Burke Lakefront Airport, with downtown behind it.
     'cleveland': {
         'area': (-81.715, 41.490, -81.655, 41.540),
-        'reach': 320,
+        'reach': 900,
+        'towers': 40,
         'margin': 900,
         'highways': True,
         'through': True,
@@ -86,8 +89,20 @@ CITIES = {
         'level': 174.74,
         # Metres up for each metre from the water: a bank of stones, not a beach.
         'rise': 0.45,
-        # Grass wherever there is no road or apron, and no buildings from the map.
-        'open': True,
+        # Grass on the airport and this near to the lap (m), wherever there is no road or apron, and trees that were measured.
+        'open': 330,
+        # The survey that gives buildings their heights where the map has none. Downtown stands on a bluff 20 m above the airport.
+        'laser': 'OH_Statewide_Phase1_1_2019',
+        # Drawn by hand in client/src/race/trackside/downtown.ts.
+        'landmarks': {'key tower': [(-81.69387, 41.50108)], 'stadium': [(-81.70077, 41.50607)], 'rock hall': [(-81.69544, 41.50838)]},
+        # And in burke.ts: the airport itself, with the submarine. The freighter is in downtown.ts.
+        'drawn': [
+            (75, [(-81.6906, 41.51105), (-81.68248, 41.51488)]),
+            (75, [(-81.6683, 41.52251)]),
+            (12, [(-81.69182, 41.5098), (-81.69145, 41.51038)]),
+            (30, [(-81.69805, 41.50927)]),
+            (45, [(-81.69544, 41.50838)]),
+        ],
         # Boats out on the lake, this near to and this far from the lap (m).
         'afloat': (90, 460, 26),
     },
@@ -196,13 +211,35 @@ def runs(values):
     return [int(v) for a, b in zip(np.r_[0, ends[:-1]], ends) for v in (values[a], b - a)]
 
 
-def buildings_of(layer, clear, air, lap, c):
+def measured(c, to_track):
+    """The height of the roof over a shape (m above the start line), from the laser points on it, and of the ground there."""
+    points = geo.class_points(geo.CACHE / 'cities' / f"{c['laser']}.npy", c['area'], f"{geo.USGS_POINTS}{c['laser']}/", 3857, (1, 6), 11)
+    x, z = to_track(*Transformer.from_crs(3857, 4326, always_xy=True).transform(points[:, 0], points[:, 1])).T
+    tree = cKDTree(np.column_stack([x, z]))
+
+    def roof(g):
+        middle = g.centroid.coords[0]
+        near = tree.query_ball_point(middle, math.sqrt(g.minimum_rotated_rectangle.area) + 5)
+        on = points[near][shapely.contains_xy(g, x[near], z[near]), 2] if near else []
+        # Not the masts on it.
+        return float(np.percentile(on, 85)) if len(on) > 12 else None
+
+    return roof
+
+
+def buildings_of(layer, clear, air, lap, c, height_of=None):
     whole = joined([((t.get('height'), t.get('min_height', 0)), g) for t, g in layer if t['kind'] == 'building'])
     parts = joined([((t.get('height'), t.get('min_height', 0)), g) for t, g in layer if t['kind'] == 'building_part' and t.get('height')])
     inside = STRtree([g for _, g in parts])
     blocks = []
     for (height, _), g in whole:
         mine = [parts[i] for i in inside.query(g) if parts[i][1].representative_point().within(g)]
+        if height_of and (g.distance(lap) < c['reach'] or (height or 99) >= c['towers'] / 2):
+            rest = g.difference(unary_union([p for _, p in mine]))
+            blocks += [(low, height_of(p, high), p) for (high, low), p in mine]
+            if rest.area > 0.15 * g.area:
+                blocks.append((0, height_of(rest, None if mine else height), rest))
+            continue
         height = height or guess(g.area, *g.centroid.coords[0])
         if mine:
             blocks += [(low, high, p) for (high, low), p in mine]
@@ -346,7 +383,7 @@ def build(track_id):
     water = unary_union([g for g in polygons([water]) if g.area > 1500])
     ocean = unary_union([g.buffer(0.2) for t, g in map_['water'] if t['kind'] == 'ocean' and 'Polygon' in g.geom_type])
     sand = unary_union([g.buffer(0.5) for t, g in map_['landuse'] if t['kind'] in ('beach', 'sand')])
-    green = unary_union([g.buffer(0.2) for t, g in map_['landuse'] if t['kind'] in PARKS])
+    green = unary_union([g.buffer(0.2) for t, g in map_['landuse'] if t['kind'] in PARKS or ('open' in c and t['kind'] == 'aerodrome')])
 
     # Metres to the shore, more than 0 on land, and what covers the ground: 0 city, 1 park, 2 sand.
     xs, zs = np.arange(x0, x1 + GRID, GRID / 3), np.arange(z0, z1 + GRID, GRID / 3)
@@ -355,7 +392,7 @@ def build(track_id):
     shore = (distance_transform_edt(~wet) - distance_transform_edt(wet)) * GRID / 3
     shore = np.clip(np.round(shore[::3, ::3] / SHORE * 127), -127, 127).astype(np.int8)
     fine = np.meshgrid(np.arange(x0, x1, COVER), np.arange(z0, z1, COVER))
-    cover = np.where(shapely.contains_xy(sand, *fine), 2, np.where(c.get('open', False) | shapely.contains_xy(green, *fine), 1, 0))
+    cover = np.where(shapely.contains_xy(sand, *fine), 2, np.where(shapely.contains_xy(lap.buffer(c.get('open', 0)), *fine) | shapely.contains_xy(green, *fine), 1, 0))
 
     streets = []
     paved = unary_union([lap.buffer(14), LineString(pit).buffer(10)]).union(clear)
@@ -364,7 +401,7 @@ def build(track_id):
         gone = lap.buffer(6) if c.get('through') else paved
         merged = shapely.line_merge(unary_union(lines)).intersection(frame).difference(gone)
         for g in getattr(merged, 'geoms', [merged]):
-            if 'Line' in g.geom_type and g.length > 25 and (kind == 'highway' or (kind == 'major_road' and not c.get('open')) or g.distance(lap) < c['reach']):
+            if 'Line' in g.geom_type and g.length > 25 and (kind != 'minor_road' or g.distance(lap) < c['reach']):
                 streets.append([width, *[round(v, 1) for p in shapely.simplify(g, 1.5).coords for v in p]])
 
     # What longBeach.ts draws by hand is not drawn twice.
@@ -402,7 +439,20 @@ def build(track_id):
         trees = scattered(rng, lawns, 13, 420)
     umbrellas = scattered(rng, sand.intersection(lap.buffer(230)).difference(ocean.buffer(16)).buffer(-14), 11, 110)
 
-    buildings = [] if c.get('open') else buildings_of(layer, clear, flight(points[::3]), lap, c)
+    height_of = None
+    if 'laser' in c:
+        roof = measured(c, to_track)
+        ground = geo.survey(circuit['data'], c['area'])
+
+        def above(g, height):
+            """Metres above the airport, which is flat in the game: the bluff and the building on it."""
+            x, z = g.centroid.coords[0]
+            floor = float(ground(*net.lonlat(np.array([[x + origin[0], origin[1] - z]])))[0]) - circuit['altitude']
+            top = roof(g)
+            return max(3.5, floor + height if height else top - circuit['altitude'] if top else floor + guess(g.area, x, z))
+
+        height_of = above
+    buildings = buildings_of(layer, clear, flight(points[::3]), lap, c, height_of)
     out = {
         'notes': 'Built by tracks/source/city.py from OpenStreetMap. (c) OpenStreetMap contributors, ODbL.',
         'sea': round(-level, 2),

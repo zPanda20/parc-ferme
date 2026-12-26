@@ -13,7 +13,7 @@ import type { Room } from './room';
 
 const WAY = (32.119 / 180) * Math.PI;
 /** Where the western end of the main runway is on the track. */
-const FRAME = { x: -733.2, z: 280.2, dirX: Math.cos(WAY), dirZ: -Math.sin(WAY) };
+export const FRAME = { x: -733.2, z: 280.2, dirX: Math.cos(WAY), dirZ: -Math.sin(WAY) };
 
 const WHITE = '#eceae4';
 const CREAM = '#ded6c6';
@@ -109,7 +109,7 @@ export function burke(track: Track, room: Room, sea: number): THREE.Mesh[] {
 }
 
 /** A box over a rectangle. */
-function block(s: Site, [a, b, north, south]: Rect, from: number, to: number, walls: string, top = ROOF): void {
+export function block(s: Site, [a, b, north, south]: Rect, from: number, to: number, walls: string, top = ROOF): void {
   s.box((a + b) / 2, (north + south) / 2, from, [b - a, south - north, to - from], walls, top);
 }
 

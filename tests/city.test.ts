@@ -109,7 +109,7 @@ const field = new Room(airport, barriersOf(airport, runoff.width));
 const burke = buildCity(airport, field, lookOf('cleveland').palette)!;
 
 test('Cleveland has its lake to the north and its airport on dry land', () => {
-  expect(new Set(burke.meshes.map(({ name }) => name))).toEqual(new Set(['Aprons', 'Landmarks', 'Markings', 'Planes', 'Streets', 'Water']));
+  expect(new Set(burke.meshes.map(({ name }) => name))).toEqual(new Set(['Aprons', 'City', 'Landmarks', 'Markings', 'Planes', 'Skyline', 'Streets', 'Water']));
   const water = burke.meshes.find(({ name }) => name === 'Water')!.position.y;
   const lap = airport.paths.main;
   for (let s = 0; s < lap.length; s += 15) {
@@ -132,10 +132,20 @@ test('nothing at Cleveland stands on the track, and it stays light', () => {
   expect(parked.length).toBeGreaterThan(12);
   expect(parked.filter(([x, z]) => !field.clearOfLap(x, z, 10))).toEqual([]);
   // The windsock is inside the lap; all else is outside it. Leaves may hang over a wall a little.
-  const standing = cornersOf([...burke.meshes.filter(({ name }) => name === 'Landmarks'), ...plants.meshes]);
+  const standing = cornersOf([...burke.meshes.filter(({ name }) => ['City', 'Landmarks', 'Skyline'].includes(name)), ...plants.meshes]);
   expect(standing.filter(([x, , z]) => !field.clearOfLap(x, z, -0.8))).toEqual([]);
   const each = planes.reduce((sum, { geometry, count }) => sum + (geometry.attributes.position!.count / 3) * count, 0);
   const fixed = cornersOf([...burke.meshes.filter(({ name }) => name !== 'Planes'), ...plants.meshes]).length / 3;
-  expect(each + fixed).toBeLessThan(40_000);
-  expect(burke.meshes.length + plants.meshes.length + burke.boats.length).toBeLessThan(40);
+  expect(each + fixed).toBeLessThan(60_000);
+  expect(burke.meshes.length + plants.meshes.length + burke.boats.length).toBeLessThan(110);
+});
+
+test('downtown Cleveland stands to the south-west of its airport, with Key Tower the highest', () => {
+  const skyline = cornersOf(burke.meshes.filter(({ name }) => name === 'Skyline'));
+  const [x, y, z] = skyline.reduce((top, p) => (p[1] > top[1] ? p : top));
+  // On the bluff, 20 m above the airport.
+  expect(y).toBeCloseTo(309, 0);
+  expect(x).toBeLessThan(airport.bounds()[0]);
+  expect(z).toBeGreaterThan(airport.bounds()[3]);
+  expect(Math.max(...cornersOf(burke.meshes.filter(({ name }) => name === 'City')).map(([, high]) => high))).toBeLessThan(y);
 });

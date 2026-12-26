@@ -17,6 +17,7 @@ import { boats } from './boats';
 import { FlatBuilder, hash2, type V3 } from './build';
 import { besideBurke, burke } from './burke';
 import { besideLandmark, longBeach as drawLongBeach, type Outlines } from './longBeach';
+import { downtown, type Skyline } from './downtown';
 import type { Palette } from './looks';
 import type { Room } from './room';
 import { drawTrees } from './trees';
@@ -37,8 +38,8 @@ interface CityMap {
   coast: number[][];
   /** Bottom and top (m above the ground), detail (0 to 2), then x, z of each corner. */
   buildings: number[][];
-  /** Outlines, as x, z of each corner, of what longBeach.ts builds by hand. */
-  landmarks?: Outlines;
+  /** Outlines, as x, z of each corner, of what longBeach.ts and downtown.ts build by hand. */
+  landmarks?: object;
   /** Width, then x, z of each point. */
   streets: number[][];
   palms: number[];
@@ -109,7 +110,9 @@ export function buildCity(track: Track, room: Room, palette: Palette): City | nu
   if (!map) return null;
   const ground = shapeOf(track, room, map, palette);
   const north = map.side === 'north';
-  const landmarks = map.landmarks ? drawLongBeach(map.landmarks, room, ground.heightAt, map.sea) : north ? burke(track, room, map.sea) : [];
+  const landmarks = north
+    ? [...burke(track, room, map.sea), downtown(map.landmarks as Skyline, map.sea)]
+    : map.landmarks ? drawLongBeach(map.landmarks as Outlines, room, ground.heightAt, map.sea) : [];
   const buildings = drawBuildings(map, ground.heightAt);
   return {
     ground,
@@ -150,12 +153,21 @@ function plant(map: CityMap, room: Room, heightAt: (x: number, z: number) => num
 }
 
 /** Finds the buildings near a place by map square. */
-function closedBy({ buildings, landmarks, side }: CityMap, toShore: (x: number, z: number) => number): City['closed'] {
+function closedBy({ buildings, landmarks, side, streets }: CityMap, toShore: (x: number, z: number) => number): City['closed'] {
   const CELL = 24;
   /** Nothing is asked for with more room than this (m). */
   const MOST = 6;
   const cells = new Map<string, number[][]>();
-  for (const ring of [...buildings.map((b) => b.slice(3)), ...Object.values(landmarks ?? {})]) {
+  // The airport's paddock has a street behind it.
+  const lanes = side !== 'north' ? [] : streets.flatMap(([width, ...line]) =>
+    Array.from({ length: line.length / 2 - 1 }, (_, i) => {
+      const [ax, az, bx, bz] = line.slice(2 * i, 2 * i + 4) as [number, number, number, number];
+      const share = width! / 2 / (Math.hypot(bx - ax, bz - az) || 1);
+      const [nx, nz] = [(az - bz) * share, (bx - ax) * share];
+      return [ax + nx, az + nz, bx + nx, bz + nz, bx - nx, bz - nz, ax - nx, az - nz];
+    }),
+  );
+  for (const ring of [...lanes, ...buildings.map((b) => b.slice(3)), ...(Object.values(landmarks ?? {}) as number[][])]) {
     const [xs, zs] = [0, 1].map((k) => ring.filter((_, i) => i % 2 === k)) as [number[], number[]];
     const from = [Math.min(...xs) - MOST, Math.min(...zs) - MOST].map((v) => Math.floor(v / CELL)) as [number, number];
     const to = [Math.max(...xs) + MOST, Math.max(...zs) + MOST].map((v) => Math.floor(v / CELL)) as [number, number];
@@ -178,7 +190,7 @@ function closedBy({ buildings, landmarks, side }: CityMap, toShore: (x: number, 
   };
   return (x, z, margin) =>
     toShore(x, z) < 4 + margin ||
-    (landmarks !== undefined && besideLandmark(x, z, margin)) ||
+    (landmarks !== undefined && side !== 'north' && besideLandmark(x, z, margin)) ||
     (side === 'north' && besideBurke(x, z, margin)) ||
     (cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`)?.some((ring) => near(ring, x, z, Math.min(MOST, margin + 0.5))) ?? false);
 }
@@ -238,6 +250,7 @@ function shapeOf(track: Track, room: Room, map: CityMap, palette: Palette): Grou
     colourAt: (x, z, grain, out) => {
       if (north) {
         if (toShore(x, z) < 6) return out.lerpColors(STONES[0]!, STONES[1]!, grain);
+        if (coverAt(x, z) === 0) return out.lerpColors(PAVEMENT[0]!, PAVEMENT[1]!, grain);
         // Mown in patches, as on the other circuits.
         const patch = 0.5 + 0.5 * Math.sin(x / 53 + Math.cos(z / 41) * 2);
         return out.lerpColors(grass[1]!, grass[2]!, patch * 0.8 + grain * 0.2);
