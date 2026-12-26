@@ -28,6 +28,7 @@
   "milwaukee-oval": {"lap":21.91,"corners":1.534,"rain":1.03,"pit":12.3},
   "monaco": {"lap":78.83,"corners":0.809,"rain":1.23,"pit":9.9},
   "montreal": {"lap":79.97,"corners":0.563,"rain":0.98,"pit":14.7},
+  "montreal-street": {"lap":62.82,"corners":0.772,"rain":1.09,"pit":14.3},
   "monza": {"lap":87.64,"corners":0.438,"rain":0.9,"pit":20.7},
   "mosport": {"lap":56.77,"corners":0.417,"rain":1.49,"pit":13.2},
   "mount-panorama": {"lap":97.52,"corners":0.51,"rain":1.17,"pit":10.8},

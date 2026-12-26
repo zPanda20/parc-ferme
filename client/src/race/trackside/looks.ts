@@ -677,6 +677,14 @@ const LOOKS: Record<string, Look> = {
       { what: 'palms', at: [330, 560], side: 'right', gap: 5, size: 18 },
     ],
   },
+  // Downtown streets between walls: bare ground beside them. No decoration yet.
+  'montreal-street': {
+    ...DEFAULT,
+    palette: { ...lowland, relief: 0, bounce: '#a3a198', woods: 0 },
+    kerbs: [RED, WHITE],
+    colours: [BLUE, WHITE, RED],
+    plain: true,
+  },
   // The Rambla between walls, with the beach and the ocean beside it: city.ts, from the map. No decoration yet.
   'punta-del-este': {
     ...DEFAULT,
