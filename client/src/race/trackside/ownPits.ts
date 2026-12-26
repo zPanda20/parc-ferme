@@ -3,9 +3,11 @@ import type { Track } from 'race-manager-3d-engine';
 import type { Solid } from 'race-manager-3d-engine/director';
 import type * as THREE from 'three';
 import { BRNO, brnoPits } from './brnoPits';
+import { ENNA, ennaPits } from './ennaPits';
 import { imolaPits, PADDOCK, type OwnPits } from './imolaPits';
 
 export const OWN_PITS: Record<string, OwnPits & { build: (track: Track) => { group: THREE.Group; solids: Solid[] } }> = {
   imola: { ...PADDOCK, build: imolaPits },
   brno: { ...BRNO, build: brnoPits },
+  'enna-pergusa': { ...ENNA, build: ennaPits },
 };

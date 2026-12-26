@@ -11,6 +11,7 @@ const TRACK_CREDITS = [
   'Mount Panorama, averaged with the above: NASA SRTM (public domain), by way of the Terrain Tiles on AWS.',
   'Brno: © ČÚZK, laser surveys "DMR 5G" and "DMP 1G" (CC BY 4.0).',
   'Imola: Regione Emilia-Romagna, laser survey "DTM RER 2022" (CC BY 4.0).',
+  'Enna-Pergusa: Regione Siciliana, SITR, 2 m terrain model from the 2012-13 flight (CC BY 4.0), by way of Mapterhorn.',
   'Mugello: Regione Toscana, laser survey "Mugello - Sieve", 2006-07 (CC BY 4.0).',
 ];
 

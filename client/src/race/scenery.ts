@@ -7,6 +7,7 @@ import type { Solid } from 'race-manager-3d-engine/director';
 import * as THREE from 'three';
 import { gravelBeside } from '../../../rules/openwheel/gravel';
 import { apronBeside, inChicane, runoff } from '../../../rules/openwheel/runoff';
+import { buildBasin } from './basin';
 import { buildBridge } from './bridge';
 import { plainGrass, type GroundShape } from './ground';
 import { buildPitLane } from './pitLane';
@@ -14,8 +15,8 @@ import type { Land } from './land';
 import { buildSea } from './sea';
 import { hash2 } from './trackside/build';
 import { buildCity } from './trackside/city';
-import { OWN_PITS } from './trackside/ownPits';
 import { lookOf } from './trackside/looks';
+import { OWN_PITS } from './trackside/ownPits';
 import { Room } from './trackside/room';
 import { buildTown } from './trackside/town';
 import { buildTrackside, tyreWalls } from './trackside/trackside';
@@ -57,6 +58,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
   const sea = real?.sea;
   const look = lookOf(track.def.id);
   const { palette, kerbs } = look;
+  const basin = buildBasin(track, palette);
   const { main } = track.paths;
   const half = (s: number) => main.halfAt(main.wrap(s));
   const others = track.routes.filter((id) => id !== 'main').map((id) => track.paths[id]!);
@@ -79,7 +81,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
   for (let at = 0; at < main.length; at += 10)
     for (const lateral of [-VERGE_REACH, -VERGE_REACH / 2, 0, VERGE_REACH / 2, VERGE_REACH])
       lowest = Math.min(lowest, track.heightAt(...main.pointAt(at, lateral)));
-  if (sea === undefined) land.position.y = lowest - 1;
+  if (sea === undefined) land.position.y = Math.min(lowest, basin?.bottom ?? lowest) - 1;
   // Where the race stops cars, so that they never hit anything people can't see.
   const barriers = barriersOf(track, runoff.width);
   const room = new Room(track, barriers);
@@ -207,6 +209,8 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
     ...beside(1),
     chequers(track),
     ...around.meshes,
+    ...(basin?.meshes ?? []),
+    ...(basin?.plant(room) ?? []),
     ...(city?.meshes ?? []),
     ...(city?.boats ?? []),
     ...(town?.meshes ?? []),
@@ -218,7 +222,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
   return {
     group,
     solids: [...around.solids, ...pits.solids, ...(own?.solids ?? []), ...bridge.solids, ...(city?.solids ?? []), ...plants.solids, ...(town?.solids ?? [])],
-    ground: city?.ground ?? null,
+    ground: city?.ground ?? basin?.ground ?? null,
   };
 }
 

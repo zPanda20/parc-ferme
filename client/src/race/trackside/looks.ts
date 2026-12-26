@@ -294,6 +294,23 @@ const LOOKS: Record<string, Look> = {
       { what: 'bleachers', at: [4640, 4775], side: 'left', gap: 29, size: 64 },
     ],
   },
+  // Its hills are the real ones (basin.ts), so there are none on the horizon.
+  'enna-pergusa': {
+    ...DEFAULT,
+    palette: { ...mediterranean, relief: 0, woods: 0, tall: 1.35, round: 0.82 },
+    colours: [GREEN, WHITE, RED],
+    stands: [0, 0],
+    country: true,
+    haze: [900, 9500],
+    // Stands at the chicanes are our own idea: the real ones are set up for big races only.
+    extras: [
+      { what: 'bleachers', at: [330, 400], side: 'left', gap: 14, size: 34 },
+      { what: 'bleachers', at: [900, 940], side: 'left', gap: 8, size: 36 },
+      { what: 'bleachers', at: [2060, 2135], side: 'left', gap: 8, size: 36 },
+      { what: 'bleachers', at: [4440, 4480], side: 'left', gap: 10, size: 36 },
+      { what: 'flags', at: [4760, 4900], side: 'left', gap: 2, size: 28 },
+    ],
+  },
   brno: {
     ...DEFAULT,
     palette: { ...forest, relief: 0.5, round: 0.6, woods: 0 },

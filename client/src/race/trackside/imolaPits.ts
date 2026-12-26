@@ -57,6 +57,8 @@ export interface OwnPits {
   /** Rows for the trucks and tents. */
   trucks: { frame: Frame; long: number }[];
   tents: { frame: Frame; long: number }[];
+  /** A stand of its own, with people on it. */
+  stand?: { frame: Frame; long: number; deep: number; build: (site: Site, people: V3[], rng: () => number) => void };
 }
 
 /** Where they stand, and the paddock behind them: the line down its middle, how wide it is, and rows for the trucks. */
