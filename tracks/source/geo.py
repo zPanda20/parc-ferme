@@ -3,7 +3,7 @@
 - Roads: OpenStreetMap, as Protomaps vector tiles.
 - Heights: Mapterhorn terrain tiles (national laser surveys), USGS 1 m for Watkins Glen and Long Beach, the city of
   São Paulo's laser points for Interlagos, the region of Tuscany's 1 m survey for Mugello,
-  the region of Emilia-Romagna's 0.5 m survey for Imola, IGN's LiDAR HD (0.5 m) for Dijon, the Czech survey office's
+  the region of Emilia-Romagna's 0.5 m survey for Imola, IGN's LiDAR HD (0.5 m) for Dijon and Paris, the Czech survey office's
   2 m grid for Brno, Hong Kong's 0.5 m survey, the region of Lazio's 5 m grid for Rome,
   Canada's 1 m mosaic for Montreal's streets, the city's spot heights for Seoul, Copernicus 30 m
   where nothing better is open.
@@ -536,6 +536,22 @@ def marrakesh_slope(name, box):
     def at(lon, lat):
         x, y = local.transform(lon, lat)
         return 1.275 * (0.00266 * x - 0.01001 * y)
+
+    return at
+
+
+def santiago_slope(name, box):
+    """(lon, lat) -> metres above the middle of the box, for the one even slope Parque O'Higgins lies on, down to the south-west.
+
+    Fitted to the streets within 700 and 1,100 m in three satellite surveys (Copernicus, SRTM and ALOS), which agree on it to about 0.1%.
+    Cell by cell they show the park's trees and arena instead.
+    """
+    lon, lat = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+    local = Transformer.from_crs(4326, CRS.from_proj4(f'+proj=tmerc +lat_0={lat} +lon_0={lon} +k=1 +ellps=WGS84'), always_xy=True)
+
+    def at(lon, lat):
+        x, y = local.transform(lon, lat)
+        return 0.0075 * x + 0.0062 * y
 
     return at
 

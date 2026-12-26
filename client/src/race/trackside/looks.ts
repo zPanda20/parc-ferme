@@ -150,7 +150,7 @@ const PALETTES = {
 /** Something that stands at one place beside the lap. */
 export interface Extra {
   what:
-    | 'timbered-house' | 'old-pits' | 'farmhouse' | 'church' | 'ferris-wheel' | 'hill-sign' | 'windmill' | 'vip-hall' | 'sambadrome'
+    | 'timbered-house' | 'old-pits' | 'farmhouse' | 'church' | 'ferris-wheel' | 'hill-sign' | 'windmill' | 'vip-hall' | 'elipse' | 'sambadrome'
     | 'cows' | 'floodlights' | 'palms' | 'camps' | 'kangaroos'
     | 'grandstand' | 'covered-stand' | 'bleachers' | 'tents' | 'flags' | 'crowd';
   /** Metres from the start line, or for those on the last two lines a stretch of the lap. */
@@ -714,6 +714,75 @@ const LOOKS: Record<string, Look> = {
       { what: 'crowd', at: [1059, 1179], side: 'left', gap: 2.4, size: 4 },
       { what: 'flags', at: [244, 439], side: 'left', gap: 8, size: 42 },
       { what: 'flags', at: [1064, 1159], side: 'left', gap: 2, size: 42 },
+    ],
+  },
+  // The park's roads and parade ground between walls, in dry summer grass. The arena and the building over the road are in santiago.ts, the rest of the park in city.ts and santiagoPark.ts.
+  santiago: {
+    ...DEFAULT,
+    // Planes, elms and oaks, with a cedar here and there.
+    palette: { ...mediterranean, sky: '#bcd4e8', trees: ['#4f7038', '#5d7f40', '#456633', '#6c8a48', '#3c5a34'], full: true, tall: 1.3, relief: 0, woods: 0 },
+    kerbs: [RED, WHITE],
+    // Purple and turquoise, as on the flags and signs in a photo of the race in 2020.
+    colours: ['#4a3488', '#21a3bd', WHITE],
+    wall: ['#4a3488', '#21a3bd'],
+    bothWalls: true,
+    stands: [5, 2],
+    street: true,
+    towns: ['SANTIAGO', 'CHILE'],
+    // The Andes, 25 to 60 km to the east.
+    horizon: { peaks: { height: 560, from: 18, to: 168, apart: 6 } },
+    haze: [900, 6500],
+    bridge: 2290,
+    // Where the stands and crowds were isn't known: all but the reviewing stand are our own.
+    extras: [
+      { what: 'elipse', at: 20, side: 'left', gap: 0, size: 115 },
+      { what: 'crowd', at: [890, 985], side: 'right', gap: 2.4, size: 4 },
+      { what: 'flags', at: [990, 1118], side: 'right', gap: 2, size: 42 },
+      { what: 'bleachers', at: [1238, 1318], side: 'left', gap: 4, size: 38 },
+      { what: 'crowd', at: [1330, 1450], side: 'left', gap: 2.4, size: 5 },
+      { what: 'flags', at: [1460, 1590], side: 'right', gap: 2, size: 42 },
+      { what: 'crowd', at: [1600, 1665], side: 'right', gap: 2.4, size: 5 },
+      // The fan village on the lawns beside the parade ground.
+      { what: 'palms', at: [1720, 1930], side: 'right', gap: 5, size: 21 },
+      { what: 'tents', at: [1730, 1930], side: 'right', gap: 30, size: 33 },
+      { what: 'crowd', at: [1740, 1900], side: 'right', gap: 2.4, size: 5 },
+    ],
+  },
+  // Streets between walls around Les Invalides.
+  paris: {
+    ...DEFAULT,
+    palette: { ...lowland, relief: 0, woods: 0, bounce: '#a8a69d', trees: ['#3f5c34', '#4a673b', '#567443', '#35502e', '#637f49'], full: true },
+    kerbs: [RED, WHITE],
+    colours: ['#1f3f9c', '#f5c81e', WHITE],
+    // Blue and yellow, as in Luke's photos of the race.
+    wall: ['#1f3f9c', '#f5c81e'],
+    bothWalls: true,
+    tyres: ['#1f3f9c', '#f5c81e'],
+    // Les Invalides, its lawns and trees, the houses, the Seine and the Eiffel Tower are in city.ts and paris.ts, from the national map and survey.
+    over: true,
+    haze: [900, 5200],
+    stands: [0, 0],
+    street: true,
+    towns: ['PARIS', 'INVALIDES'],
+    // Where they are along the lap, and all below, is our own.
+    bridge: [430, 1390],
+    extras: [
+      { what: 'grandstand', at: [205, 330], side: 'right', gap: 3, size: 40 },
+      { what: 'bleachers', at: [345, 600], side: 'right', gap: 3, size: 36 },
+      { what: 'bleachers', at: [200, 600], side: 'left', gap: 3, size: 30 },
+      { what: 'bleachers', at: [1000, 1060], side: 'right', gap: 3, size: 26 },
+      { what: 'bleachers', at: [1180, 1540], side: 'right', gap: 3, size: 34 },
+      { what: 'bleachers', at: [1590, 1690], side: 'right', gap: 3, size: 30 },
+      { what: 'bleachers', at: [30, 140], side: 'right', gap: 3, size: 30 },
+      { what: 'crowd', at: [180, 610], side: 'left', gap: 2.4, size: 4 },
+      { what: 'crowd', at: [640, 750], side: 'right', gap: 2.4, size: 5 },
+      { what: 'crowd', at: [830, 880], side: 'left', gap: 2.4, size: 5 },
+      { what: 'crowd', at: [970, 1070], side: 'left', gap: 2.4, size: 5 },
+      { what: 'crowd', at: [1170, 1550], side: 'left', gap: 2.4, size: 4 },
+      { what: 'crowd', at: [1575, 1700], side: 'left', gap: 2.4, size: 5 },
+      { what: 'flags', at: [640, 750], side: 'left', gap: 2, size: 36 },
+      { what: 'flags', at: [1600, 1690], side: 'left', gap: 2, size: 36 },
+      { what: 'flags', at: [40, 140], side: 'left', gap: 2, size: 36 },
     ],
   },
   // Streets between walls, on dry red earth. Its houses, hotels and gardens are in city.ts and marrakesh.ts, the pits in marrakeshRace.ts.
