@@ -14,13 +14,13 @@ interface TrackFile {
 
 const files = readdirSync('tracks').filter((f) => f.endsWith('.json') && f !== 'test-circuit.json');
 // Laps that may differ more from the official length: Norisring and Surfers Paradise are drawn by hand, and ovals are officially measured nearer the inside.
-const LENGTH_WITHIN: Record<string, number> = { norisring: 0.008, 'surfers-paradise': 0.013, daytona: 0.006, 'indianapolis-oval': 0.012 };
-const STEEP: Record<string, number> = { daytona: 36, 'daytona-oval': 36, indianapolis: 13, 'indianapolis-oval': 11, 'michigan-oval': 19 }; // degrees; the ovals' turns are banked at 31, 9 and 18
+const LENGTH_WITHIN: Record<string, number> = { norisring: 0.008, 'surfers-paradise': 0.013, daytona: 0.006, 'indianapolis-oval': 0.012, 'chicagoland-oval': 0.012 };
+const STEEP: Record<string, number> = { daytona: 36, 'daytona-oval': 36, indianapolis: 13, 'indianapolis-oval': 11, 'michigan-oval': 19, 'auto-club-oval': 16, 'chicagoland-oval': 20 }; // degrees; the ovals' turns are banked at 31, 9, 18, 14 and 18
 const PIT_ANGLE: Record<string, number> = { spa: 22 }; // degrees; Spa's lane leaves in the middle of the chicane
 const gap = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const lengthOf = (points: Point[]) => points.slice(1).reduce((sum, p, i) => sum + gap(points[i]!, p), 0);
 
-test('all thirty-two layouts are there', () => expect(files).toHaveLength(32));
+test('all thirty-four layouts are there', () => expect(files).toHaveLength(34));
 
 test('the lobby lists every track file once', () => {
   const ids = files.map((f) => f.replace('.json', ''));
@@ -40,7 +40,7 @@ test.each(TRACKS.map((t) => t.id))('%s has its TV cameras, all on the lap', (id)
   }
 });
 
-test.each(['daytona', 'daytona-oval', 'indianapolis', 'indianapolis-oval', 'michigan-oval', 'milwaukee-oval'])('%s runs smoothly along its oval', (id) => {
+test.each(['daytona', 'daytona-oval', 'indianapolis', 'indianapolis-oval', 'michigan-oval', 'milwaukee-oval', 'auto-club-oval', 'chicagoland-oval'])('%s runs smoothly along its oval', (id) => {
   const track = new Track(trackDef(id));
   const { main } = track.paths;
   const { runs } = track.def.data!.oval as { runs: [number, number][] };

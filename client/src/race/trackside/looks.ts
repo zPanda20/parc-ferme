@@ -332,6 +332,9 @@ const LOOKS: Record<string, Look> = {
   },
   indianapolis,
   'indianapolis-oval': indianapolis,
+  // Only the track so far, without stands and trees round it.
+  'auto-club-oval': { ...american, palette: { ...golden, relief: 0 }, plain: true },
+  'chicagoland-oval': { ...american, palette: { ...flat, woods: 0.3 }, plain: true },
   // What stands round these two is in speedways.ts.
   'michigan-oval': { ...american, palette: { ...forest, relief: 0.1, woods: 0.9 }, towns: ['MICHIGAN', 'IRISH HILLS'] },
   'milwaukee-oval': { ...american, palette: { ...flat, woods: 0.35 }, colours: [BLUE, WHITE, RED], wall: [BLUE, WHITE], towns: ['MILWAUKEE', 'WEST ALLIS'] },
