@@ -647,7 +647,7 @@ const LOOKS: Record<string, Look> = {
       { what: 'flags', at: [1064, 1159], side: 'left', gap: 2, size: 42 },
     ],
   },
-  // The park's roads and parade ground between walls, in dry summer grass. No decoration yet.
+  // The park's roads and parade ground between walls, in dry summer grass. The arena and the building over the road are in santiago.ts; the rest of the park is not built yet.
   santiago: {
     ...DEFAULT,
     palette: { ...mediterranean, relief: 0, woods: 0 },
