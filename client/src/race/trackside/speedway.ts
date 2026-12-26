@@ -74,7 +74,7 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
   const below = new FlatBuilder();
   for (const stand of plan.stands) for (const [from, to] of blocksOf(stand)) build(stand, from, to);
   for (const each of plan.towers) tower(each);
-  plan.own?.(track, steel, room, heightAt);
+  plan.own?.(track, steel, room, heightAt, barriers);
   const plain = new Map<string, FlatBuilder>();
   const near = (x: number, z: number) => {
     const key = `${Math.floor(x / BLOCK)},${Math.floor(z / BLOCK)}`;

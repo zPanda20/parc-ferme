@@ -34,7 +34,14 @@ export function ovalAround(track: Track): { track: Track; barriers: Barriers } |
     paths: { value: { ...paths, main: ring } },
     otherRoads: { value: { lap: main } },
   }) as Track;
-  const walls = Float64Array.from(ring.halves, (half) => half + WALL) as unknown as Barriers['right'];
+  // Where the lap runs on the oval or close by it, no nearer than the lap's own barrier, which may start to turn away there.
+  const { left, right } = barriersOf(track, runoff.width);
+  const walls = Float64Array.from(ring.halves, (half, i) => {
+    const s = (i * ring.length) / ring.count;
+    const here = main.project(...ring.pointAt(s, half + WALL));
+    const short = (here.lateral > 0 ? right : left)[main.indexAt(here.s)]! - Math.abs(here.lateral);
+    return half + WALL + (short > -0.3 && short < 1 ? short + 0.3 : 0);
+  }) as unknown as Barriers['right'];
   return { track: around, barriers: { left: walls, right: walls } };
 }
 
@@ -136,7 +143,7 @@ export function paintRoval(around: Track, track: Track): THREE.Mesh[] {
 }
 
 /** What stands up: the oval's outside wall where the lap has left it, and the tower with the order of the race inside turn 1. */
-export function buildRoval(around: Track, faces: FlatBuilder, room: Room, heightAt: HeightAt): void {
+export function buildRoval(around: Track, walls: Barriers['right'], faces: FlatBuilder, room: Room, heightAt: HeightAt): void {
   const ring = around.paths.main;
   const lap = around.otherRoads.lap as TrackPath;
   const { runs } = around.def.data!.oval as { runs: [number, number][] };
@@ -146,7 +153,7 @@ export function buildRoval(around: Track, faces: FlatBuilder, room: Room, height
   };
   const foot = (s: number): V3 => {
     const at = ring.wrap(s);
-    const [x, z] = ring.pointAt(at, ring.halfAt(at) + WALL + 0.2);
+    const [x, z] = ring.pointAt(at, walls[ring.indexAt(at)]! + 0.25);
     return [x, around.heightAt(x, z) - 0.4, z];
   };
   const LONG = 6;

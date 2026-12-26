@@ -1365,6 +1365,7 @@ CIRCUITS = {
     },
     # The lap since October 2024, with the hairpin at turn 7. roval.py measured it on an aerial photo of June 2025.
     'charlotte-roval': {
+        'grid_gap': 8,  # the posts of the start lights stand clear of where the barrier opens by the line
         'name': 'Charlotte Motor Speedway (Roval)',
         'country': 'United States',
         'data': 'charlotte',

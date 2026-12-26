@@ -1,5 +1,5 @@
 /** Where everything stands around the speedways. looks.ts gives each its look, speedway.ts builds it. */
-import type { Side, Track } from 'race-manager-3d-engine';
+import type { Barriers, Side, Track } from 'race-manager-3d-engine';
 import type * as THREE from 'three';
 import autoClub from '../../../../tracks/grounds/auto-club-oval.json';
 import charlotte from '../../../../tracks/grounds/charlotte-oval.json';
@@ -76,7 +76,7 @@ export interface Speedway {
   lane: string;
   along: number;
   /** What no other speedway has. It goes first, and takes its room. */
-  own?: (track: Track, faces: FlatBuilder, room: Room, heightAt: (x: number, z: number) => number) => void;
+  own?: (track: Track, faces: FlatBuilder, room: Room, heightAt: (x: number, z: number) => number, barriers: Barriers) => void;
   /** What is painted on the ground beside the road. `real` is the track as it is raced, if that isn't the oval alone. */
   paint?: (track: Track, real: Track) => THREE.Mesh[];
   /** Its garages are among the real buildings: no row of them along the pit lane. */
@@ -243,20 +243,21 @@ const CHARLOTTE: Speedway = {
   ],
   lane: TARMAC,
   along: 0.3,
-  own: buildCharlotte,
+  own: (track, faces, room, heightAt) => buildCharlotte(track, faces, room, heightAt),
   paint: (track) => paintCharlotte(track),
   garages: false,
 };
 
 /** The same, around the road course. All of it is measured along the oval, not along the lap. */
+/** Where the chicane comes back onto the front straight. The grass and the pit wall start there. */
+const CHICANE = -84;
 const ROVAL: Speedway = {
   ...CHARLOTTE,
-  own: (track, faces, room, heightAt) => {
-    buildRoval(track, faces, room, heightAt);
-    buildCharlotte(track, faces, room, heightAt);
+  own: (track, faces, room, heightAt, barriers) => {
+    buildRoval(track, barriers.right, faces, room, heightAt);
+    buildCharlotte(track, faces, room, heightAt, CHICANE);
   },
-  // The grass ends where the chicane comes back onto the front straight.
-  paint: (track, real) => [...paintCharlotte(track, -84), ...paintRoval(track, real)],
+  paint: (track, real) => [...paintCharlotte(track, CHICANE), ...paintRoval(track, real)],
 };
 
 export const SPEEDWAYS: Record<string, Speedway> = {

@@ -112,7 +112,7 @@ export function paintCharlotte(track: Track, first: number = LAWN[0]): THREE.Mes
 }
 
 /** Everything else that no other speedway has. It takes its room, so that the campers park around it. */
-export function buildCharlotte(track: Track, faces: FlatBuilder, room: Room, heightAt: HeightAt): void {
+export function buildCharlotte(track: Track, faces: FlatBuilder, room: Room, heightAt: HeightAt, first: number = LAWN[0]): void {
   const { main, pit } = track.paths;
   /** A place along the lap, its front running with the lap and its depth away from the infield. */
   const place = ([from, to, near, far]: Rect): [site: Site, long: number, deep: number] => {
@@ -201,7 +201,7 @@ export function buildCharlotte(track: Track, faces: FlatBuilder, room: Room, hei
 
   /** White, between the grass and the pit road. */
   function pitWall(): void {
-    const { s: s0 } = pit!.project(...main.pointAt(main.wrap(-190), -58));
+    const { s: s0 } = pit!.project(...main.pointAt(main.wrap(first + 6), -58));
     const { s: s1 } = pit!.project(...main.pointAt(main.wrap(188), -58));
     const lawn = Math.sign(pit!.project(...main.pointAt(0, -30)).lateral);
     const foot = (s: number): V3 => {
