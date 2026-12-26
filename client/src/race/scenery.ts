@@ -113,10 +113,11 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
     };
     const verge = (s: number) =>
       crossed(s, side * (edge(s) + 2)) || barrier(s) <= edge(s) || paved(s) ? null : palette.verge;
+    const concrete = (side < 0 && look.wall) || [CONCRETE_JOINT, CONCRETE];
     const wall = (s: number) =>
       crossed(s, side * barrier(s), WALL_CLEAR) || tyres(s, side)
         ? null
-        : ((inChicane(track, main.wrap(s)) ? null : kerb(s)) ?? (Math.floor(s / KERB_LENGTH) % 2 ? CONCRETE : CONCRETE_JOINT));
+        : ((inChicane(track, main.wrap(s)) ? null : kerb(s)) ?? concrete[Math.floor(s / KERB_LENGTH) % 2]!);
     return [
       band(
         track,
