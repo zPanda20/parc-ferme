@@ -89,6 +89,15 @@ const WALLS: Record<string, { room?: number; walls?: Wall[]; deep?: Wall[] }> = 
       { from: 3780, to: 4950, side: 'both', room: 5 },
     ],
   },
+  // Homestead's pit wall is measured. In the turns only grass lies between the oval and its long pit lane: a barrier
+  // there keeps the cars apart, an even way past the apron.
+  'homestead-oval': {
+    walls: [
+      { from: 2190, to: 250, side: 'left', room: 13 },
+      { from: 250, to: 890, side: 'left', room: 6 },
+      { from: 1590, to: 2190, side: 'left', room: 6 },
+    ],
+  },
   // Public roads between barriers from Tertre Rouge to the Porsche curves, which have walls of their own.
   'le-mans': {
     walls: [
