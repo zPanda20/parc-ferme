@@ -1,6 +1,6 @@
 /** Who is in the room, and which seat each of them has. */
 import type { RoomState, TeamInfo } from '../../../shared/protocol';
-import { SEASON_RACES, type SeasonState } from '../../../shared/season';
+import { SEASON_RACES, type SeasonRaces, type SeasonState } from '../../../shared/season';
 import { trackDef } from '../../../shared/track';
 import { ROLE_NAMES, type Role, type Seat } from '../../../shared/roles';
 import type { CarSetup } from '../../../shared/carSetup';
@@ -14,7 +14,7 @@ import { carNames, carPanel } from '../roles/principal/carChoice';
 import { plannedCars } from '../strategy/planner';
 import { heroPictures, teamPicture } from './carPictures';
 import { championText, roundText, seasonPanel } from './season';
-import { lapsInput, racesInput, trackSelect, weatherSelect } from './raceChoice';
+import { circuitsSelect, lapsAfterSwitch, lapsInput, racesInput, SPEEDWAY_HINT, trackSelect, weatherSelect } from './raceChoice';
 import { teamColours, teamPicker } from './teamPicker';
 import './modern.css';
 import './club.css';
@@ -31,7 +31,7 @@ export interface LobbyActions {
   pickCar(car: CarSetup): void;
   planStrategy(): void;
   startRace(laps: number): void;
-  startSeason(races: number, laps: number): void;
+  startSeason(races: SeasonRaces, laps: number): void;
   endSeason(): void;
   leave(): void;
 }
@@ -40,6 +40,7 @@ const PADDOCK: Exclude<Role, 'spectator'>[] = ['governing', 'sponsor', 'gambler'
 
 /** Kept while the lobby is redrawn around it. */
 let races: number = SEASON_RACES.default;
+let speedways = false;
 
 export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions): HTMLElement {
   const nameOf = (id: string) => room.players.find((p) => p.id === id)?.name ?? '';
@@ -230,15 +231,34 @@ function startControls(room: RoomState, actions: LobbyActions): HTMLElement {
     e.preventDefault();
     actions.startRace(input.valueAsNumber);
   };
+  const racesField = field('Races', racesInput(races, (n) => (races = n)));
+  const hint = h('span', { className: 'small' }, SPEEDWAY_HINT);
+  const showKind = () => {
+    racesField.hidden = speedways;
+    hint.hidden = !speedways;
+  };
+  const circuits = circuitsSelect(speedways, (only) => {
+    speedways = only;
+    showKind();
+    if (!input.checkValidity()) return;
+    // The lobby isn't drawn again when only the laps change.
+    const laps = lapsAfterSwitch(input.valueAsNumber, only);
+    if (laps === input.valueAsNumber) return;
+    input.value = String(laps);
+    actions.pickLaps(laps);
+  });
+  showKind();
   const seasonForm = h(
     'form',
     { className: 'start-race' },
-    field('Races', racesInput(races, (n) => (races = n))),
+    field('Circuits', circuits),
+    racesField,
     h('button', { type: 'submit' }, 'Start a season'),
+    hint,
   );
   seasonForm.onsubmit = (e) => {
     e.preventDefault();
-    if (input.reportValidity()) actions.startSeason(races, input.valueAsNumber);
+    if (input.reportValidity()) actions.startSeason(speedways ? 'speedways' : races, input.valueAsNumber);
   };
   return h('div', { className: 'start-choices' }, form, seasonForm);
 }

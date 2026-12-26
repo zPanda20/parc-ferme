@@ -55,6 +55,11 @@
 .home-watch label:not(:first-of-type) {
   margin-top: 0.8rem;
 }
+.home-races {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.8rem;
+}
 .home-places {
   margin-top: 2.5rem;
   display: grid;

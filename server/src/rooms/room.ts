@@ -12,11 +12,11 @@ import {
 } from '../../../shared/protocol';
 import type { CarResult, CommandBody, RaceEntry, RaceSetup } from '../../../shared/race';
 import type { Seat } from '../../../shared/roles';
-import { standings, winnerOf, type SeasonRace, type SeasonState } from '../../../shared/season';
+import { standings, winnerOf, type SeasonRace, type SeasonRaces, type SeasonState } from '../../../shared/season';
 import type { CarSetup } from '../../../shared/carSetup';
 import type { Weather } from '../../../shared/weather';
 import { strategyProblem, type Strategy } from '../../../shared/strategy';
-import { DEFAULT_TRACK, isTrack, REAL_TRACKS } from '../../../shared/track';
+import { DEFAULT_TRACK, isTrack, REAL_TRACKS, SPEEDWAYS, SPEEDWAY_FINALE } from '../../../shared/track';
 import type { RaceStore } from '../db/raceStore';
 import { driverInfo, racingField, teamInfo, type PlayerRow, type RoomRow, type RoomStore, type SeasonData } from '../db/roomStore';
 import { RaceThread } from '../race/raceThread';
@@ -82,6 +82,14 @@ function drawTracks(races: number): string[] {
     drawn.push(...left.splice(randomInt(left.length), 1));
   }
   return drawn;
+}
+
+/** Every speedway once, in an order drawn anew each time, with the finale last. */
+function drawSpeedways(): string[] {
+  const left = SPEEDWAYS.filter((id) => id !== SPEEDWAY_FINALE);
+  const drawn: string[] = [];
+  while (left.length > 0) drawn.push(...left.splice(randomInt(left.length), 1));
+  return [...drawn, SPEEDWAY_FINALE];
 }
 
 export class Room {
@@ -153,6 +161,7 @@ export class Room {
     // The teams can be changed again once it is over: the standings stay with those that raced.
     const raced = new Set((rounds[0]?.entries ?? field.drivers).map((d) => d.teamId));
     return {
+      speedways: season.plan.speedways ?? false,
       laps: season.plan.laps,
       rounds: season.plan.tracks.map((trackId, i) => ({ trackId, winner: rounds[i] ? winnerOf(rounds[i]) : null })),
       raced: rounds.length,
@@ -380,11 +389,12 @@ export class Room {
     }
   }
 
-  startSeason(player: Player, races: number, laps: number): void {
+  startSeason(player: Player, races: SeasonRaces, laps: number): void {
     this.requireHost(player);
     if (this.phase !== 'lobby' || this.starting) throw new Refusal('wrong-phase');
     if (this.seasonOn) throw new Refusal('season-on');
-    this.store.beginSeason(this.id, { laps, tracks: drawTracks(races) }, this.playersTeams());
+    const speedways = races === 'speedways';
+    this.store.beginSeason(this.id, { laps, speedways, tracks: speedways ? drawSpeedways() : drawTracks(races) }, this.playersTeams());
     this.season = this.store.currentSeason(this.id);
     this.rounds = [];
     this.strategies.clear();

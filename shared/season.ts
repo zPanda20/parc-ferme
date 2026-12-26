@@ -3,6 +3,12 @@ import type { CarResult, RaceEntry } from './race';
 
 export const SEASON_RACES = { min: 2, max: 24, default: 8 } as const;
 
+/** How many races on circuits drawn from all of them, or a speedway championship: every speedway once. */
+export type SeasonRaces = number | 'speedways';
+
+/** What a speedway championship suggests: more laps than a tank of fuel lasts (config/ovals.ts), so everyone has to stop. */
+export const SPEEDWAY_LAPS = 15;
+
 /** For the first ten home. A car that is out scores nothing, whatever its place. */
 export const POINTS: readonly number[] = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
 
@@ -23,6 +29,8 @@ export interface Round {
 }
 
 export interface SeasonState {
+  /** A speedway championship. */
+  speedways: boolean;
   laps: number;
   rounds: Round[];
   /** How many have been raced, so also the index of the next one. */
