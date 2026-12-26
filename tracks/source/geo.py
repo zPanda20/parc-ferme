@@ -428,12 +428,15 @@ def hong_kong(name, _box):
     return at
 
 
-def canada(name, box, tile='9_2'):
-    """(lon, lat) -> metres, from Canada's 1 m mosaic of laser surveys, "HRDEM" (EPSG:3979): the part of one of its big tiles that the box needs. 9_2 has Montreal."""
-    path = CACHE / name / f'hrdem_{tile}.tif'
+def canada(name, box, tile='9_2', roofs=False):
+    """(lon, lat) -> metres, from Canada's 1 m mosaic of laser surveys, "HRDEM" (EPSG:3979): the part of one of its big tiles that the box needs. 9_2 has Montreal.
+
+    With `roofs` it is the height of whatever stands there: buildings, trees and bridges too.
+    """
+    path = CACHE / name / f'hrdem_{tile}{"_roofs" if roofs else ""}.tif'
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
-        with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN='EMPTY_DIR'), rasterio.open(f'/vsicurl/{CANADA}{tile}-mosaic-1m-dtm.tif') as src:
+        with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN='EMPTY_DIR'), rasterio.open(f'/vsicurl/{CANADA}{tile}-mosaic-1m-{"dsm" if roofs else "dtm"}.tif') as src:
             xs, ys = Transformer.from_crs(4326, src.crs, always_xy=True).transform([box[0], box[2], box[0], box[2]], [box[1], box[1], box[3], box[3]])
             window = rasterio.windows.from_bounds(min(xs), min(ys), max(xs), max(ys), src.transform).round_offsets().round_lengths(op='ceil')
             part = src.read(1, window=window)
