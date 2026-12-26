@@ -198,6 +198,30 @@ CITIES = {
         # Umbrella pines on the lawns this near to Via Cristoforo Colombo (m) between these two places, about this far apart, and the way it runs.
         'pines': ([(12.4757, 41.8405), (12.469, 41.82953)], 62, 13, (0.3749, -0.927)),
     },
+    # Parque O'Higgins, with the amusement park of Fantasilandia beside it and the blocks of Santiago around.
+    'santiago': {
+        'area': (-70.674, -33.480, -70.644, -33.450),
+        'reach': 560,
+        'towers': 40,
+        'margin': 700,
+        'through': True,
+        'highways': True,
+        'sea': 'none',
+        # Drawn by hand in client/src/race/trackside/santiago.ts: the reviewing stand of the parade ground,
+        'landmarks': {'elipse': [(-70.66077, -33.46268)]},
+        # and the arena with its hall over the road.
+        'drawn': [(66, [(-70.66176, -33.46275)]), (9, [(-70.66294, -33.46277), (-70.66237, -33.46274)])],
+        # Beds of water in the park this near to the lap (m).
+        'lakes': 460,
+        'cones': 0.14,
+        # Fantasilandia (track coordinates), and where its rides are: `RIDES` in santiagoPark.ts.
+        'fairground': (-288, -445, -95, -92),
+        'rides': [(-186, -272, 24), (-196, -252, 20), (-242, -314, 26), (-220, -211, 15), (-250, -113, 23), (-276, -350, 17), (-152, -413, 10)],
+        # Every tree the map has this near to the lap (m), and in its woods so many more at most, this far apart.
+        'mapped': (330, 11, 750),
+        # The way through the parade ground is painted on its asphalt, and the paved forecourt of the arena has no streets either.
+        'forecourt': [(-168, -176), (-12, -143), (-1, 119), (-60, 122), (-160, 138), (-260, 60), (-260, -90)],
+    },
     # The end of the peninsula, with Playa Brava and the ocean on this side and the bay on the other.
     'punta-del-este': {
         'area': (-54.958, -34.976, -54.905, -34.928),
@@ -529,6 +553,34 @@ def oasis(rng, c, map_, to_track, lap, clear, taken, streets):
     }, palms, olives, unary_union([gardens, *strips]), agdal, walls
 
 
+def planted(rng, c, map_, to_track, lap, taken):
+    """The trees that are on the map one by one, and more between them where it has woods."""
+    near, apart, most = c['mapped']
+    reader = geo.pmtiles('protomaps/openstreetmap/v4.pmtiles')
+    at = []
+    for x, y in geo.tiles_in(c['area'], 15):
+        layer = mapbox_vector_tile.decode(gzip.decompress(reader.get(15, x, y)), default_options={'y_coord_down': True}).get('pois')
+        for f in layer['features'] if layer else []:
+            if f['properties'].get('kind') == 'tree':
+                u, v = f['geometry']['coordinates']
+                a, b = (x + u / layer['extent']) / 2**15, (y + v / layer['extent']) / 2**15
+                at.append(to_track(a * 360 - 180, math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * b)))))[0])
+    around = lap.buffer(near)
+    single = []
+    # Tiles overlap: some are there twice.
+    for p in sorted(at, key=lambda p: (round(p[0], 1), round(p[1], 1))):
+        if around.contains(Point(p)) and not taken.contains(Point(p)) and all(math.dist(p, q) > 3 for q in single[-40:]):
+            single.append(p)
+    woods = unary_union([g.buffer(0.2) for t, g in map_['landuse'] if t['kind'] == 'wood'])
+    between = woods.buffer(-2).intersection(around).difference(unary_union([taken, MultiPoint(single).buffer(7)]))
+    # And a few in the amusement park, which has them, but not on the map.
+    x0, z0, x1, z1 = c['fairground']
+    rides = MultiPoint([(x, z) for x, z, _ in c['rides']])
+    rides = unary_union([p.buffer(r + 3) for p, (_, _, r) in zip(rides.geoms, c['rides'])])
+    fair = rectangle(x0, z0, x1, z1).difference(unary_union([taken, rides, MultiPoint(single).buffer(7)]))
+    return [*single, *scattered(rng, between, apart, most), *scattered(rng, fair, 13, 150)]
+
+
 def scattered(rng, inside, apart, most):
     """Places at least `apart` metres from each other in a shape."""
     if inside.is_empty:
@@ -650,6 +702,11 @@ def build(track_id):
     if c.get('lawns'):
         cover = np.where(cover == 0, 1, cover)
 
+    if 'mapped' in c:
+        esplanade = unary_union([g.buffer(0.3) for t, g in map_['landuse'] if t['kind'] == 'pedestrian'])
+        woods = unary_union([g for t, g in map_['landuse'] if t['kind'] == 'wood'])
+        cover = np.where(shapely.contains_xy(esplanade, *fine), 3, np.where(shapely.contains_xy(woods, *fine), 2, cover))
+
     if 'yard' in c:
         yard = shapely.contains_xy(unary_union([lap.buffer(c['yard']), piers.buffer(1), *(g for t, g in map_['landuse'] if t['kind'] == 'industrial')]), *fine)
         cover = np.where(yard & (cover == 0), 3, cover)
@@ -659,6 +716,8 @@ def build(track_id):
     for kind, width in {**c.get('streets', STREETS), **({'highway': HIGHWAY} if c.get('highways') else {})}.items():
         lines = [g for t, g in map_['roads'] if t['kind'] == kind and t.get('kind_detail') != 'service' and 'Line' in g.geom_type]
         gone = lap.buffer(6) if c.get('through') else paved
+        if 'mapped' in c:
+            gone = unary_union([gone, esplanade.buffer(4), Polygon(c['forecourt'])])
         merged = shapely.line_merge(unary_union(lines)).intersection(frame).difference(gone)
         for g in getattr(merged, 'geoms', [merged]):
             if 'Line' in g.geom_type and g.length > 25 and (kind != 'minor_road' or g.distance(lap) < c['reach']):
@@ -723,6 +782,8 @@ def build(track_id):
         # Real ones, where they aren't on a road.
         trees = (np.loadtxt(HERE / f'{track_id}-trees.csv', delimiter=',') - origin) * [1, -1]
         trees = trees[~shapely.contains_xy(unary_union([clear.buffer(3), on_streets, water.buffer(4)]), *trees.T)]
+    elif 'mapped' in c:
+        trees = planted(rng, c, map_, to_track, lap, unary_union([clear.buffer(3), solid, by_hand.buffer(4), water.buffer(3), esplanade, on_streets]))
     else:
         trees = scattered(rng, lawns, 13, 420)
     pines = []
@@ -762,6 +823,7 @@ def build(track_id):
         'coast': [] if not beach else [[round(v) for v in p] for p in coast_of(ocean, z0, z1)],
         'buildings': buildings,
         **drawn,
+        **({'pools': [ring_of(shapely.simplify(g, 0.8)) for g in polygons([unary_union([g.buffer(0.2) for t, g in map_['water'] if t['kind'] == 'water' and 'Polygon' in g.geom_type])]) if g.area > 300 and g.distance(lap) < c['lakes']], 'cones': c['cones']} if 'lakes' in c else {}),
         'streets': streets,
         'palms': [round(v, 1) for p in palms for v in p.coords[0]],
         'trees': [round(float(v), 1) for p in trees for v in p],

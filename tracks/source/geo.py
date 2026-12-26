@@ -499,6 +499,22 @@ def marrakesh_slope(name, box):
     return at
 
 
+def santiago_slope(name, box):
+    """(lon, lat) -> metres above the middle of the box, for the one even slope Parque O'Higgins lies on, down to the south-west.
+
+    Fitted to the streets within 700 and 1,100 m in three satellite surveys (Copernicus, SRTM and ALOS), which agree on it to about 0.1%.
+    Cell by cell they show the park's trees and arena instead.
+    """
+    lon, lat = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+    local = Transformer.from_crs(4326, CRS.from_proj4(f'+proj=tmerc +lat_0={lat} +lon_0={lon} +k=1 +ellps=WGS84'), always_xy=True)
+
+    def at(lon, lat):
+        x, y = local.transform(lon, lat)
+        return 0.0075 * x + 0.0062 * y
+
+    return at
+
+
 def both_satellites(name, box):
     """(lon, lat) -> metres: the average of the two satellite surveys, whose errors are separate."""
     a, b = copernicus(name, box), srtm(name, box)
