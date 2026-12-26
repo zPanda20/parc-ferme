@@ -472,7 +472,7 @@ const LOOKS: Record<string, Look> = {
   },
   indianapolis,
   'indianapolis-oval': indianapolis,
-  // What stands round these four is in speedways.ts.
+  // What stands round these five is in speedways.ts.
   'auto-club-oval': {
     ...american,
     palette: { ...golden, relief: 0, woods: 0 },
@@ -488,8 +488,7 @@ const LOOKS: Record<string, Look> = {
     extras: [{ what: 'floodlights', at: [300, 2180], side: 'right', gap: 14, size: 32 }],
   },
   'michigan-oval': { ...american, palette: { ...forest, relief: 0.1, woods: 0.9 }, towns: ['MICHIGAN', 'IRISH HILLS'] },
-  // No stands or buildings yet.
-  'talladega-oval': { ...american, palette: { ...forest, relief: 0.1, woods: 0.6 }, towns: ['TALLADEGA', 'ALABAMA'], plain: true },
+  'talladega-oval': { ...american, palette: { ...forest, relief: 0.1, woods: 0.6 }, towns: ['TALLADEGA', 'ALABAMA'] },
   'milwaukee-oval': { ...american, palette: { ...flat, woods: 0.35 }, colours: [BLUE, WHITE, RED], wall: [BLUE, WHITE], towns: ['MILWAUKEE', 'WEST ALLIS'] },
   interlagos: {
     ...DEFAULT,

@@ -1,7 +1,7 @@
 """Builds tracks/grounds/<id>.json: the real buildings, roads, camping lanes, woods and ponds around a speedway,
 from the same OpenStreetMap tiles as its roads. Run it again after build.py has changed the track.
 
-    python3 grounds.py michigan-oval milwaukee-oval auto-club-oval chicagoland-oval
+    python3 grounds.py michigan-oval milwaukee-oval auto-club-oval chicagoland-oval talladega-oval
 
 Auto Club Speedway is gone from the map, and there are warehouses on its land. Its buildings are found in the
 laser survey of 2013 instead, and its roads are drawn by hand over that survey.
@@ -33,6 +33,41 @@ GROUNDS = {
     'milwaukee-oval': {'reach': 330, 'edge': 0.005, 'trees': 11},
     # laser: the survey that gives the buildings their heights. stand: from, to and how far from the lap the main stand reaches (m).
     'chicagoland-oval': {'reach': 330, 'edge': 0.005, 'trees': 13, 'laser': 'USGS_LPC_IL_5County_WillCo_2014_LAS_2016', 'stand': (-262, 252, 90)},
+    # above: a survey that doesn't tell roofs from trees. It gives heights to the buildings on the map, and single trees where nothing is built, no nearer
+    # to each other than `trees`. halls: buildings the map doesn't have, as corners: from the aerial photo of 2021 (NAIP).
+    # without: boxes (x, z, x, z) where the map's buildings and the survey's trees are left out. roads: the runways of the old airfield, and the road course.
+    'talladega-oval': {
+        'reach': 430,
+        'edge': 0.004,
+        'trees': 11,
+        'above': 'AL_17Co_2_2020',
+        'stand': (-960, 230, 62),
+        'halls': [
+            [(-77, -712), (-57, -712), (-57, -542), (-77, -542)],  # the long garage
+            [(-65, -533), (-49, -533), (-49, -503), (-65, -503)],
+            [(-22, -350), (45, -365), (62, -290), (-5, -274)],  # the Cup garage
+            [(66, -374), (76, -375), (86, -330), (75, -327)],
+            [(-65, -338), (-49, -342), (-45, -307), (-58, -305)],
+            [(-18, -250), (-5, -254), (2, -220), (-10, -217)],
+            [(-29, -204), (-12, -205), (12, -114), (-9, -110)],
+            [(16, -186), (76, -201), (80, -185), (19, -172)],
+            [(28, -150), (61, -157), (64, -144), (31, -137)],
+        ],
+        'without': [
+            (-70, -385, 110, -100),  # the paddock, which has changed since the map was drawn
+            (700, -450, 860, -70),  # suites where the back straight's stand was
+            (780, -1380, 960, -980),  # parked buses, which look like trees from above
+        ],
+        'roads': [
+            (32, 1, [(455, -770), (440, -400), (432, -60), (426, 330)]),
+            (32, 1, [(285, 175), (410, 62)]),
+            (32, 1, [(445, 32), (660, -160)]),
+            (11, 0, [  # the road course in the infield
+                (202, 98), (248, 92), (300, 77), (352, 42), (376, -48), (387, -295), (375, -355), (327, -422), (322, -610), (322, -700), (333, -772), (312, -817), (278, -840), (232, -841), (195, -817), (172, -738), (135, -700), (126, -625), (142, -460), (172, -408), (255, -385), (285, -332), (272, -235), (267, -55), (218, 12), (188, 35), (202, 98),
+            ]),
+            (32, 1, [(735, -225), (1070, -520), (800, -830), (560, -980)]),
+        ],
+    },
     # gone: nothing is taken from the map. roads: width, 1 for a service road, places. trees: rows of them, one every so many metres.
     'auto-club-oval': {
         'reach': 230,
@@ -85,6 +120,7 @@ GROUNDS = {
         ],
     },
 }
+SPARSE = 11  # the level of the point cloud to stop at: about two points per m2
 WIDTHS = {'major_road': 11, 'minor_road': 7.5}
 SERVICE = 4.5
 WOODS = {'wood', 'forest', 'scrub'}
@@ -132,6 +168,50 @@ def surveyed(track_id, c, circuit, to_track):
     return [(height(g), g) for g in shapes], height
 
 
+def above_ground(track_id, c, circuit, to_track, cell=2):
+    """How high things stand above the ground, in squares of `cell` metres: gives the height of any outline (m), and places of trees outside `built`."""
+    west, south, east, north = circuit['box']
+    e = c['edge']
+    to = Transformer.from_crs(3857, 4326, always_xy=True)
+    load = lambda file, kinds: geo.class_points(
+        geo.CACHE / circuit['data'] / file, (west - e, south - e * 0.7, east + e, north + e * 0.7), f"{geo.USGS_POINTS}{c['above']}/", 3857, kinds, SPARSE
+    )
+    things, floor = ([np.column_stack([to_track(*to.transform(p[:, 0], p[:, 1])), p[:, 2]]) for p in (load('above.npy', (1,)), load('floor.npy', (2,)))])
+    low = floor[:, :2].min(0)
+    size = np.ceil((floor[:, :2].max(0) - low) / cell).astype(int) + 1
+    square = lambda p: tuple(np.clip(np.floor((p - low) / cell).astype(int), 0, size - 1).T)
+    base = np.full(size, np.inf)
+    np.minimum.at(base, square(floor[:, :2]), floor[:, 2])
+    base[np.isinf(base)] = np.nan
+    i = ndimage.distance_transform_edt(np.isnan(base), return_distances=False, return_indices=True)
+    base = base[tuple(i)]
+    top = np.zeros(size)
+    np.maximum.at(top, square(things[:, :2]), things[:, 2] - base[square(things[:, :2])])
+    top[top > 45] = 0  # birds and masts
+
+    def height(p):
+        x0, z0, x1, z1 = p.bounds
+        x, z = np.meshgrid(np.arange(x0 + 1, x1, cell), np.arange(z0 + 1, z1, cell))
+        on = shapely.contains_xy(p, x, z)
+        high = top[square(np.column_stack([x[on], z[on]]))]
+        high = high[high > 2]
+        return float(np.percentile(high, 60)) if len(high) > 3 else None
+
+    def trees(built):
+        apart = c['trees']
+        x, z = (low + (np.argwhere(top > 4) + 0.5) * cell).T
+        free = ~shapely.contains_xy(built, x, z)
+        at = np.column_stack([x, z])[free]
+        # The middle of what stands in each square of `apart` metres, if that is a good part of it.
+        _, group, count = np.unique(np.floor(at / apart).astype(int), axis=0, return_inverse=True, return_counts=True)
+        group = group.ravel()
+        middle = np.column_stack([np.bincount(group, at[:, k]) / count for k in (0, 1)])
+        middle += np.random.default_rng(3).uniform(-0.3 * apart, 0.3 * apart, middle.shape)  # woods don't stand in rows
+        return middle[count > 0.3 * (apart / cell) ** 2]
+
+    return height, trees
+
+
 def build(track_id):
     c, circuit = GROUNDS[track_id], CIRCUITS[track_id]
     track = json.loads((HERE.parent / f'{track_id}.json').read_text())
@@ -153,6 +233,12 @@ def build(track_id):
     map_ = {} if gone else features((west - e, south - e * 0.7, east + e, north + e * 0.7), to_track)
     mapped = [((t.get('height'),), g) for t, g in map_.get('buildings', []) if t['kind'] == 'building']
     found, height_of = surveyed(track_id, c, circuit, to_track) if 'laser' in c else ([], lambda p: None)
+    trees_at = None
+    without = unary_union([shapely.box(*b) for b in c.get('without', [])])
+    if 'above' in c:
+        height_of, trees_at = above_ground(track_id, c, circuit, to_track)
+        mapped = [(t, g) for t, g in mapped if not g.centroid.intersects(without)]
+        mapped += [((None,), Polygon(ring)) for ring in c.get('halls', [])]
     near = lap.buffer(c['reach'])
     strip = lap.exterior.buffer(16)
 
@@ -181,7 +267,7 @@ def build(track_id):
     # On a speedway the roads run under or up to the track. They stop short of its walls.
     roads = []
     kinds = [('major_road', None), ('minor_road', False), ('minor_road', True)]
-    drawn = strip
+    drawn = unary_union([strip, *(LineString(line).buffer(width / 2 + 1) for width, _, line in c.get('roads', []))])
     for kind, service in kinds:
         width = SERVICE if service else WIDTHS[kind]
         found = [
@@ -201,6 +287,9 @@ def build(track_id):
     water = [g for g in polygons([unary_union([g.buffer(0.2) for t, g in map_.get('water', []) if t['kind'] == 'water' and 'Polygon' in g.geom_type])]) if g.area > 1500 and g.intersects(near)]
     woods = woods.intersection(near).difference(unary_union([drawn, strip, *water]))
     trees = scattered(np.random.default_rng(3), woods, c['trees'], int(woods.area / c['trees'] ** 2)) if not woods.is_empty else []
+    if trees_at:
+        built = unary_union([drawn, strip, without, stand.buffer(25), *water, *(g.buffer(4) for _, g in mapped)])
+        trees = [p for p in trees_at(built) if shapely.contains_xy(near, *p)]
     for apart, row in c.get('rows', []):
         row = LineString(row)
         trees = [*trees, *(row.interpolate(d).coords[0] for d in np.arange(0, row.length, apart))]
