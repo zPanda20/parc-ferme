@@ -675,6 +675,7 @@ LAND = {
     'rome': geo.lazio,
     'montreal-street': geo.canada,
     'punta-del-este': geo.copernicus,
+    'sao-paulo': geo.sao_paulo,
     'seoul': geo.seoul,
 }
 

@@ -15,6 +15,7 @@ import montrealStreets from '../../../../tracks/city/montreal-street.json';
 import puntaDelEste from '../../../../tracks/city/punta-del-este.json';
 import invalides from '../../../../tracks/city/paris.json';
 import eurMap from '../../../../tracks/city/rome.json';
+import saoPauloMap from '../../../../tracks/city/sao-paulo.json';
 import seoul from '../../../../tracks/city/seoul.json';
 import surfersParadise from '../../../../tracks/city/surfers-paradise.json';
 import { plainGrass, type GroundShape } from '../ground';
@@ -34,6 +35,7 @@ import { EARTH, marrakesh, TERRACOTTA, type Oasis } from './marrakesh';
 import { eur, OBELISK_LAWN, PIAZZA, TRAVERTINE, type EurOutlines } from './rome';
 import { digging, LIMESTONE, paris, PAVING, type ParisMap } from './paris';
 import type { Room } from './room';
+import { ANHEMBI, RIVER_LEVEL, saoPaulo, SAMPA, type AnhembiOutlines } from './saoPaulo';
 import { drawTrees, type Tree } from './trees';
 
 export interface CityMap {
@@ -70,9 +72,11 @@ export interface CityMap {
   forts?: number[][];
   pools?: number[][];
   rampart?: number[][];
+  /** Rivers through a town that has no shore of its own, as x, z of each corner. */
+  riverbeds?: number[][];
   /** Wide rivers on dry land: each piece as rings of x, z. */
   rivers?: number[][][];
-  /** Outlines, as x, z of each corner, of what longBeach.ts, downtown.ts, newYork.ts, rome.ts and jamsil.ts build by hand. */
+  /** Outlines, as x, z of each corner, of what longBeach.ts, downtown.ts, newYork.ts, rome.ts, saoPaulo.ts and jamsil.ts build by hand. */
   landmarks?: object;
   /** Width, then x, z of each point. */
   streets: number[][];
@@ -89,7 +93,7 @@ export interface CityMap {
   boats?: number[][];
 }
 
-const CITIES: Record<string, CityMap> = { cleveland, 'long-beach': longBeach, marrakesh: marrakech, 'montreal-street': montrealStreets, 'new-york': redHook, paris: invalides as unknown as CityMap, 'punta-del-este': puntaDelEste, rome: eurMap, seoul, 'surfers-paradise': surfersParadise };
+const CITIES: Record<string, CityMap> = { cleveland, 'long-beach': longBeach, marrakesh: marrakech, 'montreal-street': montrealStreets, 'new-york': redHook, paris: invalides as unknown as CityMap, 'punta-del-este': puntaDelEste, rome: eurMap, 'sao-paulo': saoPauloMap, seoul, 'surfers-paradise': surfersParadise };
 
 const COVER = { park: 1, sand: 2, yard: 3 };
 /** Buildings that stand this near each other share a mesh (m). */
@@ -233,7 +237,7 @@ function landAcross({ land }: Pick<Harbour, 'land'>, colour: THREE.ColorRepresen
 }
 
 /** What covers the ground of a town without water. */
-const soilOf = (map: CityMap) => (map.forts ? EARTH : map.rivers ? PLAZA : isParis(map) ? PAVING : PIAZZA);
+const soilOf = (map: CityMap) => (map.forts ? EARTH : map.riverbeds ? ANHEMBI : map.rivers ? PLAZA : isParis(map) ? PAVING : PIAZZA);
 const isParis = (map: CityMap): map is CityMap & ParisMap => 'palaces' in map;
 
 /** Is a triangle far from the track, with its back to every camera there? */
@@ -255,16 +259,18 @@ function inland(track: Track, room: Room, map: CityMap, ground: ReturnType<typeo
   const { plain } = soilOf(map);
   // The streets, not the bottom of the moat.
   const heightAt = isParis(map) ? track.heightAt.bind(track) : ground.heightAt;
-  // Seoul's towers go on for kilometres: in bigger pieces.
-  const buildings = drawBuildings(map, heightAt, map.forts ? TERRACOTTA : map.rivers ? APARTMENTS : isParis(map) ? LIMESTONE : TRAVERTINE, map.roofs, map.rivers ? 3 * BLOCK : BLOCK, null, isParis(map) ? facingAway(track, room) : undefined);
+  // The towers of Seoul and São Paulo go on for kilometres: in bigger pieces.
+  const buildings = drawBuildings(map, heightAt, map.forts ? TERRACOTTA : map.riverbeds ? SAMPA : map.rivers ? APARTMENTS : isParis(map) ? LIMESTONE : TRAVERTINE, map.roofs, map.rivers || map.riverbeds ? 3 * BLOCK : BLOCK, null, isParis(map) ? facingAway(track, room) : undefined);
   const [landmarks, ...rest]: readonly [THREE.Mesh, ...THREE.Mesh[]] = map.forts
     ? marrakesh(map as unknown as Oasis, heightAt)
+    : map.riverbeds
+    ? saoPaulo(track, map.landmarks as AnhembiOutlines, map.riverbeds, heightAt)
     : map.rivers
     ? [jamsil(map.landmarks as JamsilOutlines, heightAt), riversOf(map.rivers, heightAt)]
     : isParis(map)
     ? paris(map, heightAt)
     : eur(map.landmarks as EurOutlines, heightAt);
-  const kept = isParis(map) ? [...map.moat, map.river, ...map.palaces.map(({ walls }) => walls[0]!)] : map.forts || map.rivers ? [] : [OBELISK_LAWN];
+  const kept = isParis(map) ? [...map.moat, map.river, ...map.palaces.map(({ walls }) => walls[0]!)] : map.forts || map.rivers || map.riverbeds ? [] : [OBELISK_LAWN];
   const faces = new FlatBuilder();
   const at = (x: number, z: number): V3 => [x, track.heightAt(x, z) - 1, z];
   // Only around the ground that is drawn, which may lie lower than this in places.
@@ -754,7 +760,7 @@ function drawStreets(map: CityMap, room: Room, heightAt: (x: number, z: number) 
     const points = Array.from({ length: line.length / 2 }, (_, i) => new THREE.Vector2(line[2 * i], line[2 * i + 1]));
     /** The two sides of the street at a point, square to the way it runs there. */
     const sides = (at: THREE.Vector2, way: THREE.Vector2): [V3, V3] => {
-      const y = Math.max(heightAt(at.x, at.y), map.sea + BRIDGE) + STREET;
+      const y = Math.max(heightAt(at.x, at.y), (map.riverbeds ? RIVER_LEVEL : map.sea) + BRIDGE) + STREET;
       const [nx, nz] = [(-way.y * width!) / 2, (way.x * width!) / 2];
       return [[at.x - nx, y, at.y - nz], [at.x + nx, y, at.y + nz]];
     };
