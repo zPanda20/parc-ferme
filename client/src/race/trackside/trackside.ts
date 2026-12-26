@@ -123,7 +123,7 @@ export function buildTrackside(
   // The woods and roads of the map keep clear of the track only: they are where they are.
   const land = look.woodland ? [...buildGravel(track.def.id, room, heightAt), ...buildRoads(track.def.id, room, heightAt), ...buildRoof(track, room, heightAt, look.palette)] : [];
   if (own) for (const { frame, long, deep } of [...own.taken, ...(own.stand ? [own.stand] : []), ...(own.stands ?? []).map(({ rows, ...stand }) => ({ ...stand, deep: stands.bleacherDepth(rows) }))]) room.takeRect(frame, long, deep);
-  else if (lane && boxes) {
+  else if (lane && boxes && look.garages !== false) {
     const side = Math.sign(boxes.side);
     for (let i = 0; i < boxes.count; i++) {
       const s = boxes.from + i * boxes.spacing;

@@ -229,6 +229,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
     chequers(track),
     ...around.meshes,
     ...works,
+    ...(SPEEDWAYS[track.def.id]?.paint?.(track) ?? []),
     ...(basin?.meshes ?? []),
     ...(basin?.plant(room) ?? []),
     ...(city?.meshes ?? []),

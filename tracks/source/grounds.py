@@ -1,7 +1,7 @@
 """Builds tracks/grounds/<id>.json: the real buildings, roads, camping lanes, woods and ponds around a speedway,
 from the same OpenStreetMap tiles as its roads. Run it again after build.py has changed the track.
 
-    python3 grounds.py michigan-oval milwaukee-oval auto-club-oval chicagoland-oval kansas-oval dover-oval las-vegas-oval talladega-oval
+    python3 grounds.py michigan-oval milwaukee-oval auto-club-oval chicagoland-oval kansas-oval dover-oval las-vegas-oval charlotte-oval talladega-oval
 
 Where there is a <id>-seen.json beside this script, roads and trees that no racing camera shows are left out.
 `--all` keeps them: do that before scripts/seen.mjs measures it again.
@@ -71,6 +71,7 @@ GROUNDS = {
             (32, 1, [(735, -225), (1070, -520), (800, -830), (560, -980)]),
         ],
     },
+    'charlotte-oval': {'reach': 330, 'edge': 0.005, 'trees': 13, 'stand': (-420, 700, 75)},
     'kansas-oval': {'reach': 330, 'edge': 0.004, 'trees': 13, 'laser': 'KS_Statewide_B16_2018', 'roofs': (1,), 'stand': (-310, 370, 90)},
     # The survey is from before most of the stands round the turns were taken down. It doesn't tell roofs from trees.
     # own: cut out of the buildings here, because the game's code has it (the casino's hotel).

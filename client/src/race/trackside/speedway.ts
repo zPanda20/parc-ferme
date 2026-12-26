@@ -71,7 +71,7 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
   /** The lap and the pits alone, without anything that stands beside them. */
   const lap = new Room(track, barriers);
 
-  /** The seats, by the colours of their chequered pattern. */
+  /** The seats, by their colour, or the two of a chequered pattern. */
   const seats = new Map<string, Seats>();
   const steel = new FlatBuilder();
   /** The undersides of the stands. Only seen from below: from far above they would show through the seats. */
@@ -114,9 +114,6 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
 
   /** A stand between two places on the lap, its rows running along the wall. */
   function build(stand: Stand, from: number, to: number): void {
-    const pattern = stand.checks?.join() ?? '';
-    const rows = seats.get(pattern) ?? new Seats();
-    seats.set(pattern, rows);
     const count = Math.max(1, Math.round((to - from) / PIECE));
     const slices = Array.from({ length: count + 1 }, (_, i) => {
       const s = from + ((to - from) * i) / count;
@@ -135,6 +132,9 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
       for (let v = 4; v < deep; v += 8) room.take(...main.pointAt(at, front + v), 7);
       return { p, g, deep, low, high: low + deep * stand.rake, s };
     });
+    const colours = stand.checks?.join() ?? stand.seats ?? plan.seats;
+    const rows = seats.get(colours) ?? new Seats();
+    seats.set(colours, rows);
     let along = 0;
     slices.forEach((a, i) => {
       const b = slices[i + 1];
@@ -152,6 +152,14 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
       steel.quad(a.p(-0.1, a.g(0)), b.p(-0.1, b.g(0)), b.p(-0.1, b.low + 0.8), a.p(-0.1, a.low + 0.8), plan.front);
       steel.quad(a.p(a.deep, a.high - under), b.p(b.deep, b.high - under), b.p(b.deep, b.high + 1.3), a.p(a.deep, a.high + 1.3), CONCRETE);
       if (i % 2 === 0) frame(a);
+      if (!stand.roof) return;
+      const [front, back] = [stand.roof, -1];
+      const up = 5.5;
+      steel.quad(a.p(a.deep - front, a.high + up + 1.5), b.p(b.deep - front, b.high + up + 1.5), b.p(b.deep - back, b.high + up), a.p(a.deep - back, a.high + up), '#f1f3f3');
+      const lower = up - 0.15;
+      steel.quad(a.p(a.deep - back, a.high + lower), b.p(b.deep - back, b.high + lower), b.p(b.deep - front, b.high + lower + 1.5), a.p(a.deep - front, a.high + lower + 1.5), '#a9b0cc');
+      const post = a.p(a.deep - 0.4, a.high);
+      steel.wall(post, [post[0] + 0.4, post[1], post[2]], up, 0.4, STEEL);
     });
     const ends = [slices[0]!, slices.at(-1)!];
     for (const e of ends) {
@@ -161,7 +169,7 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
     }
     // Lamps along the back of the biggest ones.
     slices.forEach((a, i) => {
-      if (i % 7 === 3 && a.deep > 26 && !plan.dark) {
+      if (i % 7 === 3 && a.deep > 26 && !plan.dark && !stand.roof) {
         const foot = a.p(a.deep, a.high);
         steel.wall(foot, [foot[0] + 0.25, foot[1], foot[2]], 9, 0.25, '#c9cdd0');
         const lamp = a.p(a.deep - 0.8, a.high + 8.4);
@@ -493,7 +501,7 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
     mesh.receiveShadow = true;
     return [mesh];
   });
-  const crowd = [...seats].map(([pattern, rows]) => rows.mesh(pattern ? pattern.split(',') : [plan.seats]));
+  const crowds = [...seats].map(([colours, rows]) => rows.mesh(colours.split(',')));
   const shapes = { campers: camper(), cars: car(), trucks: truck() };
   const paint = new THREE.MeshLambertMaterial({ vertexColors: true });
   const vehicles = [...parked.values()].map(({ what, at, colours }) => {
@@ -507,8 +515,8 @@ export function buildSpeedway(track: Track, plan: Speedway, room: Room, barriers
     return mesh;
   });
   return {
-    meshes: [...floors, ...crowd, undersides, ...solid, ...vehicles],
-    solids: [...crowd, ...solid].map(({ geometry }) => ({ positions: geometry.attributes.position!.array, index: null })),
+    meshes: [...floors, ...crowds, undersides, ...solid, ...vehicles],
+    solids: [...crowds, ...solid].map(({ geometry }) => ({ positions: geometry.attributes.position!.array, index: null })),
     trees,
   };
 }
