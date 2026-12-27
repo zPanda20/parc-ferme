@@ -9,6 +9,7 @@
 | `broadcast.ts` | Puts the engine's stage, cars, effects, cameras and director together |
 | `directorConfig.ts` | How our TV director differs from the engine's |
 | `cars.ts` | Loads the car once and dresses one per driver (`liveries/`) |
+| `stockCars.ts` | The same for the stock cars, with a light version for when they are far away |
 | `display.ts`, `displayChoices.ts`, `display.css` | What is shown around the picture, and the Display menu that switches it |
 | `gapRibbon.ts` | The short running order in the hyper-modern look: every car on a line, by gap |
 | `gaps.ts` | Works out the ribbon's marks and the nearest car |

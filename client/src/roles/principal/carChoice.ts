@@ -1,4 +1,5 @@
 /** The team's chassis and engine: the choice for its principal, and the names everybody sees. */
+import { stockTeamOf } from '../../../../liveries/stock-car/teams';
 import { CHASSIS, ENGINES, type CarSetup, type Chassis, type Engine } from '../../../../shared/carSetup';
 import type { RoomState } from '../../../../shared/protocol';
 import { h } from '../../dom';
@@ -20,6 +21,12 @@ const ENGINE_TEXT: Record<Engine, string> = {
 /** For under a team's name. */
 export const carNames = ({ chassis, engine }: CarSetup): HTMLElement =>
   h('p', { className: 'car-names' }, h('span', {}, CHASSIS_NAMES[chassis]), ' ', h('span', {}, ENGINE_NAMES[engine]));
+
+/** Who the team races as in stock cars, and in what. */
+export function stockCarNames(teamId: string): HTMLElement {
+  const { name, make } = stockTeamOf(teamId);
+  return h('p', { className: 'car-names' }, h('span', {}, name), ' ', h('span', {}, make.name));
+}
 
 /** `picked` null: they can't be changed now. `teamId`: whose livery the pictures show. */
 export function carChoice(car: CarSetup, teamId: string, picked: ((car: CarSetup) => void) | null): HTMLElement {
@@ -59,7 +66,7 @@ export function carPanel(room: RoomState, me: string, pick: (car: CarSetup) => v
   const team = room.teams.find((t) => t.id === seat?.teamId);
   if (!team) return null;
   if (room.cars === 'stock')
-    return h('section', { className: 'car-panel' }, h('h2', {}, 'Your cars'), h('p', { className: 'lobby-hint' }, 'Stock cars are all the same, so there is nothing to choose.'));
+    return h('section', { className: 'car-panel' }, h('h2', {}, 'Your cars'), h('p', { className: 'lobby-hint' }, `In stock cars your team races as ${stockTeamOf(team.id).name}, in the ${stockTeamOf(team.id).make.name}. They are all equally quick, so there is nothing to choose.`));
   const seasonOn = room.season && !room.season.over;
   return h(
     'section',

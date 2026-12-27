@@ -1,4 +1,5 @@
 /** How the season stands: used in the lobby and on the results screen. */
+import { stockTeamOf } from '../../../liveries/stock-car/teams';
 import type { RoomState } from '../../../shared/protocol';
 import type { SeasonState, Standing } from '../../../shared/season';
 import { trackDef } from '../../../shared/track';
@@ -24,7 +25,8 @@ export function championText(season: SeasonState): string {
 }
 
 export function standingsTable(room: RoomState, rows: readonly Standing[]): HTMLElement {
-  const colour = (teamId: string) => room.roster.find((t) => t.id === teamId)?.colours[0] ?? 'transparent';
+  const stock = room.season?.cars === 'stock';
+  const colour = (teamId: string) => (stock ? stockTeamOf(teamId).colours[0] : room.roster.find((t) => t.id === teamId)?.colours[0]) ?? 'transparent';
   return h(
     'table',
     { className: 'standings' },
@@ -37,7 +39,7 @@ export function standingsTable(room: RoomState, rows: readonly Standing[]): HTML
           'tr',
           {},
           h('td', {}, String(i + 1)),
-          h('td', { className: 'standings-name', style: { '--team': colour(s.teamId) } }, h('span', { className: 'with-logo' }, teamLogo(s.teamId), s.name)),
+          h('td', { className: 'standings-name', style: { '--team': colour(s.teamId) } }, h('span', { className: 'with-logo' }, teamLogo(stock ? stockTeamOf(s.teamId).id : s.teamId), stock && s.id === s.teamId ? stockTeamOf(s.teamId).name : s.name)),
           h('td', {}, s.wins ? String(s.wins) : ''),
           h('td', {}, String(s.points)),
         ),

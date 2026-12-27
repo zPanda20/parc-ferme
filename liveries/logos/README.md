@@ -13,6 +13,8 @@ They are traced from small marks on the liveries, so they look clean up to about
 
 Phantom Talon's files are called `phantom-circuit-racing`, the team's name before it joined with Talon from the livery garage. Its id stays, because saved seasons use it.
 
+`stock-car/` has the logos of the stock car teams (`liveries/stock-car/teams.ts`), from RallyX and the livery garage. For four factory teams it is the maker's badge.
+
 Every screen gets them from `teamLogo()` in `client/src/teams/teamLogo.ts`.
 
 ![The logos when choosing teams](../../docs/screenshots/logos-teams.jpg)

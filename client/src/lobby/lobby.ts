@@ -10,7 +10,7 @@ import { type Look, lookFor } from '../theme/theme';
 import { forecastBefore } from '../race/weatherText';
 import { driverCard, openDrivers } from '../drivers/drivers';
 import { teamLogo } from '../teams/teamLogo';
-import { carNames, carPanel } from '../roles/principal/carChoice';
+import { carNames, carPanel, stockCarNames } from '../roles/principal/carChoice';
 import { plannedCars } from '../strategy/planner';
 import { heroPictures, teamPicture } from './carPictures';
 import { championText, roundText, seasonPanel } from './season';
@@ -74,7 +74,7 @@ export function lobbyScreen(room: RoomState, me: string, actions: LobbyActions):
       { className: `team${team.id === mySeat?.teamId ? ' my-team' : ''}`, style: teamColours(team) },
       teamPicture(look, team),
       h('h3', { title: team.name }, teamLogo(team.id, look === 'plain' ? 'badge' : 'bare'), look === 'plain' || look === 'club' ? team.name : team.short),
-      room.cars === 'stock' ? null : carNames(team),
+      room.cars === 'stock' ? stockCarNames(team.id) : carNames(team),
       ...room.seats
         .filter((s) => s.teamId === team.id)
         .map((s) => seatButton(s, s.role === 'principal' ? ROLE_NAMES.principal : s.label)),

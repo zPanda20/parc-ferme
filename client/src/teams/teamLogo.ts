@@ -2,8 +2,10 @@
 import { h } from '../dom';
 import './teamLogo.css';
 
-const files = import.meta.glob<string>('../../../liveries/logos/*.svg', { eager: true, query: '?url', import: 'default' });
-const fileOf = (teamId: string, on: 'dark' | 'light') => files[`../../../liveries/logos/${teamId}-on-${on}.svg`];
+const files = import.meta.glob<string>('../../../liveries/logos/**/*.{svg,webp,png}', { eager: true, query: '?url', import: 'default' });
+/** By `<teamId>-on-dark` and `<teamId>-on-light`. */
+const byName = new Map(Object.entries(files).map(([path, url]) => [path.replace('../../../liveries/logos/', '').replace(/\.\w+$/, ''), url]));
+const fileOf = (teamId: string, on: 'dark' | 'light') => byName.get(`${teamId}-on-${on}`);
 
 /**
  * The logo, or null for a team without one. The name is always next to it, so screen readers skip it.

@@ -1,0 +1,94 @@
+[
+  {"id":"chevrolet","name":"Chevrolet Camaro","badge":[{"center":[0,0.567,2.2],"normal":[0,0.92,0.391],"width":0.3,"height":0.101},{"center":[0,0.648,-2.4645],"normal":[0,0.53,-0.848],"width":0.26,"height":0.087}],"liveries":[
+    {"id":"hornet-sports-stock-car-1","name":"Hornet Sports","race":"27","number":{"design":"stinger","colour":"#f8c70c","outline":"#17181b","rim":"#ffffff"},"colours":["#eff0ef","#f8c70c"]},
+    {"id":"hornet-sports-stock-car-2","name":"Hornet Sports","race":"28","number":{"design":"stinger","colour":"#17181b","outline":"#ffffff","rim":"#17181b"},"colours":["#f8c70c","#1d1f22"]},
+    {"id":"hornet-sports-stock-car-3","name":"Hornet Sports","race":"3","number":{"design":"stinger","colour":"#f8c70c","outline":"#17181b","rim":"#f8c70c"},"colours":["#17181b","#f8c70c"]},
+    {"id":"hornet-sports-stock-car-4","name":"Hornet Sports","race":"63","number":{"design":"stinger","colour":"#ffffff","outline":"#17181b","rim":"#c3c8cc"},"colours":["#f8c70c","#17181b"]},
+    {"id":"chaparral-stock-car-1","name":"Chaparral","race":"66","number":{"design":"chaparral","colour":"#4fb6e6","outline":"#111215","shadow":"#f4f5f5"},"colours":["#111215","#f4f5f5"]},
+    {"id":"chaparral-stock-car-2","name":"Chaparral","race":"65","number":{"design":"chaparral","colour":"#f4f5f5","outline":"#111215","shadow":"#4a86ea"},"colours":["#111215","#122a88"]},
+    {"id":"chaparral-stock-car-3","name":"Chaparral","race":"68","number":{"design":"chaparral","colour":"#4fb6e6","outline":"#4fb6e6","shadow":"#111215"},"colours":["#f4f5f5","#111215"]},
+    {"id":"chaparral-stock-car-4","name":"Chaparral","race":"6","number":{"design":"chaparral","colour":"#4fb6e6","outline":"#4fb6e6","shadow":"#111215"},"colours":["#f4f5f5","#111215"]},
+    {"id":"ironmile-stock-car-1","name":"Ironmile Racing","race":"8","number":{"design":"ironmile","colour":"#ffffff","outline":"#c9202f","rim":"#111318"},"colours":["#bdc4cd","#111318"]},
+    {"id":"ironmile-stock-car-2","name":"Ironmile Racing","race":"88","number":{"design":"ironmile","colour":"#111318","outline":"#ffffff","rim":"#c9202f"},"colours":["#111318","#bdc4cd"]}
+  ]},
+  {"id":"ford","name":"Ford Mustang","badge":[{"center":[0,0.567,2.2],"normal":[0,0.92,0.391],"width":0.26,"height":0.098},{"center":[0,0.648,-2.4645],"normal":[0,0.53,-0.848],"width":0.24,"height":0.091}],"liveries":[
+    {"id":"ford-performance-stock-car-1","name":"Ford Performance Racing","race":"2","number":{"design":"mustang","colour":"#f4f5f6","outline":"#0c1b47"},"colours":["#0f4bd6","#0c1b47"]},
+    {"id":"ford-performance-stock-car-2","name":"Ford Performance Racing","race":"17","number":{"design":"mustang","colour":"#0c1b47","outline":"#f4f5f6","rim":"#0f4bd6"},"colours":["#f4f5f6","#0f4bd6"]},
+    {"id":"ford-performance-stock-car-3","name":"Ford Performance Racing","race":"38","number":{"design":"mustang","colour":"#f4f5f6","outline":"#0f4bd6"},"colours":["#0c1b47","#0f4bd6"]},
+    {"id":"ford-performance-stock-car-4","name":"Ford Performance Racing","race":"64","number":{"design":"mustang","colour":"#f4f5f6","outline":"#0f4bd6"},"colours":["#0c1b47","#f4f5f6"]},
+    {"id":"mobil-1-racing-1","name":"Mobil 1 Racing","race":"12","number":{"design":"round","colour":"#ffffff","outline":"#0c1f4f","rim":"#e40010"},"colours":["#0c1f4f","#e40010"]},
+    {"id":"mobil-1-racing-2","name":"Mobil 1 Racing","race":"15","number":{"design":"round","colour":"#0c1f4f","outline":"#ffffff","rim":"#e40010"},"colours":["#f3f4f5","#0c1f4f"]},
+    {"id":"mustang-cobra-jet-stock-car-1","name":"Mustang Cobra Jet","race":"60","number":{"design":"cobra","colour":"#1f3a8f","outline":"#ffffff","rim":"#141518"},"colours":["#7c96a3","#c4202e"]},
+    {"id":"mustang-cobra-jet-stock-car-2","name":"Mustang Cobra Jet","race":"72","number":{"design":"cobra","colour":"#141518","outline":"#ffffff","rim":"#d8261f"},"colours":["#d8261f","#141518"]}
+  ]},
+  {"id":"dodge","name":"Dodge Charger","badge":[{"center":[0,0.567,2.2],"normal":[0,0.92,0.391],"width":0.5,"height":0.0894},{"center":[0,0.668,-2.452],"normal":[0,0.53,-0.848],"width":0.42,"height":0.0751}],"liveries":[
+    {"id":"dodge-motorsports-1","name":"Dodge Motorsports","race":"9","number":{"design":"charger","colour":"#d3121f","outline":"#131416"},"colours":["#d3121f","#131416"]},
+    {"id":"dodge-motorsports-2","name":"Dodge Motorsports","race":"19","number":{"design":"charger","colour":"#6a1fb0","outline":"#131416"},"colours":["#6a1fb0","#131416"]},
+    {"id":"dodge-motorsports-3","name":"Dodge Motorsports","race":"43","number":{"design":"charger","colour":"#0a63d8","outline":"#131416"},"colours":["#0a63d8","#131416"]},
+    {"id":"dodge-motorsports-4","name":"Dodge Motorsports","race":"10","number":{"design":"charger","colour":"#d3121f","outline":"#f3f3f1"},"colours":["#131416","#d3121f"]},
+    {"id":"silver-bullet-stock-car-1","name":"Silver Bullet Racing","race":"40","number":{"design":"slab","colour":"#d0202e","outline":"#ffffff","shadow":"#121316"},"colours":["#a3acb2","#d0202e"]},
+    {"id":"silver-bullet-stock-car-2","name":"Silver Bullet Racing","race":"41","number":{"design":"slab","colour":"#1b4fa0","outline":"#ffffff","shadow":"#121316"},"colours":["#a3acb2","#1b4fa0"]},
+    {"id":"silver-bullet-stock-car-3","name":"Silver Bullet Racing","race":"42","number":{"design":"slab","colour":"#121316","outline":"#ffffff","shadow":"#5a636a"},"colours":["#a3acb2","#121316"]},
+    {"id":"silver-bullet-stock-car-4","name":"Silver Bullet Racing","race":"14","number":{"design":"slab","colour":"#ffffff","outline":"#d0202e","shadow":"#121316"},"colours":["#a3acb2","#d0202e"]}
+  ]},
+  {"id":"toyota","name":"Toyota Camry","badge":[{"center":[0,0.567,2.2],"normal":[0,0.92,0.391],"width":0.19,"height":0.129},{"center":[0,0.648,-2.4645],"normal":[0,0.53,-0.848],"width":0.17,"height":0.1155}],"liveries":[
+    {"id":"toyota-gazoo-racing-1","name":"Toyota Gazoo Racing","race":"18","number":{"design":"gazoo","colour":"#f4f4f2","last":"#cf1220","outline":"#141519","rim":"#f4f4f2"},"colours":["#141519","#cf1220"]},
+    {"id":"toyota-gazoo-racing-2","name":"Toyota Gazoo Racing","race":"20","number":{"design":"gazoo","colour":"#f4f4f2","last":"#141519","outline":"#cf1220","rim":"#f4f4f2"},"colours":["#cf1220","#f4f4f2"]},
+    {"id":"toyota-gazoo-racing-3","name":"Toyota Gazoo Racing","race":"54","number":{"design":"gazoo","colour":"#141519","last":"#cf1220","outline":"#f4f4f2","rim":"#141519"},"colours":["#f4f4f2","#141519"]},
+    {"id":"toyota-gazoo-racing-4","name":"Toyota Gazoo Racing","race":"11","number":{"design":"gazoo","colour":"#141519","last":"#cf1220","outline":"#f4f4f2","rim":"#141519"},"colours":["#7f868b","#141519"]},
+    {"id":"23xi-racing-stock-car-1","name":"23XI Racing","race":"23","number":{"design":"flight","colour":"#121315","outline":"#ffffff"},"colours":["#d11f2b","#121315"]},
+    {"id":"23xi-racing-stock-car-2","name":"23XI Racing","race":"23","number":{"design":"flight","colour":"#ffffff","outline":"#d11f2b"},"colours":["#1a1b1e","#d11f2b"],"oneOff":"often"},
+    {"id":"23xi-racing-stock-car-3","name":"23XI Racing","race":"45","number":{"design":"flight","colour":"#ffffff","outline":"#121315"},"colours":["#6fb1de","#121315"]},
+    {"id":"23xi-racing-stock-car-4","name":"23XI Racing","race":"45","number":{"design":"flight","colour":"#121315","outline":"#ffffff","rim":"#121315"},"colours":["#f3f3f1","#121315"],"oneOff":"often"},
+    {"id":"23xi-racing-stock-car-5","name":"23XI Racing","race":"67","number":{"design":"flight","colour":"#ffffff","outline":"#14122b","rim":"#8a35e0"},"colours":["#14122b","#8a35e0"]},
+    {"id":"23xi-racing-stock-car-6","name":"23XI Racing","race":"67","number":{"design":"flight","colour":"#d11f2b","outline":"#ffffff"},"colours":["#a9adb3","#121315"],"oneOff":"often"}
+  ]},
+  {"id":"honda","name":"Honda Accord","badge":[{"center":[0,0.567,2.2],"normal":[0,0.92,0.391],"width":0.156,"height":0.13},{"center":[0,0.648,-2.4645],"normal":[0,0.53,-0.848],"width":0.12,"height":0.1}],"liveries":[
+    {"id":"mugen-power-stock-car-1","name":"Mugen Power","race":"5","number":{"design":"hrc","colour":"#f5f4f0","outline":"#141519","rim":"#b49b62"},"colours":["#c91f22","#b49b62"]},
+    {"id":"mugen-power-stock-car-2","name":"Mugen Power","race":"16","number":{"design":"hrc","colour":"#f5f4f0","outline":"#141519","rim":"#ee5a14"},"colours":["#141519","#ee5a14"]},
+    {"id":"mugen-power-stock-car-3","name":"Mugen Power","race":"30","number":{"design":"hrc","colour":"#f5f4f0","outline":"#141519","rim":"#b49b62"},"colours":["#c91f22","#f5f4f0"]},
+    {"id":"mugen-power-stock-car-4","name":"Mugen Power","race":"55","number":{"design":"hrc","colour":"#c91f22","outline":"#f5f4f0","rim":"#141519"},"colours":["#f5f4f0","#141519"]},
+    {"id":"copperline-stock-car-1","name":"Copperline Racing","race":"92","number":{"design":"copperline","colour":"#f5f3ee","outline":"#1b2c52","inline":"#bf6634"},"colours":["#bf6634","#1b2c52"]},
+    {"id":"copperline-stock-car-2","name":"Copperline Racing","race":"93","number":{"design":"copperline","colour":"#f5f3ee","outline":"#bf6634","inline":"#1b2c52"},"colours":["#1b2c52","#bf6634"]}
+  ]},
+  {"id":"nissan","name":"Nissan Z","badge":[{"center":[0,0.567,2.2],"normal":[0,0.92,0.391],"width":0.17,"height":0.1454},{"center":[0,0.648,-2.4645],"normal":[0,0.53,-0.848],"width":0.13,"height":0.1112}],"liveries":[
+    {"id":"nismo-stock-car-1","name":"Nismo","race":"32","number":{"design":"nismo","colour":"#f3f3f1","outline":"#131418","rim":"#cf1026"},"colours":["#1a50b8","#cf1026"]},
+    {"id":"nismo-stock-car-2","name":"Nismo","race":"33","number":{"design":"nismo","colour":"#1a50b8","outline":"#f3f3f1","rim":"#cf1026"},"colours":["#f3f3f1","#1a50b8"]},
+    {"id":"nismo-stock-car-3","name":"Nismo","race":"46","number":{"design":"nismo","colour":"#1b2480","outline":"#f3f3f1","rim":"#cf1026"},"colours":["#f3f3f1","#cf1026"]},
+    {"id":"nismo-stock-car-4","name":"Nismo","race":"47","number":{"design":"nismo","colour":"#f3f3f1","outline":"#0c1b52","rim":"#f47a1c"},"colours":["#1a6ae0","#f47a1c"]},
+    {"id":"raven-shadows-stock-car-1","name":"Raven Shadows","race":"13","number":{"design":"raven","colour":"#ffffff","outline":"#0d0708","rim":"#ff2a08"},"colours":["#ff2a08","#0d0708"]},
+    {"id":"raven-shadows-stock-car-2","name":"Raven Shadows","race":"80","number":{"design":"raven","colour":"#ff2a08","outline":"#0d0708","rim":"#ffffff"},"colours":["#140a0b","#ff2a08"]}
+  ]},
+  {"id":"hyundai","name":"Hyundai Ioniq 6","badge":[{"center":[0,0.567,2.2],"normal":[0,0.92,0.391],"width":0.22,"height":0.1238},{"center":[0,0.648,-2.4645],"normal":[0,0.53,-0.848],"width":0.15,"height":0.0844}],"liveries":[
+    {"id":"hyundai-n-stock-car-1","name":"Hyundai N Motorsport","race":"26","number":{"design":"wave","colour":"#ffffff","outline":"#14264a","shadow":"#14264a"},"colours":["#f3f5f7","#e2231a"]},
+    {"id":"hyundai-n-stock-car-2","name":"Hyundai N Motorsport","race":"73","number":{"design":"wave","colour":"#ffffff","outline":"#15171b","shadow":"#e2231a"},"colours":["#a3c4e0","#15171b"]},
+    {"id":"hyundai-n-stock-car-3","name":"Hyundai N Motorsport","race":"74","number":{"design":"wave","colour":"#ffffff","outline":"#14264a","shadow":"#e2231a"},"colours":["#a3c4e0","#14264a"]},
+    {"id":"hyundai-n-stock-car-4","name":"Hyundai N Motorsport","race":"89","number":{"design":"wave","colour":"#ffffff","outline":"#14264a","shadow":"#14264a"},"colours":["#a3c4e0","#14264a"]},
+    {"id":"shadow-racing-stock-car-1","name":"Shadow Racing","race":"70","number":{"design":"stripes","colour":"#f3f4f5","outline":"#111214","shadow":"#8d979f"},"colours":["#111214","#f3f4f5"]},
+    {"id":"shadow-racing-stock-car-2","name":"Shadow Racing","race":"71","number":{"design":"stripes","colour":"#111214","outline":"#f3f4f5","shadow":"#8d979f"},"colours":["#f3f4f5","#111214"]}
+  ]},
+  {"id":"bmw","name":"BMW M4","badge":[{"center":[0,0.567,2.2],"normal":[0,0.92,0.391],"width":0.14,"height":0.14},{"center":[0,0.648,-2.4645],"normal":[0,0.53,-0.848],"width":0.13,"height":0.13}],"liveries":[
+    {"id":"bmw-works-stock-car-1","name":"BMW Works Racing","race":"7","number":{"design":"works","colour":"#141519","outline":"#f5f5f3","rim":"#e22718"},"colours":["#f5f5f3","#e22718"]},
+    {"id":"bmw-works-stock-car-2","name":"BMW Works Racing","race":"25","number":{"design":"works","colour":"#141519","outline":"#f5f5f3","rim":"#0a6dc2"},"colours":["#f5f5f3","#0a6dc2"]},
+    {"id":"bmw-works-stock-car-3","name":"BMW Works Racing","race":"36","number":{"design":"works","colour":"#141519","outline":"#f5f5f3","rim":"#0a6dc2"},"colours":["#f5f5f3","#141519"]},
+    {"id":"bmw-works-stock-car-4","name":"BMW Works Racing","race":"56","number":{"design":"works","colour":"#141519","outline":"#f5f5f3","rim":"#0b3a78"},"colours":["#f5f5f3","#0b3a78"]},
+    {"id":"jagermeister-racing-stock-car-1","name":"Jägermeister Racing","race":"76","number":{"design":"fraktur","colour":"#121314","outline":"#f4efe2"},"colours":["#f37021","#121314"]},
+    {"id":"jagermeister-racing-stock-car-2","name":"Jägermeister Racing","race":"77","number":{"design":"fraktur","colour":"#f37021","outline":"#f4efe2"},"colours":["#121314","#f37021"]}
+  ]},
+  {"id":"cadillac","name":"Cadillac CT5","badge":[{"center":[0,0.567,2.2],"normal":[0,0.92,0.391],"width":0.25,"height":0.094},{"center":[0,0.648,-2.4645],"normal":[0,0.53,-0.848],"width":0.27,"height":0.102}],"liveries":[
+    {"id":"cadillac-racing-1","name":"Cadillac Racing","race":"1","number":{"design":"crest","colour":"#131418","outline":"#f4f4f2","rim":"#131418"},"colours":["#e8ab17","#131418"]},
+    {"id":"cadillac-racing-2","name":"Cadillac Racing","race":"4","number":{"design":"crest","colour":"#1b45ad","outline":"#f4f4f2","rim":"#131418"},"colours":["#bcc2c7","#1b45ad"]},
+    {"id":"cadillac-racing-3","name":"Cadillac Racing","race":"21","number":{"design":"crest","colour":"#f4f4f2","outline":"#131418","rim":"#bd1429"},"colours":["#131418","#bd1429"]},
+    {"id":"cadillac-racing-4","name":"Cadillac Racing","race":"35","number":{"design":"crest","colour":"#bcc2c7","outline":"#0b0c0f","rim":"#5d6167"},"colours":["#131418","#0b0c0f"]},
+    {"id":"escuderia-grifo-stock-car-1","name":"Escudería Grifo","race":"31","number":{"design":"grifo","colour":"#14296b","outline":"#f2b632"},"colours":["#14296b","#f2b632"]},
+    {"id":"escuderia-grifo-stock-car-2","name":"Escudería Grifo","race":"34","number":{"design":"grifo","colour":"#f2b632","outline":"#14296b"},"colours":["#f9f6ef","#14296b"]}
+  ]},
+  {"id":"lexus","name":"Lexus RC","badge":[{"center":[0,0.567,2.2],"normal":[0,0.92,0.391],"width":0.19,"height":0.1395},{"center":[0,0.648,-2.4645],"normal":[0,0.53,-0.848],"width":0.17,"height":0.1248}],"liveries":[
+    {"id":"lexus-racing-stock-car-1","name":"Lexus Racing","race":"22","number":{"design":"spindle","colour":"#141518","outline":"#f4f4f1","rim":"#ff6414"},"colours":["#ff6414","#f4f4f1"]},
+    {"id":"lexus-racing-stock-car-2","name":"Lexus Racing","race":"37","number":{"design":"spindle","colour":"#f4f4f1","outline":"#141518"},"colours":["#141518","#ff6414"]},
+    {"id":"lexus-racing-stock-car-3","name":"Lexus Racing","race":"39","number":{"design":"spindle","colour":"#ff6414","outline":"#141518","rim":"#f4f4f1"},"colours":["#f4f4f1","#141518"]},
+    {"id":"lexus-racing-stock-car-4","name":"Lexus Racing","race":"50","number":{"design":"spindle","colour":"#f4f4f1","outline":"#141518","rim":"#ff6414"},"colours":["#ff6414","#141518"]},
+    {"id":"oakspeed-stock-car-1","name":"Oakspeed","race":"51","number":{"design":"varsity","colour":"#f2b744","outline":"#2b1c17","rim":"#f4e8cf"},"colours":["#4a3630","#f2b744"]},
+    {"id":"oakspeed-stock-car-2","name":"Oakspeed","race":"52","number":{"design":"varsity","colour":"#4a3630","outline":"#f4e8cf","rim":"#4a3630"},"colours":["#f2b744","#4a3630"]}
+  ]}
+]

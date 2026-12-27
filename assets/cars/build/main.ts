@@ -5,8 +5,6 @@ import { MODEL_FILES } from '../openWheel';
 import { type CarNode, writeGlb } from './mesh';
 import { MATERIALS, openWheelCar } from './openWheel';
 import { breakableParts } from './openWheelParts';
-import { STOCK_MODEL } from '../stockCar';
-import { STOCK_MATERIALS, stockCar } from './stockCar';
 
 function save(name: string, nodes: readonly CarNode[], glb: Uint8Array): void {
   writeFileSync(new URL(`../${name}.glb`, import.meta.url), glb);
@@ -23,5 +21,3 @@ for (const [chassis, file] of Object.entries(MODEL_FILES) as [Chassis, string][]
     save(name, nodes, writeGlb('OpenWheel', nodes, MATERIALS));
   }
 }
-const stock = stockCar();
-save(STOCK_MODEL, stock, writeGlb('StockCar', stock, STOCK_MATERIALS));

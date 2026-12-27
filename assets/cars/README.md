@@ -43,8 +43,21 @@ It is 5.0 m long, 2.0 m wide and 1.05 m high (the low downforce car's wing stops
 
 Every material on every node is a draw call, so think twice before adding one.
 
-## The stock car (a stand-in)
+## The stock cars
 
-`stock-car.glb` is a plain covered-wheel car, 2,354 triangles, drawn by `build/stockCar.ts`. It is there so that stock cars can race before the real models are ready, and has no far version, no livery and no damage. `stockCar.ts` has what the game needs to know about it.
+![All 72 stock cars](../../docs/screenshots/stock-car-liveries.jpg)
 
-A replacement has to keep the size in `STOCK_CAR` (`config/stock.ts`: 5.1 m long, 1.9 m wide, wheelbase 2.79 m), or change it there, because contact goes by it. It needs the node names in `CLAUDE.md`. Put the file in place of this one, then set its materials and number positions in `stockCar.ts`.
+Ten makes on one shared body. They are made in Luke's livery garage ([zPanda20/livery-garage](https://github.com/zPanda20/livery-garage)), so change them there, never here. `npm run from-garage -- ../livery-garage` copies everything again: `stock-car/` here, and the paintings, numbers and list in `liveries/stock-car/`.
+
+| File | |
+|---|---|
+| `stock-car/<make>.glb` | The car: about 6,000 triangles |
+| `stock-car/<make>-far.glb` | The same for far away: about 1,200 |
+| `stock-car/<make>-badge.png` | The maker's badge, for nose and tail |
+| `stock-car/spec.json` | What takes the livery, and where the numbers go |
+| `stockCar.ts` | The same for the engine |
+
+- **Triangles:** the near car has more than the 3,500 our cars are meant to have, so `client/src/race/stockCars.ts` only shows it when it is big in the picture, and the far one otherwise. It also joins the parts, so that a field of them takes fewer draw calls than the open-wheel cars.
+- **Size:** 5.15 m long and 1.92 m wide. They race as 5.1 by 1.9 m (`STOCK_CAR` in `config/stock.ts`), a few centimetres less.
+- **Tyres:** the maker's words on the tyre have the colour of the compound.
+- **Damage** doesn't show on them.
