@@ -88,6 +88,14 @@ const WALLS: Record<string, { room?: number; walls?: Wall[]; deep?: Wall[] }> = 
       { from: 5060, to: 5330, side: 'left', room: 31 },
     ],
   },
+  // The pit wall right beside the front straight, and the walls inside both other straights (laser survey and aerial photo).
+  'pocono-oval': {
+    walls: [
+      { from: 3835, to: 345, side: 'left', room: 1.5 },
+      { from: 1530, to: 2200, side: 'left', room: 10.5 },
+      { from: 2570, to: 3060, side: 'left', room: 10.5 },
+    ],
+  },
   // A wall right along the inside of the back straight, 1.5 to 2 m past the end of the concrete (laser survey). Inside the turns, the tarmac ends at walls and grass.
   'dover-oval': { walls: [{ from: 675, to: 905, side: 'left', room: 2 }] },
   // Public roads: concrete walls beside the road over the mountain, a little more room on the long straights.

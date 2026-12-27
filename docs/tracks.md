@@ -31,6 +31,7 @@ The circuits in `tracks/`, in the engine's track format (`docs/API.md`, "Tracks"
 | `milwaukee-oval` | 4 turns | 1,662 m | 1,661 m | 1.1 m | laser survey, 1 m grid | laser survey |
 | `auto-club-oval` | D-shaped oval, 4 turns | 3,229 m | 3,219 m | 6.9 m | laser survey, 1 m grid | laser survey |
 | `chicagoland-oval` | tri-oval, 4 turns | 2,470 m | 2,446 m | 3.5 m | laser survey, about 3 points per m² | laser survey |
+| `pocono-oval` | the Tricky Triangle, 3 turns | 4,058 m | 4,023 m | 5.7 m | laser survey | laser survey |
 | `talladega-oval` | tri-oval, 4 turns | 4,292 m | 4,281 m | 4.4 m | laser survey, 1 m grid | laser survey |
 | `kansas-oval` | tri-oval, 4 turns | 2,471 m | 2,446 m | 2.0 m | laser survey, about 2 points per m² | laser survey |
 | `bristol-oval` | 4 turns | 842 m | 858 m | 2.7 m | laser survey, 1 m grid | laser survey |
@@ -223,6 +224,23 @@ The largest gaps are mostly on steep climbs and drops, where a 10 m error in a c
 - *Start line:* the painted one, which is far past the middle of the tri-oval, by the end of the pits.
 - *Pit lane:* mapped and seen in the survey, with the boxes along its straight. It comes out along the apron through turns 1 and 2, as at Michigan (`pit_inside`). Where the real exit ends is an **estimate**, and so are boxes and speed limits.
 
+**Pocono.** Only the triangle, raced anticlockwise.
+
+![Pocono decorated: the grandstand with race control and the steeples, the paddock, the end of the front straight, from above](screenshots/pocono-decorated.jpg)
+
+![Pocono: stock cars after the start, open-wheel cars out of turn 1, the whole lap, the front straight](screenshots/pocono.jpg)
+
+![Banking and width round the lap, from the laser points](screenshots/pocono-tilt.png)
+
+- *Edges:* measured as at Michigan, in the points of the USGS laser survey of 2019 (`PA_Northcentral_B5_2019`, about 4 a square metre). An aerial photo of April 2022 (NAIP) shows the wall and the yellow line in the same places. Heights come from Mapterhorn.
+- *Banking:* 11.4 degrees in turn 1, 8.1 in turn 2 and 6.3 in turn 3, the same from the wall to the yellow line. The straights have about 1. Published are 14, 8 and 6: turns 2 and 3 match, turn 1 is less steep than published, and never more than 11.7.
+- *Width, wall to yellow line:* 18 to 20 m in turn 1, 15.5 to 16.8 m in turn 2, 17 to 20 m in turn 3 and 16.8 m on the Long Pond and North straights. The front straight has 21.3 m from the wall to the pit wall. The road is 1 m less, as at the other ovals. Published are 60 to 100 ft (18 to 30 m), which must count tarmac inside the line.
+- *Inside the line* there is about 4 m more tarmac in turns 1 and 2, and 9 to 11 m on the Long Pond and North straights, up to a wall. In turn 3 it is mostly grass.
+- *Length:* the middle of the road is 0.9% longer than the official 2.5 miles.
+- *The start line, the pit boxes' row and the speed limit lines* are the real ones, from the photo. The row is shared out over 12 teams.
+- *Pit lane:* drawn over the photo (`trace` in `circuits.py`), because the map has it leave the road at a sharp angle, and cars hit each other there. It comes out along the apron through turn 1, as at Michigan (`pit_inside`). Where it leaves the road and where the exit ends are **estimates**.
+- *Around it* (`trackside/pocono.ts` and `tracks/grounds/pocono-oval.json`): the stand, the gallery along its back, the suites, race control, the two steeples, the garages, the pit suites and the two scoring boards have their places and heights from the laser survey of 2019. The shape of the steeples and of race control, the hedge below the seats and the cloths over the first rows are from Luke's pictures. The road courses are OpenStreetMap's, the paddock and the solar farm are from the aerial photo of 2022, and the woods outside are the survey's. The infield has no trees: the real one has only rows of clipped ones in the paddock, which are left out. What is parked, the names on the cloths and the colours of the garage doors are our own.
+
 **Kansas.** Only the oval, raced anticlockwise. What stands around it is described at "Speedways" in [broadcast.md](broadcast.md#trackside).
 
 ![Kansas: the front straight and its stands, the whole lap, the start line, and the pit exit beside the apron in turn 1](screenshots/kansas.jpg)
@@ -320,7 +338,7 @@ The largest gaps are mostly on steep climbs and drops, where a 10 m error in a c
 - *Barriers:* where the photo shows no wall nearby, they stand 15 m from the road at most. The engine lets a barrier open by a metre in four, so in the chicanes they are closer than some of the real ones.
 - *Pit lane:* in as on the oval, out inside turn 1 and back on the lap after turn 2. The boxes and speed limits are **estimates**.
 
-**Pit lanes.** Every lane follows the real one: the route, the side of the lap and the places where it leaves and joins come from OpenStreetMap, and match the lanes drawn on Luke's maps (Norisring's is drawn by hand). The last metres at each end are smoothed, because the map joins the roads with a kink. Twelve lanes differ from the map: Monza has the longer exit used since 2024, Indianapolis runs through the Speedway's own pit lane, and Milwaukee's, Michigan's, Auto Club's, Chicagoland's, Kansas's, Dover's, Las Vegas's, Charlotte's and Talladega's are longer, and Bristol has one lane instead of two (see Ovals).
+**Pit lanes.** Every lane follows the real one: the route, the side of the lap and the places where it leaves and joins come from OpenStreetMap, and match the lanes drawn on Luke's maps (Norisring's is drawn by hand). The last metres at each end are smoothed, because the map joins the roads with a kink. Thirteen lanes differ from the map: Monza has the longer exit used since 2024, Indianapolis runs through the Speedway's own pit lane, and Milwaukee's, Michigan's, Auto Club's, Chicagoland's, Kansas's, Dover's, Las Vegas's, Charlotte's, Talladega's and Pocono's are longer, and Bristol has one lane instead of two (see Ovals).
 
 Where F1 has raced recently, the row of boxes and the speed limit lines come from the cars' own pit stops (2025, 2020 and 2019). The cars' tracks through the lane match the built lanes to within 1 to 2 m. Hockenheim 2019 has no positions in the pits, so its places come from the cars' speed, good to about 15 m. For the others the boxes stand along the real garages, where the map has them (not at Le Mans, Norisring, Daytona and Indianapolis), and the limit is assumed to start 100 m before the first box and end 60 m after the last. The real rows are shared out over 12 teams, at least 15 m apart.
 
@@ -355,6 +373,7 @@ Where F1 has raced recently, the row of boxes and the speed limit lines come fro
 | The Milwaukee Mile | 1342 m | 600 to 860 m | 640 to 824 m | estimate |
 | Auto Club Speedway | 1787 m | 234 to 896 m | 286 to 868 m | estimate |
 | Chicagoland Speedway | 1394 m | 160 to 598 m | 210 to 548 m | estimate |
+| Pocono Raceway | 1923 m | 428 to 888 m | 350 to 936 m | aerial photo |
 | Talladega Superspeedway | 2138 m | 182 to 634 m | 148 to 664 m | estimate |
 | Kansas Speedway | 1604 m | 234 to 686 m | 308 to 632 m | estimate |
 | Bristol Motor Speedway | 744 m | 234 to 480 m | 286 to 451 m | estimate |
@@ -670,7 +689,7 @@ pip install -r requirements.txt
 python3 build.py spa      # or no name, for all of them
 python3 woods.py dijon    # after it, for the trees, fields and roads around a circuit in a forest
 python3 photo.py dijon    # before that, for the road, run-off and barriers of a circuit measured on an aerial photo
-python3 edges.py          # before that, for the walls and widths of Michigan, Milwaukee, Auto Club, Chicagoland, Kansas, Dover, Las Vegas, Homestead, Bristol, Charlotte and Talladega
+python3 edges.py          # before that, for the walls and widths of Michigan, Milwaukee, Auto Club, Chicagoland, Kansas, Dover, Las Vegas, Homestead, Bristol, Charlotte, Talladega and Pocono
 python3 roval.py charlotte-roval   # before that, and after edges.py, for the Roval's road, walls and paint
 ```
 
@@ -681,11 +700,11 @@ python3 roval.py charlotte-roval   # before that, and after edges.py, for the Ro
 - Track shapes: **© OpenStreetMap contributors**, Open Database License, by way of Protomaps. The shapes in these files stay under that licence.
 - Heights, by way of Mapterhorn: Spa, Service public de Wallonie (CC BY 4.0). Barcelona and Valencia, scne.es / CNIG (CC BY 4.0). Le Mans, IGN (Licence Ouverte 2.0). Land around Monza, Regione Lombardia (CC BY 4.0). Silverstone, © Environment Agency (Open Government Licence). Portimão, Direção-Geral do Território (CC BY 4.0). Nürburgring, © GeoBasis-DE / LVermGeoRP 2025 (dl-de/by-2-0). Hockenheim, LGL, www.lgl-bw.de (dl-de/by-2-0). Red Bull Ring, BEV (CC BY 4.0). Sachsenring, GeoSN (dl-de/by-2-0). Norisring, Bayerische Vermessungsverwaltung (CC BY 4.0). Montreal and Mosport, Natural Resources Canada (Open Government Licence - Canada). Fuji and Suzuka, Geospatial Information Authority of Japan (under GSI's terms for its map data). Surfers Paradise, © Commonwealth of Australia (Geoscience Australia), 5 m DEM from LiDAR (CC BY 4.0).
 - Monaco: © Mapterhorn. Which national survey it passes on for Monaco is still to be confirmed.
-- Watkins Glen, Laguna Seca, Daytona, Indianapolis, Michigan, Milwaukee, Auto Club, Chicagoland, Kansas, Dover, Las Vegas, Bristol, Talladega, Homestead (heights), Charlotte, Long Beach and Cleveland (width only): U.S. Geological Survey (public domain).
+- Watkins Glen, Laguna Seca, Daytona, Indianapolis, Michigan, Milwaukee, Auto Club, Chicagoland, Kansas, Dover, Las Vegas, Bristol, Talladega, Pocono, Homestead (heights), Charlotte, Long Beach and Cleveland (width only): U.S. Geological Survey (public domain).
 - Charlotte's walls and widths: aerial photo of 2025, also from the NAIP by way of Microsoft Planetary Computer.
 - Kansas's apron and surroundings: aerial photo of 2025 from the USDA's NAIP (public domain), by way of Microsoft Planetary Computer.
 - Homestead, edges, paint and buildings: 2021 Miami-Dade ITD Lidar, Miami-Dade County, by way of NOAA's Digital Coast (no use restrictions). Its surroundings: aerial photo of 2025 from the USDA's NAIP (public domain), by way of Microsoft Planetary Computer.
-- Aerial photo of Talladega: USDA National Agriculture Imagery Program, 2021 (public domain), by way of Microsoft's Planetary Computer.
+- Aerial photos of Talladega (2021) and Pocono (2022): USDA National Agriculture Imagery Program (public domain), by way of Microsoft's Planetary Computer.
 - New York: U.S. Geological Survey (public domain), by way of Mapterhorn; aerial photo of 2022 from the USDA's NAIP (public domain), by way of Microsoft Planetary Computer (Las Vegas's pit lane is from one too); heights of the sheds and cranes from the 2014 laser survey of New York City.
 - Interlagos and the São Paulo street circuit: Prefeitura Municipal de São Paulo, 2017 laser survey, by way of the Registry of Open Data on AWS (listed there under GPL 3.0).
 - Kyalami, Chang, Mount Panorama and Punta del Este: Copernicus DEM, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA.

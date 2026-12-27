@@ -15,6 +15,7 @@ import { BRISTOL } from './bristol';
 import { buildCharlotte, paintCharlotte } from './charlotte';
 import { DOVER } from './dover';
 import { HOMESTEAD } from './homestead';
+import { POCONO } from './pocono';
 import type { Room } from './room';
 import { buildRoval, paintRoval } from './roval';
 
@@ -475,6 +476,7 @@ export const SPEEDWAYS: Record<string, Speedway> = {
   'dover-oval': DOVER,
   'las-vegas-oval': LAS_VEGAS,
   'homestead-oval': HOMESTEAD,
+  'pocono-oval': POCONO,
   'charlotte-oval': CHARLOTTE,
   'charlotte-roval': ROVAL,
 };

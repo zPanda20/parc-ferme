@@ -1,7 +1,7 @@
 """Builds tracks/grounds/<id>.json: the real buildings, roads, camping lanes, woods and ponds around a speedway,
 from the same OpenStreetMap tiles as its roads. Run it again after build.py has changed the track.
 
-    python3 grounds.py michigan-oval milwaukee-oval auto-club-oval chicagoland-oval kansas-oval dover-oval las-vegas-oval bristol-oval charlotte-oval talladega-oval homestead-oval
+    python3 grounds.py michigan-oval milwaukee-oval auto-club-oval chicagoland-oval kansas-oval dover-oval las-vegas-oval bristol-oval charlotte-oval talladega-oval homestead-oval pocono-oval
 
 Where there is a <id>-seen.json beside this script, roads and trees that no racing camera shows are left out.
 `--all` keeps them: do that before scripts/seen.mjs measures it again.
@@ -132,6 +132,23 @@ GROUNDS = {
             [(-170, 130), (215, -62), (240, -65), (245, -38), (-145, 158)],
             [(15, 82), (55, 58), (72, 60), (88, 105), (62, 118), (30, 128), (12, 118)],
             [(-398, 145), (-370, 165), (-405, 255), (-450, 245)],
+        ],
+    },
+    # infield: None are the roads of the three road courses that have no name on the map. open: no trees inside the lap.
+    # own: the garages and the pit suites in the infield, and the long building behind the stand, which are in the game's code (pocono.ts).
+    'pocono-oval': {
+        'reach': 330,
+        'edge': 0.005,
+        'trees': 14,
+        'above': 'PA_Northcentral_B5_2019',
+        'stand': (-400, 355, 80),
+        'infield': (10, (None, 'Pocono Raceway')),
+        'open': True,
+        'own': [
+            [(-166, -214), (221, -57), (210, -30), (-177, -187)],
+            [(-155, -140), (-60, -102), (-68, -83), (-162, -121)],
+            [(11, -83), (43, -69), (31, -41), (-1, -54)],
+            [(-283, -6), (66, 135), (60, 149), (-288, 8)],
         ],
     },
     # gone: nothing is taken from the map. roads: width, 1 for a service road, places. trees: rows of them, one every so many metres.
@@ -299,7 +316,7 @@ def in_view(seen, lap, roads, trees):
 def build(track_id):
     c, circuit = GROUNDS[track_id], CIRCUITS[track_id]
     track = json.loads((HERE.parent / f'{track_id}.json').read_text())
-    net = geo.Network(circuit['data'], circuit['box'], () if 'trace' in circuit else ('raceway',), circuit.get('trace', ()))
+    net = geo.Network(circuit['data'], circuit['box'], circuit.get('kinds', () if 'trace' in circuit else ('raceway',)), circuit.get('trace', ()))
     oval = builder.oval({**circuit, 'id': track_id}, None, None)
     origin = oval[np.hypot(*(oval - circuit['start']).T).argmin()]
 
@@ -358,8 +375,9 @@ def build(track_id):
     drawn = unary_union([strip, *(LineString(line).buffer(width / 2 + 1) for width, _, line in c.get('roads', []))])
     if 'infield' in c:
         width, names = c['infield']
-        found = [p for t, g in map_['roads'] if t.get('name') in names for p in lines_of(g)]
-        kept = [g for g in lines_of(shapely.line_merge(unary_union(found))) if g.length > 20]
+        found = [p for t, g in map_['roads'] if t.get('name') in names and (t.get('name') or t.get('kind_detail') == 'raceway') for p in lines_of(g)]
+        # The map may have the lap itself under the same name.
+        kept = [g for g in lines_of(shapely.line_merge(unary_union(found).difference(lap.exterior.buffer(12)))) if g.length > 20]
         drawn = unary_union([drawn, *(g.buffer(width / 2 + 1, cap_style='flat') for g in kept)])
         roads += [[width, 0, *[round(v, 1) for p in shapely.simplify(g, 0.3).coords for v in p]] for g in kept]
     for kind, service in kinds:
@@ -384,6 +402,8 @@ def build(track_id):
     if trees_at:
         built = unary_union([drawn, strip, without, stand.buffer(25), *water, *(g.buffer(4) for _, g in mapped)])
         trees = [p for p in trees_at(built) if shapely.contains_xy(near, *p)]
+    if c.get('open'):
+        trees = [p for p in trees if not shapely.contains_xy(lap, *p)]
     for apart, row in c.get('rows', []):
         row = LineString(row)
         trees = [*trees, *(row.interpolate(d).coords[0] for d in np.arange(0, row.length, apart))]
