@@ -96,3 +96,9 @@ test('someone joining late starts 1.5 s behind at once, and a repeat after recon
   expect(playback.buffer.events).toEqual([early, late]);
   expect([playback.tick, playback.ended]).toEqual([1000, true]);
 });
+
+test('cars go round a turn in a curve, not in straight lines from snapshot to snapshot', () => {
+  const settled = play(20, () => 40).filter((p) => p.live > 240);
+  // Straight lines cut the corner by 14 mm.
+  for (const p of settled) expect(Math.abs(Math.hypot(p.x, p.z) - 100)).toBeLessThan(0.006);
+});

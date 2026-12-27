@@ -28,6 +28,8 @@ export type View = 'tv' | 'chase' | 'heli' | 'top' | 'circuit';
 
 /** Playback that moves more than this in one picture (s) has jumped. */
 const JUMP = 1;
+/** The camera moves in steps of about this long (s). */
+const CAMERA_STEP = 1 / 120;
 const CIRCUIT_FOV = 38;
 /** In the view of the whole circuit, cars and the road are drawn bigger: this much for each metre the camera is up. */
 const CIRCUIT_CARS = 1 / 250;
@@ -189,7 +191,7 @@ export class Broadcast {
         const flying = (view === 'tv' ? shot.cam : view) === 'heli';
         stage.groundAt = flying ? (x, z) => floors.floorUnderHelicopter(x, z, y) : floors.floorAt;
       }
-      rig.update(race, time, car, seconds);
+      this.moveCamera(race, time, car, passed, seconds);
     }
     this.seeThroughRoof(race, time, car, seconds);
     const { x, y, z } = stage.camera.position;
@@ -200,6 +202,16 @@ export class Broadcast {
     field.wetness = water < DAMP ? 'dry' : 'wet';
     stage.renderer.render(stage.scene, stage.camera);
     return car;
+  }
+
+  /**
+   * In small steps, along the way the car went since the last picture. How far a camera trails a fast car depends
+   * on the size of its steps, so in one step it would lurch at every picture that comes late.
+   */
+  private moveCamera(race: TimelineBuffer, time: number, car: number, passed: number, seconds: number): void {
+    const steps = passed > 0 && passed <= JUMP ? Math.max(1, Math.round(seconds / CAMERA_STEP)) : 1;
+    for (let left = steps - 1; left > 0; left--) this.rig.update(race, time - (passed * left) / steps, car, seconds / steps);
+    this.rig.update(race, time, car, seconds / steps);
   }
 
   /** From above, the roof of a tunnel or a road over the lap would hide the car the picture is about. */

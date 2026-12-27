@@ -5,6 +5,7 @@
 import { TimelineBuffer } from 'race-manager-3d-engine';
 import {
   decodeFrame,
+  F,
   SNAPSHOT_TICKS,
   TICK_RATE,
   type CarResult,
@@ -23,6 +24,9 @@ const CLOSE_TICKS = 2;
 const MAX_EASE = 0.08;
 /** The best arrival of the last few seconds sets the clock, so one late packet doesn't. */
 const CLOCK_WINDOW_MS = 4000;
+
+/** The buffer has a frame between every two snapshots, which `curve` puts where a curve through them would go. */
+const FRAME_TICKS = SNAPSHOT_TICKS / 2;
 
 export class Playback {
   /** The race as received so far. Read it at `time` with the engine's sampleCar(), standingsAt()... */
@@ -44,7 +48,7 @@ export class Playback {
     private readonly info: TimelineInfo,
     past: RacePast,
   ) {
-    this.buffer = new TimelineBuffer(info, SNAPSHOT_TICKS, { events: [], firstReach: past.firstReach });
+    this.buffer = new TimelineBuffer(info, FRAME_TICKS, { events: [], firstReach: past.firstReach });
     this.addEvents(past.events);
   }
 
@@ -55,16 +59,35 @@ export class Playback {
 
   /** The latest tick there is a picture of. */
   private get lastTick(): number {
-    return (this.buffer.frameCount - 1) * SNAPSHOT_TICKS;
+    return (this.buffer.frameCount - 1) * FRAME_TICKS;
   }
 
   /** `now` is performance.now(). Snapshots already seen (after a reconnect) are ignored. */
   addSnapshot(tick: number, wire: readonly number[], now: number): void {
     if (tick <= this.lastTick) return;
     this.buffer.addFrame(tick, decodeFrame(wire, this.info.stride));
+    this.curve();
     this.started = true;
     this.arrivals.push({ at: now, offset: tick - (now / 1000) * TICK_RATE });
     while (this.arrivals[0]!.at < now - CLOCK_WINDOW_MS) this.arrivals.shift();
+  }
+
+  /**
+   * From snapshot to snapshot the buffer moves cars in a straight line. In a turn at 80 m/s that is a corner every
+   * time, 15 a second, which shows as a shiver close up. With the newest snapshot known, the frame between the two
+   * before it can go on the curve through all four. That is long before it is shown.
+   */
+  private curve(): void {
+    const { buffer } = this;
+    const { frames, frameCount, carCount, stride } = buffer;
+    const size = carCount * stride;
+    const newest = frameCount - 1;
+    if ((newest - 6) * buffer.frameDt < buffer.from) return;
+    for (let car = 0; car < carCount; car++)
+      for (const value of [F.x, F.y, F.z]) {
+        const at = (frame: number) => frame * size + car * stride + value;
+        frames[at(newest - 3)] = (9 * (frames[at(newest - 2)]! + frames[at(newest - 4)]!) - frames[at(newest)]! - frames[at(newest - 6)]!) / 16;
+      }
   }
 
   /** All events of one tick arrive together. Those already seen are ignored. */
