@@ -1,10 +1,11 @@
 /** All the cars, mixed to two channels. Runs on the browser's audio thread (processor.ts), and in Node for npm run sound. */
-import type { Recording } from './cycles';
+import type { Recordings } from './cycles';
 import { ease, soft, Svf } from './dsp';
 import { Echo } from './echo';
 import { C, CAR_STRIDE, type MixerMessage } from './protocol';
 import type { EngineKind } from './engines';
-import { EngineVoice, type EngineTarget } from './engineVoice';
+import { EngineVoice, type EngineTarget, type Voice } from './engineVoice';
+import { V8Voice } from './v8Voice';
 
 export const MIX = {
   engine: 0.4,
@@ -22,7 +23,7 @@ const STALE = 0.35;
 const CEILING = 0.62;
 
 interface Car {
-  engine: EngineVoice;
+  engine: Voice;
   air: Svf;
   gain: number;
   pan: number;
@@ -36,7 +37,7 @@ const leftOf = (pan: number): number => Math.cos(((pan + 1) * Math.PI) / 4);
 const rightOf = (pan: number): number => Math.sin(((pan + 1) * Math.PI) / 4);
 
 export class RaceMixer {
-  private recording: Recording | null = null;
+  private recordings: Recordings | null = null;
   private grid: EngineKind[] = [];
   private cars: Car[] = [];
   private frame: Float32Array = new Float32Array(0);
@@ -52,8 +53,8 @@ export class RaceMixer {
   }
 
   message(m: MixerMessage): void {
-    if (m.type === 'recording') {
-      this.recording = m.recording;
+    if (m.type === 'recordings') {
+      this.recordings = m.recordings;
       this.build();
     } else if (m.type === 'grid') {
       this.grid = m.engines;
@@ -71,13 +72,14 @@ export class RaceMixer {
   }
 
   private build(): void {
-    const { recording, sr } = this;
+    const { recordings, sr } = this;
     this.frame = new Float32Array(this.grid.length * CAR_STRIDE);
     this.since = Infinity;
-    if (!recording) return;
+    if (!recordings) return;
+    // No two are quite in tune.
+    const tune = (i: number) => 1 + (((i * 5) % 11) - 5) * 0.004;
     this.cars = this.grid.map((kind, i) => ({
-      // No two are quite in tune.
-      engine: new EngineVoice(sr, kind, recording, i, 1 + (((i * 5) % 11) - 5) * 0.004),
+      engine: kind === 'v8' ? new V8Voice(sr, recordings.v8, i, tune(i)) : new EngineVoice(sr, kind, recordings.v12, i, tune(i)),
       air: new Svf(sr, 16000, 0.6),
       gain: 0,
       pan: 0,

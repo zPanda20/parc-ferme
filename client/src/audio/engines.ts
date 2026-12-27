@@ -1,6 +1,8 @@
 /** The engines a car can have, and how each sounds. Tune them here. None has a turbo. */
-export const ENGINE_KINDS = ['v12', 'v10'] as const;
+export const ENGINE_KINDS = ['v12', 'v10', 'v8'] as const;
 export type EngineKind = (typeof ENGINE_KINDS)[number];
+/** The stock cars' V8 is built another way: v8Voice.ts. */
+export type OpenWheelEngine = Exclude<EngineKind, 'v8'>;
 
 /** Levels are next to a note of about 1. */
 export interface Engine {
@@ -47,7 +49,7 @@ export interface Engine {
   level: number;
 }
 
-export const ENGINES: Record<EngineKind, Engine> = {
+export const ENGINES: Record<OpenWheelEngine, Engine> = {
   // A baritone howl: twelve even cylinders, low, warm and smooth. It is heavy, so its revs swing slowly.
   v12: {
     cylinders: new Array<number>(12).fill(1),

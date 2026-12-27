@@ -5,7 +5,7 @@
  */
 import { sampleCar, type CarSample, type TimelineBuffer } from 'race-manager-3d-engine';
 import { FLAG } from '../../../shared/race';
-import { Drive } from './drive';
+import { Drive, OPEN_WHEEL_BOX, STOCK_BOX } from './drive';
 import { clamp, ease } from './dsp';
 import type { EngineKind } from './engines';
 import { C, CAR_STRIDE, type MixerMessage } from './protocol';
@@ -50,7 +50,7 @@ export class RaceSound {
     engines: EngineKind[],
     private readonly send: (m: MixerMessage) => void,
   ) {
-    this.drives = engines.map((_, car) => new Drive(car));
+    this.drives = engines.map((engine, car) => new Drive(car, engine === 'v8' ? STOCK_BOX : OPEN_WHEEL_BOX));
     send({ type: 'grid', engines });
   }
 

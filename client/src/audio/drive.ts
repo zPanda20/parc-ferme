@@ -7,11 +7,27 @@ import { clamp, ease } from './dsp';
 /** The revs a driver changes up at, and where the limiter is. */
 export const SHIFT_UP = 10000;
 export const LIMIT = 10500;
-/** Speed at SHIFT_UP in each gear (m/s). Our cars do 88, and a little more in a slipstream. */
-const GEARS = [25, 37, 49, 61, 74, 88];
-/** On the brakes a driver changes down as soon as the lower gear can take it. */
-const BRAKE_DOWN = 8700;
-const SHIFT_DOWN = 5700;
+
+/** What tells one kind of car's gears and pull from another's. */
+export interface Gearbox {
+  /** Speed at SHIFT_UP in each gear (m/s). */
+  gears: readonly number[];
+  /** On the brakes a driver changes down as soon as the lower gear can take it. */
+  brakeDown: number;
+  shiftDown: number;
+  /** At full throttle: the most it accelerates (m/s²), and that times the speed once power is the limit (m²/s³). */
+  most: number;
+  power: number;
+  /** What the wind takes at the top speed in the last gear (m/s²). */
+  wind: number;
+}
+/** Our open-wheel cars do 88, and a little more in a slipstream. */
+export const OPEN_WHEEL_BOX: Gearbox = { gears: [25, 37, 49, 61, 74, 88], brakeDown: 8700, shiftDown: 5700, most: 12, power: 440, wind: 5 };
+/**
+ * Four long gears. The stock cars do 84: on the big ovals they stay in the last gear all lap, at Bristol in the
+ * third, and at Milwaukee they change once on every straight.
+ */
+export const STOCK_BOX: Gearbox = { gears: [30, 46, 62, 86], brakeDown: 8700, shiftDown: 5700, most: 7, power: 275, wind: 3.2 };
 const IDLE = 2600;
 /** The revs held on the grid just before the start. */
 const LAUNCH = 7300;
@@ -48,11 +64,15 @@ export class Drive {
   private slip = 0;
 
   /** @param car makes every driver blip in their own time */
-  constructor(private readonly car: number) {}
+  constructor(
+    private readonly car: number,
+    private readonly box: Gearbox = OPEN_WHEEL_BOX,
+  ) {}
 
   /** @param dt race seconds since the last call. After a jump, pass a big one. */
   update(now: Moment, dt: number): void {
     const { speed: v, accel } = now;
+    const { gears, most, power, wind: drag } = this.box;
     this.clock += dt;
     this.dwell -= dt;
     this.limiter = 0;
@@ -65,13 +85,13 @@ export class Drive {
       return;
     }
 
-    if (dt > 1) this.gear = 1 + GEARS.filter((top) => v > top * 0.97).length;
-    this.gear = Math.min(this.gear, GEARS.length);
+    if (dt > 1) this.gear = 1 + gears.filter((top) => v > top * 0.97).length;
+    this.gear = Math.min(this.gear, gears.length);
     if (this.dwell <= 0 && !now.spinning) this.change(v, accel);
 
     // Engine power against the wind, which is all there is at top speed.
-    const wind = 5 * (v / 88) ** 2;
-    const thrust = Math.min(12, 440 / Math.max(1, v));
+    const wind = drag * (v / gears.at(-1)!) ** 2;
+    const thrust = Math.min(most, power / Math.max(1, v));
     let load = accel < -2.5 ? 0 : clamp((accel + wind + 0.4) / thrust, 0.08, 1);
     if (load > 0.8) load = 1;
     if (now.finished) load = Math.min(load, 0.4);
@@ -93,15 +113,16 @@ export class Drive {
   }
 
   private revs(v: number, gear: number): number {
-    return (v / GEARS[gear - 1]!) * SHIFT_UP;
+    return (v / this.box.gears[gear - 1]!) * SHIFT_UP;
   }
 
   private change(v: number, accel: number): void {
     const { gear } = this;
-    if (gear < GEARS.length && this.revs(v, gear) > SHIFT_UP && accel > -1) {
+    const { gears, brakeDown, shiftDown } = this.box;
+    if (gear < gears.length && this.revs(v, gear) > SHIFT_UP && accel > -1) {
       this.gear++;
       this.dwell = DWELL_UP;
-    } else if (gear > 1 && (this.revs(v, gear) < SHIFT_DOWN || (accel < -4 && this.revs(v, gear - 1) < BRAKE_DOWN))) {
+    } else if (gear > 1 && (this.revs(v, gear) < shiftDown || (accel < -4 && this.revs(v, gear - 1) < brakeDown))) {
       this.gear--;
       this.dwell = DWELL_DOWN;
     }
