@@ -49,8 +49,8 @@ const VIEWS: Record<View, string> = {
   circuit: 'Whole circuit',
 };
 
-/** The team's engine. Until teams can choose, and in races from before that, there is only the V12. */
-const engineOf = (entry: RaceSetup['entries'][number] & { engine?: EngineKind }): EngineKind => entry.engine ?? 'v12';
+/** The team's engine; in races from before teams could choose, the V12. Stock cars all have the V8. */
+const engineOf = (entry: RaceSetup['entries'][number] & { engine?: EngineKind }, stock: boolean): EngineKind => (stock ? 'v8' : (entry.engine ?? 'v12'));
 
 /** What the results panel shows after a race of a season. */
 const TABS = ['Race', 'Drivers', 'Teams'] as const;
@@ -143,7 +143,7 @@ export class RaceView {
       (error: unknown) => console.error('The car model did not load.', error),
     );
     player.start();
-    this.sound = new RaceSound(setup.entries.map(engineOf), player.send);
+    this.sound = new RaceSound(setup.entries.map((e) => engineOf(e, stock !== null)), player.send);
     this.map = new MiniMap(world.track, colours);
     const follow = (car: number) => this.pick(car === this.picked ? null : car);
     this.tower = new Tower(setup, colours, this.mine, follow, isSpare(look));

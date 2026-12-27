@@ -1,7 +1,8 @@
 /** Plays the mixer in the browser: starts it once the browser allows sound, and keeps the volume. One for the whole page. */
 import processorUrl from './processor.ts?worker&url';
 import v12Url from '../../../assets/sounds/v12.wav?url';
-import { readRecording } from './cycles';
+import v8Url from '../../../assets/sounds/v8.wav?url';
+import { readRecordings } from './cycles';
 import type { MixerMessage } from './protocol';
 import { readSettings, type SoundSettings } from './settings';
 
@@ -46,12 +47,16 @@ class SoundPlayer {
     for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, this.wake);
     document.addEventListener('visibilitychange', () => (document.hidden ? void context.suspend() : this.wake()));
 
-    const file = fetch(v12Url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`v12.wav: ${r.status}`))));
-    const [recording] = await Promise.all([file.then(readRecording), context.audioWorklet.addModule(processorUrl)]);
+    const file = async (url: string) => {
+      const r = await fetch(url);
+      if (!r.ok) throw new Error(`${url}: ${r.status}`);
+      return r.arrayBuffer();
+    };
+    const [v12, v8] = await Promise.all([file(v12Url), file(v8Url), context.audioWorklet.addModule(processorUrl)]);
     this.node = new AudioWorkletNode(context, 'race-sound', { numberOfInputs: 0, outputChannelCount: [2] });
     this.volume = context.createGain();
     this.node.connect(this.volume).connect(context.destination);
-    this.node.port.postMessage({ type: 'recording', recording } satisfies MixerMessage);
+    this.node.port.postMessage({ type: 'recordings', recordings: readRecordings(v12, v8) } satisfies MixerMessage);
     if (this.grid) this.node.port.postMessage(this.grid);
     this.apply();
     this.wake();

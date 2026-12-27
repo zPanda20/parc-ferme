@@ -1,11 +1,11 @@
 /**
- * One engine, as in the Formula 1 cars of the 1990s. The note is the recording, turned so that as
+ * One open-wheel engine, as in the Formula 1 cars of the 1990s. The note is the recording, turned so that as
  * many cylinders fire as the engine has. Around it: an exhaust that rings at its own pitches whatever the
  * revs, open intakes, straight-cut gears, and bangs on the way down through the gears.
  */
 import { CyclePlayer, type Recording } from './cycles';
 import { clamp, decay, ease, Noise, soft, Svf } from './dsp';
-import { type Engine, type EngineKind, ENGINES } from './engines';
+import { type Engine, ENGINES, type OpenWheelEngine } from './engines';
 
 export interface EngineTarget {
   rpm: number;
@@ -15,11 +15,17 @@ export interface EngineTarget {
   speed: number;
 }
 
+/** Anything that makes an engine's sound. */
+export interface Voice {
+  shift(up: boolean): void;
+  render(out: Float32Array, n: number, to: EngineTarget, pitch: number): void;
+}
+
 /** Cylinders that fire in one of the recording's cycles: it is a kind. */
 const RECORDED = 12;
 const TAU = 2 * Math.PI;
 
-export class EngineVoice {
+export class EngineVoice implements Voice {
   private readonly noise: Noise;
   private readonly note: CyclePlayer;
   private readonly rings: { filter: Svf; level: number }[];
@@ -50,7 +56,7 @@ export class EngineVoice {
   /** @param tune a small pitch difference between cars, around 1 */
   constructor(
     private readonly sr: number,
-    engine: EngineKind,
+    engine: OpenWheelEngine,
     recording: Recording,
     seed: number,
     private readonly tune: number,
