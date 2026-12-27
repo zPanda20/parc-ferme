@@ -1,11 +1,15 @@
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createRace, createRaceContext, initPhysics, step, Track, type RaceContext } from 'race-manager-3d-engine';
+import { prepareCar } from 'race-manager-3d-engine/render';
+import { Box3, Mesh, Vector3 } from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { beforeAll, expect, test } from 'vitest';
-import { writeGlb } from '../assets/cars/build/mesh';
-import { STOCK_MATERIALS, stockCar as stockModel } from '../assets/cars/build/stockCar';
-import { STOCK_MODEL, STOCK_SPEC } from '../assets/cars/stockCar';
+import { STOCK_SPEC } from '../assets/cars/stockCar';
+import { startingTeams, teams } from '../data/teams.json';
+import { STOCK_CARS } from '../liveries/stock-car/cars';
+import { RACES_AS, STOCK_TEAMS, stockLivery, stockTeamOf } from '../liveries/stock-car/teams';
 import { rulesFor } from '../rules';
 import type { OpenWheelRace } from '../rules/openwheel';
 import { stockCar, type StockCar } from '../rules/stock';
@@ -104,13 +108,59 @@ test('the host chooses them with an oval, and any other track brings the open-wh
   }
 });
 
-test('the stand-in model is up to date and follows the car checklist', () => {
-  const nodes = stockModel();
-  // If this fails: npx tsx assets/cars/build/main.ts
-  expect(Buffer.from(writeGlb('StockCar', nodes, STOCK_MATERIALS)).equals(readFileSync(new URL(`../assets/cars/${STOCK_MODEL}.glb`, import.meta.url)))).toBe(true);
-  expect(nodes.map((n) => n.name)).toEqual(['Body', 'Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR']);
-  expect(nodes.reduce((n, { part }) => n + part.triangles, 0)).toBeLessThanOrEqual(3500);
-  for (const material of Object.keys(STOCK_SPEC.livery)) expect(nodes[0]!.part.faces.has(material)).toBe(true);
-  const along = nodes[0]!.part.faces.get('Paint')!.positions.filter((_, i) => i % 3 === 2);
-  expect(Math.max(...along) - Math.min(...along)).toBeCloseTo(stockCar.vehicle.length, 1);
+const folder = new URL('../assets/cars/stock-car/', import.meta.url);
+const nodesOf = async (file: string) => {
+  const { buffer, byteOffset, byteLength } = readFileSync(new URL(file, folder));
+  return (await new GLTFLoader().parseAsync(buffer.slice(byteOffset, byteOffset + byteLength) as ArrayBuffer, '')).scene;
+};
+
+test.each(STOCK_CARS.map((car) => [car.name, car.id]))('the %s follows the car checklist, in the size it races with', async (_, id) => {
+  for (const [file, most] of [
+    [`${id}.glb`, 7500],
+    [`${id}-far.glb`, 1500],
+  ] as const) {
+    const root = await nodesOf(file);
+    let triangles = 0;
+    root.traverse((o) => {
+      if (o instanceof Mesh) triangles += o.geometry.index!.count / 3;
+    });
+    expect(triangles).toBeLessThanOrEqual(most);
+    const { x, z } = new Box3().setFromObject(root).getSize(new Vector3());
+    // A few centimetres don't show.
+    expect(Math.abs(z - stockCar.vehicle.length)).toBeLessThan(0.1);
+    expect(Math.abs(x - stockCar.vehicle.width)).toBeLessThan(0.1);
+    // Throws if a node or a material that takes the livery is missing.
+    prepareCar(root, STOCK_SPEC);
+  }
+  expect(existsSync(new URL(`${id}-badge.png`, folder))).toBe(true);
+});
+
+test('every stock car livery has its painting', () => {
+  const paintings = STOCK_CARS.flatMap((car) => car.liveries.map((l) => `${l.id}.webp`));
+  expect(readdirSync(new URL('../liveries/stock-car/paintings/', import.meta.url)).sort()).toEqual(paintings.sort());
+});
+
+test('every team races as a stock car team, and every one of those is somebody', () => {
+  expect(Object.keys(RACES_AS).sort()).toEqual(teams.map((t) => t.id).sort());
+  expect(new Set(Object.values(RACES_AS).map((as) => `stock-car/${as.team}`))).toEqual(new Set(STOCK_TEAMS.keys()));
+  // A new room has every make, and no team twice.
+  const first = startingTeams.map(stockTeamOf);
+  expect(new Set(first.map((t) => t.make)).size).toBe(STOCK_CARS.length);
+  expect(new Set(first).size).toBe(startingTeams.length);
+});
+
+test('no two cars ever have the same number, they keep it all season, and every livery turns up', () => {
+  const field = teams.flatMap(({ id }) => [1, 2].map((seat) => ({ teamId: id, seat })));
+  const seen = new Set<string>();
+  for (let season = 0; season < 60; season++) {
+    const numbers = [0, 1, 2].map((race) => {
+      const worn = field.map((car) => stockLivery(car, season, season * 3 + race));
+      for (const { id } of worn) seen.add(id);
+      return worn.map((l) => l.race);
+    });
+    expect(new Set(numbers[0]).size).toBe(field.length);
+    expect(numbers[1]).toEqual(numbers[0]);
+    expect(numbers[2]).toEqual(numbers[0]);
+  }
+  expect(seen.size).toBe(STOCK_CARS.flatMap((car) => car.liveries).length);
 });

@@ -46,28 +46,40 @@ export function toLivery(entry: LiveryEntry | undefined, [colour1, colour2]: rea
   };
 }
 
+/** What a model can say about where its paint comes from: the attribute, and what the engine's shader takes in its place. */
+const PAINT_FROM = {
+  // The open-wheel cars.
+  _paint: 'vLiveryPos = position;',
+  // The wheels of the stock cars.
+  _livery: 'vLiveryPos = position;',
+  _liverynormal: 'vLiveryNormal = normal;',
+} as const;
+
 /**
- * Take the paint from where the model says (`_PAINT`), instead of from where each point is. Where a
- * car is slimmer than the one on the template, what is painted there moves along with its side.
+ * Take the paint from where the model says, instead of from where each point is. Where a car is slimmer than the
+ * one on the template, what is painted there moves along with its side. And wheels turn, so they can't go by where they are.
  */
 function followPaint(car: RaceCar): void {
-  const materials = new Set<Material>();
+  const materials = new Map<Material, (keyof typeof PAINT_FROM)[]>();
   car.car.root.traverse((o) => {
     const { geometry, material } = o as Partial<Mesh>;
-    if (geometry?.hasAttribute('_paint')) for (const m of [material!].flat()) materials.add(m);
+    const said = (Object.keys(PAINT_FROM) as (keyof typeof PAINT_FROM)[]).filter((name) => geometry?.hasAttribute(name));
+    if (said.length > 0) for (const m of [material!].flat()) materials.set(m, said);
   });
-  for (const material of materials) {
+  for (const [material, said] of materials) {
     if (material.userData.followsPaint) continue;
     material.userData.followsPaint = true;
     const { onBeforeCompile } = material;
     const key = material.customProgramCacheKey();
     material.onBeforeCompile = (shader, renderer) => {
       onBeforeCompile.call(material, shader, renderer);
-      const from = 'vLiveryPos = position;';
-      if (!shader.vertexShader.includes(from)) console.warn("The engine's livery shader has changed: liveries sit a little off on the low downforce car.");
-      shader.vertexShader = `attribute vec3 _paint;\n${shader.vertexShader.replace(from, 'vLiveryPos = _paint;')}`;
+      for (const name of said) {
+        const from = PAINT_FROM[name];
+        if (!shader.vertexShader.includes(from)) console.warn("The engine's livery shader has changed: some liveries sit a little off.");
+        shader.vertexShader = `attribute vec3 ${name};\n${shader.vertexShader.replace(from, `${from.split('=')[0]}= ${name};`)}`;
+      }
     };
-    material.customProgramCacheKey = () => `${key} from _paint`;
+    material.customProgramCacheKey = () => `${key} from ${said.join()}`;
   }
 }
 

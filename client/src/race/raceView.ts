@@ -1,5 +1,6 @@
 /** The race screen: takes the server's messages and shows the race about 1.5 s behind live. */
 import { blankSample, leaderLap, sampleCar, standingsAt, type CarSample } from 'race-manager-3d-engine';
+import { stockLivery, stockTeamOf } from '../../../liveries/stock-car/teams';
 import type { RoomState, ServerMessage } from '../../../shared/protocol';
 import type { CarResult, CommandBody, RaceEvent, RacePast, RaceSetup } from '../../../shared/race';
 import type { WeatherReport } from '../../../shared/weather';
@@ -116,7 +117,7 @@ export class RaceView {
   private lastText = 0;
 
   constructor(
-    { raceId, setup, info, past, round }: RaceStart,
+    { raceId, setup: sent, info, past, round }: RaceStart,
     private room: RoomState,
     private readonly me: string,
     private readonly actions: RaceActions,
@@ -124,16 +125,20 @@ export class RaceView {
     this.raceId = raceId;
     const look = lookFor(room.seats.find((s) => s.playerId === me)?.role);
     this.inSeason = round !== null;
+    const world = worldFor(sent.trackId);
+    const teams = new Map<string, { name: string; colours: readonly [string, string] }>(room.teams.map((t) => [t.id, t]));
+    const season = round !== null && room.season ? room.season.rounds.map((r) => r.trackId).join() : sent.seed;
+    const stock = sent.cars === 'stock' ? sent.entries.map((e) => stockLivery(e, season, sent.seed)) : null;
+    // On screen everyone is with the stock car team whose paint they wear.
+    const setup = stock ? { ...sent, entries: sent.entries.map((e) => ({ ...e, teamId: stockTeamOf(e.teamId).id })) } : sent;
     this.setup = setup;
-    const world = worldFor(setup.trackId);
-    const teams = new Map(room.teams.map((t) => [t.id, t]));
-    const colours = setup.entries.map((e) => teams.get(e.teamId)?.colours ?? (['#888888', '#222222'] as const));
+    const colours = stock?.map(({ colours }) => seenOnDark(colours)) ?? setup.entries.map((e) => teams.get(e.teamId)?.colours ?? (['#888888', '#222222'] as const));
     this.playback = new Playback(info, past);
     this.cars = setup.entries.map(() => blankSample());
 
-    this.mine = carsOf(room, me, setup);
+    this.mine = carsOf(room, me, sent);
     this.broadcast = new Broadcast(world, [...this.mine]);
-    void Promise.all([buildCars(setup, colours), loadParts(setup)]).then(
+    void Promise.all([buildCars(setup, colours, stock), loadParts(setup)]).then(
       ([cars, parts]) => this.broadcast.setCars(cars, parts),
       (error: unknown) => console.error('The car model did not load.', error),
     );
@@ -157,7 +162,7 @@ export class RaceView {
       panel.append(dive.element, pits.element);
       this.pits.push(pits);
     }
-    const driverTeam = (car: number) => teams.get(setup.entries[car]!.teamId)?.name ?? '';
+    const driverTeam = (car: number) => stock?.[car]!.name ?? teams.get(setup.entries[car]!.teamId)?.name ?? '';
     this.strategy = new RaceStrategy(
       setup,
       this.mine,
@@ -428,6 +433,12 @@ function timeText(r: CarResult, winner: CarResult): string {
   if (r === winner) return lapTime(r.totalTime);
   if (r.lapsDown > 0) return `+${r.lapsDown} lap${r.lapsDown > 1 ? 's' : ''}`;
   return `+${(r.totalTime - winner.totalTime!).toFixed(3)}`;
+}
+
+/** A black car goes by its other colour, or it couldn't be found on the map and in the tower. */
+function seenOnDark([first, second]: readonly [string, string]): readonly [string, string] {
+  const brightest = (colour: string) => Math.max(...[1, 3, 5].map((at) => parseInt(colour.slice(at, at + 2), 16)));
+  return brightest(first) < 0x50 && brightest(second) > brightest(first) ? [second, first] : [first, second];
 }
 
 /** The cars this player may command (the server has the last word). */

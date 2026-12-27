@@ -150,6 +150,7 @@ In a race of 11 laps without a stop (`npm run ovals -- --races 4 --laps 11`), be
 
 Settings: `config/stock.ts`. Code: `rules/stock/`. They race on the ovals only, in single races and in the Stock Car championship, with the open-wheel cars' rules for tyres, fuel, stops, weather and strategy. What is different:
 
+- **Teams:** every team races as one of the 22 stock car teams from Luke's livery garage, in their paint: see `liveries/stock-car/README.md`.
 - **The car** is heavier, slower and has little wing. On a short, flat oval it brakes for the turns.
 - **Packs:** the tow is stronger, and covered wheels let drivers run about a metre off the next bumper and half a metre from the next door. Neither lane is the quicker one, so rows of two last.
 - **Leaning:** a driver beside another sometimes steers into them for a second or so. Both lose a little speed. Now and then the other car gets loose and spins.
