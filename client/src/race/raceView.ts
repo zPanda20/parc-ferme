@@ -285,7 +285,8 @@ export class RaceView {
 
   private readonly draw = (now: number): void => {
     this.animation = requestAnimationFrame(this.draw);
-    const events = this.playback.advance(performance.now());
+    // By the picture's own time, as the camera: performance.now() is a few ms later, and never as many. At 80 m/s that shakes the cars.
+    const events = this.playback.advance(now);
     if (this.playback.tick < 0) return; // Nothing has arrived yet.
     for (const event of events) {
       if (event.type === 'weather') this.showWeather(event);

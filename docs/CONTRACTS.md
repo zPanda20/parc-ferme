@@ -116,7 +116,7 @@ Adding a command: a case in `CommandBody` (`shared/race.ts`), one in `parseComma
 
 ### Playback in the client
 
-`client/src/race/playback.ts` does this for the race view, and other screens should show race information at `Playback.time` too, not as it arrives. Read the race from `Playback.buffer` with the engine's `sampleCar`, `sampleChannel` and `standingsAt`. It plays 1.5 s behind the newest snapshot, eases by up to 8% to stay there, jumps if it is more than a second off, and never goes backwards. After a reconnect the server repeats the last few seconds, and playback ignores what it already has.
+`client/src/race/playback.ts` does this for the race view, and other screens should show race information at `Playback.time` too, not as it arrives. Read the race from `Playback.buffer` with the engine's `sampleCar`, `sampleChannel` and `standingsAt`. It plays 1.5 s behind the newest snapshot, eases by up to 8% to stay there, jumps if it is more than a second off, and never goes backwards. After a reconnect the server repeats the last few seconds, and playback ignores what it already has. Give `advance` the time that `requestAnimationFrame` passes on, not `performance.now()`, or the cars shake against the camera. Between snapshots it puts cars on a curve.
 
 ## 4. The database
 
