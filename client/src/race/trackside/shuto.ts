@@ -30,8 +30,10 @@ const SLAB = 1.1;
 /** The parapet round a cutting stands this far over the street (m). */
 const PARAPET = 1.1;
 const LAMP = { every: 7, high: 9.5, arm: 2.4 };
-/** Street lamps below: one for each square of this size, as far from the lap as this (m). */
-const STREET_LAMPS = { square: 42, reach: 330 };
+/** The streets below are drawn in pieces no longer than this (m), with a lamp for each. */
+const STREET_PIECE = 50;
+/** Wide, middling and narrow streets under their lamps. */
+const ASPHALT_LIT = ['#4d4337', '#40382f', '#322d29'];
 const MARGIN = 460;
 /** The lowest building stands this far into the ground (m). */
 const FOOTING = 3;
@@ -55,6 +57,8 @@ interface CityFile {
   tower: number[];
   /** x, z, width, depth, turn and height of each. */
   buildings: number[][];
+  /** For each street its width, then x and z of each point along it. */
+  streets: number[][];
 }
 
 export interface Shuto {
@@ -66,7 +70,7 @@ export interface Shuto {
 
 export function buildShuto(track: Track): Shuto | null {
   if (track.def.id !== SHUTO) return null;
-  const { above: aboves, tower, buildings } = city as CityFile;
+  const { above: aboves, tower, buildings, streets } = city as CityFile;
   const { main } = track.paths;
   const pit = track.paths.pit;
   const n = main.count;
@@ -182,6 +186,7 @@ export function buildShuto(track: Track): Shuto | null {
   const structure = new FlatBuilder();
   const paint = new FlatBuilder();
   const glow = new FlatBuilder();
+  const lit = new FlatBuilder();
   const lid = new FlatBuilder();
   /** A point beside point i of the lap: `lateral` metres to its right, at height y. */
   const at = (i: number, lateral: number, y: number): V3 => {
@@ -274,31 +279,42 @@ export function buildShuto(track: Track): Shuto | null {
     // A red light on top of the tall ones, for aircraft.
     if (h >= 60) glow.box([x, y + h, z], turn, [1.6, 1.2, 1.6], '#ff2a1e');
   }
-  // Street lamps below, where no building and no road is.
-  const footprints = (buildings as number[][]).map(([x, z, w, d]) => [x!, z!, Math.max(w!, d!) / 2] as const);
-  const taken = new Map<number, (readonly [number, number, number])[]>();
-  for (const f of footprints) {
-    const k = key(Math.floor(f[0] / 80), Math.floor(f[1] / 80));
-    (taken.get(k) ?? taken.set(k, []).get(k)!).push(f);
-  }
-  const built = (x: number, z: number) => {
-    for (let a = -1; a <= 1; a++)
-      for (let b = -1; b <= 1; b++)
-        for (const [bx, bz, r] of taken.get(key(Math.floor(x / 80) + a, Math.floor(z / 80) + b)) ?? []) if (Math.hypot(bx - x, bz - z) < r * 0.9) return true;
-    return false;
-  };
-  const { square, reach } = STREET_LAMPS;
-  for (let gx = Math.floor((x0 - reach) / square); gx * square < x1 + reach; gx++)
-    for (let gz = Math.floor((z0 - reach) / square); gz * square < z1 + reach; gz++) {
-      const [x, z] = [(gx + hash2(gx, gz)) * square, (gz + hash2(gz, gx + 7)) * square];
-      let near = Infinity;
-      for (let i = 0; i < n; i += 4) near = Math.min(near, (xs[i]! - x) ** 2 + (zs[i]! - z) ** 2);
-      if (near > reach * reach || onDeck(x, z, 3) || built(x, z)) continue;
-      const y = streetAt(x, z) + 6.5;
-      const c = hash2(gx + 31, gz) < 0.6 ? WHITE_LAMP : SODIUM;
-      // Flat, to be seen from the road and from the air.
-      glow.quad([x - 0.8, y, z - 0.8], [x - 0.8, y, z + 0.8], [x + 0.8, y, z + 0.8], [x + 0.8, y, z - 0.8], c);
+  // The streets below, from the map: strips of lit asphalt with a row of lamps, and the lights of a little traffic on the big ones.
+  for (const [k, [mapped, ...line]] of (streets as number[][]).entries()) {
+    // Narrower than the map's classes: two carriageways side by side would run into one bright field.
+    const wide = mapped! * 0.55;
+    let run = 0;
+    for (let c = 0; c + 3 < line.length; c += 2) {
+      const [ax, az, bx, bz] = [line[c]!, line[c + 1]!, line[c + 2]!, line[c + 3]!];
+      const long = Math.hypot(bx - ax, bz - az);
+      const pieces = Math.max(1, Math.ceil(long / STREET_PIECE));
+      const [tx, tz] = [(bx - ax) / long, (bz - az) / long];
+      const beside = (t: number, lateral: number, up: number): V3 => {
+        const [x, z] = [ax + (bx - ax) * t - tz * lateral, az + (bz - az) * t + tx * lateral];
+        return [x, streetAt(x, z) + up, z];
+      };
+      for (let piece = 0; piece < pieces; piece++, run++) {
+        const [t0, t1] = [piece / pieces, (piece + 1) / pieces];
+        const middle = beside((t0 + t1) / 2, 0, 0);
+        const deck = onDeck(middle[0], middle[2], 1);
+        // Not where the lap lies in a cutting, or under the roof of a tunnel's mouth.
+        if (deck && roadY[deck.i]! < middle[1] + 1) continue;
+        const colour = wide > 7 ? ASPHALT_LIT[0]! : wide > 5 ? ASPHALT_LIT[1]! : ASPHALT_LIT[2]!;
+        lit.quad(beside(t0, -wide / 2, 0.25), beside(t0, wide / 2, 0.25), beside(t1, wide / 2, 0.25), beside(t1, -wide / 2, 0.25), colour);
+        const pick = hash2(k, run);
+        const side = run % 2 ? 1 : -1;
+        const dot = (t: number, lateral: number, up: number, size: number, c2: string) => {
+          const [x, y, z] = beside(t, lateral, up);
+          glow.quad([x - size, y, z - size], [x - size, y, z + size], [x + size, y, z + size], [x + size, y, z - size], c2);
+        };
+        dot(t0, side * (wide / 2 + 0.5), 6.5, 0.7, pick < 0.65 ? WHITE_LAMP : SODIUM);
+        if (wide > 5 && pick > 0.45) {
+          dot((t0 + t1) / 2, wide / 4, 0.9, 0.55, '#fff6e0');
+          dot((t0 + t1) / 2 + 0.2 / pieces, -wide / 4, 0.9, 0.5, '#ff2a1e');
+        }
+      }
     }
+  }
 
   tokyoTower(glow, blocks, tower[0]!, tower[1]!, streetAt(tower[0]!, tower[1]!));
 
@@ -315,6 +331,8 @@ export function buildShuto(track: Track): Shuto | null {
   town.material.onBeforeCompile = litWindows;
   const lights = new THREE.Mesh(glow.build(), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false }));
   lights.name = 'Lights';
+  const roads = new THREE.Mesh(lit.build(), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false }));
+  roads.name = 'Lit streets';
 
   const covers = (x: number, z: number) => {
     const here = onDeck(x, z);
@@ -322,7 +340,7 @@ export function buildShuto(track: Track): Shuto | null {
   };
   const solid = (mesh: THREE.Mesh): Solid => ({ positions: mesh.geometry.attributes.position!.array as Float32Array, index: null });
   return {
-    meshes: [viaduct, lines, town, lights],
+    meshes: [viaduct, lines, town, roads, lights],
     solids: [solid(viaduct), solid(roofMesh), solid(town)],
     ground,
     roof: {
