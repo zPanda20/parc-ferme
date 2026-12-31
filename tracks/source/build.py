@@ -595,6 +595,30 @@ def hills(height, lines, base):
     return {'h0': round(float(plane[0]), 2), 'dhdx': round(float(plane[1]), 5), 'dhdz': round(float(plane[2]), 5)}, bumps, off
 
 
+def terraces(height, lines, base, plane, bumps, gap=45.0, reach=70.0):
+    """Small bumps on top of those of `hills`, for land that is level beside a road with a steep fall behind it:
+    a city on terraces. Only near the roads, and only where the big bumps are off by more than a metre."""
+    road = np.vstack(lines)
+    low, high = road.min(0) - reach, road.max(0) + reach
+    tree = cKDTree(road)
+    grid = lambda step: np.array([(x, z) for x in np.arange(low[0], high[0], step) for z in np.arange(low[1], high[1], step)])
+    fine = grid(gap / 3)
+    fine = fine[tree.query(fine)[0] < reach]
+    at = np.array([(b['x'], b['z']) for b in bumps]).reshape(-1, 2)
+    d2 = ((fine[:, None] - at[None]) ** 2).sum(2) / np.array([b['r'] for b in bumps]) ** 2
+    have = plane['h0'] + fine @ np.array([plane['dhdx'], plane['dhdz']]) + (np.where(d2 < 9, np.exp(-d2), 0) * np.array([b['h'] for b in bumps])).sum(1)
+    left = height(fine) - base - have
+    middles = grid(gap)
+    near = cKDTree(fine).query_ball_point(middles, gap)
+    middles = middles[[len(i) > 0 and np.abs(left[i]).max() > 1 for i in near]]
+    r = gap * 1.1
+    d2 = ((fine[:, None] - middles[None]) ** 2).sum(2) / r**2
+    shape = np.where(d2 < 9, np.exp(-d2), 0)
+    size = np.linalg.solve(shape.T @ shape + 0.05 * np.eye(len(middles)), shape.T @ left)
+    off = np.sqrt(np.mean((left - shape @ size) ** 2))
+    return [{'x': round(float(x)), 'z': round(float(z)), 'r': round(float(r)), 'h': round(float(s), 1)} for (x, z), s in zip(middles, size) if abs(s) >= 0.1], off
+
+
 def points_of(line, closed, digits=2):
     """Control points: every 8 m, every 4 m in tight corners. The first is the start line. An oval is so fast that rounding to whole centimetres shows."""
     k = np.abs(curvature(line, closed))
@@ -887,6 +911,9 @@ def build(track_id):
     joined = np.clip((widths[j] / 2 + 5 - np.abs(lateral)) / 5, 0, 1)
     pit_road = joined * (road[j] + slope[j] * lateral) + (1 - joined) * pit_road
     plane, bumps, off = ({'h0': 0, 'dhdx': 0, 'dhdz': 0}, [], 0) if land is None else hills(height, [lap, pit, *([ring] if 'oval_of' in c else [])], base)
+    if c.get('terraces'):
+        more, off = terraces(height, [lap, pit], base, plane, bumps)
+        bumps = bumps + more
 
     def heights(line, h, closed, total):
         h = h - bank_height(banks, line)

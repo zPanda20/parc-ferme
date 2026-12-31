@@ -146,6 +146,9 @@ def _outside(p):
     return np.where(on, 0, d)
 
 
+LEVEL, STEEP = 22.0, 22.0  # metres
+
+
 def land(name, box):
     """The invented ground: what the road stands on, spread out sideways, falling to the river banks far from it. (lon, lat) -> metres."""
     local = Transformer.from_crs(4326, CRS.from_proj4(f'+proj=tmerc +lat_0={(box[1] + box[3]) / 2} +lon_0={(box[0] + box[2]) / 2} +k=1 +ellps=WGS84'), always_xy=True)
@@ -158,8 +161,13 @@ def land(name, box):
         d2 = ((p[:, None] - road[None]) ** 2).sum(2)
         near = np.exp(-d2 / (2 * 60.0**2)) + 1e-9
         mean = (near * h).sum(1) / near.sum(1)
-        far = np.clip(np.sqrt(d2.min(1)) / 240, 0, 1)
-        dry = mean * (1 - far) + 8.5 * far
+        away = np.sqrt(d2.min(1))
+        far = np.clip(away / 240, 0, 1)
+        # Level with the nearest road for LEVEL m, so that its walls stand at its height, then a steep fall to the hillside:
+        # the city stands on terraces. Without this the outside of Pagoda was a slope down to The Wall, 35 m below.
+        t = np.clip((away - LEVEL) / STEEP, 0, 1)
+        t = t * t * (3 - 2 * t)
+        dry = h[d2.argmin(1)] * (1 - t) + (mean * (1 - far) + 8.5 * far) * t
         wet = np.clip(_outside(p) / 50, 0, 1)
         return dry * (1 - wet) + 1.0 * wet
 
@@ -205,7 +213,7 @@ def entry():
     zero = S[first]
     widths = sorted(((s - zero) % TOTAL, w) for s, w in wide)
     room = [  # (metres along the lap, most metres from the road to the wall on the outside)
-        (at('lantern', 0.5), 16), (at('lantern', 0.15), 14), (at('lantern', 0.85), 16), (at('pagoda', 0.5), 14), (at('pagoda', 0.1), 12), (at('pagoda', 0.9), 14),
+        (at('lantern', 0.5), 16), (at('lantern', 0.15), 14), (at('lantern', 0.85), 16), 
         (at('spiral', 0.05), 12), (at('spiral', 0.15), 12), (at('spiral', 0.3), 10), (at('stairs', 0.5), 10), (at('stairs', 0.85), 10), (at('bowl', 0.6), 8), (at('bowl', 0.85), 8), (at('ferry', 0.7), 10),
     ]
     spot = lambda s: LAP[min(int(np.searchsorted(S, s % TOTAL)), len(LAP) - 1)]
@@ -221,13 +229,15 @@ def entry():
         'heights': 'spots',
         'altitude': 240,
         'banking': 'estimate',  # invented, see BANKED
+        'terraces': True,  # small bumps in the land too, see `land`
         'stiff': 6,  # the corners are drawn as they should be
         'spots': spots,
         'pit_spots': [(float(x), float(y), float(h)) for (x, y), h in zip(pit[::8], pit_h[::8])],
         'tilts': _tilts(),
         'bridge': BRIDGE,
         'deck': DECK,
-        # Walls 3 m from the road, further back on the outside of the corners, most at the big stops.
+        # Walls 4 m from the road, further back on the outside of the corners. Not at Pagoda (Luke): it is on the ridge,
+        # so room there was a slope down to tyres. It has a wall with a catch fence, close to the road.
         'room': (4, [(tuple(float(v) for v in spot(s)), most) for s, most in room]),
         'trace': [('lap', tup(np.r_[LAP, LAP[:1]])), ('Pit Lane', tup(pit))],
         'start': START,

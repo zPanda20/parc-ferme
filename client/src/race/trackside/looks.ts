@@ -1118,6 +1118,8 @@ const LOOKS: Record<string, Look> = {
     towns: ['CHONGQING', 'THE SLIPSTREAM'],
     haze: [300, 2600],
     night: { lamps: '#ffe0c4', strength: 1.5, fill: '#a394c8', fillStrength: 1.0, clouds: '#2c2836' },
+    // A catch fence on the wall round the outside of Pagoda (Luke), which stands on the ridge (m from the start line).
+    fences: [{ from: 2120, to: 2400, side: 'left' }],
   },
 };
 
