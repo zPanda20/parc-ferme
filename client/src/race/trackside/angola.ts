@@ -121,7 +121,7 @@ export function buildAngola(track: Track, room: Room): THREE.Object3D[] {
   jango(...bar.at(LONG + 10, 9), 4.6, 2);
 
   // The flags of Angola in a row before the bar, and a very big one on the hill of the Miradouro.
-  for (let k = 0; k < 7; k++) flagOn(...bar.at(-18 + k * 12, -3.2), 9, 3.2);
+  for (let k = 0; k < 7; k++) flagOn(...bar.at(-18 + k * 12, -3.2), 10.5, 4.8);
   const [mx, mz] = main.pointAt(3964, 60);
   if (away(mx, mz) > 30) flagOn(mx, mz, 42, 15);
 
