@@ -21,6 +21,18 @@ interface Wall {
  * `deep` is the opposite: corners with more room than the rest of the lap.
  */
 const WALLS: Record<string, { room?: number; walls?: Wall[]; deep?: Wall[] }> = {
+  // Invented. Rock close by inside the lava tube, a sea wall along the harbour straight, and tarmac outside the three slowest corners.
+  'lava-coast': {
+    walls: [
+      { from: 4905, to: 5295, side: 'both', room: 3.5 },
+      { from: 5800, to: 700, side: 'left', room: 6 },
+    ],
+    deep: [
+      { from: 870, to: 1050, side: 'right', room: 26 },
+      { from: 2816, to: 2975, side: 'right', room: 24 },
+      { from: 5586, to: 5700, side: 'right', room: 30 },
+    ],
+  },
   // Public streets between barriers.
   norisring: { room: 2 },
   // City streets: the barriers stand right along the road.

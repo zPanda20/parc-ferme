@@ -7,6 +7,7 @@ import type { Track } from 'race-manager-3d-engine';
 import type { Solid } from 'race-manager-3d-engine/director';
 import * as THREE from 'three';
 import bern from '../../../tracks/land/bern.json';
+import lavaCoast from '../../../tracks/land/lava-coast.json';
 import hongKong from '../../../tracks/land/hong-kong.json';
 import monaco from '../../../tracks/land/monaco.json';
 import { hash2 } from './trackside/build';
@@ -23,9 +24,11 @@ interface LandFile {
   roof: number[][];
   /** Where on the lap the tunnel starts and ends (m). Empty if there is no tunnel. */
   tunnel: number[];
+  /** Colours of kinds that differ here from COLOURS. */
+  colours?: Record<string, string>;
 }
 
-const FILES: Record<string, LandFile> = { bern, 'hong-kong': hongKong, monaco };
+const FILES: Record<string, LandFile> = { bern, 'hong-kong': hongKong, monaco, 'lava-coast': lavaCoast };
 
 const COLOURS: Record<string, string> = {
   town: '#bfb7a8',
@@ -37,6 +40,15 @@ const COLOURS: Record<string, string> = {
   wood: '#65764f',
   road: '#8b877e',
   water: '#5d9b94',
+  // Lava Coast: old flows, rough clinker, the red cinders of a cone, ash, dry scrub, black sand, the harbour's concrete, and molten rock.
+  lava: '#2c2927',
+  clinker: '#3a3430',
+  cinder: '#6b4333',
+  ash: '#4f4a45',
+  scrub: '#5e6440',
+  blacksand: '#3c3b3f',
+  quay: '#9a968c',
+  glow: '#ff6a1a',
 };
 /** The ground stays this far under a road (m): what scenery.ts draws there comes on top. */
 const UNDER_ROAD = 0.25;
@@ -93,11 +105,11 @@ export function buildLand(track: Track): Land | null {
     corners[i * 3 + 1] = y + (above || -UNDER_ROAD);
   }
 
-  const ground = drawn(corners, file.land, file.kinds);
+  const ground = drawn(corners, file.land, file.kinds, file.colours);
   ground.name = 'Ground';
   ground.renderOrder = -1;
   const [from, to] = file.tunnel;
-  const roof = from === undefined ? null : drawn(corners, file.roof, file.kinds);
+  const roof = from === undefined ? null : drawn(corners, file.roof, file.kinds, file.colours);
   if (roof) {
     roof.name = 'Roof';
     roof.castShadow = true;
@@ -125,13 +137,13 @@ export function buildLand(track: Track): Land | null {
 }
 
 /** Triangles with a colour each, a little different from their neighbours'. */
-function drawn(corners: Float32Array, faces: number[][], kinds: string[]) {
+function drawn(corners: Float32Array, faces: number[][], kinds: string[], own: Record<string, string> = {}) {
   const count = faces.reduce((sum, face) => sum + face.length, 0);
   const [positions, colours] = [new Float32Array(count * 3), new Float32Array(count * 3)];
   const c = new THREE.Color();
   let at = 0;
   faces.forEach((face, kind) => {
-    const colour = new THREE.Color(COLOURS[kinds[kind]!]);
+    const colour = new THREE.Color(own[kinds[kind]!] ?? COLOURS[kinds[kind]!]);
     const varied = kinds[kind] === 'road' || kinds[kind] === 'wall' || kinds[kind] === 'water' ? 0.02 : 0.08;
     face.forEach((i, k) => {
       if (k % 3 === 0) c.copy(colour).multiplyScalar(1 + (hash2(i, face[k + 1]!) - 0.5) * varied);

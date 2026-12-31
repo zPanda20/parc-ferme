@@ -12,6 +12,7 @@ from scipy.sparse.linalg import spsolve
 from scipy.spatial import cKDTree
 
 import geo
+import lava
 from circuits import CIRCUITS, NOT_THE_LAP, PIT_ROADS
 
 HERE = Path(__file__).parent
@@ -445,10 +446,11 @@ def through_spots(line, spots, closed):
 def tilted(lap, k, tilts, to_track, reach=8):
     """Cross slope (m per m, up to the right) from degrees of tilt into the corner at some places, easing off over about `reach` metres."""
     slope, n = np.zeros(len(lap)), len(lap)
-    for place, degrees in tilts:
+    for place, degrees, *shape in tilts:  # shape: the metres either side that it holds, and the metres it fades over
+        holds, fades = shape or (reach, reach)
         at = cKDTree(lap).query(to_track(np.array(place, float)))[1]
         far = np.abs((np.arange(n) - at + n // 2) % n - n // 2) * STEP
-        slope -= np.sign(k[at]) * np.radians(degrees) * np.exp(-np.maximum(far - reach, 0) ** 2 / (2 * reach**2))
+        slope -= np.sign(k[at]) * np.radians(degrees) * np.exp(-np.maximum(far - holds, 0) ** 2 / (2 * fades**2))
     return slope
 
 
@@ -702,6 +704,7 @@ def merged(pit, lap, into=None, out=None):
 
 # Heights from somewhere else than the usual two sources.
 LAND = {
+    'lava-coast': lambda name, box: lava.land_at(box),  # an invented volcano
     'glen': lambda name, box: geo.geotiff(name, [geo.USGS + 'NY_FingerLakes_2020_A20/TIFF/USGS_1M_18_x34y469_NY_FingerLakes_2020_A20.tif'], box),
     'chicagoland': lambda name, box: geo.usgs_points(name, box, 'USGS_LPC_IL_5County_WillCo_2014_LAS_2016'),
     'kansas': lambda name, box: geo.usgs_points(name, box, 'KS_Statewide_B16_2018'),

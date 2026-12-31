@@ -1069,6 +1069,27 @@ const LOOKS: Record<string, Look> = {
       { from: 7560, to: 8000, side: 'right' },
     ],
   },
+  // An invented volcano island: black lava down to the sea, no trees. The land, the lava tube and the sea are tracks/land/lava-coast.json,
+  // the lighthouse, the mole and the lava stream are lavaCoast.ts.
+  'lava-coast': {
+    ...DEFAULT,
+    palette: {
+      ...mediterranean,
+      sky: '#b9c6d3',
+      bounce: '#6b5a4e',
+      grass: ['#2c2927', '#3a3430', '#322e2b', '#383330'],
+      verge: '#45403b',
+      hills: ['#4a4744', '#55504b', '#403d3b'],
+      relief: 0,
+      woods: 0,
+    },
+    kerbs: ['#f07a1c', '#1b1c1e'],
+    colours: ['#f07a1c', '#1b1c1e', WHITE],
+    stands: [6, 3],
+    boards: true,
+    towns: ['LAVA COAST', 'SEA TO SUMMIT'],
+    haze: [900, 6500],
+  },
   kyalami: { ...DEFAULT, palette: highveld, colours: [GREEN, YELLOW, RED, BLUE] },
 };
 
