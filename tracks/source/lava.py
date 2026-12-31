@@ -114,7 +114,7 @@ def entry():
         wide += [((d - reach - 60) % total, 14), ((d - reach) % total, metres), ((d + reach) % total, metres), ((d + reach + 60) % total, 14)]
     return {
         'name': 'Lava Coast',
-        'country': 'Cape Verde',
+        'country': 'Cabo Verde',
         'data': 'lava-coast',
         'box': (-24.44, 14.80, -24.36, 14.87),  # only says where on Earth the middle of the map is: the south coast of Fogo
         # An invented circuit, "Sea to Summit": Luke picked it from three drawn layouts in December 2026 and asked for corners that are not square
