@@ -13,6 +13,7 @@ from scipy.spatial import cKDTree
 
 import chongqing
 import geo
+import pedras
 import lava
 from circuits import CIRCUITS, NOT_THE_LAP, PIT_ROADS
 
@@ -751,6 +752,8 @@ LAND = {
     'sao-paulo': geo.sao_paulo,
     'seoul': geo.seoul,
     'chongqing': chongqing.land,
+    # An invented circuit, so an invented valley: a smooth surface through the heights its lap was given.
+    'pedras-negras': pedras.land,
 }
 
 
