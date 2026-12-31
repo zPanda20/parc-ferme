@@ -23,6 +23,7 @@ import { OWN_PITS } from './trackside/ownPits';
 import { ovalAround } from './trackside/roval';
 import { Room } from './trackside/room';
 import { buildStadiums } from './trackside/seoul';
+import { buildLavaCoast } from './trackside/lavaCoast';
 import { buildShuto } from './trackside/shuto';
 import { SPEEDWAYS } from './trackside/speedways';
 import { apronGround, CONCRETE_SLABS } from './trackside/apron';
@@ -216,6 +217,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
   const closed = city?.closed ?? town?.closed;
   const left = closed ? new Room(track, barriers, closed) : room;
   const shuto = buildShuto(track);
+  const lava = buildLavaCoast(track);
   const ground: GroundShape | null = shuto?.ground ?? excelGround(track, city?.ground) ?? city?.ground ?? (look.woodland ? woodlandGround(track, palette) : null) ?? SPEEDWAYS[track.def.id]?.ground?.(track, plainGrass(palette.grass)) ?? null;
   if (ground?.plain !== undefined) land.position.y = ground.plain;
   const works = look.woodland && ground ? buildWorks(track, left, ground) : [];
@@ -242,6 +244,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
     ...(city?.boats ?? []),
     ...(town?.meshes ?? []),
     ...(shuto?.meshes ?? []),
+    ...(lava?.meshes ?? []),
     ...plants.meshes,
     pits.group,
     ...(own ? [own.group] : []),
@@ -251,7 +254,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
   );
   return {
     group,
-    solids: [...around.solids, ...pits.solids, ...(own?.solids ?? []), ...bridge.solids, ...(built?.solids ?? []), ...(shuto?.solids ?? []), ...(city?.solids ?? []), ...plants.solids, ...(town?.solids ?? [])],
+    solids: [...around.solids, ...pits.solids, ...(own?.solids ?? []), ...bridge.solids, ...(built?.solids ?? []), ...(shuto?.solids ?? []), ...(lava?.solids ?? []), ...(city?.solids ?? []), ...plants.solids, ...(town?.solids ?? [])],
     ground: ground ?? basin?.ground ?? apronGround(track, plainGrass(palette.grass)),
     roof,
   };
