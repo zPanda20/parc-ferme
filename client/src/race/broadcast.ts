@@ -75,11 +75,13 @@ export class Broadcast {
     private readonly world: World,
     private readonly mine: readonly number[],
   ) {
-    const { track, scene, spots, palette, evening, haze } = world;
+    const { track, scene, spots, palette, evening, night, haze } = world;
     this.stage = createStage(this.canvas, track, {
       sky: palette.sky,
       ground: palette.bounce,
       ...(evening && { sun: evening.sun, sunFrom: towardsSun(evening) }),
+      // Lamps shine from overhead.
+      ...(night && { sun: night.lamps, sunFrom: [0.12, 1, 0.08] as [number, number, number] }),
     });
     this.fog = this.stage.scene.fog;
     if (haze) [(this.fog as THREE.Fog).near, (this.fog as THREE.Fog).far] = haze;
@@ -89,15 +91,20 @@ export class Broadcast {
       if (o instanceof THREE.DirectionalLight) {
         o.shadow.bias = -0.00005;
         if (evening) o.intensity = EVENING_SUN;
+        if (night) o.intensity = night.strength;
       }
       // What the sun doesn't reach is lit by the blue overhead.
+      if (night && o instanceof THREE.HemisphereLight) {
+        o.color.set(night.fill);
+        o.intensity = night.fillStrength;
+      }
       if (evening && o instanceof THREE.HemisphereLight) {
         o.color.set(evening.high).lerp(new THREE.Color('#ffffff'), 0.45);
         o.intensity *= EVENING_SHADE;
       }
     });
     this.stage.scene.add(scene, this.effects.object);
-    this.weather = new WeatherLook(this.stage, scene, evening ? eveningSky(evening, palette.sky) : null);
+    this.weather = new WeatherLook(this.stage, scene, evening ? eveningSky(evening, palette.sky) : null, night?.clouds);
     this.field = new CarField(this.stage.scene, this.effects, track);
     // Our car is lower than the rally car these distances were made for.
     this.rig = new CameraRig(this.stage, track, spots, this.effects, { chase: 8, rear: 7 });

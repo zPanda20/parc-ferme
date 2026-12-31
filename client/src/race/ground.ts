@@ -48,6 +48,8 @@ export interface GroundShape {
   offAt?: number;
   /** @param grain a random number from 0 to 1 for this place */
   colourAt: (x: number, z: number, grain: number, out: THREE.Color) => THREE.Color;
+  /** The ground ready made, for a place that needs far fewer triangles than buildGround would draw: it is used as it is. */
+  mesh?: THREE.Mesh;
 }
 
 /** A point on a road's centreline, with half the road's width. */

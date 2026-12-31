@@ -953,6 +953,8 @@ def build(track_id):
         track['paths']['main'] = {'closed': True, 'width': c['width'], 'widths': pairs, 'points': track['paths']['main']['points']}
     if chicanes:
         track['data']['chicanes'] = chicanes
+    if 'tunnels' in c:  # where the road is under a roof: the scenery builds it
+        track['data']['tunnels'] = [{'from': int(ends.query(to_track(np.array(a, float)))[1]) * STEP, 'to': int(ends.query(to_track(np.array(b, float)))[1]) * STEP, 'name': name} for a, b, name in c['tunnels']]
     if 'tarmac' in c:
         # A street circuit: tarmac up to the walls, and how far those are from the road's edges.
         left, right = wall_to_wall(lap, widths, c['tarmac'], chicanes, to_track)

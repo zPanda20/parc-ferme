@@ -10,7 +10,7 @@ import { buildScenery } from './scenery';
 import type { Roof } from './trackside/overpass';
 import { paintBoards } from './trackside/boards';
 import { buildHorizon } from './trackside/horizon';
-import { lookOf, type Evening, type Look, type Palette } from './trackside/looks';
+import { lookOf, type Evening, type Look, type Night, type Palette } from './trackside/looks';
 import { canGetWet } from './weatherLook';
 
 /** Made by `npm run cameras`. */
@@ -33,6 +33,8 @@ export interface World {
   haze: Look['haze'];
   /** Set if the race is at sunset. */
   evening?: Evening;
+  /** Set if the race is at night. */
+  night?: Night;
 }
 
 let latest: { id: string; world: World } | null = null;
@@ -66,13 +68,13 @@ function build(id: string): World {
   const plain = roads.getObjectByName('Ground') as THREE.Mesh;
   plain.removeFromParent();
   plain.geometry.dispose();
-  scene.add(...(land ? [land.ground, ...(land.roof ? [land.roof] : [])] : [buildGround(track, palette.grass, scenery.ground)]), roads, scenery.group);
+  scene.add(...(land ? [land.ground, ...(land.roof ? [land.roof] : [])] : [scenery.ground?.mesh ?? buildGround(track, palette.grass, scenery.ground)]), roads, scenery.group);
   const horizon = buildHorizon(look);
   horizon.position.y = scenery.group.getObjectByName('Land')!.position.y;
   scene.add(horizon);
   const heightAt = track.heightAt.bind(track);
   const floors = land ?? (look.over ? { floorAt: heightAt, floorUnderHelicopter: (x: number, z: number, y: number) => Math.max(heightAt(x, z), y + OVER_TOWN) } : null);
-  return { track, scene, spots: buildCameraSpots(track, trackWorld(track, [...scenery.solids, ...(land?.solids ?? [])])), horizon, palette, land, floors, roof: land ? { over: land.over, covers: land.inTunnel } : scenery.roof, haze: look.haze, evening: look.evening };
+  return { track, scene, spots: buildCameraSpots(track, trackWorld(track, [...scenery.solids, ...(land?.solids ?? [])])), horizon, palette, land, floors, roof: land ? { over: land.over, covers: land.inTunnel } : scenery.roof, haze: look.haze, evening: look.evening, night: look.night };
 }
 
 /** Gives back what the graphics card holds. The world can be shown again: it is uploaded anew. */

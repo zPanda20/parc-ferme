@@ -189,6 +189,18 @@ export interface Evening {
   high: string;
 }
 
+/** A race at night, under street lamps. The palette's sky is the night's. */
+export interface Night {
+  /** The lamps' light from above, and how strong. */
+  lamps: string;
+  strength: number;
+  /** What the city throws back at whatever the lamps don't reach, and how strong. */
+  fill: string;
+  fillStrength: number;
+  /** The sky when it rains. */
+  clouds: string;
+}
+
 export interface Stretch {
   /** Metres from the start line. */
   from: number;
@@ -217,6 +229,7 @@ export interface Look {
   bridge?: number | readonly number[];
   horizon?: Horizon;
   evening?: Evening;
+  night?: Night;
   /** Walls all round: debris fences where people sit, sponsor boards, and a pit building with suites and stands on the pit wall. */
   street?: boolean;
   /** Those sponsor boards and fences without the rest of a street circuit. */
@@ -1021,6 +1034,39 @@ const LOOKS: Record<string, Look> = {
       { what: 'cows', at: [4350, 4750], side: 'right', gap: 14, size: 0 },
       { what: 'kangaroos', at: [3900, 4250], side: 'left', gap: 7, size: 38 },
       { what: 'kangaroos', at: [1420, 1540], side: 'right', gap: 6, size: 30 },
+    ],
+  },
+  // Tokyo's inner ring at night: an expressway on a viaduct between concrete walls, yellow and black where it turns.
+  // The viaduct, tunnels, city and Tokyo Tower are in shuto.ts.
+  'shuto-c1': {
+    ...DEFAULT,
+    palette: {
+      ...lowland,
+      sky: '#0b1022',
+      bounce: '#5a4a3a',
+      grass: ['#191c22', '#1d2026', '#16191e', '#20232a'],
+      verge: '#3f4247',
+      hills: ['#10131c', '#0e1119', '#12151f'],
+      relief: 0,
+      woods: 0,
+    },
+    kerbs: ['#e7c21f', '#1b1c1e'],
+    colours: ['#e0462f', WHITE, '#1b1c1e'],
+    wall: ['#96989a', '#a1a3a4'],
+    bothWalls: true,
+    stands: [0, 0],
+    street: true,
+    plain: true,
+    over: true,
+    towns: ['TOKYO', 'SHUTO C1'],
+    haze: [260, 2400],
+    night: { lamps: '#ffe2bd', strength: 1.5, fill: '#93a0c8', fillStrength: 0.95, clouds: '#2a2f3a' },
+    // Wire fences on the walls of the invented straights (m from the start line).
+    fences: [
+      { from: 0, to: 640, side: 'left' },
+      { from: 8050, to: 9124, side: 'left' },
+      { from: 7560, to: 8000, side: 'left' },
+      { from: 7560, to: 8000, side: 'right' },
     ],
   },
   kyalami: { ...DEFAULT, palette: highveld, colours: [GREEN, YELLOW, RED, BLUE] },

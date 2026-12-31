@@ -54,6 +54,7 @@
   "santiago": {"lap":58.6,"corners":0.772,"rain":1.1,"pit":13.3},
   "sao-paulo": {"lap":61.53,"corners":0.606,"rain":0.95,"pit":7.5},
   "seoul": {"lap":70.64,"corners":0.888,"rain":1.24,"pit":9},
+  "shuto-c1": {"lap":125.03,"corners":0.383,"rain":1.2,"pit":19.9},
   "silverstone": {"lap":96.3,"corners":0.616,"rain":1.48,"pit":14.9},
   "spa": {"lap":108.8,"corners":0.499,"rain":1.22,"pit":15.7},
   "surfers-paradise": {"lap":93.07,"corners":0.653,"rain":1.04,"pit":17},
