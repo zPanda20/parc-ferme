@@ -154,6 +154,7 @@ export class WeatherLook {
   private readonly drops = new Rain();
   private readonly dome = clouds();
   private readonly sky: THREE.Color;
+  private readonly grey: THREE.Color;
   private readonly fog: THREE.Fog;
   private readonly haze: [near: number, far: number];
   private readonly suns: { light: THREE.DirectionalLight; intensity: number }[] = [];
@@ -164,9 +165,12 @@ export class WeatherLook {
     private readonly stage: Stage,
     scenery: THREE.Object3D,
     private readonly evening: EveningSky | null = null,
+    /** The colour of a sky full of rain, if not daylight's grey. */
+    clouds?: string,
   ) {
     const { scene } = stage;
     this.sky = (scene.background as THREE.Color).clone();
+    this.grey = clouds ? new THREE.Color(clouds) : GREY;
     this.fog = scene.fog as THREE.Fog;
     this.haze = [this.fog.near, this.fog.far];
     scene.traverse((o) => {
@@ -200,7 +204,7 @@ export class WeatherLook {
 
     // Clouds are there before the rain is at its hardest, and stay a while over a wet road.
     const cover = Math.min(1, Math.max(this.rain * 2.5, this.water * 1.2));
-    const sky = (scene.background as THREE.Color).copy(this.sky).lerp(GREY, 0.9 * cover);
+    const sky = (scene.background as THREE.Color).copy(this.sky).lerp(this.grey, 0.9 * cover);
     this.fog.color.copy(sky);
     this.fog.near = lerp(this.haze[0], HAZE_IN_RAIN[0], this.rain);
     this.fog.far = lerp(this.haze[1], HAZE_IN_RAIN[1], this.rain);

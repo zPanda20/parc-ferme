@@ -23,6 +23,7 @@ import { OWN_PITS } from './trackside/ownPits';
 import { ovalAround } from './trackside/roval';
 import { Room } from './trackside/room';
 import { buildStadiums } from './trackside/seoul';
+import { buildShuto } from './trackside/shuto';
 import { SPEEDWAYS } from './trackside/speedways';
 import { apronGround, CONCRETE_SLABS } from './trackside/apron';
 import { buildTown } from './trackside/town';
@@ -214,12 +215,14 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
   };
   const closed = city?.closed ?? town?.closed;
   const left = closed ? new Room(track, barriers, closed) : room;
-  const ground: GroundShape | null = excelGround(track, city?.ground) ?? city?.ground ?? (look.woodland ? woodlandGround(track, palette) : null) ?? SPEEDWAYS[track.def.id]?.ground?.(track, plainGrass(palette.grass)) ?? null;
+  const shuto = buildShuto(track);
+  const ground: GroundShape | null = shuto?.ground ?? excelGround(track, city?.ground) ?? city?.ground ?? (look.woodland ? woodlandGround(track, palette) : null) ?? SPEEDWAYS[track.def.id]?.ground?.(track, plainGrass(palette.grass)) ?? null;
   if (ground?.plain !== undefined) land.position.y = ground.plain;
   const works = look.woodland && ground ? buildWorks(track, left, ground) : [];
   const overpass = track.def.id === 'santiago' ? movistarArena(track, left) : buildOverpass(track, left, plainGrass(palette.grass));
   const stadiums = buildStadiums(track, room, left);
-  const roof = overpass ?? stadiums ?? buildExcel(track, left);
+  const built = overpass ?? stadiums ?? buildExcel(track, left);
+  const roof: Roof | null = built ?? shuto?.roof ?? null;
   const around = buildTrackside(track, left, tyres, ground?.heightAt);
   const plants = (city ?? town)?.plant?.(left) ?? { meshes: [], solids: [] };
   const own = OWN_PITS[track.def.id]?.build(track, ground?.heightAt) ?? null;
@@ -238,15 +241,17 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
     ...(city?.meshes ?? []),
     ...(city?.boats ?? []),
     ...(town?.meshes ?? []),
+    ...(shuto?.meshes ?? []),
     ...plants.meshes,
     pits.group,
     ...(own ? [own.group] : []),
     ...bridge.meshes,
-    ...(roof ? [...roof.meshes, ...roof.over] : []),
+    ...(built ? [...built.meshes, ...built.over] : []),
+    ...(shuto?.roof.over ?? []),
   );
   return {
     group,
-    solids: [...around.solids, ...pits.solids, ...(own?.solids ?? []), ...bridge.solids, ...(roof?.solids ?? []), ...(city?.solids ?? []), ...plants.solids, ...(town?.solids ?? [])],
+    solids: [...around.solids, ...pits.solids, ...(own?.solids ?? []), ...bridge.solids, ...(built?.solids ?? []), ...(shuto?.solids ?? []), ...(city?.solids ?? []), ...plants.solids, ...(town?.solids ?? [])],
     ground: ground ?? basin?.ground ?? apronGround(track, plainGrass(palette.grass)),
     roof,
   };
