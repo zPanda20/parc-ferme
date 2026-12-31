@@ -1,5 +1,6 @@
 """The circuits, traced from Luke's maps. Places are metres east and north of the middle of `box`."""
 import math
+import lava
 
 
 def _burke(points):
@@ -2464,6 +2465,7 @@ CIRCUITS = {
             (16, 'Toranomon', (-0.4, 535.4)),
         ],
     },
+    'lava-coast': lava.entry(),
 }
 
 
