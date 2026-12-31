@@ -21,13 +21,15 @@ const PAST_PITS = 24;
 /** Higher over the street than this, the road stands on piers. Lower, on a wall down to the street (m). */
 const ON_PIERS = 4.5;
 const GIRDER = 2.1;
-const PIER = { every: 5, wide: 2.6, beam: 1.7 };
+/** The viaduct, walls and paint are drawn in pieces this long (m). */
+const PIECE = 6;
+const PIER = { every: 6, wide: 2.6, beam: 1.7 };
 /** Inside a tunnel: from the road to the ceiling, and from there to the top of the roof at least (m). */
 const CEILING = 5.6;
 const SLAB = 1.1;
 /** The parapet round a cutting stands this far over the street (m). */
 const PARAPET = 1.1;
-const LAMP = { every: 6, high: 9.5, arm: 2.4 };
+const LAMP = { every: 7, high: 9.5, arm: 2.4 };
 /** Street lamps below: one for each square of this size, as far from the lap as this (m). */
 const STREET_LAMPS = { square: 42, reach: 330 };
 const MARGIN = 460;
@@ -189,9 +191,12 @@ export function buildShuto(track: Track): Shuto | null {
   };
   const roofTop = (i: number) => Math.max(streetY[i]! + 0.05, roadY[i]! + CEILING + SLAB);
 
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n;
-    const colour = CONCRETE[i % 2]!;
+  // In pieces of about 6 m: the lap itself has a point every metre or so.
+  const stride = Math.max(1, Math.round(PIECE / (main.length / n)));
+  for (let i = 0; i < n; i += stride) {
+    const j = (i + stride) % n;
+    const q = i / stride;
+    const colour = CONCRETE[q % 2]!;
     const [ya, yb] = [roadY[i]!, roadY[j]!];
     const [ga, gb] = [streetY[i]!, streetY[j]!];
     const over = Math.min(ya - ga, yb - gb);
@@ -223,7 +228,7 @@ export function buildShuto(track: Track): Shuto | null {
       lid.quad(at(i, -left[i]!, roofTop(i)), at(i, right[i]!, roofTop(i)), at(j, right[j]!, roofTop(j)), at(j, -left[j]!, roofTop(j)), STREET[1]!);
     } else if (over >= ON_PIERS) {
       structure.quad(at(i, -left[i]!, ya - GIRDER), at(j, -left[j]!, yb - GIRDER), at(j, right[j]!, yb - GIRDER), at(i, right[i]!, ya - GIRDER), UNDERSIDE);
-      if (i % PIER.every === 0) {
+      if (q % PIER.every === 0) {
         const yaw = Math.atan2(dir[i]![0], dir[i]![1]);
         const middle = (right[i]! - left[i]!) / 2;
         const wide = right[i]! + left[i]!;
@@ -246,17 +251,17 @@ export function buildShuto(track: Track): Shuto | null {
       paint.quad(at(i, la - wide / 2, ya + ROAD + 0.03), at(i, la + wide / 2, ya + ROAD + 0.03), at(j, lb + wide / 2, yb + ROAD + 0.03), at(j, lb - wide / 2, yb + ROAD + 0.03), LINE);
     for (const side of [-1, 1]) {
       line(side * (half[0] - 0.45), side * (half[1] - 0.45), 0.18);
-      if (i % 3 === 0) line((side * half[0]) / 3, (side * half[1]) / 3, 0.15);
+      if (q % 3 === 0) line((side * half[0]) / 3, (side * half[1]) / 3, 0.15);
     }
 
     // Lamps over the road, on one wall and then the other.
-    if (!tunnel && i % LAMP.every === 0 && over >= 0.4) {
-      const side = widened(i) || (i / LAMP.every) % 2 ? -1 : 1;
+    if (!tunnel && q % LAMP.every === 0 && over >= 0.4) {
+      const side = widened(i) || (q / LAMP.every) % 2 ? -1 : 1;
       const edge = side < 0 ? -(barriers.left[i]! + 0.3) : barriers.right[i]! + 0.3;
       const foot = at(i, edge, ya + 0.9);
       structure.box(foot, 0, [0.22, LAMP.high - 0.9, 0.22], '#6d7074');
       structure.wall(at(i, edge, ya + LAMP.high), at(i, edge - side * LAMP.arm, ya + LAMP.high + 0.25), 0.14, 0.14, '#6d7074');
-      glow.box(at(i, edge - side * LAMP.arm, ya + LAMP.high), Math.atan2(dir[i]![0], dir[i]![1]), [1.1, 0.22, 0.5], i % 4 ? WHITE_LAMP : SODIUM);
+      glow.box(at(i, edge - side * LAMP.arm, ya + LAMP.high), Math.atan2(dir[i]![0], dir[i]![1]), [1.1, 0.22, 0.5], (q / LAMP.every) % 4 ? WHITE_LAMP : SODIUM);
     }
   }
 
@@ -291,8 +296,8 @@ export function buildShuto(track: Track): Shuto | null {
       if (near > reach * reach || onDeck(x, z, 3) || built(x, z)) continue;
       const y = streetAt(x, z) + 6.5;
       const c = hash2(gx + 31, gz) < 0.6 ? WHITE_LAMP : SODIUM;
-      glow.quad([x - 0.6, y, z], [x + 0.6, y, z], [x + 0.6, y + 0.7, z], [x - 0.6, y + 0.7, z], c);
-      glow.quad([x, y, z - 0.6], [x, y, z + 0.6], [x, y + 0.7, z + 0.6], [x, y + 0.7, z - 0.6], c);
+      // Flat, to be seen from the road and from the air.
+      glow.quad([x - 0.8, y, z - 0.8], [x - 0.8, y, z + 0.8], [x + 0.8, y, z + 0.8], [x + 0.8, y, z - 0.8], c);
     }
 
   tokyoTower(glow, blocks, tower[0]!, tower[1]!, streetAt(tower[0]!, tower[1]!));
