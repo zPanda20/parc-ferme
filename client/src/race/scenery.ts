@@ -23,6 +23,7 @@ import { OWN_PITS } from './trackside/ownPits';
 import { ovalAround } from './trackside/roval';
 import { Room } from './trackside/room';
 import { buildStadiums } from './trackside/seoul';
+import { buildPedrasNegras } from './trackside/pedrasNegras';
 import { buildShuto } from './trackside/shuto';
 import { SPEEDWAYS } from './trackside/speedways';
 import { apronGround, CONCRETE_SLABS } from './trackside/apron';
@@ -228,6 +229,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
   const own = OWN_PITS[track.def.id]?.build(track, ground?.heightAt) ?? null;
   const pits = buildPitLane(track, look.street || look.pitFloors || look.garages === false || own ? look.colours : null, look.pitFloors, !own && look.garages !== false);
   const bridge = buildBridge(track);
+  const rocks = buildPedrasNegras(track);
   group.add(
     land,
     ...beside(-1),
@@ -242,6 +244,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
     ...(city?.boats ?? []),
     ...(town?.meshes ?? []),
     ...(shuto?.meshes ?? []),
+    ...(rocks?.meshes ?? []),
     ...plants.meshes,
     pits.group,
     ...(own ? [own.group] : []),
@@ -251,7 +254,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
   );
   return {
     group,
-    solids: [...around.solids, ...pits.solids, ...(own?.solids ?? []), ...bridge.solids, ...(built?.solids ?? []), ...(shuto?.solids ?? []), ...(city?.solids ?? []), ...plants.solids, ...(town?.solids ?? [])],
+    solids: [...around.solids, ...pits.solids, ...(own?.solids ?? []), ...bridge.solids, ...(built?.solids ?? []), ...(shuto?.solids ?? []), ...(rocks?.solids ?? []), ...(city?.solids ?? []), ...plants.solids, ...(town?.solids ?? [])],
     ground: ground ?? basin?.ground ?? apronGround(track, plainGrass(palette.grass)),
     roof,
   };

@@ -12,6 +12,7 @@ from scipy.sparse.linalg import spsolve
 from scipy.spatial import cKDTree
 
 import geo
+import pedras
 from circuits import CIRCUITS, NOT_THE_LAP, PIT_ROADS
 
 HERE = Path(__file__).parent
@@ -722,6 +723,8 @@ LAND = {
     'punta-del-este': geo.copernicus,
     'sao-paulo': geo.sao_paulo,
     'seoul': geo.seoul,
+    # An invented circuit, so an invented valley: a smooth surface through the heights its lap was given.
+    'pedras-negras': pedras.land,
 }
 
 

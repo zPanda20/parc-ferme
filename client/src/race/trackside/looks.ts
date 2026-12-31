@@ -118,6 +118,19 @@ const PALETTES = {
     hills: ['#8f9f8c', '#96a592', '#869684'],
     relief: 0.22,
   },
+  /** Angola's high savanna late in the dry season: tall straw-coloured grass, flat thorn trees far apart, red earth. */
+  malanje: {
+    sky: '#9cc4e6',
+    bounce: '#a37b55',
+    grass: ['#b39a52', '#c2a85c', '#9a9550', '#a8a058'],
+    verge: '#b9a565',
+    trees: ['#55703a', '#627a3f', '#4a6535', '#70843f'],
+    round: 1,
+    woods: 0.4,
+    tall: 0.85,
+    hills: ['#5d5a5e', '#68646a', '#535156'],
+    relief: 0.5,
+  },
   /** Australian farmland in the evening: dry grass and grey-green gum trees under an orange sky. */
   bathurst: {
     sky: '#e9a878',
@@ -269,7 +282,7 @@ const GREEN = '#2f7d46';
 const NAVY = '#1b2b4a';
 const TEAL = '#3f9c9a';
 
-const { ardennes, lowland, mediterranean, golden, alpine, forest, highveld, tropical, bathurst } = PALETTES;
+const { ardennes, lowland, mediterranean, golden, alpine, forest, highveld, tropical, bathurst, malanje } = PALETTES;
 
 const DEFAULT: Look = { palette: lowland, kerbs: [RED, WHITE], colours: [NAVY, RED, WHITE], stands: [6, 3] };
 
@@ -1069,6 +1082,8 @@ const LOOKS: Record<string, Look> = {
       { from: 7560, to: 8000, side: 'right' },
     ],
   },
+  // The black rocks and the red gully are in pedrasNegras.ts. Kerbs and flags in Angola's red, black and yellow.
+  'pedras-negras': { ...DEFAULT, palette: malanje, kerbs: [RED, '#1d1d1f'], colours: [RED, '#1d1d1f', YELLOW], stands: [8, 4] },
   kyalami: { ...DEFAULT, palette: highveld, colours: [GREEN, YELLOW, RED, BLUE] },
 };
 
