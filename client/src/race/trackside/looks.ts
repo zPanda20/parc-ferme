@@ -1084,6 +1084,29 @@ const LOOKS: Record<string, Look> = {
   },
   // The black rocks and the red gully are in pedrasNegras.ts. Kerbs and flags in Angola's red, black and yellow.
   'pedras-negras': { ...DEFAULT, palette: malanje, kerbs: [RED, '#1d1d1f'], colours: [RED, '#1d1d1f', YELLOW], stands: [8, 4] },
+  // An invented volcano island: black lava down to the sea, no trees. The land, the lava tube and the sea are tracks/land/lava-coast.json,
+  // the lighthouse, the mole and the lava stream are lavaCoast.ts.
+  'lava-coast': {
+    ...DEFAULT,
+    palette: {
+      ...mediterranean,
+      sky: '#b9c6d3',
+      bounce: '#6b5a4e',
+      grass: ['#2c2927', '#3a3430', '#322e2b', '#383330'],
+      verge: '#45403b',
+      hills: ['#4a4744', '#55504b', '#403d3b'],
+      relief: 0,
+      woods: 0,
+    },
+    kerbs: ['#f07a1c', '#1b1c1e'],
+    colours: ['#003893', WHITE, '#cf2027', '#f7d116'],
+    stands: [6, 3],
+    boards: true,
+    towns: ['LAVA COAST', 'CABO VERDE'],
+    // The flag's colours on the walls, stands and kerb-side cloths.
+    banners: ['#003893', '#cf2027'],
+    haze: [900, 6500],
+  },
   kyalami: { ...DEFAULT, palette: highveld, colours: [GREEN, YELLOW, RED, BLUE] },
 };
 
