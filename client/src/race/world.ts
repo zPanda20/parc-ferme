@@ -8,6 +8,7 @@ import { buildGround } from './ground';
 import { buildLand, OVER_TOWN, type Land } from './land';
 import { buildScenery } from './scenery';
 import type { Roof } from './trackside/overpass';
+import { paintAngola } from './trackside/angolaPaint';
 import { paintBoards } from './trackside/boards';
 import { buildHorizon } from './trackside/horizon';
 import { lookOf, type Evening, type Look, type Night, type Palette } from './trackside/looks';
@@ -55,6 +56,7 @@ function build(id: string): World {
   const land = buildLand(track);
   const scenery = buildScenery(track, land);
   paintBoards(scenery.group, look.towns, look.banners);
+  paintAngola(scenery.group);
   const scene = new THREE.Group();
   const roads = buildTrackModel(track);
   roads.traverse((o) => {

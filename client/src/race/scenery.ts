@@ -23,6 +23,7 @@ import { OWN_PITS } from './trackside/ownPits';
 import { ovalAround } from './trackside/roval';
 import { Room } from './trackside/room';
 import { buildStadiums } from './trackside/seoul';
+import { buildAngola } from './trackside/angola';
 import { buildPedrasNegras } from './trackside/pedrasNegras';
 import { buildLavaCoast } from './trackside/lavaCoast';
 import { buildShuto } from './trackside/shuto';
@@ -226,6 +227,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
   const stadiums = buildStadiums(track, room, left);
   const built = overpass ?? stadiums ?? buildExcel(track, left);
   const roof: Roof | null = built ?? shuto?.roof ?? null;
+  const angola = buildAngola(track, left);
   const around = buildTrackside(track, left, tyres, ground?.heightAt);
   const plants = (city ?? town)?.plant?.(left) ?? { meshes: [], solids: [] };
   const own = OWN_PITS[track.def.id]?.build(track, ground?.heightAt) ?? null;
@@ -247,6 +249,7 @@ export function buildScenery(track: Track, real: Land | null = null): Scenery {
     ...(town?.meshes ?? []),
     ...(shuto?.meshes ?? []),
     ...(rocks?.meshes ?? []),
+    ...angola,
     ...(lava?.meshes ?? []),
     ...plants.meshes,
     pits.group,
