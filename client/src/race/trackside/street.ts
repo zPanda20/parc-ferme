@@ -20,6 +20,8 @@ const FENCE = { post: 6, height: 3.6, lean: 0.4, behind: 0.45, behindTyres: 1.8 
 const BOARD = { length: 6, low: 0.14, high: 0.84, run: 72, gap: 84, close: 6 };
 /** Boards need this much straight wall: the radius it bends with, at least (m). */
 const STRAIGHT = 90;
+/** No boards this near to where the lap crosses itself (m). */
+const CROSSING = 30;
 
 /** Heights are the race's: the walls stand on the land that the cars drive on. */
 export function buildStreet(track: Track, barriers: Barriers, tyres: TyreWalls, watched: readonly Watched[], look: Look): THREE.Mesh[] {
@@ -39,6 +41,11 @@ export function buildStreet(track: Track, barriers: Barriers, tyres: TyreWalls, 
     return lap.clearOfLap(x, z, -0.5);
   };
   const besideOther = ([x, , z]: V3, near: number) => others.some((road) => road.project(x, z).dist < road.width / 2 + near);
+  /** Where the lap goes over itself the walls are the bridge's, and the two roads' walls lie over each other on the map: no boards there. */
+  const atCrossing = (s: number) => {
+    const { crossing } = track;
+    return !!crossing && [crossing.over, crossing.under].some(([from, to]) => main.wrap(s - from + CROSSING) <= to - from + 2 * CROSSING);
+  };
 
   const posts = new FlatBuilder();
   const net: number[] = [];
@@ -92,6 +99,7 @@ export function buildStreet(track: Track, barriers: Barriers, tyres: TyreWalls, 
           (s) =>
             walled(s, side) &&
             !tyres(s, side) &&
+            !atCrossing(s) &&
             // Two parts of the lap can run so close by each other that this wall is inside the other one's.
             onOwn(s, side) &&
             !inChicane(track, main.wrap(s)) &&

@@ -2529,6 +2529,11 @@ def _backwards(circuit, name):
 
 CIRCUITS['berlin-clockwise'] = _backwards(CIRCUITS['berlin'], 'Berlin Tempelhof (clockwise)')
 
+# An invented circuit: its road and land are worked out in chongqing.py.
+import chongqing  # noqa: E402
+
+CIRCUITS['chongqing'] = chongqing.entry()
+
 # Roads that make up the pit lanes, and roads beside the lap that aren't part of it (as named on OpenStreetMap).
 PIT_ROADS = {
     'Corsia Box', 'Pit Lane', 'Pitlane', 'Grand Prix Pit Lane', 'Pit Entry', 'Safety Car Pit Entry', 'Pit Exit',

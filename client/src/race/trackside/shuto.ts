@@ -391,7 +391,7 @@ export function buildShuto(track: Track): Shuto | null {
 }
 
 /** Rows of windows on every wall, some of them lit, worked out from where the wall is: no texture, and no more triangles. */
-function litWindows(shader: { vertexShader: string; fragmentShader: string }): void {
+export function litWindows(shader: { vertexShader: string; fragmentShader: string }): void {
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', '#include <common>\nvarying vec3 vTownAt; varying vec3 vTownOut;')
     .replace('#include <fog_vertex>', '#include <fog_vertex>\nvTownAt = ( modelMatrix * vec4( position, 1.0 ) ).xyz; vTownOut = mat3( modelMatrix ) * normal;');
