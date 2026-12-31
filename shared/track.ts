@@ -12,6 +12,7 @@ import chang from '../tracks/chang.json';
 import charlotteOval from '../tracks/charlotte-oval.json';
 import charlotteRoval from '../tracks/charlotte-roval.json';
 import chicagolandOval from '../tracks/chicagoland-oval.json';
+import chongqing from '../tracks/chongqing.json';
 import cleveland from '../tracks/cleveland.json';
 import daytona from '../tracks/daytona.json';
 import daytonaOval from '../tracks/daytona-oval.json';
@@ -79,6 +80,7 @@ const REAL = [
   charlotteOval,
   charlotteRoval,
   chicagolandOval,
+  chongqing,
   cleveland,
   daytona,
   daytonaOval,

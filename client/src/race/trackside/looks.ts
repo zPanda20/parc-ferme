@@ -1070,6 +1070,32 @@ const LOOKS: Record<string, Look> = {
     ],
   },
   kyalami: { ...DEFAULT, palette: highveld, colours: [GREEN, YELLOW, RED, BLUE] },
+  // An invented circuit on Chongqing's ridge between two rivers, at night: neon towers, a viaduct and a spiral ramp.
+  // The city, rivers, viaduct and signs are in chongqing.ts.
+  chongqing: {
+    ...DEFAULT,
+    palette: {
+      ...lowland,
+      sky: '#0d0a1e',
+      bounce: '#5a3f52',
+      grass: ['#1a1c24', '#1e2029', '#171920', '#21232d'],
+      verge: '#3d3f47',
+      hills: ['#120f1f', '#100d1b', '#151223'],
+      relief: 0,
+      woods: 0,
+    },
+    kerbs: ['#ff2f7d', '#f3f3f0'],
+    colours: ['#ff2f7d', '#19d3e6', '#ffc21a', WHITE],
+    wall: ['#8d8f95', '#9a9ca2'],
+    bothWalls: true,
+    stands: [0, 0],
+    street: true,
+    plain: true,
+    over: true,
+    towns: ['CHONGQING', 'THE SLIPSTREAM'],
+    haze: [300, 2600],
+    night: { lamps: '#ffe0c4', strength: 1.5, fill: '#a394c8', fillStrength: 1.0, clouds: '#2c2836' },
+  },
 };
 
 /** The stretch of coloured wall at this place on the lap. */

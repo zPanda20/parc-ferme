@@ -11,6 +11,7 @@ from scipy.sparse import coo_matrix, diags
 from scipy.sparse.linalg import spsolve
 from scipy.spatial import cKDTree
 
+import chongqing
 import geo
 from circuits import CIRCUITS, NOT_THE_LAP, PIT_ROADS
 
@@ -123,7 +124,7 @@ def measured(line, height, closed, mend=()):
 DECK = {'up': 12, 'flat': 44, 'down': 4}  # metres along a bridge: long enough for the bank beside the road below to end under it
 
 
-def level_bridge(line, road, slope, place):
+def level_bridge(line, road, slope, place, DECK=DECK):
     """The engine's bridge where the lap goes over itself, near `place`. The upper road is made level on it (changes `road` and `slope`)."""
     n = len(line)
     near = np.hypot(*(line - place).T)
@@ -722,6 +723,7 @@ LAND = {
     'punta-del-este': geo.copernicus,
     'sao-paulo': geo.sao_paulo,
     'seoul': geo.seoul,
+    'chongqing': chongqing.land,
 }
 
 
@@ -859,7 +861,7 @@ def build(track_id):
         pit_road = gaussian_filter1d(pit_road, 6, mode='nearest')
     bridge = None
     if 'bridge' in c:
-        bridge, room = level_bridge(lap, road, slope, to_track(np.array(c['bridge'], float)))
+        bridge, room = level_bridge(lap, road, slope, to_track(np.array(c['bridge'], float)), c.get('deck', DECK))
         print(f'{track_id}: the bridge is {room:.1f} m above the road below')
     if 'oval_of' in c:
         # The oval's own banking first; the lap adds only what is left where it has turned off.
