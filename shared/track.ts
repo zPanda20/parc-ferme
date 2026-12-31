@@ -56,6 +56,7 @@ import sachsenring from '../tracks/sachsenring.json';
 import santiago from '../tracks/santiago.json';
 import saoPaulo from '../tracks/sao-paulo.json';
 import seoul from '../tracks/seoul.json';
+import shutoC1 from '../tracks/shuto-c1.json';
 import silverstone from '../tracks/silverstone.json';
 import spa from '../tracks/spa.json';
 import surfersParadise from '../tracks/surfers-paradise.json';
@@ -122,6 +123,7 @@ const REAL = [
   santiago,
   saoPaulo,
   seoul,
+  shutoC1,
   silverstone,
   spa,
   surfersParadise,
