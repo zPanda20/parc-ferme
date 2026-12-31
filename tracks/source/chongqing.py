@@ -16,6 +16,7 @@ START = (RIVER_X, -130.0)
 BOWL_R = (110.0, 60.0)  # Sky Bowl's radius where the Wall meets it and where it lets go: it tightens
 SPIRAL_R = (55.0, 160.0)  # the Spiral opens
 FERRY_R = (120.0, 60.0)  # Ferry Corner tightens onto the river straight
+FLAT_ENTRY = 0.3  # of the way round the Spiral before its banking starts
 BANKED = 9  # degrees, in the Spiral and Sky Bowl. More makes them flat out for cars with wings.
 
 # The lap from the top of the river straight: ('straight', metres), ('arc', radius, degrees) or ('sweep', radius in, radius out, degrees).
@@ -188,8 +189,9 @@ def pit_lane():
 def _tilts():
     """Degrees of banking into the corner, at places round each banked corner. build.py adds them up, so they stand about 36 m apart."""
     out = []
-    for name, degrees in (('spiral', BANKED), ('bowl', BANKED), ('ferry', 4), ('stairs', 3)):
-        first, last = at(name, 0, 10), at(name, 1, -10)
+    # The Spiral's entry, its tightest part, is flat (Luke): a slower way in and a longer braking zone off the Viaduct.
+    for name, degrees, start in (('spiral', BANKED, FLAT_ENTRY), ('bowl', BANKED, 0), ('ferry', 4, 0), ('stairs', 3, 0)):
+        first, last = at(name, start, 10), at(name, 1, -10)
         n = max(1, round((last - first) / 36))
         for want in first + (np.arange(n) + 0.5) * (last - first) / n:
             x, y = LAP[min(int(np.searchsorted(S, want)), len(LAP) - 1)]
