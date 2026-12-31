@@ -35,6 +35,10 @@ const STREET_PIECE = 50;
 /** Wide, middling and narrow streets under their lamps. */
 const ASPHALT_LIT = ['#4d4337', '#40382f', '#322d29'];
 const MARGIN = 460;
+/** The ground's small squares, where the lap lies in a cutting (m). */
+const FINE = 5;
+/** How far the street's strip reaches from the lap's edge, to meet those squares (m). */
+const APRON = 9;
 /** The lowest building stands this far into the ground (m). */
 const FOOTING = 3;
 const ROAD = roadLift('main');
@@ -183,6 +187,32 @@ export function buildShuto(track: Track): Shuto | null {
     colourAt: (x, z, grain, out) => out.copy(shade[Math.floor(hash2(Math.round(x / 30), Math.round(z / 30)) * shade.length)]!).multiplyScalar(0.92 + grain * 0.16),
   };
 
+  // The streets' level is all but flat, so the ground is big squares, and small ones only where the lap lies in it.
+  const fine = new Set<number>();
+  for (let i = 0; i < n; i += 4) {
+    if (roadY[i]! > streetY[i]! + 1.5) continue;
+    const [tx, tz] = dir[i]!;
+    for (const lateral of [-left[i]! - 4, 0, right[i]! + 4]) fine.add(key(Math.floor((xs[i]! - tz * lateral) / COARSE), Math.floor((zs[i]! + tx * lateral) / COARSE)));
+  }
+  const floor = new FlatBuilder();
+  const tint = new THREE.Color();
+  for (let cx = Math.floor(ground.bounds[0] / COARSE); cx * COARSE < ground.bounds[2]; cx++)
+    for (let cz = Math.floor(ground.bounds[1] / COARSE); cz * COARSE < ground.bounds[3]; cz++) {
+      const split = fine.has(key(cx, cz)) ? COARSE / FINE : 1;
+      const size = COARSE / split;
+      for (let a = 0; a < split; a++)
+        for (let b = 0; b < split; b++) {
+          const [x, z] = [cx * COARSE + a * size, cz * COARSE + b * size];
+          const p = (u: number, v: number): V3 => [x + u * size, ground.heightAt(x + u * size, z + v * size), z + v * size];
+          // Beside the lap the squares would stand up as spikes between the two levels: the strips along it close that gap.
+          if (split > 1 && [[0, 0], [0, 1], [1, 1], [1, 0], [0.5, 0.5]].some(([u, v]) => onDeck(x + u! * size, z + v! * size, 0.5))) continue;
+          floor.quad(p(0, 0), p(0, 1), p(1, 1), p(1, 0), ground.colourAt(x, z, hash2(cx * 16 + a, cz * 16 + b), tint).getHex());
+        }
+    }
+  ground.mesh = new THREE.Mesh(floor.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+  ground.mesh.name = 'Ground';
+  ground.mesh.receiveShadow = true;
+
   const structure = new FlatBuilder();
   const paint = new FlatBuilder();
   const glow = new FlatBuilder();
@@ -206,6 +236,12 @@ export function buildShuto(track: Track): Shuto | null {
     const [ga, gb] = [streetY[i]!, streetY[j]!];
     const over = Math.min(ya - ga, yb - gb);
     const tunnel = tunnelAt(i) && tunnelAt(j);
+    if (over <= 1.5) {
+      // The street runs up to the lap's edge, where the ground's own squares stop short.
+      const on = (k: number, lateral: number): V3 => { const [x, , z] = at(k, lateral, 0); return [x, streetAt(x, z) + 0.04, z]; };
+      structure.quad(on(i, -left[i]! - APRON), on(i, -left[i]!), on(j, -left[j]!), on(j, -left[j]! - APRON), STREET[1]!);
+      structure.quad(on(i, right[i]!), on(i, right[i]! + APRON), on(j, right[j]! + APRON), on(j, right[j]!), STREET[1]!);
+    }
     // What the road, the pit lane and the garages lie on.
     structure.quad(at(i, -left[i]!, ya - 0.12), at(i, right[i]!, ya - 0.12), at(j, right[j]!, yb - 0.12), at(j, -left[j]!, yb - 0.12), DECK);
     for (const side of [-1, 1]) {
